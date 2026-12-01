@@ -11,6 +11,8 @@ extends CanvasLayer
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
+const LANG = preload("res://scripts/lang.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 ## The cone the guests and the enemies are picked in (radians), and how far.
 const CONE := 0.07
 const REACH := 60.0
@@ -236,6 +238,14 @@ func _sections() -> Array:
 				var s: Dictionary = sites[key]
 				for k2 in s.keys().slice(0, 8):
 					place.append(["%s: %s" % [str(k2), str(s[k2]).left(48)], RETRO_UI.C_BONE_DIM])
+			# A sponsor's billboard: whose, this week's views, what it has earned.
+			var books := SPONSOR.books(st.offers if st.offers is Dictionary else {})
+			for d in books["deals"]:
+				if str((d as Dictionary).get("board", "")) == key:
+					var sp := SPONSOR.sponsor(str(d["id"]))
+					place.append([tr(str(sp[1])) if not sp.is_empty() else str(d["id"]), RETRO_UI.C_AMBER_LIGHT])
+					place.append([LANG.f("%d views this week", [int((books["views"] as Dictionary).get(key, 0))]), RETRO_UI.C_BONE])
+					place.append([LANG.f("earned $%d", [int(d.get("earned", 0))]), RETRO_UI.C_BONE])
 			return ["%s  %s" % [str(_pick.get("type", "")).to_upper(), key], [["state", "State", state], ["room", "Room", room], ["place", "Place", place]]]
 	return []
 

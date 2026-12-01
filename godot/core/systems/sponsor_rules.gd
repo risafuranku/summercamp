@@ -5,8 +5,11 @@ extends RefCounted
 ## Monday the sponsor pays for the week's views: the guests who really saw it („aby se nepodvádělo,
 ## že ho dáš pryč do lesa“). Guests staying near it lose a little mood (it spoils the view).
 ## Pure: the books are `state.offers["sponsors"]`:
-##   {"deals": [{"id": sponsor, "day": accepted, "board": "x:y" or ""}],
-##    "views": {"x:y": guests this week}, "seen": {"x:y": {party id: day}}}
+##   {"deals": [{"id": sponsor, "day": accepted, "board": "x:y" or "", "earned": dollars so far}],
+##    "views": {"x:y": guests this week}, "seen": {"x:y": {party id: day}},
+##    "paid": [[day, sponsor, "x:y", views, dollars], ...] the last PAID_KEPT Mondays' collections,
+##    "paid_day": the last Monday paid (a week is never paid twice: a load on a Monday)}
+## (the agency's page shows the leases and the collections: browser_app "{{billboards}}").
 ## (scripts/camp/sponsor_ledger.gd counts, actions write.)
 
 ## [id, the company, its poster] (Grok, approved 1. 12.).
@@ -25,6 +28,8 @@ const MOOD_TILES := 3.0
 const MOOD_PER_HOUR := 1.5
 ## Dollars a head that saw it, paid each Monday.
 const PER_VIEW := 2
+## Collections kept for the agency's page.
+const PAID_KEPT := 30
 
 
 static func sponsor(id: String) -> Array:
@@ -37,9 +42,9 @@ static func sponsor(id: String) -> Array:
 ## The books, with every part there.
 static func books(offers: Dictionary) -> Dictionary:
 	var b: Dictionary = offers.get("sponsors", {}) if offers.get("sponsors", {}) is Dictionary else {}
-	for k in ["deals", "views", "seen"]:
+	for k in ["deals", "views", "seen", "paid"]:
 		if not b.has(k):
-			b[k] = [] if k == "deals" else {}
+			b[k] = [] if k == "deals" or k == "paid" else {}
 	return b
 
 
@@ -132,8 +137,9 @@ static func see(b: Dictionary, key: String, party: int, day: int, heads: int) ->
 	return true
 
 
-## Monday: each standing board's week, [sponsor, key, views, dollars], its count from nought again.
-static func week(b: Dictionary) -> Array:
+## Monday `day`: each standing board's week, [sponsor, key, views, dollars], its count from nought
+## again, the collection kept (`paid`) and added to its deal's `earned`.
+static func week(b: Dictionary, day: int) -> Array:
 	var out: Array = []
 	for d in b["deals"]:
 		var k := str((d as Dictionary).get("board", ""))
@@ -141,9 +147,19 @@ static func week(b: Dictionary) -> Array:
 			continue
 		var v := int((b["views"] as Dictionary).get(k, 0))
 		out.append([str(d["id"]), k, v, pay(v)])
+		d["earned"] = int((d as Dictionary).get("earned", 0)) + pay(v)
+		(b["paid"] as Array).append([day, str(d["id"]), k, v, pay(v)])
 		b["views"][k] = 0
+	while (b["paid"] as Array).size() > PAID_KEPT:
+		(b["paid"] as Array).pop_front()
 	b["seen"] = {}
+	b["paid_day"] = day
 	return out
+
+
+## Monday `day` is to be paid: a Monday (days 8, 15...) after the last one paid.
+static func payday(b: Dictionary, day: int) -> bool:
+	return day > 1 and (day - 1) % 7 == 0 and day > int(b.get("paid_day", 0))
 
 
 static func _to_way(a: Vector2, b: Vector2, p: Vector2) -> float:

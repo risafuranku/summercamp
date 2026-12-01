@@ -81,6 +81,17 @@ func _ready() -> void:
 	b = act.sponsor_books()
 	_expect(int(CoreRoot.get_money()) - money == RULES.pay(10) and EmailManager.inbox.size() == letters + 2, "Monday: $%d paid, two letters (%d, %d)" % [RULES.pay(10), int(CoreRoot.get_money()) - money, EmailManager.inbox.size() - letters])
 	_expect(int(b["views"].get("20:20", -1)) == 5, "the week's count from nought, Monday's own views on it (%s)" % [b["views"]])
+	var paid: Array = b["paid"]
+	var brewery := {}
+	for d in b["deals"]:
+		if str(d["id"]) == "beer":
+			brewery = d
+	_expect(paid.size() == 2 and int(paid[0][0]) == 8 and int(brewery.get("earned", 0)) == RULES.pay(10), "the collections kept, the brewery's earnings (%s, %s)" % [paid, brewery])
+
+	# Monday again (a load on it): not paid twice.
+	var again := int(CoreRoot.get_money())
+	ledger.tick(8, 5)
+	_expect(int(CoreRoot.get_money()) == again and not RULES.payday(act.sponsor_books(), 8) and RULES.payday(act.sponsor_books(), 15), "a week is never paid twice")
 
 	# The board pulled down: its deal ends.
 	for c in [Vector2i(20, 20), Vector2i(21, 20)]:

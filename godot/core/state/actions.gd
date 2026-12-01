@@ -178,9 +178,9 @@ func sponsor_seen(key: String, party: int, day: int, heads: int) -> void:
 	SPONSOR_RULES.see(sponsor_books(), key, party, day, heads)
 
 
-## Monday: every standing board's week paid into the till; [sponsor, key, views, dollars] each.
-func sponsor_week() -> Array:
-	var paid := SPONSOR_RULES.week(sponsor_books())
+## Monday `day`: every standing board's week paid into the till; [sponsor, key, views, dollars] each.
+func sponsor_week(day: int) -> Array:
+	var paid := SPONSOR_RULES.week(sponsor_books(), day)
 	var total := 0
 	for p in paid:
 		total += int(p[3])

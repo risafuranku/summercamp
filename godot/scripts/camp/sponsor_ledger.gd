@@ -53,7 +53,7 @@ func tick(day: int, minutes: int) -> void:
 	var st = core.get_state()
 	var boards := boards_of(st)
 	core.actions.sponsor_boards(boards.keys())
-	if _day >= 0 and day != _day and (day - 1) % 7 == 0:
+	if RULES.payday(core.actions.sponsor_books(), day):
 		_pay(day)
 	_day = day
 	var gm := INSTANCE.guests(self)
@@ -91,7 +91,7 @@ static func boards_of(st) -> Dictionary:
 
 ## Monday: the weeks paid, each sponsor's letter with its count.
 func _pay(day: int) -> void:
-	var paid: Array = INSTANCE.core(self).actions.sponsor_week()
+	var paid: Array = INSTANCE.core(self).actions.sponsor_week(day)
 	var em := INSTANCE.mail(self)
 	var clock := "%02d:%02d" % [8, 5]
 	for p in paid:
@@ -99,7 +99,7 @@ func _pay(day: int) -> void:
 		if s.is_empty() or em == null or not em.has_method("push_system_mail"):
 			continue
 		em.push_system_mail({"from": "%s <reklama@%s.cz>" % [str(s[1]), str(s[0])], "subject": "Billboard: %d views this week" % int(p[2]),
-			"body": "Dear operator,\n\nthis week %d of your guests saw our billboard. $%d is paid into your camp's account.\n\nThank you,\n%s, advertising" % [int(p[2]), int(p[3]), str(s[1])],
+			"body": "Dear operator,\n\nthis week %d of your guests saw our billboard. $%d is paid into your camp's account. The details are on www.reklama-hlubocany.cz.\n\nThank you,\n%s, advertising" % [int(p[2]), int(p[3]), str(s[1])],
 			"day": day, "time": clock, "type": "system"})
 
 

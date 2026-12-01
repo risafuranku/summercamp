@@ -9,6 +9,7 @@ extends CanvasLayer
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 const LABEL_REACH := 45.0
 ## Built things that say nothing while nothing is wrong with them (a path a tile: only noise).
 const QUIET := ["path", "fence", "hedge", "lamp_post", "flower_bed"]
@@ -114,7 +115,12 @@ func _read() -> void:
 			var btype := str(s.get_meta("building_type", ""))
 			if wrong.is_empty() and QUIET.has(btype):
 				continue
-			var words2 := btype + ("\n" + ", ".join(wrong) if not wrong.is_empty() else "")
+			# A billboard: its sponsor and this week's views (not a fault: not red).
+			var about := ""
+			if btype == SPONSOR.TYPE:
+				var books := SPONSOR.books(st.offers if st.offers is Dictionary else {})
+				about = " %s %d" % [SPONSOR.of_board(books, key), int((books["views"] as Dictionary).get(key, 0))]
+			var words2 := btype + about + ("\n" + ", ".join(wrong) if not wrong.is_empty() else "")
 			_put("b" + key, (s as Node3D).global_position + Vector3(0, 3.4, 0), words2, RETRO_UI.C_RED_LIGHT if not wrong.is_empty() else RETRO_UI.C_BONE_DIM)
 			seen["b" + key] = true
 	for k in _labels.keys():

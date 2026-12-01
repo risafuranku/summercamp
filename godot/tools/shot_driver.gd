@@ -1512,6 +1512,12 @@ const SCENARIOS := {
 		["wait", 1.0], ["shot", "sp_04_board"],
 		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(9, 3.5, -9), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 2.5, 0))"],
 		["wait", 1.0], ["shot", "sp_05_board_back"],
+		["eval", "_dev_mode.freelook.set_open(false)"],
+		# A week's collection: views, then Monday (the ledger pays and writes).
+		["eval", "get_node('/root/CoreRoot').actions.sponsor_seen('9:8', 1, 1, 37)"], ["eval", "_sponsor_ledger.tick(1, 5)"], ["eval", "_sponsor_ledger.tick(8, 5)"],
+		["eval", "get_node('/root/CoreRoot').actions.sponsor_seen('9:8', 1, 8, 12)"],
+		["call_on", "_interior_manager", "open_startup_crt_view", []], ["wait", 3.0],
+		["eval", "debug_browser('reklama-hlubocany.cz')"], ["wait", 4.0], ["crt_screen", "sp_06_agency"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [

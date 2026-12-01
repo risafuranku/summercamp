@@ -20,6 +20,7 @@ const T = preload("res://scripts/os98/os_theme.gd")
 const LANG = preload("res://scripts/lang.gd")
 const OS_KEYS = preload("res://scripts/os98/os_keys.gd")
 const WEB = preload("res://scripts/os98/web_pages.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 const WEBCAM = preload("res://scripts/os98/camp_webcam.gd")
 ## {{img:webcam:w}}: the camp's camera (camp_webcam.gd), its picture down the line again
 ## every WEBCAM_SEC while the page is shown.
@@ -1329,6 +1330,8 @@ func _expand(body: String, link: String, key: String) -> String:
 		t = t.replace("{{forecast}}", _forecast())
 		t = t.replace("{{guestbook}}", _guestbook())
 		t = t.replace("{{bazaar}}", _bazaar())
+		t = t.replace("{{billboards}}", _billboards())
+		t = t.replace("{{rate}}", LANG.money("$%d" % SPONSOR.PER_VIEW))
 		t = t.replace("{{level}}", _level())
 		t = t.replace("{{softsklad}}", _softsklad())
 		t = t.replace("{{pcservis}}", _pcservis())
@@ -1502,6 +1505,66 @@ func _level() -> String:
 
 ## Old entries, then new ones as the week goes on. Some are written tonight.
 ## The camp's ads on the bazaar: the lost and found (to put up), what is up, what went.
+## The agency's page (reklama-hlubocany.cz): the camp's billboard leases (each sponsor, where its
+## board stands or that it waits for Builder 98, since when, this week's views, what it has
+## earned) and the collections, Mondays' payments, the newest first.
+func _billboards() -> String:
+	var st = INSTANCE.core(self).get_state()
+	var b := SPONSOR.books(st.offers if st != null and st.offers is Dictionary else {})
+	var deals: Array = b["deals"]
+	var paid: Array = b["paid"]
+	if deals.is_empty() and paid.is_empty():
+		return "[color=#888888]%s[/color]\n" % tr("No billboards rented yet. Our clients write to you.")
+	var t := ""
+	for d in deals:
+		var s := SPONSOR.sponsor(str(d.get("id", "")))
+		var board := str(d.get("board", ""))
+		var where := "[color=#cc6600]%s[/color]" % tr("waiting to be built in Builder 98")
+		if board != "":
+			where = _near(st, board)
+		t += "[b]%s[/b]   %s\n" % [tr(str(s[1])) if not s.is_empty() else str(d.get("id", "")), where]
+		t += "   [color=#666666]%s[/color]   %s   [b]%s[/b]\n" % [LANG.f("since %s", [_date(int(d.get("day", 1)))]),
+			LANG.f("%d views this week", [int((b["views"] as Dictionary).get(board, 0))]), LANG.f("earned $%d", [int(d.get("earned", 0))])]
+	if not paid.is_empty():
+		t += "\n[bgcolor=#cc0000][color=#ffffff][b] %s [/b][/color][/bgcolor]\n" % tr("COLLECTIONS")
+		var total := 0
+		for p in paid:
+			total += int(p[4])
+		var rows := paid.duplicate()
+		rows.reverse()
+		for p in rows.slice(0, 10):
+			var s2 := SPONSOR.sponsor(str(p[1]))
+			t += "%s   %s   %s   [b]%s[/b]\n" % [_date(int(p[0])), tr(str(s2[1])) if not s2.is_empty() else str(p[1]), LANG.f("%d views", [int(p[3])]), LANG.money("$%d" % int(p[4]))]
+		t += "[b]%s[/b]\n" % LANG.f("Collected in all: $%d", [total])
+	return t
+
+
+## Where a board stands, by the nearest of the camp's buildings ("stands near: Pub"), or in the camp.
+func _near(st, key: String) -> String:
+	var parts := key.split(":")
+	var at := Vector2(float(parts[0]), float(parts[1])) if parts.size() == 2 else Vector2.ZERO
+	var best := ""
+	var best_d := 1e9
+	for c in st.grid.cells:
+		var cell: Dictionary = st.grid.cells[c]
+		var ty := str(cell.get("type", ""))
+		if cell.get("root_coord", c) != c or ty in ["path", "billboard", "tree_spruce", "tree_birch", "flower_bed", "lamp_post", "site"] or ty == "":
+			continue
+		var dd := Vector2(c).distance_to(at)
+		if dd < best_d:
+			best_d = dd
+			best = ty
+	if best == "" or best_d > 12.0:
+		return tr("stands in the camp")
+	var def = INSTANCE.core(self).registry.get_def(StringName(best)) if INSTANCE.core(self).registry != null else null
+	var name := str(def.display_name) if def != null and str(def.display_name) != "" else best
+	# (The reception is the camp's own, in no catalogue.)
+	if best == "main_building":
+		name = "Reception"
+	var cut := name.find(" (")
+	return LANG.f("stands near: %s", [tr(name.substr(0, cut) if cut > 0 else name)])
+
+
 func _bazaar() -> String:
 	var m: Node = _shell.main_node()
 	var b = m.get("_bazaar") if m != null else null

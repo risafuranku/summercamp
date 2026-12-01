@@ -2395,8 +2395,8 @@ Richard, asked what of the endless sandbox comes first (TODO „Nekonečný sand
   and how bad the nights are.
 - „Cíle, skóre a statistiky“: optional goals (fifty guests at once and the like) and a screen
   with the score and graphs over the camp's whole life.
-- „Náhodné nabídky a události“: tours, a sponsor, an inspection and offers in CampMail, drawn
-  all through the game.
+- „Náhodné nabídky a události“: tours, a sponsor and offers in CampMail, drawn all through the
+  game.
 - The map's size (the camp is a fixed 28x28 inside Matěj's land): „Pozemek se kupuje“: the
   setup picks the plot (small, middle, whole); the camp starts fenced round the smaller plot
   and buys more in Builder, up to 28x28; the land round it stays as it is.
@@ -2455,9 +2455,6 @@ Round 4 (25. 11., the random offers and events, question -> answer word for word
 - *A SPONSOR?* „peníze za ceduli nebo bilboard který zabírá místo v kempu, ručně to umístíš
   v builderu“: money for a sign or a billboard that takes room in the camp, placed by hand in
   Builder 98.
-- *An INSPECTION?* „Ohlášená na zítřek“: the district writes ahead; the next day the inspector
-  walks the camp: dirty toilets and rooms, broken lamps and mess are a fine, a clean camp a reward
-  and a better name.
 - *How often?* „Jednou týdně“.
 
 Round 5 (1. 12., the sponsor, question -> answer word for word):
@@ -2490,6 +2487,17 @@ counts the parties up and about whose way passes within 5 tiles (once a day a pa
 takes a little mood off a party staying within 3 tiles ("That billboard spoils the whole view.",
 `guest_manager.spoil_mood`), and every Monday pays $2 a view into the till with the sponsor's
 letter of the count. The books go to the others in the pulse ("offers").
+
+The leases and the collections on the web (Richard 1. 12.: „pronájem/inkaso ... přes nějakou
+stránku v internetovém prohlížeči na počítači“): `reklama-hlubocany.cz`, the advertising agency
+that rents the camp's billboard space out (`web_pages.gd`, on the portal's region list and named in
+the sponsors' letters). Its `{{billboards}}` (`browser_app._billboards`): each lease (the sponsor,
+where its board stands by the nearest building or that it waits for Builder 98, since when, this
+week's views, what it has earned) and the collections (Mondays' payments from `paid`, the newest
+first, the total). A Monday is paid once only (`sponsor_rules.payday`: `paid_day`, a load on a
+Monday pays nothing again). The sponsors' money is its own row in CampStat's Money ("Sponsors",
+the camp's day record "sponsor"). The magnifier and the labels show a billboard's sponsor, views
+and earnings.
 
 The offer of the week (made 25. 11.): `core/systems/offer_rules.gd` picks the day (the week's
 2nd to 6th, from the camp's seed) and the kind (in turn); `scripts/camp/week_offers.gd` sends

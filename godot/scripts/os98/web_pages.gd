@@ -63,6 +63,7 @@ const INDEX := {
 	"radio-hlubocany.cz": "radio music song wish wishes greetings fm station radio hudba pisnicka prani pozdravy stanice",
 	"hostinec-u-jezera.cz": "pub hostinec beer food karbanatky meatballs hospoda hostinec pivo jidlo karbanatky",
 	"jednota-liblice.cz": "shop jednota batteries bulbs fuses paraffin bread obchod jednota baterky zarovky pojistky petrolej chleba",
+	"reklama-hlubocany.cz": "billboard billboards advertising sponsor sponsors views collection rent reklama billboard billboardy sponzor sponzori zhlednuti inkaso pronajem plakat",
 	"bazar-hlubocany.cz": "bazaar bazar classifieds ads sell buy second hand lost found bazar inzerce inzeraty prodam koupim ztraty nalezy",
 	"csad-jihlava.cz/380": "bus timetable 380 csad liblice pristoupim lstibor autobus jizdni rad spoj zastavka",
 	"kuryr-hlubocany.cz": "newspaper courier news archive noviny kuryr zpravy archiv",
@@ -115,6 +116,7 @@ const PAGES := {
  {csad-jihlava.cz/380|Bus timetables} CSAD Jihlava
  {jednota-liblice.cz|Jednota u Marku} - shop
  {bazar-hlubocany.cz|Bazar Hlubocany} - classifieds
+ {reklama-hlubocany.cz|Reklama Hlubocany} - billboards
  {hostinec-u-jezera.cz|Hostinec U Jezera} - pub
  {povodi-hlubocany.cz|Water Board} - the reservoir
 [/cell]
@@ -471,6 +473,27 @@ candles, 10 ................... 19.00[/code]
 We do not deliver to the camp after the season.
 """ + HR + """
 {bohemia-online.cz|Bohemia Online}""",
+	},
+	# The advertising agency that rents the camp's billboard space to the sponsors and collects
+	# their money (Richard 1. 12.: „pronájem/inkaso ... přes nějakou stránku v internetovém
+	# prohlížeči“; core/systems/sponsor_rules.gd, browser_app "{{billboards}}").
+	"reklama-hlubocany.cz": {
+		"title": "Reklama Hlubocany - billboards",
+		"bg": "#f4f1e8", "fg": "#000000", "link": "#003399",
+		"body": """[center][font_size=24][b][color=#cc0000]REKLAMA[/color] [color=#003399]HLUBOCANY[/color][/b][/font_size]
+[color=#666666]billboard rental and collection in the district since 1992[/color]
+{{counter}}[/center]
+""" + HR + """
+[bgcolor=#003399][color=#ffffff][b] YOUR BILLBOARDS [/b][/color][/bgcolor]  [color=#666666]Kemp Cerne jezero[/color]
+
+{{billboards}}
+""" + HR + """
+[b]How we pay[/b]
+Our clients pay {{rate}} for every guest who sees their billboard. We count the views every day and collect every Monday morning, straight into your camp's account. A billboard nobody passes earns nothing: put it where your guests walk.
+
+[color=#666666]Reklama Hlubocany s.r.o., Namesti 3, Hlubocany. Tel. 0366/42 11 70.[/color]
+""" + HR + """
+{bazar-hlubocany.cz|Bazar Hlubocany}   {bohemia-online.cz|Bohemia Online}""",
 	},
 	"bazar-hlubocany.cz": {
 		"title": "Bazar Hlubocany - classifieds",

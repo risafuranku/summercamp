@@ -2,8 +2,8 @@ extends RefCounted
 
 ## A sandbox camp's offers and events, one a week (Richard 25. 11., docs/DESIGN.md "Round 4":
 ## „Jednou týdně“): which day of each week something comes and what. A tour (a coach party at half
-## again the price, an offer in CampMail), the district's inspection (written the day before), a
-## sponsor (money for a billboard placed in Builder 98). Drawn from the camp's seed and the week:
+## again the price, an offer in CampMail) or a sponsor (money for a billboard placed in Builder 98),
+## in turn. Drawn from the camp's seed and the week:
 ## the same on a load and on every co-op machine. Pure; scripts/camp/week_offers.gd sends them.
 
 ## What can come, taking turns week by week (the ones not made yet are left out).

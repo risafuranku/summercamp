@@ -237,7 +237,7 @@ static func week_money(site: Dictionary, day: int) -> Dictionary:
 ## the camp on top. Each place's own profit under "places": {key: profit}. With `day` (today's
 ## number) today counts the wages its close will pay.
 static func camp_day(biz: Dictionary, back: int, day := -1) -> Dictionary:
-	var out := {"lodging": 0, "facilities": 0, "takings": 0, "goods": 0, "wages": 0, "staff_wages": 0, "van": 0, "short": 0, "power": 0, "repairs": 0, "ads": 0, "invest": 0}
+	var out := {"lodging": 0, "facilities": 0, "sponsor": 0, "takings": 0, "goods": 0, "wages": 0, "staff_wages": 0, "van": 0, "short": 0, "power": 0, "repairs": 0, "ads": 0, "invest": 0}
 	var camp: Dictionary = biz.get("camp", {}) if biz.get("camp", {}) is Dictionary else {}
 	var rec: Dictionary = {}
 	if back <= 0:
@@ -246,7 +246,7 @@ static func camp_day(biz: Dictionary, back: int, day := -1) -> Dictionary:
 		var hist: Array = camp.get("history", []) if camp.get("history", []) is Array else []
 		if hist.size() >= back:
 			rec = hist[hist.size() - back]
-	for k in ["lodging", "facilities", "staff_wages", "power", "repairs", "ads", "invest"]:
+	for k in ["lodging", "facilities", "sponsor", "staff_wages", "power", "repairs", "ads", "invest"]:
 		out[k] = int(rec.get(k, 0))
 	out["cash"] = int(rec.get("cash", -1))
 	if back <= 0 and day >= 0:
@@ -274,7 +274,7 @@ static func camp_day(biz: Dictionary, back: int, day := -1) -> Dictionary:
 			out[k2] = int(out[k2]) + int(m[k2])
 		places[str(key)] = int(m["profit"])
 	out["places"] = places
-	out["income"] = int(out["lodging"]) + int(out["facilities"]) + int(out["takings"])
+	out["income"] = int(out["lodging"]) + int(out["facilities"]) + int(out["sponsor"]) + int(out["takings"])
 	out["costs"] = int(out["goods"]) + int(out["wages"]) + int(out["van"]) + int(out["short"]) + int(out["power"]) + int(out["repairs"]) + int(out["ads"])
 	out["profit"] = int(out["income"]) - int(out["costs"])
 	return out

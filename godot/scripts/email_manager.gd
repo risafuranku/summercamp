@@ -248,7 +248,7 @@ const TOURS := [
 ## made by accept_offer, a "yes" in Sent Items.
 const SPONSOR_RULES = preload("res://core/systems/sponsor_rules.gd")
 const SPONSOR_YES := "Yes, put our billboard up"
-const SPONSOR_LETTER := "Dear operator,\n\n%s would like a billboard in your camp. You build it in Builder 98 wherever you like, we pay for it. Every Monday we pay $%d for every guest who saw it that week, for as long as it stands.\n\n%s\n\nWith kind regards,\n%s, advertising"
+const SPONSOR_LETTER := "Dear operator,\n\n%s would like a billboard in your camp. You build it in Builder 98 wherever you like, we pay for it. Every Monday we pay $%d for every guest who saw it that week, for as long as it stands. Your billboards and the collections are on www.reklama-hlubocany.cz.\n\n%s\n\nWith kind regards,\n%s, advertising"
 
 const MAIL_TO_ADDRESS := "camp.reception@camp.local"
 

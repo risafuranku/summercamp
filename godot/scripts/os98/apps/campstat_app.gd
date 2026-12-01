@@ -1057,7 +1057,7 @@ func _crew() -> void:
 ## The camp's money on a page (Richard 8. 11.: "some stats of profit and costs"): what each
 ## part of it brought in or cost, today, yesterday and over the week; the week as a chart.
 const BIZ_RULES := preload("res://core/systems/business_rules.gd")
-const INCOME_ROWS := [["Lodging", "lodging"], ["Facilities", "facilities"]]
+const INCOME_ROWS := [["Lodging", "lodging"], ["Facilities", "facilities"], ["Sponsors", "sponsor"]]
 const COST_ROWS := [["Staffroom wages", "staff_wages"], ["Electricity", "power"], ["Repairs", "repairs"], ["Advertising", "ads"]]
 
 
