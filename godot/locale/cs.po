@@ -34596,3 +34596,53 @@ msgstr "Vývojářský kemp"
 
 msgid "Record kept."
 msgstr "Záznam uložen."
+
+#: scripts/dev/dev_lens.gd, dev_panel.gd (1. 12.: the magnifier, the labels)
+msgid "Labels"
+msgstr "Štítky"
+
+msgid "Now"
+msgstr "Teď"
+
+msgid "Stay"
+msgstr "Pobyt"
+
+msgid "Enemy"
+msgstr "Nepřítel"
+
+msgid "Mood %d"
+msgstr "Nálada %d"
+
+msgid "Why: %s"
+msgstr "Proč: %s"
+
+msgid "Until %s"
+msgstr "Do %s"
+
+msgid "Visits %d, complaints %d"
+msgstr "Návštěv %d, stížností %d"
+
+msgid "Unhappy for %d min"
+msgstr "Nespokojený %d min"
+
+msgid "At %s"
+msgstr "Na %s"
+
+msgid "%d nights, pays %d a day"
+msgstr "%d {noc|noci|nocí}, platí %d denně"
+
+msgid "Arrived %s, leaves %s"
+msgstr "Přijel %s, odjíždí %s"
+
+msgid "Lodging %s"
+msgstr "Ubytování %s"
+
+msgid "State %s"
+msgstr "Stav %s"
+
+msgid "Clean / kept %d%%"
+msgstr "Čistota a údržba %d%%"
+
+msgid "Failure %s"
+msgstr "Porucha %s"
+

@@ -177,7 +177,8 @@ func _fill() -> void:
 				row.append([WEATHER[i], func(): dev.act("weather", [n])])
 			_row(row.slice(0, 3))
 			_row(row.slice(3))
-			_row([["To the camp gate", func(): dev.act("gate")], ["Hurt me", func(): dev.act("hurt")], ["Frame time", func(): dev.act("perf")]])
+			_row([["To the camp gate", func(): dev.act("gate")], ["Hurt me", func(): dev.act("hurt")], ["Frame time", func(): dev.act("perf"), dev.perf_on],
+				["Labels", func(): dev.act("labels"); _fill(), dev.labels.is_on()]])
 		"time":
 			var hours: Array = [["+1 hour", func(): dev.act("hours", [1.0])], ["Night / morning", func(): dev.act("night_or_day")]]
 			for hh in HOURS:

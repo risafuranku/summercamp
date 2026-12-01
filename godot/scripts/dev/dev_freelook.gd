@@ -95,10 +95,16 @@ func _process(delta: float) -> void:
 	_cam.global_position += dir.normalized() * speed * delta
 
 
-## The camera to `at` (tools; the panel's own jumps later), looking where it looked.
-func fly_to(at: Vector3) -> void:
-	if is_open():
-		_cam.global_position = at
+## The camera to `at` (tools), looking at `target` (or where it looked).
+func fly_to(at: Vector3, target := Vector3.INF) -> void:
+	if not is_open():
+		return
+	_cam.global_position = at
+	if target.is_finite() and target.distance_to(at) > 0.01:
+		_cam.look_at(target, Vector3.UP)
+		var e := _cam.global_basis.get_euler()
+		_yaw = e.y
+		_pitch = e.x
 
 
 ## The warden on the floor under the camera (the first thing below that stops a step: a room's

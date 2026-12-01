@@ -8,6 +8,9 @@ extends Node
 ##   F1 (L outdoors)  the panel (dev_panel.gd): guests, events, the night, the world, the clock,
 ##                    the switches
 ##   F2               Builder 98 in 3D over the whole screen (dev_builder.gd), from anywhere
+##   F3               the magnifier (dev_lens.gd): the view's middle picks a party, an enemy, a
+##                    building, a panel on the right shows its insides; the World tab's Labels
+##                    put words over every party and building (dev_labels.gd)
 ##   F4               freelook (dev_freelook.gd): a camera through the walls; T puts you there
 ##   F12              a record (dev_record.gd): the screen drawn on, a note, the game's state, kept
 ##                    in zaznamy/ (a co-op client's on the host's machine)
@@ -22,6 +25,8 @@ const PANEL = preload("res://scripts/dev/dev_panel.gd")
 const BUILDER = preload("res://scripts/dev/dev_builder.gd")
 const FREELOOK = preload("res://scripts/dev/dev_freelook.gd")
 const RECORD = preload("res://scripts/dev/dev_record.gd")
+const LENS = preload("res://scripts/dev/dev_lens.gd")
+const LABELS = preload("res://scripts/dev/dev_labels.gd")
 const RECORDS = preload("res://scripts/dev/dev_records.gd")
 ## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
 ## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
@@ -30,13 +35,15 @@ const RULES := {"dev": true, "bookings": false, "threats": false, "weather": fal
 ## The till kept at this with the money switch on.
 const MONEY := 1000000
 ## What runs on this machine only.
-const LOCAL := ["gate", "hurt", "perf", "night_log", "director"]
+const LOCAL := ["gate", "hurt", "perf", "night_log", "director", "labels"]
 
 var main: Node
 var panel
 var builder
 var freelook
 var record
+var lens
+var labels
 ## The frame time in the panel's status line.
 var perf_on := false
 var _money_t := 0.0
@@ -55,6 +62,12 @@ func _ready() -> void:
 	record = RECORD.new()
 	record.dev = self
 	add_child(record)
+	lens = LENS.new()
+	lens.dev = self
+	add_child(lens)
+	labels = LABELS.new()
+	labels.main = main
+	add_child(labels)
 
 
 ## This camp is a developer camp.
@@ -91,6 +104,14 @@ func _input(event: InputEvent) -> void:
 	if not playing():
 		return
 	var dev := is_dev()
+	if lens != null and lens.is_on() and key.physical_keycode == KEY_ESCAPE:
+		lens.set_on(false)
+		get_viewport().set_input_as_handled()
+		return
+	if key.physical_keycode == KEY_F3 and dev:
+		lens.set_on(not lens.is_on())
+		get_viewport().set_input_as_handled()
+		return
 	if key.physical_keycode == KEY_F12 and dev and not record.is_open():
 		record.open()
 		get_viewport().set_input_as_handled()
@@ -173,6 +194,8 @@ func _local(action: String) -> void:
 			var fx = main.get("_director_fx")
 			if fx != null and fx.has_method("toggle_debug"):
 				fx.toggle_debug()
+		"labels":
+			labels.set_on(not labels.is_on())
 
 
 ## On the road outside the barrier, facing the camp: where the bus leaves its passengers

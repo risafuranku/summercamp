@@ -195,3 +195,29 @@ Read `zaznamy/*/zaznam.md` oldest first (and the built game's `%APPDATA%\Godot\a
 <config/name>\zaznamy\` when Richard played from the launcher), look at `snimek.png` (the red pen
 marks the place), reproduce from the state, fix as a playtest note (skill playtest), then move
 the folder into `zaznamy/hotove/` with the commit's hash added at the end of its zaznam.md.
+
+## Made (1. 12., step 5: the magnifier and the labels)
+
+- **F3** in a developer camp (`dev_lens.gd`): a magnifier's mark in the middle of the view (the
+  warden's or freelook's); the left button picks what it is on and a panel on the right shows it,
+  read again twice a second. Keys 1-5 fold and unfold its sections (the mouse is the eye's in
+  first person). F3 or Esc puts it away.
+  - a party: name, kind, size, status; Needs (mood and the six needs, red under 30, amber under
+    60); Now (the activity, where to, why: its need, until when, queued; the thought); Today
+    (visits, complaints, minutes unhappy, the tile); Stay (nights, the price a day, arrived,
+    leaves, the lodging);
+  - a night enemy: where, its state, difficulty, how long out;
+  - a building: its type and tile; State (kept and clean, a failure); Room (a lodging's status
+    and what is left to make up); Place (a business's books).
+- **Picking**: the guests and the enemies are sprites with no body, so the nearest one within a
+  small angle of the view's middle (wider close by), nearer than what the view's ray hits; a
+  building by the ray, climbing to the node with "grid_origin". Hidden figures (inside at the
+  desk, asleep) are not picked.
+- **Labels** (the World tab's Labels, `dev_labels.gd`): a few words over every party (name, mood,
+  what they do and why) and every building within 45 m (its type; what is wrong: dirty, a
+  failure, a room not made up; paths, fences and lamps say nothing while nothing is wrong). Flat
+  over the picture in the UI's pixel letters at a whole scale, put where their thing is seen each
+  frame (`Camera3D.unproject_position` scaled from the world's viewport to the window).
+- **Trap**: a pixel font as 3D text (`Label3D`, fixed size) comes out smeared at the sizes a
+  distance makes; words over the world go in a CanvasLayer at a whole scale.
+- Shown in `devmode` (`dev_17_labels`, `dev_18_lens_party`, `dev_19_lens_building`).

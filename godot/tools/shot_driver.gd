@@ -1480,6 +1480,17 @@ const SCENARIOS := {
 		["eval", "_dev_mode.record._strokes.append(PackedVector2Array([Vector2(560, 300), Vector2(640, 260), Vector2(720, 300), Vector2(700, 380), Vector2(600, 390), Vector2(560, 300)]))"],
 		["eval", "_dev_mode.record._pen.queue_redraw()"], ["eval", "_dev_mode.record._note.insert_text_at_caret('Dvere recepce: chybi klika, pristi kolo')"], ["wait", 0.5], ["shot", "dev_15_record"],
 		["eval", "_dev_mode.record._keep(_dev_mode.record._note.text)"], ["wait", 1.5], ["eval", "[get_tree().paused, _dev_mode.record.is_open()]"], ["shot", "dev_16_after"],
+		["eval", "_dev_mode.act('send_away', [get_node('/root/CoreRoot').get_state().guests[0]['id']])"], ["wait", 0.3],
+		["eval", "get_node('/root/GuestManager').debug_check_in_party('Pavel Novak', 'family', 4, 2)"], ["hours", 0.4],
+		["eval", "_dev_mode.act('labels')"], ["eval", "_dev_mode.freelook.set_open(true)"],
+		["eval", "_dev_mode.freelook.fly_to(find_child('MainBuilding', true, false).global_position + Vector3(14, 9, 14), find_child('MainBuilding', true, false).global_position + Vector3(14, 0, 0))"],
+		["wait", 1.2], ["shot", "dev_17_labels"], ["eval", "_dev_mode.freelook.set_open(false)"],
+		["eval", "_dev_mode.freelook.set_open(true)"],
+		["eval", "_dev_mode.freelook.fly_to(_guest_agents._parties.values()[-1]['members'][0].global_position + Vector3(2.5, 1.2, 2.5), _guest_agents._parties.values()[-1]['members'][0].global_position + Vector3(0, 1.0, 0))"],
+		["eval", "_dev_mode.lens.set_on(true)"], ["wait", 0.5], ["eval", "_dev_mode.lens.pick_now()"], ["wait", 0.6], ["shot", "dev_18_lens_party"],
+		["eval", "_dev_mode.freelook.fly_to(find_child('MainBuilding', true, false).global_position + Vector3(10, 2.5, 0), find_child('MainBuilding', true, false).global_position)"],
+		["wait", 0.5], ["eval", "_dev_mode.lens.pick_now()"], ["wait", 0.6], ["shot", "dev_19_lens_building"],
+		["eval", "_dev_mode.lens.set_on(false)"], ["eval", "_dev_mode.freelook.set_open(false)"], ["eval", "_dev_mode.act('labels')"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [
