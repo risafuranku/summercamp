@@ -135,3 +135,15 @@ in the folder's name).
   party called, waiting, sent away both ways, a switch, every tab built), shot driver scenario
   `devmode` (the title's line, the camp, every tab, the party at the barrier),
   `godot/tools/dev_coop.py` (two machines: the client's party and switch in the host's camp).
+
+## Made (1. 12., step 2: Builder 98 over the screen)
+
+- **F2** in a developer camp (`dev_builder.gd`): the office PC's Builder 98 (`builder_module.gd`,
+  every rule and co-op request as on the PC) in a SubViewport the PC's 480 lines high and as wide
+  as the screen's shape, scaled up to the screen (a container's `scale`: Godot turns the clicks
+  back into its pixels). It opens in its 3D view (`Shell.stored("builder_3d")` is always true) and
+  closes with F2, Esc or its own Exit; the warden stands where they stood, the game runs on.
+- Builder 98 finds its computer by climbing to a node with `stored`: `dev_builder.Shell` stands in
+  for `os_shell` (what it remembers goes to the office PC's shell when the office is built; its
+  message and question boxes in Okna 98's grey, `os_theme.box("window")`).
+- Shown in the shot driver's `devmode` (`dev_09_builder`, `dev_10_builder_tool`).

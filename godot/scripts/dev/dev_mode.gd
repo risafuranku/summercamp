@@ -7,6 +7,7 @@ extends Node
 ## without the rule but open the panel on L in a debug build (the old debug menu's place).
 ##   F1 (L outdoors)  the panel (dev_panel.gd): guests, events, the night, the world, the clock,
 ##                    the switches
+##   F2               Builder 98 in 3D over the whole screen (dev_builder.gd), from anywhere
 ## What the panel does to the camp runs where the camp is simulated (dev_actions.gd): a co-op
 ## client's is asked of the host (request "dev"). What only touches your own view runs here
 ## (LOCAL). While the panel is open your legs and your look are its (main's control lock asks
@@ -15,6 +16,7 @@ extends Node
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const ACTIONS = preload("res://scripts/dev/dev_actions.gd")
 const PANEL = preload("res://scripts/dev/dev_panel.gd")
+const BUILDER = preload("res://scripts/dev/dev_builder.gd")
 ## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
 ## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
 const RULES := {"dev": true, "bookings": false, "threats": false, "weather": false, "events": false, "wear": false,
@@ -26,6 +28,7 @@ const LOCAL := ["gate", "hurt", "perf", "night_log", "director"]
 
 var main: Node
 var panel
+var builder
 ## The frame time in the panel's status line.
 var perf_on := false
 var _money_t := 0.0
@@ -35,6 +38,9 @@ func _ready() -> void:
 	panel = PANEL.new()
 	panel.dev = self
 	add_child(panel)
+	builder = BUILDER.new()
+	builder.main = main
+	add_child(builder)
 
 
 ## This camp is a developer camp.
@@ -49,7 +55,7 @@ func playing() -> bool:
 
 ## Your legs and look are the developer's tools' now.
 func holds_player() -> bool:
-	return panel != null and panel.is_open()
+	return (panel != null and panel.is_open()) or (builder != null and builder.is_open())
 
 
 func _input(event: InputEvent) -> void:
@@ -60,9 +66,17 @@ func _input(event: InputEvent) -> void:
 		panel.set_open(false)
 		get_viewport().set_input_as_handled()
 		return
+	if builder != null and builder.is_open() and (key.physical_keycode == KEY_F2 or key.physical_keycode == KEY_ESCAPE):
+		builder.set_open(false)
+		get_viewport().set_input_as_handled()
+		return
 	if not playing():
 		return
 	var dev := is_dev()
+	if key.physical_keycode == KEY_F2 and dev:
+		builder.set_open(true)
+		get_viewport().set_input_as_handled()
+		return
 	var in_room: bool = main.has_method("_is_any_interior_open") and bool(main.call("_is_any_interior_open"))
 	if (key.physical_keycode == KEY_F1 and dev) or (key.physical_keycode == KEY_L and (dev or OS.is_debug_build()) and not in_room):
 		panel.set_open(true)
@@ -70,8 +84,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if panel != null and panel.is_open() and not playing():
-		panel.set_open(false)
+	if not playing():
+		if panel != null and panel.is_open():
+			panel.set_open(false)
+		if builder != null and builder.is_open():
+			builder.set_open(false)
 	_money_t -= delta
 	if _money_t > 0.0:
 		return

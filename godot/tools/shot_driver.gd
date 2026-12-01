@@ -1470,6 +1470,9 @@ const SCENARIOS := {
 		["eval", "_dev_mode.panel._show('time')"], ["wait", 0.4], ["shot", "dev_06_time"],
 		["eval", "_dev_mode.panel._show('switches')"], ["wait", 0.4], ["shot", "dev_07_switches"],
 		["eval", "_dev_mode.panel.set_open(false)"], ["wait", 2.0], ["shot", "dev_08_at_gate"],
+		["eval", "_dev_mode.builder.set_open(true)"], ["wait", 4.0], ["shot", "dev_09_builder"],
+		["eval", "_dev_mode.builder._module._select('cabin_1')"], ["wait", 1.0], ["shot", "dev_10_builder_tool"],
+		["eval", "_dev_mode.builder.set_open(false)"], ["wait", 1.0], ["shot", "dev_11_back"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [
