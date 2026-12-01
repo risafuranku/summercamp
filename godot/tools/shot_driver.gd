@@ -1154,17 +1154,17 @@ const SCENARIOS := {
 		["wait", 6.0], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._scheduled_mails.size(), get_node('/root/EmailManager')._last_hourly_roll_signature, get_node('/root/GuestManager').get_bed_metrics(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager').reputation, get_node('/root/EmailManager')._goggle_pull(_day_index), time_system.get('game_hours_per_real_second'), get_tree().paused]"],
 		["wait", 6.0], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._scheduled_mails.size(), get_node('/root/EmailManager')._last_hourly_roll_signature, get_node('/root/GuestManager').get_bed_metrics(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager').reputation, get_node('/root/EmailManager')._goggle_pull(_day_index), time_system.get('game_hours_per_real_second'), get_tree().paused]"],
 	],
-	# The debug menu's N (night / morning) twice a day: the skipped hours roll the mail too.
+	# Developer mode's Night / morning (was the debug menu's N) twice a day: the skipped hours roll the mail too.
 	"debugskip": [
 		["wait_menu"], ["call", "_on_menu_new_camp", ["Skip", 4242, false, true, {}]], ["wait_gameplay"], ["wait", 1.0],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["money", 9000],
 		["clear", 7, 3, 7, 5], ["build", "tent_1", 8, 5, 0], ["build", "tent_1", 10, 5, 0], ["build", "cabin_1", 12, 5, 0], ["prep_all"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
-		["eval", "get_node('DebugMenu')._night_or_day()"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
+		["eval", "_dev_mode.act('night_or_day')"], ["wait", 0.5], ["eval", "[_day_index, _time_of_day_hours, get_node('/root/EmailManager').inbox.size(), get_node('/root/EmailManager')._count_unactioned_customer_mails(), get_node('/root/EmailManager')._last_hourly_roll_signature]"],
 	],
 	# Playtest 14. 11. (co-op): a single-player sandbox camp saved, then hosted for two.
 	"mailcoop": [
@@ -1452,6 +1452,24 @@ const SCENARIOS := {
 		["mail_show", "archetype", "family"], ["wait", 0.6], ["crt_screen", "card_family"],
 		["mail_show", "archetype", "picker"], ["wait", 0.6], ["crt_screen", "card_picker"],
 		["mail_show", "tempting", true], ["wait", 0.6], ["crt_screen", "card_tempting"],
+	],
+	# Developer mode (scripts/dev/, 1. 12.): the title's line, a developer camp, its panel's every
+	# tab, a party called to the barrier.
+	"devmode": [
+		["auto_checkin", false], ["wait_menu"], ["wait", 2.5], ["shot", "dev_00_menu"],
+		["call", "_on_menu_new_camp", ["Developer camp", 4242, false, true, {"dev": true}]], ["wait_gameplay"], ["wait", 1.0],
+		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0], ["clear", 7, 3, 12, 5],
+		["build", "cabin_1", 8, 5, 0], ["build", "cabin_1", 11, 5, 0], ["build", "cabin_1", 14, 5, 0], ["prep_all"], ["wait", 0.5],
+		["eval", "[_camp_rules.get('dev'), _camp_rules.get('bookings'), get_node('/root/CoreRoot').get_money()]"],
+		["eval", "_dev_mode.act('gate')"], ["wait", 0.5],
+		["eval", "_dev_mode.panel.set_open(true)"], ["wait", 0.5], ["shot", "dev_01_guests"],
+		["eval", "_dev_mode.act('call', ['drunk', 5, 2])"], ["wait", 1.5], ["shot", "dev_02_called"],
+		["eval", "_dev_mode.panel._show('events')"], ["wait", 0.4], ["shot", "dev_03_events"],
+		["eval", "_dev_mode.panel._show('night')"], ["wait", 0.4], ["shot", "dev_04_night"],
+		["eval", "_dev_mode.panel._show('world')"], ["wait", 0.4], ["shot", "dev_05_world"],
+		["eval", "_dev_mode.panel._show('time')"], ["wait", 0.4], ["shot", "dev_06_time"],
+		["eval", "_dev_mode.panel._show('switches')"], ["wait", 0.4], ["shot", "dev_07_switches"],
+		["eval", "_dev_mode.panel.set_open(false)"], ["wait", 2.0], ["shot", "dev_08_at_gate"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [

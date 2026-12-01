@@ -11,7 +11,7 @@ extends RefCounted
 ##       the other warden in co-op sees it and the name; lang: the warden's language,
 ##       "en" or "cs", scripts/lang.gd, set for the whole game when the warden is chosen)
 ##   user://profiles/<profile>/camps/<camp>/camp.json
-##       {"name", "seed", "created", "played", "sandbox", "coop", "day", "money", "guests"}
+##       {"name", "seed", "created", "played", "sandbox", "coop", "dev", "day", "money", "guests"}
 ##   user://profiles/<profile>/camps/<camp>/thumb.png   the camp at its last save
 ##   user://profiles/<profile>/camps/<camp>/saves/      SaveManager's folder for it
 ##
@@ -346,14 +346,14 @@ static func _point_saves(dir: String) -> void:
 
 
 ## A new camp in the warden's list (the world generated with `seed`), made the active one.
-static func create_camp(name: String, seed: int, sandbox: bool, coop: bool) -> String:
+static func create_camp(name: String, seed: int, sandbox: bool, coop: bool, dev := false) -> String:
 	if profile_id == "":
 		create_profile("Warden")
 	var cid := _new_id("c")
 	var label := name.strip_edges().left(28)
 	if label == "":
 		label = default_camp_name()
-	_write(camp_dir(cid).path_join("camp.json"), {"name": label, "seed": seed, "created": _now(), "played": _now(), "sandbox": sandbox, "coop": coop, "day": 1, "money": 0, "guests": 0})
+	_write(camp_dir(cid).path_join("camp.json"), {"name": label, "seed": seed, "created": _now(), "played": _now(), "sandbox": sandbox, "coop": coop, "dev": dev, "day": 1, "money": 0, "guests": 0})
 	activate_camp(cid)
 	return cid
 

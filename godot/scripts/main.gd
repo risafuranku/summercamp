@@ -236,6 +236,8 @@ var _pallet: Node3D
 var _plot_stakes: Node3D
 ## A camp's goals and score kept up (scripts/camp/goal_watch.gd, 25. 11.).
 var _goal_watch: Node
+## Developer mode (scripts/dev/dev_mode.gd, docs/devmode.md): the panel, its tools.
+var _dev_mode: Node
 var _week_offers: Node
 var _pending_director: Dictionary = {}
 ## The lost and found and its classifieds (scripts/bazaar.gd).
@@ -409,12 +411,12 @@ func _bootstrap_runtime() -> void:
 
 	_texture_style = TEXTURE_STYLE_SCRIPT.new()
 	_ensure_input_actions()
-	# The one debug menu, on L (scripts/ui/debug_menu.gd): debug builds only.
-	if OS.is_debug_build():
-		var dm = preload("res://scripts/ui/debug_menu.gd").new()
-		dm.name = "DebugMenu"
-		dm.main = self
-		_screen.add_child(dm)
+	# Developer mode (scripts/dev/dev_mode.gd): its panel on F1 in a developer camp, on L in
+	# any camp of a debug build (it took the old debug menu's place, 1. 12.).
+	_dev_mode = preload("res://scripts/dev/dev_mode.gd").new()
+	_dev_mode.name = "DevMode"
+	_dev_mode.main = self
+	_screen.add_child(_dev_mode)
 	await _boot_step("Tuning the radio", 0.15)
 	_setup_audio()
 
@@ -821,8 +823,11 @@ func _tick_day_events() -> void:
 		_goods_day = _day_index
 		if INSTANCE.core(self).actions != null:
 			INSTANCE.core(self).actions.biz_receive(_day_index)
-	if _day_events == null or not camp_rule("events"):
+	# A developer camp runs the events it was given with its own day's off (planning: none of
+	# itself).
+	if _day_events == null or not (camp_rule("events") or bool(_camp_rules.get("dev", false))):
 		return
+	_day_events.planning = camp_rule("events")
 	var minute_of_day := _clock_minutes_from_hours(_time_of_day_hours)
 	var abs_minute := (maxi(1, _day_index) - 1) * 1440 + minute_of_day
 	var can_act := not _is_any_interior_open() and not get_tree().paused
@@ -1278,8 +1283,10 @@ func _process(delta: float) -> void:
 	elif time_system and INSTANCE.coop(self).is_client() and _gameplay_started and not _menu_mode:
 		_coop_camp.run_clock(delta)
 	if weather_system and sim and not camp_rule("weather"):
-		if weather_system.current_weather != WEATHER_CLEAR:
-			weather_system.set_weather(WEATHER_CLEAR)
+		# Always clear, or the weather a developer chose (scripts/dev/dev_actions.gd).
+		var fixed := int(_camp_rules.get("fixed_weather", WEATHER_CLEAR))
+		if weather_system.current_weather != fixed:
+			weather_system.set_weather(fixed)
 	elif weather_system and sim:
 		var state = INSTANCE.core(self).get_state()
 		if state != null:
@@ -1403,7 +1410,7 @@ func screen_unhandled_input(event: InputEvent) -> void:
 		_screen.set_input_as_handled()
 		return
 
-	# The debug keys are all in the one debug menu now (L, scripts/ui/debug_menu.gd).
+	# The debug keys are all in developer mode's panel now (L, scripts/dev/dev_mode.gd).
 
 	# Block all gameplay input while any UI is open.
 	if _is_any_interior_open():
@@ -2120,7 +2127,8 @@ func player_hurt() -> bool:
 
 
 func damage_player(amount: int) -> void:
-	if amount <= 0 or _coop_down:
+	# (A developer camp's "Unhurt" switch: scripts/dev/dev_mode.gd.)
+	if amount <= 0 or _coop_down or bool(_camp_rules.get("dev_unhurt", false)):
 		return
 	# The night's blows as hard as the camp's nights are (a sandbox camp's setup).
 	amount = NIGHT_SWELL.hit(amount, night_severity())
@@ -2757,7 +2765,7 @@ func _is_structure_interior_open() -> bool:
 func _update_player_control_lock() -> void:
 	if _player == null or not _player.has_method("set_controls_enabled"):
 		return
-	_player.set_controls_enabled(not _is_any_interior_open() and not (_lake_trip != null and _lake_trip.is_active()) and not _coop_camp.menu_up() and not _in_attraction() and not _coop_down and not _enemy_holding_player())
+	_player.set_controls_enabled(not _is_any_interior_open() and not (_lake_trip != null and _lake_trip.is_active()) and not _coop_camp.menu_up() and not _in_attraction() and not _coop_down and not _enemy_holding_player() and not (_dev_mode != null and _dev_mode.holds_player()))
 	# In a room the torch is in the room's eye's hand (player_controller.in_room, hold_torch); not
 	# behind the title screen (it lit the menu's camp after Quit to menu: playtest 21. 10.).
 	_player.in_room = _is_any_interior_open()
@@ -3268,6 +3276,10 @@ func _start_new_camp(sandbox: bool, test_enemy: String = "", camp_name: String =
 	await _show_menu_loading_for("Generating a fresh camp...")
 	_snapshot.reset_for_new_game()
 	_sandbox = sandbox
+	# A developer camp (the title's DEVELOPER MODE, the co-op application's tick): its rules over
+	# the form's.
+	if bool(rules.get("dev", false)):
+		rules = rules.merged(preload("res://scripts/dev/dev_mode.gd").RULES, true)
 	_camp_rules = CAMP_RULES.merged(rules, true) if sandbox else CAMP_RULES.duplicate()
 	if int(_camp_rules.get("money", 0)) > 0:
 		INSTANCE.core(self).apply_changes({"money": int(_camp_rules["money"])})
@@ -3286,7 +3298,7 @@ func _start_new_camp(sandbox: bool, test_enemy: String = "", camp_name: String =
 	# The warden's new camp (scripts/profiles.gd), its saves from now on (a test night's
 	# camp and the tools' are nobody's).
 	if test_enemy.is_empty() and camp_name != "":
-		PROFILES.create_camp(camp_name, world_generator.world_seed, sandbox, coop)
+		PROFILES.create_camp(camp_name, world_generator.world_seed, sandbox, coop, bool(_camp_rules.get("dev", false)))
 	_refresh_camp_sign()
 	_structures.rebuild_cells()
 	# The camp's old cabin, shut since last summer: the campaign's start, not a sandbox's
@@ -3335,7 +3347,11 @@ var _sandbox := false
 ## 25. 11.), a story camp's usual.
 ## "plot": the land a sandbox camp starts on (0 small, 1 middle, 2 the whole camp:
 ## plot_rules.SIZES; 25. 11.). "goals": the ones chosen (goal_rules.GOALS ids).
-const CAMP_RULES := {"threats": true, "weather": true, "events": true, "wear": true, "money": 0, "nights": 1, "plot": 2, "goals": []}
+## A developer camp (scripts/dev/dev_mode.gd RULES, 1. 12.): "dev"; "bookings" (off: no booking
+## writes by itself), "dev_money" (the till kept full), "dev_unhurt" (nothing hurts the wardens),
+## "fixed_weather" (the weather held while the weather switch is off).
+const CAMP_RULES := {"threats": true, "weather": true, "events": true, "wear": true, "money": 0, "nights": 1, "plot": 2, "goals": [],
+	"dev": false, "bookings": true, "dev_money": false, "dev_unhurt": false, "fixed_weather": 0}
 var _camp_rules: Dictionary = CAMP_RULES.duplicate()
 
 

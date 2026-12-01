@@ -86,7 +86,7 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 - **A jump of the clock skips the hours' mail**: `EmailManager._on_time_tick` rolls each hour
   it saw and catches up three at most; `debug_jump_to` and `set_time_hours` skip the rest (no
-  bookings, no spam in those hours). The debug menu's T and N (`scripts/ui/debug_menu.gd`)
+  bookings, no spam in those hours). Developer mode's +1 hour and Night / morning (`scripts/dev/dev_actions.gd` step_hours)
   step the clock an hour at a time, so a day passed that way books like a day played
   (playtest 14. 11.: N from day 5 to day 9 brought no booking and read as broken co-op).
 

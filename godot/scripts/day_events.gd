@@ -102,6 +102,11 @@ const COOP_DONE_LINES := {
 }
 
 
+## The day's own events planned each morning (off: only those started by hand, a developer
+## camp with its day events off: main._tick_day_events).
+var planning := true
+
+
 func setup(main_node: Node) -> void:
 	_main = main_node
 	_rng.randomize()
@@ -131,7 +136,7 @@ func tick(delta: float, abs_minute: int, is_day: bool, day_index: int, can_act: 
 		_van_t0 = -1
 	_flag_guests()
 	var hour := float(posmod(abs_minute, 1440)) / 60.0
-	if not coop_follow and is_day and hour >= 7.0 and _planned_day != day_index:
+	if planning and not coop_follow and is_day and hour >= 7.0 and _planned_day != day_index:
 		_plan(day_index, abs_minute)
 	for ev in ([] if coop_follow else _events):
 		match str(ev["state"]):

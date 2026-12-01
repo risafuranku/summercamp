@@ -55,7 +55,7 @@ Každé repo má stejnou kostru, aby se v něm kterýkoli agent vyznal za minutu
 ### Souběžná práce a git
 
 - Na repu můžou zároveň pracovat jiné sessions, Codex a kolegové (Matěj, Josefína). Cizí rozpracované změny nech být, necommituj je a nepřepisuj cizí soubory.
-- Commituj průběžně, jen vlastní soubory přes explicitní cesty (ve sdílené pracovní kopii přes vlastní index, `context.md` 02). Identita: hry a undohub `Richard Remes <remes.richard@gmail.com>`, undocollective `Ricky Grimroot <rickygrimroot@icloud.com>`, pokud repo níž neříká jinak.
+- Commituj průběžně, jen vlastní soubory přes explicitní cesty (ve sdílené pracovní kopii přes vlastní index, `context.md` 02). Identita: hry a undoos (UNDO OS) `Richard Remes <remes.richard@gmail.com>`, undocollective `Ricky Grimroot <rickygrimroot@icloud.com>`, pokud repo níž neříká jinak.
 - Push do `main` u projektů na Vercelu spouští placený deploy: jen na Richardův pokyn a jednou na konci dávky; vyvíjí se ve větvi `dev` (`vercel.json` → `git.deploymentEnabled.dev: false`), náhledy se ručně nevyrábí. Hry bez Vercelu (Godot, Unity) pushují ověřené dávky rovnou do `main`. Další vedlejší větve nezakládej.
 - Tajemství jen v `.env*` (gitignored), nikdy v repu, v commitu ani ve výpisu.
 
@@ -80,6 +80,8 @@ Každé repo má stejnou kostru, aby se v něm kterýkoli agent vyznal za minutu
 Richard, 23. 11. 2026: the main focus is the **singleplayer sandbox and co-op, to 100 %**.
 The story camp, the pad (Steam Deck) and the split screen wait until then: keep them working,
 give them no new work. The open work: [TODO.md](TODO.md) (TODO, then DONE).
+Richard, 1. 12.: developer mode ([docs/devmode.md](docs/devmode.md)), then every mechanic polished
+to its final form one by one; his records from the game land in `zaznamy/` (read them first).
 
 ## 1. Ground rules
 
@@ -182,6 +184,7 @@ for two). Every harness, scenario and co-op test: [docs/testing.md](docs/testing
 | [docs/audio.md](docs/audio.md) | buses, the mixer, 3D sound |
 | [docs/art.md](docs/art.md) | Grok, the figures, fonts, sound generation |
 | [docs/i18n.md](docs/i18n.md) | the Czech |
+| [docs/devmode.md](docs/devmode.md) | developer mode: the panel, the tools, the records (`zaznamy/`) |
 | [docs/web-demo.md](docs/web-demo.md) | the web export (put aside) |
 | [docs/historie/](docs/historie/) | the old TODO with every done item, the October audit, the February changelog |
 | `C:\grimroot\context\summercamp.md` | the diary: „Stav“ at the top, then every session's entry |

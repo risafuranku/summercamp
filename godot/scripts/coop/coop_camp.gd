@@ -433,7 +433,7 @@ func camp_pulse() -> Dictionary:
 		"hrot": float(state.hrotfaktor), "elec": main._billing.export_state(), "baz": main._bazaar.export_state(), "gog": main._goggle.export_state()}
 	# Vera's checklist, the host's (a story camp's): shown on every machine.
 	var quest: Dictionary = main._quest_manager.coop_state() if main._quest_manager != null and is_instance_valid(main._quest_manager) else {}
-	return {"guests": state.guests, "failures": state.failures, "maint": maint, "maint_lr": halves, "rooms": state.accommodation_states, "mail": mail, "shed_key": key, "day": day, "nj": nj, "biz": state.biz, "books": books, "lost": state.lost_guests, "quest": quest, "goals": state.goals}
+	return {"guests": state.guests, "failures": state.failures, "maint": maint, "maint_lr": halves, "rooms": state.accommodation_states, "mail": mail, "shed_key": key, "day": day, "nj": nj, "biz": state.biz, "books": books, "lost": state.lost_guests, "quest": quest, "goals": state.goals, "rules": main._camp_rules}
 
 
 var last_day_hash := 0
@@ -507,6 +507,9 @@ func apply_pulse(p: Dictionary) -> void:
 	# The camp's goals and score (the host's).
 	if p.get("goals", null) is Dictionary:
 		state.goals = (p["goals"] as Dictionary).duplicate(true)
+	# The camp's rules (a developer camp's switches flip while it runs: scripts/dev/).
+	if p.get("rules", null) is Dictionary and not (p["rules"] as Dictionary).is_empty():
+		main._camp_rules = (p["rules"] as Dictionary).duplicate(true)
 	var nj: Dictionary = p.get("nj", {})
 	if main._night_jobs != null and not nj.is_empty():
 		main._night_jobs.breaker_tripped = bool(nj.get("bt", false))
@@ -872,6 +875,10 @@ func request(kind: String, data: Array) -> void:
 	if not INSTANCE.coop(main).is_host() or not main._gameplay_started:
 		return
 	match kind:
+		"dev":
+			# Another warden's developer panel (scripts/dev/dev_mode.gd act): run in the host's camp.
+			if main._dev_mode != null and data.size() >= 1:
+				main._dev_mode.run_remote(str(data[0]), data[1] if data.size() > 1 and data[1] is Array else [])
 		"served":
 			var visit := str(data[0])
 			main.ORDERS_SERVED._served[visit] = int(main.ORDERS_SERVED._served.get(visit, 0)) + 1

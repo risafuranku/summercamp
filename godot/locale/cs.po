@@ -34536,3 +34536,61 @@ msgstr ""
 "%s\n"
 "CK Pohoda Tour, Kolín"
 
+#: scripts/dev/ (1. 12.: developer mode)
+msgid "Events"
+msgstr "Události"
+
+msgid "World"
+msgstr "Svět"
+
+msgid "Switches"
+msgstr "Přepínače"
+
+msgid "Litter"
+msgstr "Odpadky"
+
+msgid "Delivery van"
+msgstr "Dodávka"
+
+msgid "Lost boy"
+msgstr "Ztracený kluk"
+
+msgid "Branch down"
+msgstr "Spadlá větev"
+
+msgid "Tour letter"
+msgstr "Dopis zájezdu"
+
+msgid "To morning"
+msgstr "Do rána"
+
+msgid "Noon"
+msgstr "Poledne"
+
+msgid "Evening"
+msgstr "Večer"
+
+msgid "Money without end"
+msgstr "Peníze bez omezení"
+
+msgid "Unhurt"
+msgstr "Nezranitelnost"
+
+msgid "Call to the barrier"
+msgstr "Přivolat k závoře"
+
+msgid "Send away"
+msgstr "Vyhodit"
+
+msgid "Expected"
+msgstr "Na cestě"
+
+msgid "Active"
+msgstr "V kempu"
+
+msgid "Developer mode"
+msgstr "Vývojářský režim"
+
+msgid "Developer camp"
+msgstr "Vývojářský kemp"
+

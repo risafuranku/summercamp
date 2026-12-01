@@ -555,6 +555,8 @@ func sandbox_start(time_str: String) -> void:
 ## In office hours with a free bed and no booking waiting: a quiet guest (one bed) writes
 ## within half an hour. A booking that came by the dice first does instead.
 func _try_first_booking(day: int, hour: int, now_abs: int) -> void:
+	if not _bookings_on():
+		return
 	if hour < BOOKING_FIRST_HOUR or hour > BOOKING_LAST_HOUR:
 		return
 	if _count_unactioned_customer_mails() + _count_scheduled_customer_mails() > 0:
@@ -566,6 +568,13 @@ func _try_first_booking(day: int, hour: int, now_abs: int) -> void:
 	_schedule_mail_abs(now_abs + _rng.randi_range(8, 25), _build_customer_mail(ARCHETYPE_QUIET_GUY, day, hour))
 
 
+## The camp takes bookings by itself (a developer camp's "Bookings" switch off: none write;
+## scripts/dev/dev_mode.gd).
+func _bookings_on() -> bool:
+	var m := INSTANCE.main_of(self)
+	return m == null or not m.has_method("camp_rule") or bool(m.camp_rule("bookings"))
+
+
 ## The hourly mail roll. Bookings come in office hours, as many as the free beds draw
 ## (`_roll_customer_mail_count`), more as the week goes on, never more than a few waiting
 ## at once. Spam is occasional. At night at most one false alarm.
@@ -574,7 +583,7 @@ func _run_hourly_roll(day: int, hour: int, base_abs: int) -> void:
 	var hrotfaktor = _refresh_hrotfaktor(bed_metrics)
 	var intensity = _roll_intensity(bed_metrics, hrotfaktor)
 
-	var customer_count = _roll_customer_mail_count(bed_metrics, day, hour, intensity)
+	var customer_count = _roll_customer_mail_count(bed_metrics, day, hour, intensity) if _bookings_on() else 0
 	if customer_count > 0:
 		var archetypes = _roll_archetype_batch(customer_count, intensity, day)
 		var offsets = _spread_offsets(customer_count, 2, 58)

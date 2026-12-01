@@ -307,7 +307,12 @@ func camp_card(c: Control, at: Vector2, camp: Dictionary) -> void:
 	photo(c, Rect2(cr.position + Vector2(8, 10), Vector2(72, 40)), CAMP_TEXT.thumb(str(camp.get("thumb", ""))))
 	var x := cr.position.x + 12
 	text(c, Vector2(x, cr.position.y + 66), str(camp.get("name", "Camp")).to_upper(), INK)
-	text(c, Vector2(x, cr.position.y + 78), (tr("SANDBOX") if bool(camp.get("sandbox", false)) else tr("STORY")) + "  " + tr("DAY %d") % int(camp.get("day", 1)), PENCIL)
+	# A developer camp marked DEV in red (docs/devmode.md 1. 12. „Zvlášť s cedulkou DEV“).
+	if bool(camp.get("dev", false)):
+		text(c, Vector2(x, cr.position.y + 78), "DEV", RED)
+		text(c, Vector2(x + text_w("DEV  "), cr.position.y + 78), tr("DAY %d") % int(camp.get("day", 1)), PENCIL)
+	else:
+		text(c, Vector2(x, cr.position.y + 78), (tr("SANDBOX") if bool(camp.get("sandbox", false)) else tr("STORY")) + "  " + tr("DAY %d") % int(camp.get("day", 1)), PENCIL)
 	text(c, Vector2(x, cr.position.y + 89), "$" + CAMP_TEXT.money(int(camp.get("money", 0))), PENCIL)
 	text(c, Vector2(x, cr.position.y + 100), tr("%d GUESTS") % int(camp.get("guests", 0)), PENCIL)
 

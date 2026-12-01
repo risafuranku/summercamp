@@ -56,3 +56,82 @@ the mouse draws on the picture like a pen).
 - *Is a developer camp saved?* „Zvlášť s cedulkou DEV (Doporučeno)“: saved like the other camps
   with a DEV mark in the list, and loaded again in developer mode (a prepared test to come back
   to).
+
+## Decisions 1. 12. 2026: round 3 (the record, reach, co-op), question -> answer word for word
+
+- *Where is a record kept?* „vymysli ty kam se to ukládá, tak aby k tomu agent mohl snadno a
+  čitelně“: decided below (Records).
+- *Developer mode outside the working copy (the launcher's build)?* „jo klidně může bejt“: in
+  every build, the launcher's too.
+- *The other warden's record in co-op?* „záznam druhého hráče se ukládá k hostitelovi“: it is
+  sent to the host's machine and kept there with the host's own.
+- *Does the game stop while the record is written?* „ano“.
+
+Decided without a question (Richard can change it): the keys F1 the panel (and L outdoors, the
+old debug menu's key), F2 Builder 3D, F3 the magnifier, F4 freelook, F12 a record (Print Screen
+is Windows' own snipping tool on Windows 11); infinite money and "nobody can hurt you" are
+switches in the panel, on from the start; in co-op the host ticks developer mode on the
+camp's application and it holds for every warden; what a client does in the panel is asked of
+the host (the host simulates); the magnifier, the labels, freelook and the record are each
+warden's own.
+
+## Records
+
+Each record is a folder of its own, named by its time, that an agent reads like a playtest
+note:
+
+```
+zaznamy/                         the repo's root, gitignored (pictures do not belong in git)
+  2026-12-01_14-32-05_richard/   <date>_<time>_<warden>
+    zaznam.md                    the note first, word for word, then the game's state in plain
+                                 lines: day, hour, weather, where the warden stood and looked,
+                                 the room or station open, the guests and places near, the
+                                 night (director, enemies), the last log lines, fps
+    snimek.png                   the screen with the pen's strokes
+    snimek_cisty.png             the screen without them
+    stav.json                    the same state for a script
+  hotove/                        records an agent has dealt with (moved here, with the commit's
+                                 hash in its zaznam.md)
+```
+
+Run from the working copy the game writes into `<repo>/zaznamy/`; a built game (the launcher)
+into `user://zaznamy/` (`%APPDATA%\Godot\app_userdata\<config/name>\zaznamy\`). An agent looks
+in both. A co-op client's record goes to the host's machine and is written there (its warden
+in the folder's name).
+
+## Made (1. 12., step 1: the camp, the switches, the panel)
+
+- **The camp**: the title's guest book has DEVELOPER MODE under NEW CAMP (`main_menu.gd` "dev":
+  a new sandbox named "Developer camp" with the rule `dev`); the co-op application has a
+  Developer mode tick under the mode (`page_form.gd` DEV_ROW, co-op only). `main._start_new_camp`
+  lays `dev_mode.RULES` over the form's: no bookings, nights, weather, events or wear of
+  themselves, money kept at a million, nobody hurt, the whole land. Saved with the camp's rules;
+  the camp's card says DEV in red (`title_desk.camp_card`, `profiles.create_camp` "dev"). A
+  co-op client has the rules from the world it joins and from the pulse ("rules"), so a switch
+  flipped mid-game holds on every machine.
+- **The switches** are the camp's rules (`main.CAMP_RULES`): `bookings` (`email_manager._bookings_on`:
+  no booking writes, the first one neither), `threats`, `weather` (off: the weather held at
+  `fixed_weather`, clear or what the World tab chose), `events` (off: `day_events.planning`
+  false, but an event started by hand still runs), `wear`, `dev_money`, `dev_unhurt`
+  (`main.damage_player`).
+- **The panel** `scripts/dev/dev_panel.gd` on F1 (L outdoors; L in any camp of a debug build:
+  the old `ui/debug_menu.gd` is gone, its letters are the Time, World and Night tabs). Tabs:
+  Guests (a kind, a party of 1-15 for 1-7 nights called to the barrier, the guests seven a page
+  each with Send away), Events (the six day events, the week's tour letter), Night (the seven
+  enemies: by day the clock goes on to 21:00 first; to morning, the night's log, the director),
+  World (the weather, to the gate, hurt me, frame time), Time (+1 hour, night / morning,
+  morning, noon, evening, night: an hour at a time so the mail rolls; x1, x4, x16), Switches.
+  Your legs and look are held while it is open (`main._update_player_control_lock` asks
+  `dev_mode.holds_player`), the mouse is free.
+- **Where it runs**: `dev_mode.act` runs a camp's action (`dev_actions.gd`) where the camp is
+  simulated; a client sends it as the co-op request "dev" (`coop_camp.request` ->
+  `dev_mode.run_remote`, a developer camp's only). The gate, hurt me, the frame time, the
+  night's log and the director are your own machine's.
+- **Guests**: `dev_actions.call_party` writes the booking letter as the hour's roll would and
+  `guest_manager.dev_call_party` books it with its arrival now: at the barrier at once, waiting
+  for a check-in. `guest_manager.dev_send_away`: from the barrier gone without a review, from
+  the camp checked out now (paid, out by the gate).
+- **Checks**: `tools/dev_check.tscn` (headless: the rules, no bookings with the switch off, a
+  party called, waiting, sent away both ways, a switch, every tab built), shot driver scenario
+  `devmode` (the title's line, the camp, every tab, the party at the barrier),
+  `godot/tools/dev_coop.py` (two machines: the client's party and switch in the host's camp).

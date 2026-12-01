@@ -1288,6 +1288,50 @@ func debug_check_in_party(guest_name: String, archetype: String, count: int, nig
 	return before
 
 
+## Developer mode (scripts/dev/dev_actions.gd "call"): the booking `mail` made and its party at
+## the barrier at once, waiting for their check-in like any arrival. Its id, -1 without the beds.
+func dev_call_party(mail: Dictionary) -> int:
+	var state = INSTANCE.core(self).get_state()
+	if state == null:
+		return -1
+	var before := int(state.next_guest_id)
+	_on_customer_booking_confirmed(mail)
+	if int(state.next_guest_id) == before:
+		return -1
+	var now_abs := _absolute_minutes(max(1, _last_known_day), _last_known_hour, _last_known_minute)
+	for i in state.guests.size():
+		var g = state.guests[i]
+		if g is Dictionary and int((g as Dictionary).get("id", -1)) == before:
+			g["arrival_abs"] = now_abs
+			state.guests[i] = g
+	return before
+
+
+## Developer mode ("send_away"): a party out now. One in the camp checks out at once (and walks
+## out by the gate as any leaving party); one at the barrier or on its way is gone, no review.
+func dev_send_away(guest_id: int) -> void:
+	var state = INSTANCE.core(self).get_state()
+	if state == null:
+		return
+	var now_abs := _absolute_minutes(max(1, _last_known_day), _last_known_hour, _last_known_minute)
+	for i in state.guests.size():
+		var g = state.guests[i]
+		if not (g is Dictionary) or int((g as Dictionary).get("id", -1)) != guest_id:
+			continue
+		var status := str((g as Dictionary).get("status", ""))
+		if status == STATUS_EXPECTED or status == STATUS_WAITING:
+			if INSTANCE.bus(self).has_signal("guest_state_changed"):
+				INSTANCE.bus(self).guest_state_changed.emit(guest_id, status, "departed")
+			state.guests.remove_at(i)
+			_ensure_guest_lodging_assignments()
+			_sync_accommodation_states_from_guests()
+		else:
+			g["checkout_abs_minute"] = now_abs
+			state.guests[i] = g
+		_emit_guest_overview_state(true)
+		return
+
+
 ## Test camps (scripts/debug/test_camps.gd start_businesses): every guest in the camp hungry and thirsty
 ## somewhere between `lo` and `hi` (SEEK_THRESHOLD is 62), so the businesses fill up.
 func debug_want_food(lo: float, hi: float) -> void:

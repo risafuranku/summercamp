@@ -365,6 +365,8 @@ func _main_items() -> Array[Dictionary]:
 	if _has_continue:
 		items.append({"id": "continue", "text": "Continue"})
 	items.append({"id": "new", "text": "New camp"})
+	# A camp to try the mechanics in (scripts/dev/dev_mode.gd, docs/devmode.md 1. 12.).
+	items.append({"id": "dev", "text": "Developer mode"})
 	items.append({"id": "load", "text": "Load camp", "enabled": not PROFILES.list_camps().is_empty()})
 	if COOP.line_available():
 		items.append({"id": "coop", "text": "Co-op"})
@@ -429,6 +431,9 @@ func _on_main_activated(id: String) -> void:
 		"new":
 			for_coop = false
 			show_page("newcamp")
+		"dev":
+			for_coop = false
+			new_camp_requested.emit(tr("Developer camp"), randi() % 1000000, false, true, {"dev": true})
 		"load":
 			for_coop = false
 			show_page("camps")

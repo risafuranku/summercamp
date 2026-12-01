@@ -1,0 +1,135 @@
+extends Node
+
+## Developer mode (docs/devmode.md, Richard 1. 12. 2026): a camp to try the game's mechanics in.
+## Started from the title's DEVELOPER MODE line, or ticked on the co-op camp's application for
+## every warden: the camp has the rule "dev" (and RULES: nothing comes by itself, money without
+## end, nobody hurts you), saved with it. main makes this node once; it does nothing in a camp
+## without the rule but open the panel on L in a debug build (the old debug menu's place).
+##   F1 (L outdoors)  the panel (dev_panel.gd): guests, events, the night, the world, the clock,
+##                    the switches
+## What the panel does to the camp runs where the camp is simulated (dev_actions.gd): a co-op
+## client's is asked of the host (request "dev"). What only touches your own view runs here
+## (LOCAL). While the panel is open your legs and your look are its (main's control lock asks
+## `holds_player`) and the mouse is free.
+
+const INSTANCE = preload("res://scripts/instance/instance.gd")
+const ACTIONS = preload("res://scripts/dev/dev_actions.gd")
+const PANEL = preload("res://scripts/dev/dev_panel.gd")
+## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
+## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
+const RULES := {"dev": true, "bookings": false, "threats": false, "weather": false, "events": false, "wear": false,
+	"dev_money": true, "dev_unhurt": true, "plot": 2, "goals": []}
+## The till kept at this with the money switch on.
+const MONEY := 1000000
+## What runs on this machine only.
+const LOCAL := ["gate", "hurt", "perf", "night_log", "director"]
+
+var main: Node
+var panel
+## The frame time in the panel's status line.
+var perf_on := false
+var _money_t := 0.0
+
+
+func _ready() -> void:
+	panel = PANEL.new()
+	panel.dev = self
+	add_child(panel)
+
+
+## This camp is a developer camp.
+func is_dev() -> bool:
+	return main != null and is_instance_valid(main) and bool((main.get("_camp_rules") as Dictionary).get("dev", false))
+
+
+func playing() -> bool:
+	return main != null and is_instance_valid(main) and main.get("_gameplay_started") == true \
+		and main.get("_menu_mode") != true and main.get("_game_over_active") != true and not get_tree().paused
+
+
+## Your legs and look are the developer's tools' now.
+func holds_player() -> bool:
+	return panel != null and panel.is_open()
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if panel != null and panel.is_open() and (key.physical_keycode == KEY_F1 or key.physical_keycode == KEY_L or key.physical_keycode == KEY_ESCAPE):
+		panel.set_open(false)
+		get_viewport().set_input_as_handled()
+		return
+	if not playing():
+		return
+	var dev := is_dev()
+	var in_room: bool = main.has_method("_is_any_interior_open") and bool(main.call("_is_any_interior_open"))
+	if (key.physical_keycode == KEY_F1 and dev) or (key.physical_keycode == KEY_L and (dev or OS.is_debug_build()) and not in_room):
+		panel.set_open(true)
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if panel != null and panel.is_open() and not playing():
+		panel.set_open(false)
+	_money_t -= delta
+	if _money_t > 0.0:
+		return
+	_money_t = 0.5
+	if not is_dev() or not playing() or not INSTANCE.coop(self).sim_here():
+		return
+	var rules: Dictionary = main.get("_camp_rules")
+	var core = INSTANCE.core(self)
+	if bool(rules.get("dev_money", false)) and core != null and int(core.get_money()) < MONEY:
+		core.apply_changes({"money": MONEY})
+
+
+## The panel's action `action`: here (LOCAL, or this machine simulates the camp) or asked of
+## the host.
+func act(action: String, args: Array = []) -> void:
+	if LOCAL.has(action):
+		_local(action)
+		return
+	if INSTANCE.coop(self).is_client():
+		INSTANCE.coop(self).send_request("dev", [action, args])
+		return
+	ACTIONS.run(main, action, args)
+
+
+## The host: another warden's panel asked for `action` (coop_camp's request "dev"); a developer
+## camp's only.
+func run_remote(action: String, args: Array) -> void:
+	if is_dev() and not LOCAL.has(action):
+		ACTIONS.run(main, action, args)
+
+
+func _local(action: String) -> void:
+	match action:
+		"gate":
+			_to_gate()
+		"hurt":
+			main.call("_debug_damage_player")
+		"perf":
+			perf_on = not perf_on
+		"night_log":
+			main.call("_toggle_liminal_debug_window")
+		"director":
+			var fx = main.get("_director_fx")
+			if fx != null and fx.has_method("toggle_debug"):
+				fx.toggle_debug()
+
+
+## On the road outside the barrier, facing the camp: where the bus leaves its passengers
+## (playtest 1. 11.: "a teleport to the camp, in front of the gate").
+func _to_gate() -> void:
+	var gate = get_tree().get_first_node_in_group("camp_gate")
+	var player := main.get("_player") as Node3D
+	if gate == null or player == null:
+		return
+	var spot: Vector3 = gate.to_global(Vector3(float(gate.get("gap_center_x")) - 1.2, 0.0, float(gate.get("fence_z")) - 3.5))
+	player.global_position = spot + Vector3(0, 0.3, 0)
+	if player is CharacterBody3D:
+		(player as CharacterBody3D).velocity = Vector3.ZERO
+	player.rotation.y = PI
+	main.set("debug_camera", null)
+	panel.set_open(false)

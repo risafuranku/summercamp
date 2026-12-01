@@ -29,6 +29,9 @@ const PLOT_WORD := ["Small plot", "Middle plot", "Whole camp"]
 const GOALS_ROW := 12
 ## The rules' first row (the goals follow them; all of it on the paper, 25. 11.).
 const RULES_ROW := 6
+## A co-op camp's developer mode tick (docs/devmode.md 1. 12.: the host ticks it, it holds for
+## every warden; scripts/dev/dev_mode.gd RULES over the rest), on the row under the mode's.
+const DEV_ROW := 5
 const GOAL_RULES = preload("res://core/systems/goal_rules.gd")
 const LANG = preload("res://scripts/lang.gd")
 ## The nights' row, stepped by a click (25. 11. „Tři stupně“): off, then quiet, usual, bad
@@ -57,7 +60,7 @@ func _init(main_menu, title_desk) -> void:
 
 func opened() -> void:
 	sandbox = false
-	rules = {"threats": true, "weather": true, "events": true, "wear": true, "money": 0, "nights": 1, "plot": 2, "goals": ["guests"]}
+	rules = {"threats": true, "weather": true, "events": true, "wear": true, "money": 0, "nights": 1, "plot": 2, "goals": ["guests"], "dev": false}
 	_stamped = -1.0
 	_name = desk.field(Rect2(X + 58, Y0 + PITCH * 1 - 8, 96, 10))
 	_name.text = PROFILES.default_camp_name()
@@ -110,6 +113,8 @@ func hotspots() -> Array:
 	out.append({"id": "story", "rect": Rect2(X + 30, _row(4) - 8, 46, 11)})
 	out.append({"id": "sandbox", "rect": Rect2(X + 84, _row(4) - 8, 56, 11)})
 	if sandbox:
+		if menu.for_coop:
+			out.append({"id": "rule:dev", "rect": Rect2(X - 2, _row(DEV_ROW) - 8, 150, 11)})
 		for i in RULES.size():
 			out.append({"id": "rule:" + str(RULES[i]), "rect": Rect2(X - 2, _row(RULES_ROW + i) - 8, 150, 11)})
 		for i in GOAL_RULES.GOALS.size():
@@ -182,6 +187,8 @@ func paint(d, c: Control) -> void:
 	_choice(d, c, Vector2(X + 32, _row(4)), tr("Story").to_upper(), not sandbox, false, "story")
 	_choice(d, c, Vector2(X + 86, _row(4)), tr("Sandbox").to_upper(), sandbox, false, "sandbox")
 	if sandbox:
+		if menu.for_coop:
+			_tick(d, c, _row(DEV_ROW), tr("Developer mode").to_upper(), bool(rules.get("dev", false)), "rule:dev")
 		for i in RULES.size():
 			var id: String = RULES[i]
 			var y := _row(RULES_ROW + i)
@@ -234,6 +241,18 @@ func paint(d, c: Control) -> void:
 		var s := tr("APPROVED")
 		d.text(c, Vector2(sr.position.x + (sr.size.x - d.text_w(s)) * 0.5, sr.position.y + 12), s, Color(0.72, 0.1, 0.08, 0.9))
 	d.tape(c, Vector2(430, 242), tr("Back"), "back")
+
+
+## A pencil box ticked or not and its words, underlined in red under the pointer.
+func _tick(d, c: Control, y: float, words: String, on: bool, hot: String) -> void:
+	var box := Rect2(X, y - 7, 7, 7)
+	c.draw_rect(box, Color(d.PENCIL, 0.8), false, 1.0)
+	if on:
+		c.draw_line(box.position + Vector2(1, 4), box.position + Vector2(3, 6), Color8(26, 100, 36), 1.0)
+		c.draw_line(box.position + Vector2(3, 6), box.position + Vector2(7, 0), Color8(26, 100, 36), 1.0)
+	d.text(c, Vector2(X + 12, y), words, d.INK if on else d.PENCIL)
+	if d.hovered() == hot:
+		c.draw_rect(Rect2(X + 12, y + 1, 120, 1), d.RED)
 
 
 ## One of two words to circle: the chosen one in a red ring, the other plain (greyed when
