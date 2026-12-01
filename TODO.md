@@ -2,7 +2,6 @@
 
 ## TODO
 
-- [ ] Vývojářský režim: Builder 98 ve 3D přes celou obrazovku na F2 (docs/devmode.md).
 - [ ] Vývojářský režim: freelook na F4, letí skrz zdi, přenos postavy na místo kamery.
 - [ ] Vývojářský režim: záznam na F12 (snímek, kreslení myší, poznámka, stav hry do zaznamy/, hra stojí, záznam druhého hráče k hostiteli).
 - [ ] Vývojářský režim: lupa na F3 (panel vpravo s rozbalováním: potřeby, nálada, plán, proč, den) a štítky nad hosty a budovami.
@@ -44,6 +43,7 @@
 
 ## DONE
 
+- [x] Vývojářský režim: Builder 98 ve 3D přes celou obrazovku na F2 odkudkoli (0336b3f2)
 - [x] Vývojářský režim: položka v menu, zaškrtávátko v co-opu, kemp bez ničeho samo, přepínače, peníze, nezranitelnost, DEV u uložení, panel na F1/L (hosté k závoře a vyhodit, události, noc, svět, čas), L menu v něm, i pro dva (b2b6ba21)
 - [x] Sandbox: nabídka týdne, zájezd z CK Pohoda Tour (8–15 lidí podle volných lůžek, 2–4 noci, cena ×1,5, přijedou linkou 380 a jdou od zastávky), i pro dva (898b56e2)
 - [x] Sandbox: 1–3 cíle vybrané při založení, oslava splněného cíle, stránka Cíle v CampStatu se skóre a čísly kempu, i pro dva (eee602f3)
