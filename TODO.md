@@ -2,7 +2,6 @@
 
 ## TODO
 
-- [ ] Vývojářský režim: lupa na F3 (panel vpravo s rozbalováním: potřeby, nálada, plán, proč, den) a štítky nad hosty a budovami.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: ohlášená inspekce (dopis den předem, inspektor druhý den projde kemp: špinavé záchody a pokoje, rozbité lampy a nepořádek = pokuta, čistý kemp = odměna a lepší pověst).
@@ -41,6 +40,7 @@
 
 ## DONE
 
+- [x] Vývojářský režim: lupa na F3 (host, nepřítel, budova; sekce na klávesy 1–5) a štítky nad hosty a budovami (7cac7e7a)
 - [x] Vývojářský režim: záznam na F12 (zmrazený snímek, červená tužka, poznámka, stav hry a konec logu do zaznamy/, hra stojí, záznam druhého hráče u hostitele) (716daaa8)
 - [x] Vývojářský režim: freelook na F4 skrz zdi, T postaví správce pod kameru (z budovy na nejbližší volné místo) (06764d3b)
 - [x] Vývojářský režim: Builder 98 ve 3D přes celou obrazovku na F2 odkudkoli (0336b3f2)
