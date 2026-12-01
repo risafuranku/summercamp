@@ -2,6 +2,7 @@
 
 ## TODO
 
+- [ ] Vývojářský režim (docs/devmode.md, kola 1 a 2 hotová): 3. kolo QnA (záznam: kam se ukládá, dostupnost mimo pracovní složku, co-op, pauza při záznamu), pak stavba po krocích.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: ohlášená inspekce (dopis den předem, inspektor druhý den projde kemp: špinavé záchody a pokoje, rozbité lampy a nepořádek = pokuta, čistý kemp = odměna a lepší pověst).
