@@ -2,7 +2,6 @@
 
 ## TODO
 
-- [ ] Vývojářský režim: záznam na F12 (snímek, kreslení myší, poznámka, stav hry do zaznamy/, hra stojí, záznam druhého hráče k hostiteli).
 - [ ] Vývojářský režim: lupa na F3 (panel vpravo s rozbalováním: potřeby, nálada, plán, proč, den) a štítky nad hosty a budovami.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
@@ -42,6 +41,7 @@
 
 ## DONE
 
+- [x] Vývojářský režim: záznam na F12 (zmrazený snímek, červená tužka, poznámka, stav hry a konec logu do zaznamy/, hra stojí, záznam druhého hráče u hostitele) (716daaa8)
 - [x] Vývojářský režim: freelook na F4 skrz zdi, T postaví správce pod kameru (z budovy na nejbližší volné místo) (06764d3b)
 - [x] Vývojářský režim: Builder 98 ve 3D přes celou obrazovku na F2 odkudkoli (0336b3f2)
 - [x] Vývojářský režim: položka v menu, zaškrtávátko v co-opu, kemp bez ničeho samo, přepínače, peníze, nezranitelnost, DEV u uložení, panel na F1/L (hosté k závoře a vyhodit, události, noc, svět, čas), L menu v něm, i pro dva (b2b6ba21)
