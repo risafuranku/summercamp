@@ -13,6 +13,9 @@ The camp computer, its programs and Builder 98.
   its catalogues F1-F5, O the overlay. A method called `hidden()` clashes with
   CanvasItem's signal: the panel calls `page_hidden()` / `shown()`.
 
+- **The catalogue pages** (1. 12.): a category with more cards than the row takes at their narrowest
+  (Decor with a sponsor's billboard) shows a page of them with `<` `>` at the row's ends
+  (`builder_module._cat_page`, `_page_arrow`); the menu never scrolls.
 - **The OS's own words are a real 1998 system's**: it never addresses the player, jokes
   about the story or knows Vera ("do not tell Vera" was rejected). The lore goes in the
   data: file dates and contents, the games' high-score names, the mails, the web, the

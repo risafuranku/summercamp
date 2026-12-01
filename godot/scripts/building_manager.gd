@@ -978,12 +978,6 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	enamel.roughness = 0.4
 	enamel.metallic = 0.2
 	enamel.set_meta("base_albedo_color", enamel.albedo_color)
-	var enamel_in := StandardMaterial3D.new()
-	enamel_in.albedo_color = Color(0.96, 0.95, 0.9)
-	enamel_in.emission_enabled = true
-	enamel_in.emission = Color(1.0, 0.9, 0.62)
-	enamel_in.emission_energy_multiplier = 0.25
-	enamel_in.set_meta("base_albedo_color", enamel_in.albedo_color)
 	var iron: Material = models._metal()
 	var base_mesh = models._box(lamp, "LampFoot", base_size, Vector3(0.0, base_size.y * 0.5, 0.0), concrete)
 	base_mesh.name = "LampFoot"
@@ -1000,6 +994,99 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	# From the pole up to the arm (it used to run down and out past the arm's end).
 	brace.rotation.x = -0.62
 	var lamp_head_anchor = Vector3(0.0, top_y - 0.12, arm_len - 0.08)
+	var bulb_pos = lamp_head_anchor + Vector3(0.0, -0.27, 0.0)
+	var beam_height = maxf(2.9, ts * 0.86)
+	var beam_width = maxf(1.3, ts * 0.40)
+	var cone_ground_y = maxf(base_size.y + 0.12, bulb_pos.y - beam_height * 0.88)
+	var cone_ground_local = Vector3(bulb_pos.x, cone_ground_y, bulb_pos.z)
+	var head := _lamp_head(lamp, lamp_head_anchor, cone_ground_local, Vector3(bulb_pos.x, cone_ground_y + 0.16, bulb_pos.z),
+		{"beam_size": Vector2(beam_width, beam_height), "spot_range": maxf(12.0, ts * 2.8), "fill_range": maxf(6.0, ts * 1.5), "enamel": enamel})
+	var lamp_spot: SpotLight3D = head["spot"]
+	var lamp_fill: OmniLight3D = head["fill"]
+	var beam_mesh: MeshInstance3D = head["beam"]
+	var dust: GPUParticles3D = head["dust"]
+	var bulb_std: StandardMaterial3D = head["bulb"]
+	var enamel_in: StandardMaterial3D = head["glow"]
+
+	var collider = CollisionShape3D.new()
+	var shape = BoxShape3D.new()
+	shape.size = Vector3(maxf(0.44, ts * 0.18), pole_height + 0.40, maxf(0.62, ts * 0.26))
+	collider.shape = shape
+	collider.position = Vector3(0.0, shape.size.y * 0.5, 0.0)
+	lamp.add_child(collider)
+
+	_set_structure_condition_internal(lamp, _default_condition_for_type("utility"))
+	if path_root == null:
+		_grid_manager.occupy_footprint(origin, Vector2i(1, 1), lamp)
+	else:
+		# Walk-through: no collider in the middle of the path's neighbours' way.
+		collider.position.x = 0.0
+	_register_lamp_runtime(lamp, lamp_spot, lamp_fill, beam_mesh, dust, bulb_std, enamel_in)
+	return true
+
+
+## A sponsor's billboard lit at night (Richard 1. 12.: „v noci ať má husté slabé nažloutlé
+## osvětlení, lítaj tam mouchy“): two lamps on iron arms over the board's top edge, out in front
+## of it, leaning back at the poster; a weak yellow light, a thick cone hanging in front of the
+## poster and much dust in it, insects round them (sky_life's moths: the "lamp_posts" group, more
+## and wider round these: "moths", "moth_spread"). On and off with the camp's lamps, flickering
+## as theirs (_register_lamp_runtime, each head its own).
+const BILLBOARD_LIGHT := Color(1.0, 0.78, 0.4)
+
+
+func _billboard_lights(structure: Node3D) -> void:
+	if _models == null:
+		_models = BUILDING_MODELS.new(Callable(self, "_make_psx_material"))
+	var bw := minf(BUILDING_MODELS.BILLBOARD_BOARD.x, _grid_manager.tile_size * 2.0 - 1.2)
+	var foot: float = BUILDING_MODELS.BILLBOARD_FOOT
+	var top: float = foot + BUILDING_MODELS.BILLBOARD_BOARD.y
+	var iron: Material = _models._metal()
+	var shade := StandardMaterial3D.new()
+	shade.albedo_color = Color(0.3, 0.31, 0.3)
+	shade.roughness = 0.5
+	shade.metallic = 0.3
+	shade.set_meta("base_albedo_color", shade.albedo_color)
+	for x: float in [-bw * 0.27, bw * 0.27]:
+		var head := Node3D.new()
+		head.name = "BillboardLamp"
+		head.add_to_group("lamp_posts")
+		head.set_meta("moths", 12)
+		head.set_meta("moth_spread", 1.7)
+		structure.add_child(head)
+		head.position = Vector3(x, 0.0, 0.0)
+		# The arm: up off the board's top edge and out over the poster.
+		_models._box(head, "LampArmFoot", Vector3(0.05, 0.32, 0.05), Vector3(0.0, top + 0.04, 0.1), iron)
+		_models._box(head, "LampArm", Vector3(0.05, 0.05, 1.1), Vector3(0.0, top + 0.18, 0.62), iron)
+		var anchor := Vector3(0.0, top + 0.18, 1.15)
+		var aim := Vector3(0.0, foot + BUILDING_MODELS.BILLBOARD_BOARD.y * 0.45, 0.15)
+		var lights := _lamp_head(head, anchor, aim, Vector3(0.0, top - 1.2, 0.8), {
+			"enamel": shade, "spot_color": BILLBOARD_LIGHT, "spot_energy": 1.6, "spot_range": 7.0, "spot_angle": 62.0,
+			"fill_color": BILLBOARD_LIGHT, "fill_energy": 0.55, "fill_range": 4.5,
+			"beam_size": Vector2(2.4, 3.4), "beam_alpha": 0.8, "beam_tint": Color(1.0, 0.86, 0.5), "dust": 26, "dust_radius": 0.5})
+		_register_lamp_runtime(head, lights["spot"], lights["fill"], lights["beam"], lights["dust"], lights["bulb"], lights["glow"])
+
+
+## A lamp's head under its bracket at `anchor` (a lamp post's, a sponsor's billboard's): the
+## enamel shade, its white inside, the bulb, the spotlight aimed at `aim` (local), the fill light
+## at `fill_at`, the cone of light hanging under the bulb (Grok `lamp_beam`) and the dust in it.
+## `o` is what differs from a lamp post's: enamel (the shade's material), spot_color, spot_energy,
+## spot_range, spot_angle, fill_color, fill_energy, fill_range, beam_size, beam_alpha, dust
+## (how many motes), dust_radius. For _register_lamp_runtime: {spot, fill, beam, dust, bulb, glow}.
+func _lamp_head(lamp: Node3D, lamp_head_anchor: Vector3, aim: Vector3, fill_at: Vector3, o := {}) -> Dictionary:
+	var enamel: Material = o.get("enamel", null)
+	if enamel == null:
+		var en := StandardMaterial3D.new()
+		en.albedo_color = Color(0.2, 0.36, 0.26)
+		en.roughness = 0.4
+		en.metallic = 0.2
+		en.set_meta("base_albedo_color", en.albedo_color)
+		enamel = en
+	var enamel_in := StandardMaterial3D.new()
+	enamel_in.albedo_color = Color(0.96, 0.95, 0.9)
+	enamel_in.emission_enabled = true
+	enamel_in.emission = o.get("fill_color", Color(1.0, 0.9, 0.62))
+	enamel_in.emission_energy_multiplier = 0.25
+	enamel_in.set_meta("base_albedo_color", enamel_in.albedo_color)
 	var shade := MeshInstance3D.new()
 	shade.name = "LampShade"
 	var cone := CylinderMesh.new()
@@ -1031,7 +1118,7 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	bulb_mesh.mesh = bulb_box
 	var bulb_pos = lamp_head_anchor + Vector3(0.0, -0.27, 0.0)
 	bulb_mesh.position = bulb_pos
-	var bulb_light_color = Color(1.0, 0.90, 0.56)
+	var bulb_light_color: Color = o.get("spot_color", Color(1.0, 0.90, 0.56))
 	var bulb_material = _make_psx_material(Color(1.0, 0.94, 0.78, 0.52), 0.004, 20.0, 6.0, 0.0, "building_window", 0.20)
 	var bulb_std = bulb_material as StandardMaterial3D
 	if bulb_std != null:
@@ -1045,30 +1132,28 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	# distance like the rest (scripts/retro_materials.gd), changed at once when it flickers.
 	bulb_mesh.set_meta("retro_skip", true)
 	lamp.add_child(bulb_mesh)
-	var beam_height = maxf(2.9, ts * 0.86)
-	var beam_width = maxf(1.3, ts * 0.40)
-	var cone_ground_y = maxf(base_size.y + 0.12, bulb_pos.y - beam_height * 0.88)
-	var cone_ground_local = Vector3(bulb_pos.x, cone_ground_y, bulb_pos.z)
+	var beam_size: Vector2 = o.get("beam_size", Vector2(1.3, 2.9))
+	var beam_width := beam_size.x
+	var beam_height := beam_size.y
 
 	var lamp_spot = SpotLight3D.new()
 	lamp_spot.name = "LampSpot"
 	lamp_spot.position = bulb_pos + Vector3(0.0, -0.05, 0.0)
-	lamp_spot.light_color = Color(1.0, 0.92, 0.66)
-	lamp_spot.light_energy = 5.2
-	lamp_spot.spot_range = maxf(12.0, ts * 2.8)
-	lamp_spot.spot_angle = 56.0
+	lamp_spot.light_color = o.get("spot_color", Color(1.0, 0.92, 0.66))
+	lamp_spot.light_energy = float(o.get("spot_energy", 5.2))
+	lamp_spot.spot_range = float(o.get("spot_range", 12.0))
+	lamp_spot.spot_angle = float(o.get("spot_angle", 56.0))
 	lamp_spot.spot_attenuation = 0.6
 	lamp_spot.shadow_enabled = false
 	lamp.add_child(lamp_spot)
-	var cone_ground_global = lamp.to_global(cone_ground_local)
-	lamp_spot.look_at(cone_ground_global, Vector3.FORWARD)
+	lamp_spot.look_at(lamp.to_global(aim), Vector3.FORWARD)
 
 	var lamp_fill = OmniLight3D.new()
 	lamp_fill.name = "LampFill"
-	lamp_fill.position = Vector3(bulb_pos.x, cone_ground_y + 0.16, bulb_pos.z)
-	lamp_fill.light_color = Color(1.0, 0.90, 0.62)
-	lamp_fill.light_energy = 1.2
-	lamp_fill.omni_range = maxf(6.0, ts * 1.5)
+	lamp_fill.position = fill_at
+	lamp_fill.light_color = o.get("fill_color", Color(1.0, 0.90, 0.62))
+	lamp_fill.light_energy = float(o.get("fill_energy", 1.2))
+	lamp_fill.omni_range = float(o.get("fill_range", 6.0))
 	lamp_fill.omni_attenuation = 2.1
 	lamp_fill.shadow_enabled = false
 	lamp.add_child(lamp_fill)
@@ -1091,7 +1176,8 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	# Light adds to what is behind it: laid over it, through the distance shading, the cone
 	# was a grey column (inventory 20. 10.). Its alpha is how much it adds.
 	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	beam_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.5)
+	var beam_tint: Color = o.get("beam_tint", Color(1.0, 1.0, 1.0))
+	beam_mat.albedo_color = Color(beam_tint.r, beam_tint.g, beam_tint.b, float(o.get("beam_alpha", 0.5)))
 	beam_mat.set_meta("beam_base_alpha", beam_mat.albedo_color.a)
 	# Only near: from across the camp every lamp stood on a tan pyramid. (Min over max: the
 	# material's fade the other way round, gone by the far end.)
@@ -1105,14 +1191,15 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 
 	var dust = GPUParticles3D.new()
 	dust.name = "LampDust"
-	dust.amount = 9
+	dust.amount = int(o.get("dust", 9))
 	dust.lifetime = 3.4
 	dust.one_shot = false
 	dust.explosiveness = 0.0
 	dust.randomness = 0.24
 	dust.preprocess = 2.6
 	dust.local_coords = true
-	dust.visibility_aabb = AABB(Vector3(-0.24, -0.42, -0.24), Vector3(0.48, 0.68, 0.48))
+	var dr := float(o.get("dust_radius", 0.05))
+	dust.visibility_aabb = AABB(Vector3(-0.24 - dr, -0.42 - dr, -0.24 - dr), Vector3(0.48 + dr * 2.0, 0.68 + dr * 2.0, 0.48 + dr * 2.0))
 	dust.position = hood_pos + Vector3(0.0, -0.16, 0.0)
 	var dust_process = ParticleProcessMaterial.new()
 	dust_process.direction = Vector3(0.0, -1.0, 0.0)
@@ -1128,7 +1215,7 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	dust_process.scale_max = 0.014
 	dust_process.color = Color(0.98, 0.88, 0.64, 0.11)
 	dust_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	dust_process.emission_sphere_radius = 0.05
+	dust_process.emission_sphere_radius = dr
 	dust.process_material = dust_process
 	var dust_quad = QuadMesh.new()
 	dust_quad.size = Vector2(0.011, 0.011)
@@ -1146,22 +1233,7 @@ func place_lamp_post_at(origin: Vector2i) -> bool:
 	dust_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	dust.material_override = dust_material
 	lamp.add_child(dust)
-
-	var collider = CollisionShape3D.new()
-	var shape = BoxShape3D.new()
-	shape.size = Vector3(maxf(0.44, ts * 0.18), pole_height + 0.40, maxf(0.62, ts * 0.26))
-	collider.shape = shape
-	collider.position = Vector3(0.0, shape.size.y * 0.5, 0.0)
-	lamp.add_child(collider)
-
-	_set_structure_condition_internal(lamp, _default_condition_for_type("utility"))
-	if path_root == null:
-		_grid_manager.occupy_footprint(origin, Vector2i(1, 1), lamp)
-	else:
-		# Walk-through: no collider in the middle of the path's neighbours' way.
-		collider.position.x = 0.0
-	_register_lamp_runtime(lamp, lamp_spot, lamp_fill, beam_mesh, dust, bulb_std, enamel_in)
-	return true
+	return {"spot": lamp_spot, "fill": lamp_fill, "beam": beam_mesh, "dust": dust, "bulb": bulb_std, "glow": enamel_in}
 
 
 ## The lamp's cone of light: Grok `spr_lamp_beam` (warm bands of light in steps, dust and
@@ -1256,6 +1328,8 @@ func _place_placeholder_at(origin: Vector2i, building_type: String, footprint: V
 		mcol.shape = mshape
 		mcol.position = Vector3(0.0, mshape.size.y * 0.5, 0.0)
 		structure.add_child(mcol)
+		if building_type == SPONSOR.TYPE:
+			_billboard_lights(structure)
 		var mcondition := "attraction"
 		if group_name == "utilities":
 			mcondition = "utility"

@@ -1776,7 +1776,8 @@ func _billboard(r: Node3D, w: float, _d: float) -> Dictionary:
 	quad.size = Vector2(bw - 0.22, bh - 0.22)
 	poster.mesh = quad
 	poster.position = Vector3(0, BILLBOARD_FOOT + bh * 0.5, 0.145)
-	var path := str(r.get_meta("poster", ""))
+	# (Builder 98's ghost of it has no sponsor yet: the first one's poster.)
+	var path := str(r.get_meta("poster", "res://assets/textury/camp/sponsor_lemonade.png"))
 	var mat := StandardMaterial3D.new()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED

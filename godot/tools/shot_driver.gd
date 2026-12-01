@@ -1504,6 +1504,7 @@ const SCENARIOS := {
 		["eval", "get_node('/root/CoreRoot').actions.sponsor_books()"],
 		["eval", "_interior_manager._building_interior._crt_ui.open_app('builder')"], ["wait", 6.0], ["eval", "debug_close_msgboxes()"], ["wait", 0.5],
 		["eval", "_interior_manager._building_interior._crt_ui.app_of('builder')._module._open_category('decor')"], ["wait", 1.2], ["crt_screen", "sp_03_catalogue"],
+		["eval", "_interior_manager._building_interior._crt_ui.app_of('builder')._module.set('_cat_page', 1)"], ["eval", "_interior_manager._building_interior._crt_ui.app_of('builder')._module._open_category('decor')"], ["wait", 1.2], ["crt_screen", "sp_03b_catalogue_page2"],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
 		["clear", 4, 4, 12, 10], ["build", "billboard", 9, 8, 0], ["wait", 2.0], ["hours", 0.2], ["wait", 1.5],
 		["eval", "get_node('/root/CoreRoot').actions.sponsor_books()"],
@@ -1518,6 +1519,18 @@ const SCENARIOS := {
 		["eval", "get_node('/root/CoreRoot').actions.sponsor_seen('9:8', 1, 8, 12)"],
 		["call_on", "_interior_manager", "open_startup_crt_view", []], ["wait", 3.0],
 		["eval", "debug_browser('reklama-hlubocany.cz')"], ["wait", 4.0], ["crt_screen", "sp_06_agency"],
+		# At night: its lamps, weak and yellow, the cone, the insects.
+		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
+		["eval", "_dev_mode.act('to_hour', [22.0])"], ["wait", 1.0],
+		# (The insects keep round lamps near you: the warden stood in front of it.)
+		["eval", "_player.set('global_position', grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 0.3, 7))"], ["wait", 2.0],
+		["eval", "_dev_mode.freelook.set_open(true)"],
+		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 2.4, 12), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 3.2, 0))"],
+		["wait", 2.0], ["shot", "sp_07_night"],
+		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(3.5, 3.4, 5.5), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 4.2, 0))"],
+		["wait", 2.0], ["shot", "sp_08_night_close"],
+		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(0.6, 4.6, 3.0), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(0.6, 4.9, 0.6))"],
+		["wait", 2.0], ["shot", "sp_09_night_lamp"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [

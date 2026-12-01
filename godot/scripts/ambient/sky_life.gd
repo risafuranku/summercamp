@@ -31,12 +31,19 @@ var _tick := 0.0
 var _acc := 0.0
 var _lamp_poll := 0.0
 var _lamps: Array = []
+## Each lit lamp's insects: [how many, how far they stray] (a lamp post 4, 0.55).
+var _lamp_moths: Array = []
 var _audio: AudioStreamPlayer3D
 const OWL_TEX := "res://assets/textury/world/owl.png"
 ## The birds, crows, bats and moths (Grok, two wing beats each): assets/textury/world/sky_*.png.
 const SKY_TEX := "res://assets/textury/world/sky_%s.png"
 var _owl: Sprite3D
 var _owl_snd: AudioStreamPlayer3D
+## A moth knocking at the bulb of a lit lamp you stand near, now and then (sfx/splash/moth_tap).
+const MOTH_TAP := "res://assets/sfx/splash/moth_tap.mp3"
+const TAP_NEAR := 7.0
+var _tap: AudioStreamPlayer3D
+var _tap_t := 3.0
 var _owl_t := 8.0
 var _owl_hoot := 20.0
 
@@ -51,6 +58,12 @@ func _ready() -> void:
 	_audio.unit_size = 20.0
 	_audio.max_distance = 160.0
 	add_child(_audio)
+	_tap = AudioStreamPlayer3D.new()
+	_tap.stream = load(MOTH_TAP) if ResourceLoader.exists(MOTH_TAP) else null
+	_tap.volume_db = -20.0
+	_tap.unit_size = 2.0
+	_tap.max_distance = 12.0
+	add_child(_tap)
 
 
 ## A creature `width` metres across, wings spread (its picture however many pixels wide).
@@ -231,6 +244,7 @@ func _lit_lamps(around: Vector3) -> Array:
 		return _lamps
 	_lamp_poll = 1.0
 	_lamps = []
+	_lamp_moths = []
 	for lamp in get_tree().get_nodes_in_group("lamp_posts"):
 		var l := lamp as Node3D
 		if l == null or not l.is_inside_tree():
@@ -244,6 +258,8 @@ func _lit_lamps(around: Vector3) -> Array:
 			continue
 		if bulb.global_position.distance_to(around) < 32.0:
 			_lamps.append(bulb.global_position)
+			# (A billboard's lamps draw more of them, and wider over the poster.)
+			_lamp_moths.append([int(l.get_meta("moths", 4)), float(l.get_meta("moth_spread", 0.55))])
 		if _lamps.size() >= 6:
 			break
 	return _lamps
@@ -282,18 +298,35 @@ func _update_bats(around: Vector3, night: bool) -> void:
 
 func _update_moths(around: Vector3, night: bool) -> void:
 	var lamps: Array = _lit_lamps(around) if night else []
-	var want := lamps.size() * 4
+	# Each lamp's own: [bulb, how far they stray], as many as it draws.
+	var places: Array = []
+	for li in lamps.size():
+		var mm: Array = _lamp_moths[li] if li < _lamp_moths.size() else [4, 0.55]
+		for k in int(mm[0]):
+			places.append([lamps[li], float(mm[1])])
+	var want := places.size()
 	while _moths.size() < want:
 		_moths.append({"sprite": _sprite("moth", 0.09), "o": Vector3.ZERO})
 	while _moths.size() > want:
 		(_moths.pop_back()["sprite"] as Node).queue_free()
+	# Now and then one knocks at the bulb of a lamp you stand near.
+	_tap_t -= 1.0 / FPS
+	if _tap_t <= 0.0:
+		_tap_t = _rng.randf_range(2.0, 6.0)
+		for lb in lamps:
+			if (lb as Vector3).distance_to(around) < TAP_NEAR and _tap.stream != null:
+				_tap.global_position = lb
+				_tap.pitch_scale = _rng.randf_range(0.85, 1.25)
+				_tap.play()
+				break
 	for i in _moths.size():
 		var m: Dictionary = _moths[i]
-		var bulb: Vector3 = lamps[i / 4]
+		var bulb: Vector3 = places[i][0]
+		var spread: float = places[i][1]
 		# Round and round the bulb, a twitch at a time.
 		var o: Vector3 = m["o"]
-		o += Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.12, 0.12))
-		if o.length() > 0.55:
-			o = o.normalized() * 0.4
+		o += Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.12, 0.12)) * maxf(1.0, spread / 0.55)
+		if o.length() > spread:
+			o = o.normalized() * spread * 0.75
 		m["o"] = o
 		(m["sprite"] as Sprite3D).position = bulb + Vector3(0, -0.25, 0) + o

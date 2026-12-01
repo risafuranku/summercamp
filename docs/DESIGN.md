@@ -2499,6 +2499,14 @@ Monday pays nothing again). The sponsors' money is its own row in CampStat's Mon
 the camp's day record "sponsor"). The magnifier and the labels show a billboard's sponsor, views
 and earnings.
 
+At night (Richard 1. 12.: „v noci ať má husté slabé nažloutlé osvětlení, lítaj tam mouchy"): two
+lamps on iron arms over the board's top edge lean back at the poster (`building_manager._billboard_lights`):
+the lamp post's own head (`_lamp_head`, taken out of `place_lamp_post_at`), weaker and yellower,
+a thick cone in front of the poster and much dust in it; on and off with the camp's lamps,
+flickering as theirs. Twelve insects a lamp flutter round them, wider over the poster
+(`sky_life`: the lamp's "moths" and "moth_spread"), and near one now and then one knocks at the
+bulb (`sfx/splash/moth_tap.mp3`).
+
 The offer of the week (made 25. 11.): `core/systems/offer_rules.gd` picks the day (the week's
 2nd to 6th, from the camp's seed) and the kind (in turn); `scripts/camp/week_offers.gd` sends
 it on the host from ten, in office hours, once a week (the books: `state.offers`), only in a

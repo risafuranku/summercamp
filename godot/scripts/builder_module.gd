@@ -732,9 +732,16 @@ func _status_cell(bar: Control, pos: Vector2, w: float) -> Label:
 
 # ── tools ────────────────────────────────────────────────────────────────────
 
+## The catalogue's page when a category has more cards than its row takes (the Decor with a
+## sponsor's billboard: they ran off the row's end, 1. 12.); arrows at the row's ends turn it.
+var _cat_page := 0
+const ARROW_W := 18
+
+
 func _open_category(cid: String) -> void:
 	if cid != _active_cat:
 		_ui("card" if cid != "" else "close")
+		_cat_page = 0
 	_active_cat = cid
 	for k in _cat_buttons:
 		_cat_buttons[k].set_pressed_no_signal(k == cid)
@@ -744,10 +751,22 @@ func _open_category(cid: String) -> void:
 		_cat_open = 0.0
 		for cat in CATEGORIES:
 			if cat["id"] == cid:
-				var items: Array = (cat["items"] as Array).filter(func(t): return _offered(str(t)))
-				var n: int = items.size()
+				var all: Array = (cat["items"] as Array).filter(func(t): return _offered(str(t)))
+				var items := all
 				var avail := maxf(200.0, size.x - 8.0)
+				# More than the row takes at their narrowest: a page of them, arrows either end.
+				var per := int(floor((avail + 3.0) / float(CARD_MIN_W + 3)))
+				var paged := all.size() > per
+				if paged:
+					per = maxi(1, int(floor((avail - 2.0 * float(ARROW_W + 3) + 3.0) / float(CARD_MIN_W + 3))))
+					var pages := int(ceil(float(all.size()) / float(per)))
+					_cat_page = clampi(_cat_page, 0, pages - 1)
+					items = all.slice(_cat_page * per, (_cat_page + 1) * per)
+					_cards.add_child(_page_arrow(-1, _cat_page > 0))
+				var n: int = items.size()
 				var w := clampi(int(floor((avail - 3.0 * float(n - 1)) / float(maxi(1, n)))), CARD_MIN_W, CARD_W)
+				if paged:
+					w = CARD_MIN_W
 				var i := 0
 				for t in items:
 					var card := _make_card(str(t), w)
@@ -755,7 +774,24 @@ func _open_category(cid: String) -> void:
 					card.modulate.a = 0.0
 					_cards.add_child(card)
 					i += 1
+				if paged:
+					_cards.add_child(_page_arrow(1, (_cat_page + 1) * per < all.size()))
 	_layout()
+
+
+## An arrow at the catalogue row's end that turns its page (`step` -1 back, 1 on).
+func _page_arrow(step: int, on: bool) -> Button:
+	var b := Button.new()
+	b.text = "<" if step < 0 else ">"
+	b.custom_minimum_size = Vector2(ARROW_W, 0)
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = not on
+	b.pressed.connect(func():
+		_cat_page += step
+		_ui("card")
+		_open_category(_active_cat))
+	return b
 
 
 func _click() -> void:
