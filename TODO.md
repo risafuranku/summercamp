@@ -39,6 +39,8 @@
 
 ## DONE
 
+- [x] Vývojářský režim: panel F1 přehledně v záložkách (Hosté, Nábor, Batoh, Události, Noc, Hodiny, Svět, Nástroje, Přepínače), uchazeči o práci +3/+10 každý den, předměty do batohu, přepínač Vše v Builderu 98 i pro druhého hráče (c4bcdf83)
+- [x] Billboard v noci: hustší slabé nažloutlé světlo a hmyz kolem lamp; katalog Builderu na stránky se šipkami, když se karty nevejdou (551d12b7)
 - [x] Sponzor: stránka reklama-hlubocany.cz v prohlížeči na PC (pronájem billboardů, inkaso plateb), příjem od sponzorů v CampStatu, týden se nikdy nevyplatí dvakrát, plakáty a obrázek do Builderu schválené (f971a09f)
 - [x] Sandbox: sponzor jednou za čas místo zájezdu (dopis v CampMailu s odkazem, billboard 2×1 zdarma v Builderu, plakát sponzora, platí v pondělí za zhlédnutí, hostům poblíž kazí náladu, zbouraný billboard smlouvu ukončí), i pro dva (de15639c)
 - [x] Vývojářský režim: lupa na F3 (host, nepřítel, budova; sekce na klávesy 1–5) a štítky nad hosty a budovami (7cac7e7a)
