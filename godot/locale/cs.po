@@ -34646,3 +34646,82 @@ msgstr "Čistota a údržba %d%%"
 msgid "Failure %s"
 msgstr "Porucha %s"
 
+#: core/systems/sponsor_rules.gd, scripts/camp/sponsor_ledger.gd, email_manager.gd (1. 12.: the sponsors)
+msgid "A billboard in your camp"
+msgstr "Billboard ve vašem kempu"
+
+msgid "Yes, put our billboard up"
+msgstr "Ano, postavíme váš billboard"
+
+msgid "Yes, put our billboard up."
+msgstr "Ano, postavíme váš billboard."
+
+msgid "Accept the offer"
+msgstr "Přijmout nabídku"
+
+msgid "Billboard: %d views this week"
+msgstr "Billboard: %d zhlédnutí tento týden"
+
+msgid "That billboard spoils the whole view."
+msgstr "Ten billboard kazí celý výhled."
+
+msgid "Slunko Lemonade"
+msgstr "Limonáda Slunko"
+
+msgid "Lesna Brewery"
+msgstr "Pivovar Lesná"
+
+msgid "Hlubocany Petrol"
+msgstr "Benzina Hlubočany"
+
+msgid "Jistota Insurance"
+msgstr "Pojišťovna Jistota"
+
+msgid "Hlubocany Dairy"
+msgstr "Mlékárna Hlubočany"
+
+msgid "Billboard"
+msgstr "Billboard"
+
+msgid "Billboard (2x1)"
+msgstr "Billboard (2x1)"
+
+msgid ""
+"Dear operator,\n"
+"\n"
+"%s would like a billboard in your camp. You build it in Builder 98 wherever you like, we pay for it. Every Monday we pay $%d for every guest who saw it that week, for as long as it stands.\n"
+"\n"
+"%s\n"
+"\n"
+"With kind regards,\n"
+"%s, advertising"
+msgstr ""
+"Vážený provozovateli,\n"
+"\n"
+"%s by rád měl billboard ve vašem kempu. Postavíte si ho v Builderu 98, kde chcete, zaplatíme ho. Každé pondělí zaplatíme $%d za každého hosta, který ho ten týden viděl, dokud bude stát.\n"
+"\n"
+"%s\n"
+"\n"
+"S pozdravem\n"
+"%s, reklama"
+
+msgid ""
+"Dear operator,\n"
+"\n"
+"this week %d of your guests saw our billboard. $%d is paid into your camp's account.\n"
+"\n"
+"Thank you,\n"
+"%s, advertising"
+msgstr ""
+"Vážený provozovateli,\n"
+"\n"
+"tento týden náš billboard zhlédli vaši hosté: %d. Na účet kempu posíláme $%d.\n"
+"\n"
+"Děkujeme\n"
+"%s, reklama"
+
+msgid "The sponsor pays for every guest who sees it. The guests near it would rather not."
+msgstr "Sponzor platí za každého hosta, který ho uvidí. Hosté poblíž by se bez něj obešli."
+
+msgid "billboard"
+msgstr "billboard"

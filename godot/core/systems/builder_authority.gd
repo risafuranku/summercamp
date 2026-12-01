@@ -37,6 +37,8 @@ const ALLOWED_BUILD_TYPES: Dictionary = {
 	"flagpole": true,
 	# The PA pole (24. 11., docs/audio.md): the reception's radio over the camp.
 	"pa_pole": true,
+	# A sponsor's billboard (1. 12., core/systems/sponsor_rules.gd).
+	"billboard": true,
 	"playground": true,
 	"ping_pong": true,
 	"hammock": true,

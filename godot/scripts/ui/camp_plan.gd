@@ -152,7 +152,7 @@ const NAMES := {
 	"lake_slide": "Lake slide", "playground": "Playground", "ping_pong": "Ping-pong", "corn_stand": "Corn stand",
 	"bowling": "Bowling", "staffroom": "Staffroom", "warehouse": "Warehouse", "sewer": "Sewage",
 	"power_generator": "Generator", "water_pump": "Pump", "sewage_tank": "Tank", "dumpsters": "Bins",
-	"pa_pole": "PA pole", "lamp_post": "Lamp", "bench": "Bench", "picnic_table": "Picnic table",
+	"pa_pole": "PA pole", "billboard": "Billboard", "lamp_post": "Lamp", "bench": "Bench", "picnic_table": "Picnic table",
 	"flower_bed": "Flower bed", "gnome": "Gnome", "mega_gnome": "Mega gnome", "flagpole": "Flagpole",
 	"hammock": "Hammock",
 }

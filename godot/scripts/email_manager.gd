@@ -243,6 +243,13 @@ const TOURS := [
 		"Dear Sir or Madam,\n\nthe union of the Kovolis works has its summer outing with us: %d comrades, %d nights, on the 380 at %s. The union pays the beds. What they drink is their own business.\n\n%s\nCK Pohoda Tour, Kolin"},
 ]
 
+## The week's sponsor (docs/DESIGN.md "Round 5", core/systems/sponsor_rules.gd): its letter with
+## the line that accepts it (`offer_links`, CampMail makes it a link: mail_app "offer:"), the deal
+## made by accept_offer, a "yes" in Sent Items.
+const SPONSOR_RULES = preload("res://core/systems/sponsor_rules.gd")
+const SPONSOR_YES := "Yes, put our billboard up"
+const SPONSOR_LETTER := "Dear operator,\n\n%s would like a billboard in your camp. You build it in Builder 98 wherever you like, we pay for it. Every Monday we pay $%d for every guest who saw it that week, for as long as it stands.\n\n%s\n\nWith kind regards,\n%s, advertising"
+
 const MAIL_TO_ADDRESS := "camp.reception@camp.local"
 
 ## All delivered emails, newest last. `_folder` "deleted" puts one in Deleted Items.
@@ -957,6 +964,39 @@ func offer_tour(day: int, hour: int) -> bool:
 	return true
 
 
+## The week's sponsor `id` offers a billboard (scripts/camp/week_offers.gd).
+func offer_sponsor(day: int, hour: int, id: String) -> bool:
+	var s := SPONSOR_RULES.sponsor(id)
+	if s.is_empty():
+		return false
+	var mail := _new_mail_dict({"from": "%s <reklama@%s.cz>" % [str(s[1]), id], "sender": str(s[1]), "subject": "A billboard in your camp",
+		"body": SPONSOR_LETTER % [str(s[1]), SPONSOR_RULES.PER_VIEW, SPONSOR_YES, str(s[1])], "type": "offer",
+		"offer": "sponsor|" + id, "offer_links": [{"text": SPONSOR_YES, "meta": "offer:sponsor|" + id}]})
+	_schedule_mail_abs(_absolute_minutes(day, hour, 0) + _rng.randi_range(5, 40), mail)
+	return true
+
+
+## An offer's letter accepted (its link in CampMail): the deal made, the "yes" in Sent Items. A
+## client's is done on the host (the mail request "offer").
+func accept_offer(mail: Dictionary) -> bool:
+	if bool(mail.get("_actioned", false)) or str(mail.get("offer", "")) == "":
+		return false
+	if _coop_send("offer", mail):
+		mail["_actioned"] = true
+		return true
+	var parts := str(mail["offer"]).split("|")
+	if parts.size() < 2 or parts[0] != "sponsor":
+		return false
+	var day := int(INSTANCE.core(self).get_day())
+	if not INSTANCE.core(self).actions.sponsor_deal(parts[1], day):
+		return false
+	mail["_actioned"] = true
+	var m := INSTANCE.main_of(self)
+	var clock := str(m.call("_time_of_day_string")) if m != null and m.has_method("_time_of_day_string") else "12:00"
+	send_mail(str(mail.get("from", "")), "Re: " + str(mail.get("subject", "")), SPONSOR_YES + ".", day, clock)
+	return true
+
+
 ## `tempting`: the big party of TEMPTING (more of them, half as much again a head). `tour`: one
 ## of TOURS with its party's size (offer_tour): the agency's letter, half as much again a head,
 ## on the 380.
@@ -1278,6 +1318,8 @@ func coop_do(data: Array) -> void:
 			reject_customer_booking(mail)
 		"reply":
 			reply_to_review(mail, str(data[2]))
+		"offer":
+			accept_offer(mail)
 
 
 func get_unread_count() -> int:

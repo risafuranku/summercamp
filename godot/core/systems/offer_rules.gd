@@ -7,7 +7,7 @@ extends RefCounted
 ## the same on a load and on every co-op machine. Pure; scripts/camp/week_offers.gd sends them.
 
 ## What can come, taking turns week by week (the ones not made yet are left out).
-const KINDS := ["tour"]
+const KINDS := ["tour", "sponsor"]
 ## On which days of a week (1-7) one may come: not the first nor the last.
 const FIRST_DAY := 2
 const LAST_DAY := 6

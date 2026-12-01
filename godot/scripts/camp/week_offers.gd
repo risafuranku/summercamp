@@ -10,6 +10,7 @@ extends Node
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const RULES = preload("res://core/systems/offer_rules.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 const LOOK_SEC := 2.0
 
 var main: Node
@@ -53,4 +54,9 @@ func send(kind: String, day: int, hour: int) -> bool:
 		"tour":
 			var em := INSTANCE.mail(self)
 			return em != null and em.has_method("offer_tour") and bool(em.offer_tour(day, hour))
+		"sponsor":
+			# The ones without a deal in turn; every sponsor has one: this week's comes to nothing.
+			var id := SPONSOR.next_sponsor(INSTANCE.core(self).actions.sponsor_books(), RULES.week_of(day))
+			var em2 := INSTANCE.mail(self)
+			return id == "" or (em2 != null and em2.has_method("offer_sponsor") and bool(em2.offer_sponsor(day, hour, id)))
 	return false

@@ -15,6 +15,7 @@ const PATH_TILES = preload("res://scripts/path_tiles.gd")
 const RECEPTION_LAYOUT = preload("res://scripts/reception/reception_layout.gd")
 const LAMP_SPOT = preload("res://scripts/lamp_spot.gd")
 const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 const CONSTRUCTION_SITE = preload("res://scripts/camp/construction_site.gd")
 const PSX_TEXTURE_DEFAULT_UV := Vector2(1.35, 1.35)
 const PATH_MESH_TILE_COVERAGE := 1.0
@@ -462,6 +463,8 @@ func place_building_at(origin: Vector2i, building_type: String, rotation := 0) -
 			return _place_placeholder_at(origin, building_type, Vector2i(1, 1), Color(0.4, 0.5, 0.3), Color(0.8, 0.7, 0.5), "attractions", 0.6)
 		"pa_pole":
 			return _place_placeholder_at(origin, "pa_pole", Vector2i(1, 1), Color(0.55, 0.55, 0.52), Color(0.6, 0.45, 0.3), "attractions", 7.5)
+		"billboard":
+			return _place_placeholder_at(origin, "billboard", Vector2i(2, 1), Color(0.55, 0.5, 0.42), Color(0.8, 0.2, 0.15), "attractions", 5.0)
 		"mega_gnome":
 			return _place_placeholder_at(origin, "mega_gnome", Vector2i(2, 2), Color(0.4, 0.5, 0.3), Color(0.8, 0.7, 0.5), "attractions", 2.9)
 		"playground":
@@ -1212,6 +1215,15 @@ func _place_caravan_at(origin: Vector2i, level: int = 1) -> bool:
 	return true
 
 
+## The poster of the sponsor whose billboard stands (or is about to) at `origin`: its deal's, or
+## the oldest deal still without a board (sponsor_rules.of_board; the ledger gives it that one).
+func _billboard_poster(origin: Vector2i) -> String:
+	var st = INSTANCE.core(self).get_state()
+	var books := SPONSOR.books(st.offers if st != null and st.offers is Dictionary else {})
+	var s := SPONSOR.sponsor(SPONSOR.of_board(books, "%d:%d" % [origin.x, origin.y]))
+	return str(s[2]) if not s.is_empty() else str(SPONSOR.SPONSORS[0][2])
+
+
 func _place_placeholder_at(origin: Vector2i, building_type: String, footprint: Vector2i, base_color: Color, accent_color: Color, group_name: String, structure_height: float) -> bool:
 	_ensure_structures_root()
 	if _grid_manager == null:
@@ -1228,6 +1240,9 @@ func _place_placeholder_at(origin: Vector2i, building_type: String, footprint: V
 	_structures_root.add_child(structure)
 	structure.position = _grid_manager.get_footprint_center(origin, cells) + Vector3(0.0, -0.05, 0.0)
 
+	# A sponsor's billboard: its sponsor's poster on it (core/systems/sponsor_rules.gd).
+	if building_type == SPONSOR.TYPE:
+		structure.set_meta("poster", _billboard_poster(origin))
 	# Modelled after the Builder's pixel art (scripts/building_models.gd).
 	if BUILDING_MODELS.has_model(building_type):
 		if _models == null:

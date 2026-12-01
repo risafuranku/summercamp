@@ -1492,6 +1492,27 @@ const SCENARIOS := {
 		["wait", 0.5], ["eval", "_dev_mode.lens.pick_now()"], ["wait", 0.6], ["shot", "dev_19_lens_building"],
 		["eval", "_dev_mode.lens.set_on(false)"], ["eval", "_dev_mode.freelook.set_open(false)"], ["eval", "_dev_mode.act('labels')"],
 	],
+	# A sponsor (core/systems/sponsor_rules.gd, 1. 12.): its letter in CampMail, accepted by its
+	# link, the billboard in Builder 98's catalogue, built, its poster seen in the camp.
+	"sponsor": [
+		["auto_checkin", false], ["wait_menu"], ["call", "_on_menu_new_camp", ["Sponsor", 4242, false, true, {"dev": true}]], ["wait_gameplay"], ["wait", 1.0],
+		["eval", "get_node('/root/EmailManager').offer_sponsor(1, 9, 'beer')"], ["eval", "get_node('/root/EmailManager')._deliver_due_mails(1000000)"],
+		["call_on", "_interior_manager", "open_startup_crt_view", []], ["wait", 16.0],
+		["eval", "_interior_manager._building_interior._crt_ui._open_email_app()"], ["wait", 1.5],
+		["mail_show", "offer", "sponsor|beer"], ["wait", 0.6], ["crt_screen", "sp_01_letter"],
+		["mail_link", "offer:sponsor|beer"], ["wait", 0.6], ["crt_screen", "sp_02_accepted"],
+		["eval", "get_node('/root/CoreRoot').actions.sponsor_books()"],
+		["eval", "_interior_manager._building_interior._crt_ui.open_app('builder')"], ["wait", 6.0], ["eval", "debug_close_msgboxes()"], ["wait", 0.5],
+		["eval", "_interior_manager._building_interior._crt_ui.app_of('builder')._module._open_category('decor')"], ["wait", 1.2], ["crt_screen", "sp_03_catalogue"],
+		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
+		["clear", 4, 4, 12, 10], ["build", "billboard", 9, 8, 0], ["wait", 2.0], ["hours", 0.2], ["wait", 1.5],
+		["eval", "get_node('/root/CoreRoot').actions.sponsor_books()"],
+		["eval", "_dev_mode.freelook.set_open(true)"],
+		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 2.2, 9), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 3.0, 0))"],
+		["wait", 1.0], ["shot", "sp_04_board"],
+		["eval", "_dev_mode.freelook.fly_to(grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(9, 3.5, -9), grid_manager.grid_to_world(Vector2i(9, 8)) + Vector3(2, 2.5, 0))"],
+		["wait", 1.0], ["shot", "sp_05_board_back"],
+	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [
 		["wait_menu"], ["call", "_on_menu_new_camp", ["Tour", 4242, false, true, {}]], ["wait_gameplay"], ["wait", 1.0],

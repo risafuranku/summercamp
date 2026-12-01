@@ -577,6 +577,13 @@ func _on_link(meta) -> void:
 		_shell.pointer_hand = false
 		_shell.open_app(m.substr(4))
 		return
+	if m.begins_with("offer:") and not _current.is_empty():
+		if _shell != null:
+			_shell.play("click", -10.0)
+			_shell.pointer_hand = false
+		INSTANCE.mail(self).accept_offer(_current)
+		_show_message(_current)
+		return
 	if not m.begins_with("dl:"):
 		return
 	var parts := m.substr(3).split("|")
@@ -595,6 +602,8 @@ func _link_status(meta: String) -> String:
 		return LANG.f("Opens %s", [tr(title)])
 	if meta.begins_with("dl:"):
 		return LANG.f("Download %s", [meta.substr(3).split("|")[0]])
+	if meta.begins_with("offer:"):
+		return tr("Accept the offer")
 	return ""
 
 
@@ -629,6 +638,12 @@ func _append_points(points: Array, mail: Dictionary) -> void:
 func _linked(bb: String, mail: Dictionary) -> String:
 	if bool(mail.get("rich", false)):
 		bb = RegEx.create_from_string("\\*([^*\\n]+)\\*").sub(bb, "[b]$1[/b]", true)
+	# An offer's line that accepts it (email_manager.offer_sponsor): a link while it stands.
+	if not bool(mail.get("_actioned", false)):
+		for ol in mail.get("offer_links", []):
+			if ol is Dictionary:
+				var ot := _esc(tr(str(ol.get("text", ""))))
+				bb = bb.replace(ot, "[url=%s][color=#0000c0][u]%s[/u][/color][/url]" % [str(ol.get("meta", "")), ot])
 	for link in mail.get("links", []):
 		if link is Dictionary:
 			var lt := _esc(str(link.get("text", "")))

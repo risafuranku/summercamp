@@ -9,6 +9,7 @@ extends Control
 ## setup(), focus_map(), set_day_mode() are what builder_app.gd calls.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
 signal exit_requested
 signal message_requested(title: String, text: String, kind: String)
 ## A Yes/No question; `on_yes` runs on Yes (builder_app.gd asks it in a message box).
@@ -38,7 +39,7 @@ const CATEGORIES: Array = [
 	{"id": "washrooms", "label": "Washrooms & staff", "icon": "res://assets/textury/builder/cat_facilities.png", "items": ["toilet_block", "shower_block", "staffroom", "warehouse"]},
 	{"id": "food", "label": "Businesses", "icon": "res://assets/textury/builder/cat_food.png", "items": ["corn_stand", "pub", "restaurant", "vecerka", "bowling"]},
 	{"id": "fun", "label": "Fun", "icon": "res://assets/textury/builder/cat_fun.png", "items": ["bonfire", "pa_pole", "sports_field", "playground", "ping_pong", "hammock", "lake_slide"]},
-	{"id": "decor", "label": "Decor", "icon": "res://assets/textury/builder/cat_decor.png", "items": ["bench", "picnic_table", "flower_bed", "tree_spruce", "tree_birch", "gnome", "flagpole", "mega_gnome"]},
+	{"id": "decor", "label": "Decor", "icon": "res://assets/textury/builder/cat_decor.png", "items": ["billboard", "bench", "picnic_table", "flower_bed", "tree_spruce", "tree_birch", "gnome", "flagpole", "mega_gnome"]},
 ]
 
 ## Catalogue pictures (the map has its own, isometric).
@@ -69,6 +70,7 @@ const ITEM_ICONS := {
 	"ping_pong": "res://assets/textury/builder/iso_pingpong.png",
 	"hammock": "res://assets/textury/builder/iso_hammock.png",
 	"corn_stand": "res://assets/textury/builder/iso_corn_stand.png",
+	"billboard": "res://assets/textury/builder/iso_billboard.png",
 	"staffroom": "res://assets/textury/builder/iso_staffroom.png",
 	"warehouse": "res://assets/textury/builder/iso_warehouse.png",
 }
@@ -94,7 +96,7 @@ const SHORT_NAMES := {
 	"bench": "Bench", "picnic_table": "Picnic table", "flower_bed": "Flower bed", "gnome": "Gnome", "mega_gnome": "Mega gnome",
 	"tree_spruce": "Spruce", "tree_birch": "Birch",
 	"flagpole": "Flagpole", "playground": "Playground", "ping_pong": "Ping-pong", "hammock": "Hammock",
-	"corn_stand": "Corn stand", "bowling": "Bowling", "pa_pole": "PA pole",
+	"corn_stand": "Corn stand", "bowling": "Bowling", "pa_pole": "PA pole", "billboard": "Billboard",
 	"staffroom": "Staffroom",
 	"warehouse": "Warehouse",
 }
@@ -122,6 +124,7 @@ const BLURBS := {
 	"mega_gnome": "As tall as a cabin. Registered copies only.",
 	"flagpole": "The camp's flag. It looks like a real camp now.",
 	"pa_pole": "The reception's radio out over the camp. Lovely by day. At night, mind the tents.",
+	"billboard": "The sponsor pays for every guest who sees it. The guests near it would rather not.",
 	"playground": "Swings and a seesaw. Families will thank you.",
 	"ping_pong": "A table, two bats and an argument.",
 	"hammock": "One guest, one book, one hour of peace.",
@@ -741,11 +744,12 @@ func _open_category(cid: String) -> void:
 		_cat_open = 0.0
 		for cat in CATEGORIES:
 			if cat["id"] == cid:
-				var n: int = (cat["items"] as Array).size()
+				var items: Array = (cat["items"] as Array).filter(func(t): return _offered(str(t)))
+				var n: int = items.size()
 				var avail := maxf(200.0, size.x - 8.0)
 				var w := clampi(int(floor((avail - 3.0 * float(n - 1)) / float(maxi(1, n)))), CARD_MIN_W, CARD_W)
 				var i := 0
-				for t in cat["items"]:
+				for t in items:
 					var card := _make_card(str(t), w)
 					card.set_meta("appear", 0.06 * float(i))
 					card.modulate.a = 0.0
@@ -788,6 +792,15 @@ func _go_to(coord: Vector2i) -> void:
 		_on_building_clicked(info)
 		_map_panel.inspect_origin = info.get("origin", Vector2i(-1, -1))
 		_map_panel.inspect_footprint = info.get("footprint", Vector2i.ONE)
+
+
+## A sponsor's billboard is in the catalogue only while an accepted deal waits for it
+## (core/systems/sponsor_rules.gd; 1. 12. „Týdně, dokud stojí“).
+func _offered(type: String) -> bool:
+	if type != SPONSOR.TYPE:
+		return true
+	var st = INSTANCE.core(self).get_state()
+	return st != null and SPONSOR.unplaced(SPONSOR.books(st.offers if st.offers is Dictionary else {})) > 0
 
 
 ## The camp's Atlas rating has not opened this blueprint yet: the stars and reviews it

@@ -239,6 +239,7 @@ var _goal_watch: Node
 ## Developer mode (scripts/dev/dev_mode.gd, docs/devmode.md): the panel, its tools.
 var _dev_mode: Node
 var _week_offers: Node
+var _sponsor_ledger: Node
 var _pending_director: Dictionary = {}
 ## The lost and found and its classifieds (scripts/bazaar.gd).
 var _bazaar = preload("res://scripts/bazaar.gd").new()
@@ -2669,6 +2670,11 @@ func _setup_audio() -> void:
 		_goal_watch.name = "GoalWatch"
 		_goal_watch.main = self
 		_screen.add_child(_goal_watch)
+	if _sponsor_ledger == null or not is_instance_valid(_sponsor_ledger):
+		_sponsor_ledger = preload("res://scripts/camp/sponsor_ledger.gd").new()
+		_sponsor_ledger.name = "SponsorLedger"
+		_sponsor_ledger.main = self
+		_screen.add_child(_sponsor_ledger)
 	if _week_offers == null or not is_instance_valid(_week_offers):
 		_week_offers = preload("res://scripts/camp/week_offers.gd").new()
 		_week_offers.name = "WeekOffers"

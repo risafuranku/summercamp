@@ -2474,6 +2474,23 @@ Round 5 (1. 12., the sponsor, question -> answer word for word):
 - *Where may it stand?* „Kdekoli na pozemku (Doporučeno)“: anywhere on the camp's own land like any
   building (2x1 tiles).
 
+The sponsor (made 1. 12.): `core/systems/sponsor_rules.gd` (five sponsors and their Grok posters:
+Slunko lemonade, Lesna brewery, Hlubocany petrol, Jistota insurance, Hlubocany dairy; the books
+in `state.offers["sponsors"]`: deals, views, who saw it today). The week's offer of kind
+"sponsor" (`offer_rules.KINDS`, turning with the tour) is the next sponsor without a deal:
+`email_manager.offer_sponsor` writes its letter with the line that accepts it (`offer_links`,
+CampMail makes it a link "offer:sponsor|id"; `accept_offer` makes the deal, puts the yes in Sent
+Items; a client's goes to the host as the mail request "offer"). With a deal waiting the billboard
+is first in Builder 98's Decor for $0 (`builder_module._offered`), 2x1, anywhere on the land.
+Built (`data/buildings/billboard.tres`, `building_models._billboard`: planks on two posts with
+braces, the poster on its front from the structure's "poster" meta, set by
+`building_manager._billboard_poster` from `sponsor_rules.of_board`), `scripts/camp/sponsor_ledger.gd`
+on the host every 5 game minutes gives the board its deal (a board pulled down ends its deal),
+counts the parties up and about whose way passes within 5 tiles (once a day a party, every head),
+takes a little mood off a party staying within 3 tiles ("That billboard spoils the whole view.",
+`guest_manager.spoil_mood`), and every Monday pays $2 a view into the till with the sponsor's
+letter of the count. The books go to the others in the pulse ("offers").
+
 The offer of the week (made 25. 11.): `core/systems/offer_rules.gd` picks the day (the week's
 2nd to 6th, from the camp's seed) and the kind (in turn); `scripts/camp/week_offers.gd` sends
 it on the host from ten, in office hours, once a week (the books: `state.offers`), only in a

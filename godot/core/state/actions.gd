@@ -9,6 +9,7 @@ const BALANCE_CONFIG = preload("res://core/balance/balance_config.gd")
 const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
 const PLOT = preload("res://core/systems/plot_rules.gd")
 const GOAL_RULES = preload("res://core/systems/goal_rules.gd")
+const SPONSOR_RULES = preload("res://core/systems/sponsor_rules.gd")
 
 var _state
 var _registry
@@ -141,6 +142,52 @@ func offers_done() -> Dictionary:
 func offer_done(week: int, kind: String) -> void:
 	offers_done()[str(week)] = kind
 	INSTANCE.bus(owner_node).state_changed.emit({"offers": kind})
+
+
+# ── a sandbox camp's sponsors (core/systems/sponsor_rules.gd) ──────────────────
+
+## The sponsors' books (state.offers["sponsors"]), every part there.
+func sponsor_books() -> Dictionary:
+	if not (_state.offers is Dictionary):
+		_state.offers = {}
+	var b := SPONSOR_RULES.books(_state.offers)
+	_state.offers["sponsors"] = b
+	return b
+
+
+## A sponsor's offer accepted on `day`: its billboard is in Builder 98 now. False when that sponsor
+## has a deal already.
+func sponsor_deal(id: String, day: int) -> bool:
+	var b := sponsor_books()
+	for d in b["deals"]:
+		if str((d as Dictionary).get("id", "")) == id:
+			return false
+	(b["deals"] as Array).append({"id": id, "day": day, "board": ""})
+	INSTANCE.bus(owner_node).state_changed.emit({"sponsors": id})
+	return true
+
+
+## The billboards standing (their keys): deals given boards, deals whose board is gone ended.
+func sponsor_boards(keys: Array) -> void:
+	if SPONSOR_RULES.reconcile(sponsor_books(), keys):
+		INSTANCE.bus(owner_node).state_changed.emit({"sponsors": "boards"})
+
+
+## A party of `heads` saw the board at `key` on `day`.
+func sponsor_seen(key: String, party: int, day: int, heads: int) -> void:
+	SPONSOR_RULES.see(sponsor_books(), key, party, day, heads)
+
+
+## Monday: every standing board's week paid into the till; [sponsor, key, views, dollars] each.
+func sponsor_week() -> Array:
+	var paid := SPONSOR_RULES.week(sponsor_books())
+	var total := 0
+	for p in paid:
+		total += int(p[3])
+	if total > 0:
+		add_money(total)
+		note_camp("sponsor", total)
+	return paid
 
 
 # ── building takes time (core/systems/construction_rules.gd) ────────────────────

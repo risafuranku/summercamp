@@ -23,7 +23,7 @@ const FONT := "res://assets/fonts/w95b.fnt"
 const MODELS := ["toilet_block", "shower_block", "pub", "restaurant", "power_generator", "sewer",
 	"bonfire", "sports_field", "lake_slide", "dumpsters",
 	"bench", "picnic_table", "flower_bed", "gnome", "flagpole", "playground", "ping_pong", "hammock", "corn_stand", "mega_gnome",
-	"vecerka", "bowling", "staffroom", "warehouse", "tree_spruce", "tree_birch", "pa_pole"]
+	"vecerka", "bowling", "staffroom", "warehouse", "tree_spruce", "tree_birch", "pa_pole", "billboard"]
 
 var _psx: Callable           # (color, wobble, snap, steps, corrosion, category) -> Material
 var _cache: Dictionary = {}
@@ -77,6 +77,8 @@ func build(type: String, root: Node3D, tile: float, footprint: Vector2i) -> Dict
 			return _flagpole(root, w, d)
 		"pa_pole":
 			return _pa_pole(root)
+		"billboard":
+			return _billboard(root, w, d)
 		"playground":
 			return _playground(root, w, d)
 		"ping_pong":
@@ -1748,6 +1750,42 @@ func _pa_pole(r: Node3D) -> Dictionary:
 	# A foot of concrete it stands in.
 	_box(r, "Foot", Vector3(0.42, 0.14, 0.42), Vector3(0, 0.07, 0), _camp_or("concrete.png", Color(0.62, 0.62, 0.58), "stone"))
 	return {"size": Vector3(0.36, PA_POLE_M, 0.36), "target": Vector3(0, 1.2, 0.3)}
+
+
+## A sponsor's billboard (docs/DESIGN.md "Round 5", core/systems/sponsor_rules.gd): a board of
+## grey planks on two posts with their braces behind, the sponsor's poster (Grok, camp/sponsor_*.png,
+## its root's "poster" meta: building_manager knows whose it is) on its front, facing out of the
+## building's front (+z) as a bench's seats do.
+const BILLBOARD_BOARD := Vector2(6.4, 3.4)
+const BILLBOARD_FOOT := 1.5
+
+
+func _billboard(r: Node3D, w: float, _d: float) -> Dictionary:
+	var wood := _camp_or("planks_grey.png", Color(0.66, 0.6, 0.52), "wood", Vector3(1.0, 1.0, 1.0))
+	var bw := minf(BILLBOARD_BOARD.x, w - 1.2)
+	var bh := BILLBOARD_BOARD.y
+	var tall := BILLBOARD_FOOT + bh + 0.2
+	for x: float in [-bw * 0.32, bw * 0.32]:
+		_box(r, "Post", Vector3(0.24, tall, 0.24), Vector3(x, tall * 0.5, -0.06), wood)
+		var brace := _box(r, "Brace", Vector3(0.12, 2.4, 0.12), Vector3(x, 1.05, -0.62), wood)
+		brace.rotation.x = 0.5
+	_box(r, "Board", Vector3(bw, bh, 0.12), Vector3(0, BILLBOARD_FOOT + bh * 0.5, 0.08), wood)
+	var poster := MeshInstance3D.new()
+	poster.name = "Poster"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(bw - 0.22, bh - 0.22)
+	poster.mesh = quad
+	poster.position = Vector3(0, BILLBOARD_FOOT + bh * 0.5, 0.145)
+	var path := str(r.get_meta("poster", ""))
+	var mat := StandardMaterial3D.new()
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.roughness = 1.0
+	if path != "" and ResourceLoader.exists(path):
+		mat.albedo_texture = load(path)
+	poster.material_override = mat
+	r.add_child(poster)
+	return {"size": Vector3(bw, tall, 0.7), "target": Vector3(0, 1.2, 0.7)}
 
 
 ## The camp's flag: green, a white spruce, the bottom border white (made once).

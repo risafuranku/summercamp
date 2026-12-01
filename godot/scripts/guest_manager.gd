@@ -1288,6 +1288,24 @@ func debug_check_in_party(guest_name: String, archetype: String, count: int, nig
 	return before
 
 
+## A sponsor's billboard spoils the view of a party staying near it (scripts/camp/sponsor_ledger.gd,
+## docs/DESIGN.md "Round 5": „Ruší náladu kolem“): `amount` of mood off, the thought now and then.
+func spoil_mood(guest_id: int, amount: float, thought := "") -> void:
+	var state = INSTANCE.core(self).get_state()
+	if state == null:
+		return
+	for i in state.guests.size():
+		var g = state.guests[i]
+		if not (g is Dictionary) or int((g as Dictionary).get("id", -1)) != guest_id:
+			continue
+		g["mood"] = clampf(float(g.get("mood", 60.0)) - amount, 0.0, 100.0)
+		if thought != "" and str(g.get("thought", "")) != thought and _rng.randf() < 0.15:
+			g["thought"] = thought
+			g["thought_abs"] = _absolute_minutes(max(1, _last_known_day), _last_known_hour, _last_known_minute)
+		state.guests[i] = g
+		return
+
+
 ## Developer mode (scripts/dev/dev_actions.gd "call"): the booking `mail` made and its party at
 ## the barrier at once, waiting for their check-in like any arrival. Its id, -1 without the beds.
 func dev_call_party(mail: Dictionary) -> int:
