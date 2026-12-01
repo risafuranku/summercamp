@@ -4,8 +4,6 @@
 
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
-- [ ] Sandbox: ohlášená inspekce (dopis den předem, inspektor druhý den projde kemp: špinavé záchody a pokoje, rozbité lampy a nepořádek = pokuta, čistý kemp = odměna a lepší pověst).
-- [ ] Sponzor: obrázek billboardu do Builderu (iso_billboard.png) a čtyři plakáty s vlastními logy čekají na Richardovo schválení (stránka náhledů).
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
 - [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
 - [ ] Potrubí: tempo tvora vyzkoušet člověkem, čárky na zdi jako obrázek (ne „IIII“), druhý styl mapy (roztržená, částečně špatně).
@@ -37,9 +35,11 @@
 - [ ] Nápad: lore chatky elektrikářů, zima, skryté stránky
 - [ ] Nápad: hlídka po kempu, viditelné cesty ven z kempu
 - [ ] Nápad: velká parta (zájezd 8–15, lákavá 7–10) se kreslí jen jako 4 postavy (guest_agents MAX_MEMBERS_PER_PARTY); víc postav chce jiné rozestavení při chůzi.
+- [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
 
 ## DONE
 
+- [x] Sponzor: stránka reklama-hlubocany.cz v prohlížeči na PC (pronájem billboardů, inkaso plateb), příjem od sponzorů v CampStatu, týden se nikdy nevyplatí dvakrát, plakáty a obrázek do Builderu schválené (f971a09f)
 - [x] Sandbox: sponzor jednou za čas místo zájezdu (dopis v CampMailu s odkazem, billboard 2×1 zdarma v Builderu, plakát sponzora, platí v pondělí za zhlédnutí, hostům poblíž kazí náladu, zbouraný billboard smlouvu ukončí), i pro dva (de15639c)
 - [x] Vývojářský režim: lupa na F3 (host, nepřítel, budova; sekce na klávesy 1–5) a štítky nad hosty a budovami (7cac7e7a)
 - [x] Vývojářský režim: záznam na F12 (zmrazený snímek, červená tužka, poznámka, stav hry a konec logu do zaznamy/, hra stojí, záznam druhého hráče u hostitele) (716daaa8)
