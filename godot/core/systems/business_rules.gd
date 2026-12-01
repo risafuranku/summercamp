@@ -667,7 +667,7 @@ static func wage(kind: String, speed: int, honest: bool, temper: String, strange
 ## The three asking at `kind`'s place today (decided by the day and the place, the same on
 ## every machine): [{slug, name, speed, honest, temper, strange, wage, refs}]. Those
 ## already working there do not ask again; the strange ones turn up now and then.
-static func applicants(kind: String, key: String, day: int, taken: Array, seed := 0) -> Array:
+static func applicants(kind: String, key: String, day: int, taken: Array, seed := 0, asking := ASKING) -> Array:
 	var pool: Array = []
 	var odd: Array = []
 	for slug in PEOPLE:
@@ -681,7 +681,7 @@ static func applicants(kind: String, key: String, day: int, taken: Array, seed :
 	# Anybody not in work asks when those who ask for this kind of work are few (the
 	# staffroom's list was empty, playtest 21. 10.; "hardly anybody applied for any job",
 	# the user 4. 11.): the work wanted first, then the rest.
-	if pool.size() < ASKING:
+	if pool.size() < asking:
 		var more: Array = []
 		for slug in PEOPLE:
 			if not taken.has(slug) and not pool.has(slug) and str(PEOPLE[slug].get("strange", "")) == "":
@@ -690,7 +690,7 @@ static func applicants(kind: String, key: String, day: int, taken: Array, seed :
 		pool.append_array(more)
 	var out: Array = []
 	var h := absi(hash("%s|%s|%d|%d" % [kind, key, day, seed]))
-	for i in mini(ASKING, pool.size()):
+	for i in mini(asking, pool.size()):
 		var j := (h / (i * 7 + 1) + i * 5) % pool.size()
 		var slug: String = pool[j]
 		pool.remove_at(j)
@@ -698,8 +698,8 @@ static func applicants(kind: String, key: String, day: int, taken: Array, seed :
 	# Every fourth day or so one of the two nobody quite remembers is among them.
 	if not odd.is_empty() and (h / 97) % 4 == 0:
 		var s2: String = odd[(h / 389) % odd.size()]
-		if out.size() >= ASKING:
-			out[ASKING - 1] = person(s2, kind, seed)
+		if out.size() >= asking:
+			out[asking - 1] = person(s2, kind, seed)
 		else:
 			out.append(person(s2, kind, seed))
 	return out
@@ -707,6 +707,12 @@ static func applicants(kind: String, key: String, day: int, taken: Array, seed :
 
 ## How many ask a day at a place (three, the user 4. 11.: "hardly anybody applies").
 const ASKING := 5
+
+
+## How many ask today: ASKING, and a developer camp's more (biz "dev_asking": scripts/dev/,
+## Richard 1. 12. „spawni zaměstnance jakoby do náběru“).
+static func asking(biz: Dictionary) -> int:
+	return ASKING + maxi(0, int(biz.get("dev_asking", 0)))
 
 
 static func person(slug: String, kind: String, seed := 0) -> Dictionary:

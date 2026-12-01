@@ -5,7 +5,8 @@ extends "res://tools/coop_check.gd"
 ## its rules (its panel opens), calls a party to the barrier and turns the bookings on from its
 ## panel; the party is in the host's camp and on both, the switch on both; its record is kept on
 ## the host's machine.
-## Tagged "DEV_TAG [tag, dev rule, bookings rule, the party's size, its status]" for
+## Tagged "DEV_TAG [tag, dev rule, bookings rule, the party's size, its status, Builder 98 all
+## open (the bowling's blueprint)]" for
 ## tools/dev_coop.py.
 ##   godot --path godot res://tools/dev_coop.tscn -- --role=host --out=DIR
 
@@ -46,6 +47,6 @@ func _run_step(step: Array) -> void:
 			if g is Dictionary and str(g.get("archetype", "")) == "family":
 				party = g
 		print("DEV_TAG %s" % JSON.stringify([str(step[1]), bool(rules.get("dev", false)), bool(rules.get("bookings", true)),
-			int(party.get("party_size", 0)), str(party.get("status", ""))]))
+			int(party.get("party_size", 0)), str(party.get("status", "")), bool(_main.get("_goggle").unlocked("bowling"))]))
 		return
 	super._run_step(step)

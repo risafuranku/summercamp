@@ -31,11 +31,11 @@ const RECORDS = preload("res://scripts/dev/dev_records.gd")
 ## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
 ## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
 const RULES := {"dev": true, "bookings": false, "threats": false, "weather": false, "events": false, "wear": false,
-	"dev_money": true, "dev_unhurt": true, "plot": 2, "goals": []}
+	"dev_money": true, "dev_unhurt": true, "dev_unlock": true, "plot": 2, "goals": []}
 ## The till kept at this with the money switch on.
 const MONEY := 1000000
 ## What runs on this machine only.
-const LOCAL := ["gate", "hurt", "perf", "night_log", "director", "labels"]
+const LOCAL := ["gate", "hurt", "perf", "night_log", "director", "labels", "item", "builder", "lens", "freelook", "record"]
 
 var main: Node
 var panel
@@ -143,9 +143,17 @@ func _process(delta: float) -> void:
 	if _money_t > 0.0:
 		return
 	_money_t = 0.5
-	if not is_dev() or not playing() or not INSTANCE.coop(self).sim_here():
+	if not playing():
 		return
 	var rules: Dictionary = main.get("_camp_rules")
+	# Builder 98 all open while the switch is on: on every warden's machine, each has its own
+	# Atlas (a client's rules come in the host's pulse), and shut again in a camp that is not
+	# a developer's.
+	var g = main.get("_goggle")
+	if g != null:
+		g.set("all_open", is_dev() and bool(rules.get("dev_unlock", false)))
+	if not is_dev() or not INSTANCE.coop(self).sim_here():
+		return
 	var core = INSTANCE.core(self)
 	if bool(rules.get("dev_money", false)) and core != null and int(core.get_money()) < MONEY:
 		core.apply_changes({"money": MONEY})
@@ -155,7 +163,7 @@ func _process(delta: float) -> void:
 ## the host.
 func act(action: String, args: Array = []) -> void:
 	if LOCAL.has(action):
-		_local(action)
+		_local(action, args)
 		return
 	if INSTANCE.coop(self).is_client():
 		INSTANCE.coop(self).send_request("dev", [action, args])
@@ -180,8 +188,25 @@ func run_remote(action: String, args: Array) -> void:
 		ACTIONS.run(main, action, args)
 
 
-func _local(action: String) -> void:
+func _local(action: String, args: Array = []) -> void:
 	match action:
+		"item":
+			# Into your own bag (each warden's own: scripts/ui/inventory.gd).
+			var bag = get_tree().get_first_node_in_group("inventory")
+			if bag != null and args.size() > 0:
+				bag.add_item(str(args[0]))
+		"builder":
+			panel.set_open(false)
+			builder.set_open(true)
+		"lens":
+			panel.set_open(false)
+			lens.set_on(true)
+		"freelook":
+			panel.set_open(false)
+			freelook.set_open(true)
+		"record":
+			panel.set_open(false)
+			_record_after_panel()
 		"gate":
 			_to_gate()
 		"hurt":
@@ -196,6 +221,13 @@ func _local(action: String) -> void:
 				fx.toggle_debug()
 		"labels":
 			labels.set_on(not labels.is_on())
+
+
+## A record from the panel: once the panel is off the screen (the picture is the last frame drawn).
+func _record_after_panel() -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	record.open()
 
 
 ## On the road outside the barrier, facing the camp: where the bus leaves its passengers

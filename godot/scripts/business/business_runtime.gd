@@ -471,7 +471,7 @@ static func applicants(key: String) -> Array:
 		if st is Dictionary:
 			for p in st.get("crew", []):
 				taken.append(str(p.get("slug", "")))
-	return RULES.applicants(str(s["kind"]), key, CoreRoot.get_day(), taken, camp_seed())
+	return RULES.applicants(str(s["kind"]), key, CoreRoot.get_day(), taken, camp_seed(), RULES.asking(CoreRoot.get_state().biz))
 
 
 ## The photo of a person (os98/photos/<slug>.png); the one whose face will not hold still

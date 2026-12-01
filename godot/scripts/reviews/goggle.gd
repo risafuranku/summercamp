@@ -203,7 +203,12 @@ static func tier_of(item: String) -> int:
 
 
 func unlocked(item: String) -> bool:
-	return tier_of(item) <= tier
+	return all_open or tier_of(item) <= tier
+
+
+## Every blueprint open whatever the camp's rating: a developer camp's "Everything in Builder"
+## switch (scripts/dev/dev_mode.gd keeps it with the camp's rule "dev_unlock").
+var all_open := false
 
 
 ## The next tier still shut: {guests, items} or {}.

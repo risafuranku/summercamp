@@ -1,33 +1,49 @@
 extends CanvasLayer
 
-## Developer mode's panel (dev_mode.gd; docs/devmode.md „Panel na klávesu“): over the game on the
-## left, tabs along its top, the game running on behind it, the mouse free while it is open. The
-## old debug menu's letters are buttons here (Time, World, Night). Every button is an action of
-## dev_mode.act (dev_actions.gd for the camp's); what it shows is read from the camp's books, so
-## a co-op client's panel shows the host's camp.
-##   Guests    a kind, a party's size and nights, called to the barrier; the guests a page at a
-##             time, each to send away
-##   Events    the day's events, the week's tour letter
-##   Night     each night enemy (by day the clock goes on to the night first), the night's log
-##             and director
-##   World     the weather, to the gate, hurt me, the frame time
-##   Time      on an hour, on to the morning, noon, evening, night; the clock's pace
-##   Switches  the camp's rules: bookings, nights, weather, day events, wear, money, unhurt
+## Developer mode's panel (dev_mode.gd; docs/devmode.md „Panel na klávesu“, made clearer after
+## Richard 1. 12.: „je to hrozně nepřehledný to menu F1“): a plate over the game on the left, its
+## tabs a column down its left side, the open tab's sections on the right, each under its own
+## heading, its buttons in columns of the same width; the switches a row each with ON or OFF. The
+## game runs on behind it, the mouse is free while it is open. Every button is an action of
+## dev_mode.act (dev_actions.gd for the camp's, run where the camp is simulated); what it shows
+## is read from the camp's books, so a co-op client's panel shows the host's camp.
+##   Guests    a party called to the barrier (kind, size, nights); the guests, a page at a time,
+##             each to send away
+##   Staff     more people asking for work (the boss's hiring, the staffroom, the places)
+##   Bag       anything that goes in a warden's bag, one a click (yours)
+##   Events    the day's events, the tour's and a sponsor's letters
+##   Night     each night enemy (by day the clock goes on to the night first), the log, the director
+##   Time      the clock on, the clock's pace
+##   World     the weather, the warden (to the gate, hurt me)
+##   Tools     Builder 98 (F2), the magnifier (F3), freelook (F4), a record (F12), the labels,
+##             the frame time
+##   Switches  the camp's rules: bookings, nights, weather, day events, wear, money, unhurt,
+##             everything in Builder 98
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
 const LANG = preload("res://scripts/lang.gd")
-const TABS := [["guests", "Guests"], ["events", "Events"], ["night", "Night"], ["world", "World"], ["time", "Time"], ["switches", "Switches"]]
+const BIZ_RULES = preload("res://core/systems/business_rules.gd")
+const INVENTORY = preload("res://scripts/ui/inventory.gd")
+## (Words whose Czech is the panel's: "Staff" is the PC's "Lidé", "Time" the settings' "Přesný čas".)
+const TABS := [["guests", "Guests"], ["staff", "Hire"], ["bag", "Bag"], ["events", "Events"], ["night", "Night"],
+	["time", "Clock"], ["world", "World"], ["tools", "Tools"], ["switches", "Switches"]]
 const KIND_WORDS := {"quiet_guy": "Quiet Guy", "drunk": "Drunk", "cheap_chick": "Cheap Chick", "tramp": "Tramps", "family": "Family", "picker": "Mushroom Pickers"}
 const EVENT_WORDS := {"litter": "Litter", "raccoons": "Raccoons", "delivery": "Delivery van", "lost_kid": "Lost boy", "noise": "Noise", "tree": "Branch down"}
 const ENEMY_WORDS := {"silent_man": "Silent Man", "tourist": "Photographer", "girl": "Girl", "whistler": "Whistler", "child": "The Boy", "basket": "The Granny", "stalker": "Antlered Man"}
 ## (weather_system order; "Clear skies": "Clear" alone is the clearing of a field in Czech.)
 const WEATHER := ["Clear skies", "Windy", "Fog", "Light rain", "Rain", "Storm"]
 const SWITCH_WORDS := [["bookings", "Bookings"], ["threats", "Nights"], ["weather", "Weather"], ["events", "Day events"], ["wear", "Wear"],
-	["dev_money", "Money without end"], ["dev_unhurt", "Unhurt"]]
+	["dev_money", "Money without end"], ["dev_unhurt", "Unhurt"], ["dev_unlock", "Everything in Builder 98"]]
+const ITEM_WORDS := {"torch": "Torch", "key_shed": "Shed key", "cigs": "Cigarettes", "beer": "Beer", "card": "Scratch card",
+	"ticket": "Bus ticket", "ticket_used": "Used ticket", "megaphone": "Megaphone", "walkie": "Walkie-talkie", "key_motel": "Motel key",
+	"matches": "Matches", "candle": "Candle", "bread": "Bread", "kofola": "Kofola", "newspaper": "Newspaper"}
 const HOURS := [[7.0, "Morning"], [12.0, "Noon"], [18.0, "Evening"], [21.0, "Night"]]
 const PACES := [1.0, 4.0, 16.0]
-const GUESTS_PAGE := 7
+const GUESTS_PAGE := 6
+## The plate's size in UI pixels (times the scale): the tabs' column, the sections' width.
+const TAB_W := 62
+const BODY_W := 276
 
 var dev
 var _open := false
@@ -39,7 +55,7 @@ var _nights := 2
 var _page := 0
 var _panel: PanelContainer
 var _status: Label
-var _tabs: HBoxContainer
+var _tabs: VBoxContainer
 var _body: VBoxContainer
 var _seen := ""
 var _tick := 0.0
@@ -78,25 +94,35 @@ func _build() -> void:
 	_scale = RETRO_UI.ui_scale(vp.y, vp.x)
 	_panel.add_theme_stylebox_override("panel", RETRO_UI.flat_box(RETRO_UI.C_PANEL, RETRO_UI.C_AMBER_DIM, _scale, 1, 4))
 	# (Under the HUD's messages at the top left.)
-	_panel.position = Vector2(_scale * 6, _scale * 48)
+	_panel.position = Vector2(_scale * 6, _scale * 44)
 	for c in _panel.get_children():
 		_panel.remove_child(c)
 		c.queue_free()
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", _scale * 3)
+	box.add_theme_constant_override("separation", _scale * 4)
 	_panel.add_child(box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", _scale * 6)
 	box.add_child(head)
-	head.add_child(RETRO_UI.label("DEV", RETRO_UI.FONT_BIG, RETRO_UI.SIZE_BIG, RETRO_UI.C_AMBER, _scale))
+	head.add_child(RETRO_UI.label(tr("Developer").to_upper(), RETRO_UI.FONT_BIG, RETRO_UI.SIZE_BIG, RETRO_UI.C_AMBER, _scale))
 	_status = RETRO_UI.label("", RETRO_UI.FONT_TEXT, RETRO_UI.SIZE_TEXT, RETRO_UI.C_BONE_DIM, _scale)
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_status)
-	_tabs = HBoxContainer.new()
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation", _scale * 6)
+	box.add_child(split)
+	_tabs = VBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", _scale * 2)
-	box.add_child(_tabs)
+	_tabs.custom_minimum_size = Vector2(TAB_W * _scale, 0)
+	split.add_child(_tabs)
+	var line := ColorRect.new()
+	line.color = RETRO_UI.C_AMBER_DIM
+	line.custom_minimum_size = Vector2(_scale, 0)
+	split.add_child(line)
 	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", _scale * 2)
-	box.add_child(_body)
+	_body.add_theme_constant_override("separation", _scale * 3)
+	_body.custom_minimum_size = Vector2(BODY_W * _scale, 0)
+	split.add_child(_body)
 	if _open:
 		_fill()
 
@@ -109,9 +135,8 @@ func _process(delta: float) -> void:
 		return
 	_tick = 0.25
 	_refresh_status()
-	# The guests and the switches as the camp's books have them (the host's for a client).
-	var seen := _seen_key()
-	if seen != _seen:
+	# The guests, the switches, the pace as the camp's books have them (the host's for a client).
+	if _seen_key() != _seen:
 		_fill()
 
 
@@ -126,11 +151,16 @@ func _seen_key() -> String:
 					if g is Dictionary:
 						ids.append("%d%s" % [int(g.get("id", 0)), str(g.get("status", ""))])
 			return "g" + ",".join(ids)
+		"staff":
+			var st2 = INSTANCE.core(self).get_state()
+			return "s%d" % BIZ_RULES.asking(st2.biz if st2 != null and st2.biz is Dictionary else {})
 		"switches":
-			return "s" + str(main.get("_camp_rules"))
+			return "w" + str(main.get("_camp_rules"))
 		"time":
 			var ts = main.get("time_system")
-			return "t%.2f" % (float(ts.get("game_hours_per_real_second")) if ts != null else 0.0)
+			return "t%.3f" % (float(ts.get("game_hours_per_real_second")) if ts != null else 0.0)
+		"tools":
+			return "o%s%s" % [dev.labels.is_on(), dev.perf_on]
 	return _tab
 
 
@@ -155,50 +185,77 @@ func _fill() -> void:
 		c.queue_free()
 	for t in TABS:
 		var id := str(t[0])
-		_tabs.add_child(_button(str(t[1]), func(): _show(id), id == _tab))
+		var b := _button(str(t[1]), func(): _show(id), id == _tab)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_tabs.add_child(b)
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
 	match _tab:
 		"guests":
 			_fill_guests()
+		"staff":
+			var st = INSTANCE.core(self).get_state()
+			var n := BIZ_RULES.asking(st.biz if st != null and st.biz is Dictionary else {})
+			_heading("Applicants")
+			_note(LANG.f("%d asking for work today", [n]))
+			_grid([["+3 applicants", func(): dev.act("applicants", [3])], ["+10 applicants", func(): dev.act("applicants", [10])]], 2)
+		"bag":
+			_heading("Into your bag")
+			var items: Array = []
+			for id in INVENTORY.KINDS:
+				var iid := str(id)
+				items.append([str(ITEM_WORDS.get(iid, iid)), func(): dev.act("item", [iid]), false, true, INVENTORY.TEX + str(INVENTORY.KINDS[iid]["tex"])])
+			_grid(items, 3)
 		"events":
-			_row(EVENT_WORDS.keys().map(func(k): return [EVENT_WORDS[k], func(): dev.act("event", [k])]))
-			_row([["Tour letter", func(): dev.act("tour")]])
+			_heading("Day events")
+			_grid(EVENT_WORDS.keys().map(func(k): return [EVENT_WORDS[k], func(): dev.act("event", [k])]), 3)
+			_heading("Letters")
+			_grid([["Tour letter", func(): dev.act("tour")], ["Sponsor letter", func(): dev.act("sponsor")]], 2)
 		"night":
-			var ids: Array = ENEMY_WORDS.keys()
-			_row(ids.slice(0, 4).map(func(k): return [ENEMY_WORDS[k], func(): dev.act("enemy", [k])]))
-			_row(ids.slice(4).map(func(k): return [ENEMY_WORDS[k], func(): dev.act("enemy", [k])]))
-			_row([["To morning", func(): dev.act("to_hour", [7.0])], ["Night log", func(): dev.act("night_log")], ["Night director", func(): dev.act("director")]])
-		"world":
-			var row: Array = []
-			for i in WEATHER.size():
-				var n := i
-				row.append([WEATHER[i], func(): dev.act("weather", [n])])
-			_row(row.slice(0, 3))
-			_row(row.slice(3))
-			_row([["To the camp gate", func(): dev.act("gate")], ["Hurt me", func(): dev.act("hurt")], ["Frame time", func(): dev.act("perf"), dev.perf_on],
-				["Labels", func(): dev.act("labels"); _fill(), dev.labels.is_on()]])
+			_heading("Night enemies")
+			_grid(ENEMY_WORDS.keys().map(func(k): return [ENEMY_WORDS[k], func(): dev.act("enemy", [k])]), 3)
+			_heading("The night")
+			_grid([["To morning", func(): dev.act("to_hour", [7.0])], ["Night log", func(): dev.act("night_log")], ["Night director", func(): dev.act("director")]], 3)
 		"time":
+			_heading("Move the clock")
 			var hours: Array = [["+1 hour", func(): dev.act("hours", [1.0])], ["Night / morning", func(): dev.act("night_or_day")]]
 			for hh in HOURS:
 				var at := float(hh[0])
 				hours.append([str(hh[1]), func(): dev.act("to_hour", [at])])
-			_row(hours)
+			_grid(hours, 3)
+			_heading("Pace")
+			var ts = dev.main.get("time_system")
+			var base := float(ts.get_meta("dev_pace")) if ts != null and ts.has_meta("dev_pace") else -1.0
+			var now := float(ts.get("game_hours_per_real_second")) if ts != null else 0.0
 			var paces: Array = []
 			for k in PACES:
 				var kk := float(k)
-				paces.append(["x%d" % int(kk), func(): dev.act("speed", [kk])])
-			_row(paces)
+				var lit := (base < 0.0 and kk == 1.0) or (base > 0.0 and is_equal_approx(now, base * kk))
+				paces.append(["x%d" % int(kk), func(): dev.act("speed", [kk]), lit])
+			_grid(paces, 3)
+		"world":
+			_heading("Weather")
+			var row: Array = []
+			for i in WEATHER.size():
+				var n := i
+				row.append([WEATHER[i], func(): dev.act("weather", [n])])
+			_grid(row, 3)
+			_heading("Warden")
+			_grid([["To the camp gate", func(): dev.act("gate")], ["Hurt me", func(): dev.act("hurt")]], 2)
+		"tools":
+			_heading("Developer tools")
+			_grid([["Builder 98  F2", func(): dev.act("builder")], ["Magnifier  F3", func(): dev.act("lens")],
+				["Freelook  F4", func(): dev.act("freelook")], ["Record  F12", func(): dev.act("record")]], 2)
+			_heading("On the screen")
+			_grid([["Labels", func(): dev.act("labels"); _fill(), dev.labels.is_on()], ["Frame time", func(): dev.act("perf"); _fill(), dev.perf_on]], 2)
 		"switches":
+			_heading("The camp's switches")
 			var rules: Dictionary = dev.main.get("_camp_rules")
-			for i in range(0, SWITCH_WORDS.size(), 3):
-				var row2: Array = []
-				for sw in SWITCH_WORDS.slice(i, i + 3):
-					var rule := str(sw[0])
-					var on := bool(rules.get(rule, true))
-					row2.append([str(sw[1]), func(): dev.act("switch", [rule, not on]), on])
-				_row(row2)
+			for sw in SWITCH_WORDS:
+				var rule := str(sw[0])
+				var on := bool(rules.get(rule, true))
+				_switch(str(sw[1]), on, func(): dev.act("switch", [rule, not on]))
 
 
 func _show(tab: String) -> void:
@@ -208,57 +265,109 @@ func _show(tab: String) -> void:
 
 
 func _fill_guests() -> void:
+	_heading("Call a party to the barrier")
 	var kinds: Array = []
 	for k in KIND_WORDS.keys():
 		var kind := str(k)
 		kinds.append([KIND_WORDS[k], func(): _kind = kind; _fill(), kind == _kind])
-	_row(kinds.slice(0, 3))
-	_row(kinds.slice(3))
+	_grid(kinds, 3)
 	var count := HBoxContainer.new()
 	count.add_theme_constant_override("separation", _scale * 2)
 	_body.add_child(count)
 	_stepper(count, "Party", _size, func(d: int): _size = clampi(_size + d, 1, 15); _fill())
 	_stepper(count, "Nights", _nights, func(d: int): _nights = clampi(_nights + d, 1, 7); _fill())
-	count.add_child(_button("Call to the barrier", func(): dev.act("call", [_kind, _size, _nights])))
+	var go := _button("Call to the barrier", func(): dev.act("call", [_kind, _size, _nights]), true)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.add_child(go)
 	var st = INSTANCE.core(self).get_state()
 	var guests: Array = []
 	if st != null:
 		for g in st.guests:
 			if g is Dictionary:
 				guests.append(g)
+	_heading(LANG.f("Guests in the camp: %d", [guests.size()]))
 	var pages := maxi(1, int(ceil(float(guests.size()) / float(GUESTS_PAGE))))
 	_page = clampi(_page, 0, pages - 1)
 	for g in guests.slice(_page * GUESTS_PAGE, (_page + 1) * GUESTS_PAGE):
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", _scale * 4)
 		_body.add_child(line)
+		var words := "%s  %s x%d  %s" % [str(g.get("name", "")), tr(str(KIND_WORDS.get(str(g.get("archetype", "")), ""))),
+			int(g.get("party_size", 1)), tr(str(g.get("status", "")).capitalize())]
+		var who := RETRO_UI.label(words, RETRO_UI.FONT_TEXT, RETRO_UI.SIZE_TEXT, RETRO_UI.C_BONE, _scale)
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.clip_text = true
+		line.add_child(who)
 		var id := int(g.get("id", -1))
 		line.add_child(_button("Send away", func(): dev.act("send_away", [id])))
-		var words := "%s  %s x%d  %s" % [str(g.get("name", "")), tr(str(KIND_WORDS.get(str(g.get("archetype", "")), ""))).to_upper(),
-			int(g.get("party_size", 1)), tr(str(g.get("status", "")).capitalize()).to_upper()]
-		line.add_child(RETRO_UI.label(words, RETRO_UI.FONT_TEXT, RETRO_UI.SIZE_TEXT, RETRO_UI.C_BONE, _scale))
 	if pages > 1:
-		_row([["<<", func(): _page -= 1; _fill(), false, _page > 0], ["%d / %d" % [_page + 1, pages], func(): pass],
-			[">>", func(): _page += 1; _fill(), false, _page < pages - 1]])
+		_grid([["<<", func(): _page -= 1; _fill(), false, _page > 0], ["%d / %d" % [_page + 1, pages], func(): pass, false, false],
+			[">>", func(): _page += 1; _fill(), false, _page < pages - 1]], 3)
 
 
 # ── pieces ───────────────────────────────────────────────────────────────────
 
-## A row of buttons: [words, what it does, (lit), (enabled)] each.
-func _row(items: Array) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _scale * 2)
-	_body.add_child(row)
+## A section's name over its buttons.
+func _heading(words: String) -> void:
+	var l := RETRO_UI.label(tr(words).to_upper(), RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_AMBER_DIM, _scale)
+	_body.add_child(l)
+
+
+func _note(words: String) -> void:
+	_body.add_child(RETRO_UI.label(words, RETRO_UI.FONT_TEXT, RETRO_UI.SIZE_TEXT, RETRO_UI.C_BONE, _scale))
+
+
+## Buttons in `cols` columns of the same width: [words, what it does, (lit), (enabled), (icon)].
+func _grid(items: Array, cols: int) -> void:
+	var grid := GridContainer.new()
+	grid.columns = cols
+	grid.add_theme_constant_override("h_separation", _scale * 2)
+	grid.add_theme_constant_override("v_separation", _scale * 2)
+	_body.add_child(grid)
+	var w := int((BODY_W * _scale - (cols - 1) * _scale * 2) / cols)
 	for it in items:
 		var b := _button(str(it[0]), it[1], it.size() > 2 and bool(it[2]))
 		if it.size() > 3:
 			b.disabled = not bool(it[3])
-		row.add_child(b)
+		if it.size() > 4 and ResourceLoader.exists(str(it[4])):
+			b.icon = load(str(it[4]))
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 10 * _scale)
+			b.add_theme_constant_override("h_separation", _scale)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(w, 0)
+		b.clip_text = true
+		grid.add_child(b)
+
+
+## A switch: ON or OFF, then its name, the whole row a button.
+func _switch(words: String, on: bool, flip: Callable) -> void:
+	var b := _button("", flip, on)
+	b.custom_minimum_size = Vector2(BODY_W * _scale, (RETRO_UI.SIZE_LABEL + 8) * _scale)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", _scale * 4)
+	b.add_child(row)
+	var state := RETRO_UI.label(tr("ON") if on else tr("OFF"), RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_GREEN if on else RETRO_UI.C_BONE_DIM, _scale)
+	state.custom_minimum_size = Vector2(26 * _scale, 0)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(state)
+	var name := RETRO_UI.label(tr(words).to_upper(), RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_BONE if on else RETRO_UI.C_BONE_DIM, _scale)
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(name)
+	_body.add_child(b)
 
 
 func _button(words: String, on_press: Callable, lit := false) -> Button:
 	var b := Button.new()
-	b.text = words.to_upper()
+	# Translated before the capitals, never after (an upper-case "BAG" is the bus ride's
+	# "ZAVAZADLO" in cs.po, 1. 12.).
+	b.text = tr(words).to_upper()
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	b.focus_mode = Control.FOCUS_NONE
 	RETRO_UI.style_button(b, RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, _scale)
 	if lit:

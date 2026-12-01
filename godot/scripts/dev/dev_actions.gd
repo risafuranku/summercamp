@@ -15,12 +15,15 @@ extends RefCounted
 ##   send_away  [guest id]          a guest's party out through the gate now
 ##   event      [kind]              a day event now (day_events.debug_start)
 ##   tour       []                  the week's tour letter in CampMail now
+##   sponsor    []                  the next sponsor's letter in CampMail now
+##   applicants [n]                 n more people asking for work, every day (actions.dev_asking)
 ##   enemy      [id]                a night enemy: the clock on to the night first by day
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const BALANCE := preload("res://core/balance/balance_config.gd")
+const SPONSOR := preload("res://core/systems/sponsor_rules.gd")
 ## The rules a switch may flip.
-const SWITCHES := ["bookings", "threats", "weather", "events", "wear", "dev_money", "dev_unhurt"]
+const SWITCHES := ["bookings", "threats", "weather", "events", "wear", "dev_money", "dev_unhurt", "dev_unlock"]
 const KINDS := ["quiet_guy", "drunk", "cheap_chick", "tramp", "family", "picker"]
 const EVENTS := ["litter", "raccoons", "delivery", "lost_kid", "noise", "tree"]
 const ENEMIES := ["silent_man", "tourist", "girl", "whistler", "child", "basket", "stalker"]
@@ -54,6 +57,13 @@ static func run(main: Node, action: String, args: Array) -> void:
 			var de = main.get("_day_events")
 			if args.size() >= 1 and EVENTS.has(str(args[0])) and de != null:
 				de.debug_start(str(args[0]))
+		"applicants":
+			INSTANCE.core(main).actions.dev_asking(int(args[0]) if args.size() > 0 else 3)
+		"sponsor":
+			var em3 := INSTANCE.mail(main)
+			var sid := SPONSOR.next_sponsor(INSTANCE.core(main).actions.sponsor_books(), int(INSTANCE.core(main).get_day()))
+			if em3 != null and sid != "" and em3.offer_sponsor(int(INSTANCE.core(main).get_day()), int(floor(float(main.get("_time_of_day_hours")))), sid):
+				em3.call("_deliver_due_mails", 1 << 30)
 		"tour":
 			var em := INSTANCE.mail(main)
 			if em != null and em.has_method("offer_tour"):

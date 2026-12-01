@@ -115,12 +115,20 @@ in the folder's name).
   false, but an event started by hand still runs), `wear`, `dev_money`, `dev_unhurt`
   (`main.damage_player`).
 - **The panel** `scripts/dev/dev_panel.gd` on F1 (L outdoors; L in any camp of a debug build:
-  the old `ui/debug_menu.gd` is gone, its letters are the Time, World and Night tabs). Tabs:
-  Guests (a kind, a party of 1-15 for 1-7 nights called to the barrier, the guests seven a page
-  each with Send away), Events (the six day events, the week's tour letter), Night (the seven
-  enemies: by day the clock goes on to 21:00 first; to morning, the night's log, the director),
-  World (the weather, to the gate, hurt me, frame time), Time (+1 hour, night / morning,
-  morning, noon, evening, night: an hour at a time so the mail rolls; x1, x4, x16), Switches.
+  the old `ui/debug_menu.gd` is gone, its letters are the Clock, World and Night tabs). Laid out
+  again the same day (Richard: „je to hrozně nepřehledný to menu F1“): the tabs a column on the
+  left, each tab short headed sections of buttons of one width in a grid (`_grid`), a switch a
+  whole row with ON/OFF before its name (`_switch`). Tabs: Guests (a kind, a party of 1-15 for
+  1-7 nights called to the barrier, the guests six a page each with Send away), Hire (+3 / +10
+  asking for work), Bag (every item, with its picture, one a click), Events (the six day events,
+  the tour and the sponsor letters), Night (the seven enemies: by day the clock goes on to 21:00
+  first; to morning, the night's log, the director), Clock (+1 hour, night / morning, morning,
+  noon, evening, night: an hour at a time so the mail rolls; x1, x4, x16), World (the weather,
+  to the gate, hurt me), Tools (Builder 98, the magnifier, freelook, a record, with their keys;
+  the labels, frame time), Switches. A button's words are translated before the capitals
+  (`_button`: an upper-case "BAG" is the bus ride's "ZAVAZADLO"), and the tab words are the
+  panel's own where cs.po has the word for something else ("Hire" not "Staff", the PC's "Lidé";
+  "Clock" not "Time", the settings' "Přesný čas").
   Your legs and look are held while it is open (`main._update_player_control_lock` asks
   `dev_mode.holds_player`), the mouse is free.
 - **Where it runs**: `dev_mode.act` runs a camp's action (`dev_actions.gd`) where the camp is
@@ -221,3 +229,23 @@ the folder into `zaznamy/hotove/` with the commit's hash added at the end of its
 - **Trap**: a pixel font as 3D text (`Label3D`, fixed size) comes out smeared at the sizes a
   distance makes; words over the world go in a CanvasLayer at a whole scale.
 - Shown in `devmode` (`dev_17_labels`, `dev_18_lens_party`, `dev_19_lens_building`).
+
+## Made (1. 12., step 6: what the panel lacked)
+
+Richard: „chybí možnost "odemkni všechny věci v builderu", "spawni zaměstnance" jakoby do
+náběru… přidat věci z jednoty do inventáře“.
+
+- **Everything in Builder 98**: the switch `dev_unlock` (on in a developer camp). Atlas has
+  `all_open` (`reviews/goggle.gd unlocked`), and `builder_module._locked` asks it first, so the
+  blueprints of every tier, the room upgrades and the mega gnome are open. `dev_mode._process`
+  sets it twice a second on every machine (a client's rules come in the pulse), false in a camp
+  that is not a developer's.
+- **More asking for work**: `actions.dev_asking(n)` keeps `biz.dev_asking` (up to 30 more);
+  `business_rules.asking(biz)` is ASKING and those, and every applicants list asks it (the
+  boss's hiring, the staffroom's, each place's), so the extra people are there today and every
+  day after, in the same lists as anyone else.
+- **Into the bag**: the action "item" is your own machine's (`bag.add_item`, the first pocket it
+  fits; a full bag takes nothing).
+- **Checks**: `dev_check` (the tabs' buttons, three more asking, Builder 98 open at tier 0 and
+  shut again with the switch off), `dev_coop.py` (Builder 98 open on both machines), shot driver
+  `devmode` (every tab in both languages, the bag's matches and Kofola counted in the log).

@@ -269,7 +269,7 @@ func _taken() -> Array:
 
 ## Who is asking today: anybody not working in the camp, five a day (the same on every machine).
 func _applicants() -> Array:
-	return RULES.applicants("camp", "camp", INSTANCE.core(self).get_day(), _taken(), BUSINESS.camp_seed())
+	return RULES.applicants("camp", "camp", INSTANCE.core(self).get_day(), _taken(), BUSINESS.camp_seed(), RULES.asking(INSTANCE.core(self).get_state().biz))
 
 
 ## The businesses anybody; the staffroom (its brooms, its lounge) those who ask for it.

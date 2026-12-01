@@ -88,7 +88,7 @@ func _applicants() -> Array:
 		for k in INSTANCE.core(self).get_state().biz.get("sites", {}):
 			for p in INSTANCE.core(self).get_state().biz["sites"][k].get("crew", []):
 				taken.append(str(p.get("slug", "")))
-	return RULES.applicants(INSTANCE.core(self).get_day(), taken, BUSINESS.camp_seed())
+	return RULES.applicants(INSTANCE.core(self).get_day(), taken, BUSINESS.camp_seed(), BUSINESS.RULES.asking(INSTANCE.core(self).get_state().biz))
 
 
 ## Where a hand is now, in a word (staff_runtime's act).

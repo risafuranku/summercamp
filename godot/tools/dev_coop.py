@@ -72,6 +72,9 @@ def main():
         failures.append("the party and the switch in the host's camp: %s" % ha)
     if not ca or not ha or ca[1:] != ha[1:]:
         failures.append("the same on the other machine: %s against %s" % (ca, ha))
+    # Builder 98 all open (the developer camp's "dev_unlock") on the other machine too.
+    if any(not t or len(t) < 5 or t[4] is not True for t in (hb, cb, ha, ca)):
+        failures.append("Builder 98 all open on both: %s %s %s %s" % (hb, cb, ha, ca))
     def records(role):
         root = os.path.join(OUT, "zaznamy_" + role)
         return [os.path.join(root, d) for d in os.listdir(root)] if os.path.isdir(root) else []

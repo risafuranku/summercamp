@@ -5887,7 +5887,7 @@ msgstr "Wheel"
 
 #: scripts/building_models.gd:1012
 msgid "Bag"
-msgstr "Bag"
+msgstr "Batoh"
 
 #: scripts/building_models.gd:1047 scripts/building_models.gd:2610
 #. uses 2
@@ -5989,7 +5989,7 @@ msgstr "Bulb%d"
 #: scripts/building_models.gd:1582 scripts/cabin_interior.gd:1886 scripts/service_interior.gd:2177
 #. uses 3
 msgid "Newspaper"
-msgstr "Newspaper"
+msgstr "Noviny"
 
 #: scripts/building_models.gd:1601
 msgid "Cloth"
@@ -12121,6 +12121,9 @@ msgstr "JEDLÉ a JEDOVATÉ. Někdo tužkou dokreslil třetí sloupec."
 #. uses 5
 msgid "Clock"
 msgstr "Hodiny"
+
+msgid "Move the clock"
+msgstr "Posunout čas"
 
 #: scripts/bistro/bistro_layout.gd:316
 msgid "Four minutes slow, as always. Today it is fast."
@@ -26048,7 +26051,7 @@ msgstr "Blanket"
 
 #: scripts/reception/back_room.gd:106
 msgid "Megaphone"
-msgstr "Megaphone"
+msgstr "Megafon"
 
 #: scripts/reception/back_room.gd:121 scripts/town/pub_view.gd:160 scripts/town/town_room.gd:1439
 #. uses 3
@@ -28486,7 +28489,7 @@ msgstr "Scales"
 #: scripts/town/jednota_view.gd:171 scripts/town/kiosk_view.gd:149
 #. uses 2
 msgid "Matches"
-msgstr ""
+msgstr "Sirky"
 
 #: scripts/town/jednota_view.gd:172
 msgid "Candles"
@@ -32757,7 +32760,7 @@ msgstr "Další."
 
 #. gone
 msgid "Candle"
-msgstr "Candle"
+msgstr "Svíčka"
 
 #. gone
 msgid "Altar"
@@ -34797,4 +34800,89 @@ msgstr "stojí poblíž: %s"
 
 msgid "Sponsors"
 msgstr "Sponzoři"
+
+#: scripts/dev/dev_panel.gd (1. 12.: the clearer panel)
+msgid "Developer"
+msgstr "Vývojář"
+
+msgid "Tools"
+msgstr "Nástroje"
+
+msgid "Applicants"
+msgstr "Uchazeči"
+
+msgid "%d asking for work today"
+msgstr "Dnes se o práci uchází: %d"
+
+msgid "+3 applicants"
+msgstr "+3 uchazeči"
+
+msgid "+10 applicants"
+msgstr "+10 uchazečů"
+
+msgid "Into your bag"
+msgstr "Do batohu"
+
+msgid "Letters"
+msgstr "Dopisy"
+
+msgid "Sponsor letter"
+msgstr "Dopis sponzora"
+
+msgid "Night enemies"
+msgstr "Noční nepřátelé"
+
+msgid "The night"
+msgstr "Noc"
+
+msgid "Pace"
+msgstr "Rychlost"
+
+msgid "Developer tools"
+msgstr "Nástroje vývojáře"
+
+msgid "Builder 98  F2"
+msgstr "Builder 98  F2"
+
+msgid "Magnifier  F3"
+msgstr "Lupa  F3"
+
+msgid "Freelook  F4"
+msgstr "Volná kamera  F4"
+
+msgid "Record  F12"
+msgstr "Záznam  F12"
+
+msgid "On the screen"
+msgstr "Na obrazovce"
+
+msgid "The camp's switches"
+msgstr "Přepínače kempu"
+
+msgid "Everything in Builder 98"
+msgstr "Vše v Builderu 98"
+
+msgid "Call a party to the barrier"
+msgstr "Přivolat partu k závoře"
+
+msgid "Torch"
+msgstr "Baterka"
+
+msgid "Shed key"
+msgstr "Klíč od kůlny"
+
+msgid "Scratch card"
+msgstr "Stírací los"
+
+msgid "Bus ticket"
+msgstr "Jízdenka"
+
+msgid "Used ticket"
+msgstr "Proštípnutá"
+
+msgid "Walkie-talkie"
+msgstr "Vysílačka"
+
+msgid "Motel key"
+msgstr "Klíč od motelu"
 

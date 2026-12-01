@@ -21,6 +21,8 @@ var _menu_mode := false
 var _game_over_active := false
 var time_system = null
 var weather_system = null
+## main's Atlas (what Builder 98's locks ask): the "dev_unlock" switch opens it all.
+var _goggle = preload("res://scripts/reviews/goggle.gd").new()
 var _failures: Array[String] = []
 var _day := 1
 var _hour := 10
@@ -119,8 +121,23 @@ func _ready() -> void:
 		await get_tree().process_frame
 		buttons[str(t[0])] = _count_buttons(dev.panel._body)
 	dev.panel.set_open(false)
-	_expect(int(buttons["guests"]) >= 10 and int(buttons["events"]) >= 7 and int(buttons["night"]) >= 10 and int(buttons["world"]) >= 9
-		and int(buttons["time"]) >= 9 and int(buttons["switches"]) == 7, "the panel's tabs: %s" % [buttons])
+	_expect(int(buttons["guests"]) >= 10 and int(buttons["staff"]) == 2 and int(buttons["bag"]) == 15 and int(buttons["events"]) == 8
+		and int(buttons["night"]) == 10 and int(buttons["time"]) == 9 and int(buttons["world"]) == 8 and int(buttons["tools"]) == 6
+		and int(buttons["switches"]) == 8, "the panel's tabs: %s" % [buttons])
+	# More applicants: the books, and the rules' count.
+	var asking := int(load("res://core/systems/business_rules.gd").asking(st.biz))
+	ACTIONS.run(self, "applicants", [3])
+	_expect(int(load("res://core/systems/business_rules.gd").asking(st.biz)) == asking + 3
+		and load("res://core/systems/staff_rules.gd").applicants(5, [], 7, asking + 3).size() >= asking, "three more asking for work (%d)" % int(load("res://core/systems/business_rules.gd").asking(st.biz)))
+	ACTIONS.run(self, "switch", ["dev_unlock", true])
+	_expect(bool(_camp_rules["dev_unlock"]), "everything in Builder 98 switched on")
+	# The switch opens Atlas's every tier within half a second (dev_mode._process), bowling too.
+	await get_tree().create_timer(0.7).timeout
+	var atlas = get("_goggle")
+	_expect(atlas != null and int(atlas.tier) < 4 and atlas.unlocked("bowling") and atlas.unlocked("upgrade:3"), "Builder 98 all open at tier %s" % [atlas.tier if atlas != null else -1])
+	ACTIONS.run(self, "switch", ["dev_unlock", false])
+	await get_tree().create_timer(0.7).timeout
+	_expect(atlas != null and not atlas.unlocked("bowling"), "Builder 98 locked again with the switch off")
 	dev.free()
 
 	if _failures.is_empty():

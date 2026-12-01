@@ -251,5 +251,5 @@ static func day_bands(biz: Dictionary, day: int, late_close: float) -> Array:
 
 ## The applicants at the staffroom today: business_rules' people who ask for this kind,
 ## those already working anywhere in the camp left out.
-static func applicants(day: int, taken: Array, seed := 0) -> Array:
-	return BRT.applicants("staff", "staffroom", day, taken, seed)
+static func applicants(day: int, taken: Array, seed := 0, asking := BRT.ASKING) -> Array:
+	return BRT.applicants("staff", "staffroom", day, taken, seed, asking)

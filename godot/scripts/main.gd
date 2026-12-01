@@ -3357,7 +3357,7 @@ var _sandbox := false
 ## writes by itself), "dev_money" (the till kept full), "dev_unhurt" (nothing hurts the wardens),
 ## "fixed_weather" (the weather held while the weather switch is off).
 const CAMP_RULES := {"threats": true, "weather": true, "events": true, "wear": true, "money": 0, "nights": 1, "plot": 2, "goals": [],
-	"dev": false, "bookings": true, "dev_money": false, "dev_unhurt": false, "fixed_weather": 0}
+	"dev": false, "bookings": true, "dev_money": false, "dev_unhurt": false, "dev_unlock": false, "fixed_weather": 0}
 var _camp_rules: Dictionary = CAMP_RULES.duplicate()
 
 

@@ -144,6 +144,16 @@ func offer_done(week: int, kind: String) -> void:
 	INSTANCE.bus(owner_node).state_changed.emit({"offers": kind})
 
 
+# ── developer mode (scripts/dev/) ───────────────────────────────────────────────
+
+## `n` more people ask for work today and every day after (the boss's hiring, the staffroom's,
+## the places'): business_rules.asking.
+func dev_asking(n: int) -> void:
+	var b := _biz()
+	b["dev_asking"] = clampi(int(b.get("dev_asking", 0)) + n, 0, 30)
+	INSTANCE.bus(owner_node).state_changed.emit({"biz": "dev_asking"})
+
+
 # ── a sandbox camp's sponsors (core/systems/sponsor_rules.gd) ──────────────────
 
 ## The sponsors' books (state.offers["sponsors"]), every part there.

@@ -842,6 +842,10 @@ func _offered(type: String) -> bool:
 ## The camp's Atlas rating has not opened this blueprint yet: the stars and reviews it
 ## needs ({} when it is open).
 func _locked(type: String) -> Dictionary:
+	var main0 := INSTANCE.main_of(self) if get_tree() != null else null
+	var g0 = main0.get("_goggle") if main0 != null else null
+	if g0 != null and bool(g0.get("all_open")):
+		return {}
 	if type == "mega_gnome":
 		_ensure_sw()
 		return {} if _sw != null and _sw.unlocked(type) else {"registered": true}
