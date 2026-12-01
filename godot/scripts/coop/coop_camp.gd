@@ -879,6 +879,10 @@ func request(kind: String, data: Array) -> void:
 			# Another warden's developer panel (scripts/dev/dev_mode.gd act): run in the host's camp.
 			if main._dev_mode != null and data.size() >= 1:
 				main._dev_mode.run_remote(str(data[0]), data[1] if data.size() > 1 and data[1] is Array else [])
+		"dev_record":
+			# Another warden's record (scripts/dev/dev_record.gd): kept on this machine.
+			if main._dev_mode != null and data.size() >= 5:
+				main._dev_mode.keep_remote(str(data[0]), str(data[1]), data[2] if data[2] is Dictionary else {}, data[3], data[4])
 		"served":
 			var visit := str(data[0])
 			main.ORDERS_SERVED._served[visit] = int(main.ORDERS_SERVED._served.get(visit, 0)) + 1

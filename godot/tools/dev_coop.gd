@@ -3,7 +3,8 @@ extends "res://tools/coop_check.gd"
 ## Developer mode for two (scripts/dev/, docs/devmode.md 1. 12.: the host ticks it on the co-op
 ## application and it holds for every warden): the host's developer camp; the other machine has
 ## its rules (its panel opens), calls a party to the barrier and turns the bookings on from its
-## panel; the party is in the host's camp and on both, the switch on both.
+## panel; the party is in the host's camp and on both, the switch on both; its record is kept on
+## the host's machine.
 ## Tagged "DEV_TAG [tag, dev rule, bookings rule, the party's size, its status]" for
 ## tools/dev_coop.py.
 ##   godot --path godot res://tools/dev_coop.tscn -- --role=host --out=DIR
@@ -28,7 +29,10 @@ func _ready() -> void:
 			["dev_tag", "client_before"], ["coop_signal", "client_in"], ["coop_wait_file", "host_before"],
 			["eval", "_dev_mode.panel.set_open(true)"], ["eval", "_dev_mode.panel.is_open()"],
 			["eval", "_dev_mode.act('call', ['family', 3, 2])"], ["eval", "_dev_mode.act('switch', ['bookings', true])"],
-			["wait", 1.0], ["eval", "_dev_mode.panel.set_open(false)"], ["coop_signal", "client_asked"],
+			["wait", 1.0], ["eval", "_dev_mode.panel.set_open(false)"],
+			# A record made here goes to the host's machine.
+			["eval", "_dev_mode.record.open()"], ["eval", "_dev_mode.record._note.insert_text_at_caret('Z druheho stroje')"],
+			["eval", "_dev_mode.record._keep(_dev_mode.record._note.text)"], ["wait", 2.0], ["coop_signal", "client_asked"],
 			["coop_wait_file", "host_after"], ["wait", 3.0], ["dev_tag", "client_after"],
 			["coop_signal", "client_ended"], ["wait", 1.0], ["eval", "get_tree().quit()"],
 		]

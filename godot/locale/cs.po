@@ -34594,3 +34594,5 @@ msgstr "Vývojářský režim"
 msgid "Developer camp"
 msgstr "Vývojářský kemp"
 
+msgid "Record kept."
+msgstr "Záznam uložen."

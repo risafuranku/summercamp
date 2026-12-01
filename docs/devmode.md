@@ -161,3 +161,37 @@ in the folder's name).
   its porch).
 - Shown in `devmode` (`dev_12_freelook_up`, `dev_13_freelook_in`: the office from inside,
   `dev_14_warden_there`).
+
+## Made (1. 12., step 4: the record)
+
+- **F12** in a developer camp (`dev_record.gd`, a layer that runs while the game is paused): the
+  screen as it was (the viewport's last frame) and the game's state that moment
+  (`dev_state.gather`) are taken; alone the game stops (`get_tree().paused`), in co-op it runs on
+  for the others and your screen is the picture. The left button draws in red, the right takes the
+  last stroke off; the line at the bottom takes the note. Enter: the line hidden, the next frame
+  (picture and strokes) taken as `snimek.png`, the clean one as `snimek_cisty.png`, kept by
+  `dev_records.write` ("Record kept."); Esc throws it away.
+- **What a record holds** (`dev_state.gd`, also for the magnifier): the day, the clock, night or
+  day, the weather; where the warden stands (position, tile and what is on it, facing, health, in
+  a room, freelook, Builder); the camp (sandbox, the rules, the till, the save); co-op (host,
+  client, alone, the others); every party (id, name, kind, size, status, mood, what they are doing
+  and where, the worst need, the thought); the places and their hands; the night (enemies about,
+  the director's line); the last twelve HUD messages; fps and the process and physics times and
+  draw calls; the last forty lines of `user://logs/godot.log` (the errors).
+- **Where**: see Records above; `SUMMERCAMP_ZAZNAMY` points a test's elsewhere (the shot driver
+  and `dev_coop.py` use it: never into the warden's own `zaznamy/`).
+- **A co-op client's record** goes to the host as the request "dev_record" (the pictures as JPEG
+  to keep the line light) and is written on the host's machine (`dev_mode.keep_remote`).
+- **Trap**: a Control placed in a CanvasLayer with anchors set before it is in the tree takes the
+  window's size on top of its position (the note's line sat off the screen): add it first, then
+  place it.
+- Checked: `dev_check` (the folder's name from a Czech name, a zaznam.md), `devmode`
+  (`dev_15_record`, `dev_16_after`), `dev_coop.py` (the client's record on the host's machine, none
+  on its own).
+
+## For an agent: dealing with records
+
+Read `zaznamy/*/zaznam.md` oldest first (and the built game's `%APPDATA%\Godot\app_userdata\
+<config/name>\zaznamy\` when Richard played from the launcher), look at `snimek.png` (the red pen
+marks the place), reproduce from the state, fix as a playtest note (skill playtest), then move
+the folder into `zaznamy/hotove/` with the commit's hash added at the end of its zaznam.md.

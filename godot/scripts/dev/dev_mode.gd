@@ -9,6 +9,8 @@ extends Node
 ##                    the switches
 ##   F2               Builder 98 in 3D over the whole screen (dev_builder.gd), from anywhere
 ##   F4               freelook (dev_freelook.gd): a camera through the walls; T puts you there
+##   F12              a record (dev_record.gd): the screen drawn on, a note, the game's state, kept
+##                    in zaznamy/ (a co-op client's on the host's machine)
 ## What the panel does to the camp runs where the camp is simulated (dev_actions.gd): a co-op
 ## client's is asked of the host (request "dev"). What only touches your own view runs here
 ## (LOCAL). While the panel is open your legs and your look are its (main's control lock asks
@@ -19,6 +21,8 @@ const ACTIONS = preload("res://scripts/dev/dev_actions.gd")
 const PANEL = preload("res://scripts/dev/dev_panel.gd")
 const BUILDER = preload("res://scripts/dev/dev_builder.gd")
 const FREELOOK = preload("res://scripts/dev/dev_freelook.gd")
+const RECORD = preload("res://scripts/dev/dev_record.gd")
+const RECORDS = preload("res://scripts/dev/dev_records.gd")
 ## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
 ## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
 const RULES := {"dev": true, "bookings": false, "threats": false, "weather": false, "events": false, "wear": false,
@@ -32,6 +36,7 @@ var main: Node
 var panel
 var builder
 var freelook
+var record
 ## The frame time in the panel's status line.
 var perf_on := false
 var _money_t := 0.0
@@ -47,6 +52,9 @@ func _ready() -> void:
 	freelook = FREELOOK.new()
 	freelook.main = main
 	add_child(freelook)
+	record = RECORD.new()
+	record.dev = self
+	add_child(record)
 
 
 ## This camp is a developer camp.
@@ -83,6 +91,10 @@ func _input(event: InputEvent) -> void:
 	if not playing():
 		return
 	var dev := is_dev()
+	if key.physical_keycode == KEY_F12 and dev and not record.is_open():
+		record.open()
+		get_viewport().set_input_as_handled()
+		return
 	if key.physical_keycode == KEY_F4 and dev and not freelook.is_open() and not builder.is_open():
 		panel.set_open(false)
 		freelook.set_open(true)
@@ -128,6 +140,16 @@ func act(action: String, args: Array = []) -> void:
 		INSTANCE.coop(self).send_request("dev", [action, args])
 		return
 	ACTIONS.run(main, action, args)
+
+
+## The host: another warden's record (coop_camp's request "dev_record"), kept here.
+func keep_remote(warden: String, note: String, state: Dictionary, drawn: PackedByteArray, clean: PackedByteArray) -> void:
+	if not is_dev():
+		return
+	RECORDS.write(warden, note, state, drawn, clean, "jpg")
+	var hud = main.get("_hud_manager")
+	if hud != null:
+		hud.push_status(tr("Record kept."), 1)
 
 
 ## The host: another warden's panel asked for `action` (coop_camp's request "dev"); a developer

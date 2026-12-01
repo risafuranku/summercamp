@@ -7,6 +7,7 @@ camp and on both (the party at the barrier, waiting).
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -22,8 +23,11 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", 
 
 def run(role):
     log = open(os.path.join(OUT, "%s.log" % role), "w", encoding="utf-8")
+    # Each machine's records into a folder of its own here (never the warden's zaznamy/).
+    env = dict(os.environ)
+    env["SUMMERCAMP_ZAZNAMY"] = os.path.join(OUT, "zaznamy_" + role)
     return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/dev_coop.tscn", "--",
-                             "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT)
+                             "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT, env=env)
 
 
 def main():
@@ -33,6 +37,8 @@ def main():
         p = os.path.join(OUT, f)
         if os.path.isfile(p):
             os.remove(p)
+        elif f.startswith("zaznamy_"):
+            shutil.rmtree(p)
     host = run("host")
     time.sleep(2.0)
     client = run("client")
@@ -66,6 +72,14 @@ def main():
         failures.append("the party and the switch in the host's camp: %s" % ha)
     if not ca or not ha or ca[1:] != ha[1:]:
         failures.append("the same on the other machine: %s against %s" % (ca, ha))
+    def records(role):
+        root = os.path.join(OUT, "zaznamy_" + role)
+        return [os.path.join(root, d) for d in os.listdir(root)] if os.path.isdir(root) else []
+    hr, cr = records("host"), records("client")
+    note = open(os.path.join(hr[0], "zaznam.md"), encoding="utf-8").read() if hr and os.path.isfile(os.path.join(hr[0], "zaznam.md")) else ""
+    print("  records: host %s, client %s" % ([os.listdir(r) for r in hr], len(cr)))
+    if len(hr) != 1 or cr or "Z druheho stroje" not in note or not os.path.isfile(os.path.join(hr[0], "snimek.jpg")):
+        failures.append("the other's record kept on the host's machine (host %d, client %d)" % (len(hr), len(cr)))
     print("DEV COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  " + f)

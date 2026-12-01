@@ -1476,6 +1476,10 @@ const SCENARIOS := {
 		["eval", "_dev_mode.freelook.set_open(true)"], ["eval", "_dev_mode.freelook.fly_to(_dev_mode.freelook._cam.global_position + Vector3(0, 7, 4))"], ["wait", 1.0], ["shot", "dev_12_freelook_up"],
 		["eval", "_dev_mode.freelook.fly_to(find_child('MainBuilding', true, false).global_position + Vector3(0, 0.2, 0))"], ["wait", 1.0], ["shot", "dev_13_freelook_in"],
 		["eval", "_dev_mode.freelook.set_open(false, true)"], ["wait", 1.0], ["eval", "[_player.global_position, find_child('MainBuilding', true, false).global_position]"], ["shot", "dev_14_warden_there"],
+		["eval", "_dev_mode.record.open()"], ["wait", 0.5],
+		["eval", "_dev_mode.record._strokes.append(PackedVector2Array([Vector2(560, 300), Vector2(640, 260), Vector2(720, 300), Vector2(700, 380), Vector2(600, 390), Vector2(560, 300)]))"],
+		["eval", "_dev_mode.record._pen.queue_redraw()"], ["eval", "_dev_mode.record._note.insert_text_at_caret('Dvere recepce: chybi klika, pristi kolo')"], ["wait", 0.5], ["shot", "dev_15_record"],
+		["eval", "_dev_mode.record._keep(_dev_mode.record._note.text)"], ["wait", 1.5], ["eval", "[get_tree().paused, _dev_mode.record.is_open()]"], ["shot", "dev_16_after"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [

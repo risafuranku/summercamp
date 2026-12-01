@@ -100,6 +100,13 @@ func _ready() -> void:
 	_expect(bool(_camp_rules["wear"]) and CoreRoot.failure_system != null and CoreRoot.failure_system.enabled and int(_camp_rules.get("money", 0)) == 0,
 		"the wear switch on (and the till's rule left alone)")
 
+	# A record's folder name and its zaznam.md (nothing written: the warden's zaznamy/ is theirs).
+	var REC = load("res://scripts/dev/dev_records.gd")
+	var STATE = load("res://scripts/dev/dev_state.gd")
+	_expect(REC.slug("Jiří Řehoř") == "jiri-rehor" and REC.slug("") == "warden", "a warden's name for a folder (%s)" % REC.slug("Jiří Řehoř"))
+	var md: String = STATE.markdown("1. 12. 2026 10:00:00", "Jiří", "Kabina je moc tmavá", {"time": {"day": 3, "clock": "21:40", "night": true, "weather": "rain"}})
+	_expect(md.begins_with("# Záznam 1. 12. 2026 10:00:00 (Jiří)") and md.contains("> Kabina je moc tmavá") and md.contains("Den 3, 21:40, noc, rain"), "a record's zaznam.md: %s" % md.substr(0, 160))
+
 	# The panel, every tab.
 	var dev = DEV.new()
 	dev.main = self
