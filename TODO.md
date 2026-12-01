@@ -5,7 +5,7 @@
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: ohlášená inspekce (dopis den předem, inspektor druhý den projde kemp: špinavé záchody a pokoje, rozbité lampy a nepořádek = pokuta, čistý kemp = odměna a lepší pověst).
-- [ ] Sandbox: sponzor (docs/DESIGN.md Round 5): nabídka v CampMailu, billboard 2×1 zdarma v Builderu kdekoli na pozemku, platí každé pondělí podle velikosti kempu, dokud stojí, hostům poblíž kazí náladu; plakáty limonáda (schválená) + 4 s vlastními logy.
+- [ ] Sandbox: sponzor (docs/DESIGN.md Round 5): nabídka v CampMailu, billboard 2×1 zdarma v Builderu kdekoli na pozemku, platí každé pondělí podle zhlédnutí hosty za týden (ne v lese), dokud stojí, hostům poblíž kazí náladu; plakáty limonáda (schválená) + 4 s vlastními logy.
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
 - [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
 - [ ] Potrubí: tempo tvora vyzkoušet člověkem, čárky na zdi jako obrázek (ne „IIII“), druhý styl mapy (roztržená, částečně špatně).

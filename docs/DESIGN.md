@@ -2464,8 +2464,11 @@ Round 5 (1. 12., the sponsor, question -> answer word for word):
 - *When and how does the sponsor pay?* „Týdně, dokud stojí (Doporučeno)“: the offer accepted in
   CampMail, the billboard is in Builder 98 for nothing; built, the sponsor pays every Monday while
   it stands; pulled down, the payments end.
-- *How much?* „Podle velikosti kempu (Doporučeno)“: the more beds and guests, the more the sponsor
-  offers (a small camp a little, a big one a decent sum).
+- *How much?* „Podle velikosti kempu (Doporučeno)“, corrected the same day: „sponzor zaplati podle
+  vysledneho zhlednuti billboardu, aby se nepodvadelo ze ho das pryc do lesa“: the sponsor pays
+  for the week's views, the guests who really saw it (a billboard put away in the woods earns next
+  to nothing). With the mood it spoils round it that makes the choice: where the guests pass it
+  pays, and costs them their peace.
 - *Does it touch the guests?* „Ruší náladu kolem“: the guests near it lose a little mood (it
   spoils the view): money for a piece of the peace.
 - *Where may it stand?* „Kdekoli na pozemku (Doporučeno)“: anywhere on the camp's own land like any
