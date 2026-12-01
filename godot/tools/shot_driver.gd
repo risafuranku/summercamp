@@ -1473,6 +1473,9 @@ const SCENARIOS := {
 		["eval", "_dev_mode.builder.set_open(true)"], ["wait", 4.0], ["shot", "dev_09_builder"],
 		["eval", "_dev_mode.builder._module._select('cabin_1')"], ["wait", 1.0], ["shot", "dev_10_builder_tool"],
 		["eval", "_dev_mode.builder.set_open(false)"], ["wait", 1.0], ["shot", "dev_11_back"],
+		["eval", "_dev_mode.freelook.set_open(true)"], ["eval", "_dev_mode.freelook.fly_to(_dev_mode.freelook._cam.global_position + Vector3(0, 7, 4))"], ["wait", 1.0], ["shot", "dev_12_freelook_up"],
+		["eval", "_dev_mode.freelook.fly_to(find_child('MainBuilding', true, false).global_position + Vector3(0, 0.2, 0))"], ["wait", 1.0], ["shot", "dev_13_freelook_in"],
+		["eval", "_dev_mode.freelook.set_open(false, true)"], ["wait", 1.0], ["eval", "[_player.global_position, find_child('MainBuilding', true, false).global_position]"], ["shot", "dev_14_warden_there"],
 	],
 	# The week's tour (email_manager.offer_tour, 25. 11.): the travel agency's letter and its card.
 	"tourcard": [

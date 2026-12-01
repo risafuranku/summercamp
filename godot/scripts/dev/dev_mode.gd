@@ -8,6 +8,7 @@ extends Node
 ##   F1 (L outdoors)  the panel (dev_panel.gd): guests, events, the night, the world, the clock,
 ##                    the switches
 ##   F2               Builder 98 in 3D over the whole screen (dev_builder.gd), from anywhere
+##   F4               freelook (dev_freelook.gd): a camera through the walls; T puts you there
 ## What the panel does to the camp runs where the camp is simulated (dev_actions.gd): a co-op
 ## client's is asked of the host (request "dev"). What only touches your own view runs here
 ## (LOCAL). While the panel is open your legs and your look are its (main's control lock asks
@@ -17,6 +18,7 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const ACTIONS = preload("res://scripts/dev/dev_actions.gd")
 const PANEL = preload("res://scripts/dev/dev_panel.gd")
 const BUILDER = preload("res://scripts/dev/dev_builder.gd")
+const FREELOOK = preload("res://scripts/dev/dev_freelook.gd")
 ## A developer camp's rules ("Nic samo, přepínače"): no booking writes, no night, weather or
 ## event comes, nothing wears out by itself; money without end, nobody hurts you; the whole land.
 const RULES := {"dev": true, "bookings": false, "threats": false, "weather": false, "events": false, "wear": false,
@@ -29,6 +31,7 @@ const LOCAL := ["gate", "hurt", "perf", "night_log", "director"]
 var main: Node
 var panel
 var builder
+var freelook
 ## The frame time in the panel's status line.
 var perf_on := false
 var _money_t := 0.0
@@ -41,6 +44,9 @@ func _ready() -> void:
 	builder = BUILDER.new()
 	builder.main = main
 	add_child(builder)
+	freelook = FREELOOK.new()
+	freelook.main = main
+	add_child(freelook)
 
 
 ## This camp is a developer camp.
@@ -55,7 +61,7 @@ func playing() -> bool:
 
 ## Your legs and look are the developer's tools' now.
 func holds_player() -> bool:
-	return (panel != null and panel.is_open()) or (builder != null and builder.is_open())
+	return (panel != null and panel.is_open()) or (builder != null and builder.is_open()) or (freelook != null and freelook.is_open())
 
 
 func _input(event: InputEvent) -> void:
@@ -70,9 +76,18 @@ func _input(event: InputEvent) -> void:
 		builder.set_open(false)
 		get_viewport().set_input_as_handled()
 		return
+	if freelook != null and freelook.is_open() and (key.physical_keycode == KEY_F4 or key.physical_keycode == KEY_ESCAPE):
+		freelook.set_open(false)
+		get_viewport().set_input_as_handled()
+		return
 	if not playing():
 		return
 	var dev := is_dev()
+	if key.physical_keycode == KEY_F4 and dev and not freelook.is_open() and not builder.is_open():
+		panel.set_open(false)
+		freelook.set_open(true)
+		get_viewport().set_input_as_handled()
+		return
 	if key.physical_keycode == KEY_F2 and dev:
 		builder.set_open(true)
 		get_viewport().set_input_as_handled()
@@ -89,6 +104,8 @@ func _process(delta: float) -> void:
 			panel.set_open(false)
 		if builder != null and builder.is_open():
 			builder.set_open(false)
+		if freelook != null and freelook.is_open():
+			freelook.set_open(false)
 	_money_t -= delta
 	if _money_t > 0.0:
 		return

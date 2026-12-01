@@ -147,3 +147,17 @@ in the folder's name).
   for `os_shell` (what it remembers goes to the office PC's shell when the office is built; its
   message and question boxes in Okna 98's grey, `os_theme.box("window")`).
 - Shown in the shot driver's `devmode` (`dev_09_builder`, `dev_10_builder_tool`).
+
+## Made (1. 12., step 3: freelook)
+
+- **F4** in a developer camp (`dev_freelook.gd`): a camera parked as main's `debug_camera` in the
+  warden's world, from the warden's eye; the mouse turns it, W A S D fly where it looks, E up, Q
+  down, Shift four times as quick; through walls, floors and roofs. **T** puts the warden on the
+  floor under it facing its way and ends it; F4 or Esc end it with the view back at the warden.
+- **Trap**: the reception (and other buildings you do not walk into) is one solid box to the
+  warden's body; put inside it the physics squeezes them out onto the roof. T tests the body's
+  capsule (`player_controller._collider`: made in code, unnamed, not found by name) and takes the
+  nearest spot round the camera where it fits, in rings of 0.75 m (from the reception's office:
+  its porch).
+- Shown in `devmode` (`dev_12_freelook_up`, `dev_13_freelook_in`: the office from inside,
+  `dev_14_warden_there`).
