@@ -4,6 +4,11 @@ The Godot web export, its page and its hosting.
 
 *Moved out of AGENTS.md on 23. 11. 2026 (one file an area: add what you learn here, not to AGENTS.md).*
 
+**Not made since 2. 12. 2026** (Richard: „web verzi kašleme“). The game is a PC game for Windows
+and, through the launcher, the Mac. Nothing is tuned or tested for the browser any more; what is
+below stays as a record of how it was done. The last deploy (cursed-camp-demo.vercel.app, the
+hidden DEV game on undogames) was left as it was.
+
 ## The web demo (UNDO.games, TODO.md WEB DEMO)
 
 The demo runs in a browser on undogames.cz (computers only for now). Godot's Web preset

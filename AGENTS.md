@@ -185,7 +185,7 @@ for two). Every harness, scenario and co-op test: [docs/testing.md](docs/testing
 | [docs/art.md](docs/art.md) | Grok, the figures, fonts, sound generation |
 | [docs/i18n.md](docs/i18n.md) | the Czech |
 | [docs/devmode.md](docs/devmode.md) | developer mode: the panel, the tools, the records (`zaznamy/`) |
-| [docs/web-demo.md](docs/web-demo.md) | the web export (put aside) |
+| [docs/web-demo.md](docs/web-demo.md) | the web export: not made since 2. 12. 2026, kept for reference |
 | [docs/historie/](docs/historie/) | the old TODO with every done item, the October audit, the February changelog |
 | `C:\grimroot\context\summercamp.md` | the diary: „Stav“ at the top, then every session's entry |
 

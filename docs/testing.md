@@ -241,7 +241,7 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   the step does nothing): write `Vector3(0, 1, 0)`. One step a frame: fields an enemy's tick
   checks together (`_neck_from`, `_neck_until`) are set in an order its tick survives.
 
-- **Measure frames on an idle machine**: another session's headless browsers took 82 % of the CPU and last night's build ran at 40 like today's. `tools/fps_check`; compare with a `git archive` of the old commit and a copy of `.godot`, turn about.
+- **Measure frames on an idle machine**: another session's headless browsers took 82 % of the CPU and last night's build ran at 40 like today's. `tools/fps_check`; compare with a `git archive` of the old commit and a copy of `.godot`, turn about. The frame time falls for the first ~20 s of a camp (fps_check reads from 4 s, so it shows less than the camp runs at). `tools/frame_cost` waits for it to settle and prints what each part's processing costs (off and on four times, the median): which code is worth making faster, before anyone rewrites anything in C++.
 
 - **Python in the Bash tool**: the tool turns a doubled backslash into a single one before
   bash sees it, so an escaped backslash at the end of a line in a heredoc reaches Python as

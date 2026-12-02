@@ -3,6 +3,7 @@
 ## TODO
 
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
+- [ ] Výkon: skripty hry berou 7,4 ms ze 17,5 ms snímku v prázdném kempu (`tools/frame_cost`, 2. 12.): `RetroMaterials` 4,2 ms (každý snímek kontroluje 400 uzlů a tahá všechny Label3D), `main.gd` `_process` 2,7 ms; přepsat na reakci na změny místo hlídání, pak změřit plný kemp v noci.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
 - [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
@@ -29,7 +30,6 @@
 - [ ] Příběhový kemp a demo: Verina polaroidka, tři dny dema, Steam stránka, cíle plné hry (odloženo)
 - [ ] Ovladač a Steam Deck (odloženo)
 - [ ] Split screen: 60 fps chce refaktor, předtím se zeptat Richarda (odloženo)
-- [ ] Webové demo (odloženo)
 - [ ] Nápad: mýval a přetékající odpad jako pátá noční hrozba
 - [ ] Nápad: něco schovaného v kůlně, víc na druhém břehu, stěny bludiště
 - [ ] Nápad: lore chatky elektrikářů, zima, skryté stránky
