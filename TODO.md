@@ -39,7 +39,7 @@
 
 ## DONE
 
-- [x] Výkon: odraz v jezeře jen když je voda v záběru (plný kemp ve dne 63–75 → 85–93 fps), údržba hledá cíl 20× za vteřinu; `frame_cost --full/--day` (HASH)
+- [x] Výkon: odraz v jezeře jen když je voda v záběru (plný kemp ve dne 63–75 → 85–93 fps), údržba hledá cíl 20× za vteřinu; `frame_cost --full/--day` (09d9d1e6)
 - [x] Výkon: RetroMaterials z 5,8 na ~1,5 ms za snímek (materiály místo objektů, změněné zblízka, sprity samy hlásí obrázek), světlo počasí 20× a nápověda 30× za vteřinu; prázdný kemp 61–64 → 78–90 fps; test `retro_check` (d3916edb)
 - [x] Vývojářský režim: panel F1 přehledně v záložkách (Hosté, Nábor, Batoh, Události, Noc, Hodiny, Svět, Nástroje, Přepínače), uchazeči o práci +3/+10 každý den, předměty do batohu, přepínač Vše v Builderu 98 i pro druhého hráče (c4bcdf83)
 - [x] Billboard v noci: hustší slabé nažloutlé světlo a hmyz kolem lamp; katalog Builderu na stránky se šipkami, když se karty nevejdou (551d12b7)
