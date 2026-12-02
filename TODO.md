@@ -3,7 +3,7 @@
 ## TODO
 
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
-- [ ] Výkon: změřit plný kemp v noci (hosté, nepřátelé, lampy) přes `tools/frame_cost` a srazit, co tam vyleze; prázdný kemp je po 2. 12. na 11–13 ms.
+- [ ] Výkon: plný kemp v noci s hosty (`frame_cost --full`: posun hodin do noci hosty ze stavu ztratí, opravit scénář) a co tam vyleze; dál vykreslování světa ~3 ms CPU (8 600 objektů) a hudba 0,25 ms.
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
 - [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
@@ -39,6 +39,8 @@
 
 ## DONE
 
+- [x] Výkon: odraz v jezeře jen když je voda v záběru (plný kemp ve dne 63–75 → 85–93 fps), údržba hledá cíl 20× za vteřinu; `frame_cost --full/--day` (HASH)
+- [x] Výkon: RetroMaterials z 5,8 na ~1,5 ms za snímek (materiály místo objektů, změněné zblízka, sprity samy hlásí obrázek), světlo počasí 20× a nápověda 30× za vteřinu; prázdný kemp 61–64 → 78–90 fps; test `retro_check` (d3916edb)
 - [x] Vývojářský režim: panel F1 přehledně v záložkách (Hosté, Nábor, Batoh, Události, Noc, Hodiny, Svět, Nástroje, Přepínače), uchazeči o práci +3/+10 každý den, předměty do batohu, přepínač Vše v Builderu 98 i pro druhého hráče (c4bcdf83)
 - [x] Billboard v noci: hustší slabé nažloutlé světlo a hmyz kolem lamp; katalog Builderu na stránky se šipkami, když se karty nevejdou (551d12b7)
 - [x] Sponzor: stránka reklama-hlubocany.cz v prohlížeči na PC (pronájem billboardů, inkaso plateb), příjem od sponzorů v CampStatu, týden se nikdy nevyplatí dvakrát, plakáty a obrázek do Builderu schválené (f971a09f)

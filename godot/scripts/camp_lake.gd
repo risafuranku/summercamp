@@ -326,12 +326,13 @@ func _build_reflection() -> void:
 
 
 ## The mirror camera: the looking camera reflected in the water, at half its pixels; off
-## when no camera is near the water (and in rooms: the world's own camera is elsewhere).
+## when no camera is near the water (and in rooms: the world's own camera is elsewhere), and
+## when the water is not in its picture.
 func _update_reflection() -> void:
 	if _refl_vp == null or _water_node == null:
 		return
 	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var on := mirror and cam != null and cam.is_inside_tree() and _near_water(cam.global_position)
+	var on := mirror and cam != null and cam.is_inside_tree() and _near_water(cam.global_position) and _water_in_view(cam)
 	_refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	_water_mat.set_shader_parameter("refl_on", 1.0 if on else 0.0)
 	if not on:
@@ -350,6 +351,23 @@ func _update_reflection() -> void:
 		mf += Vector3(0.001, 0, 0.001)
 	_refl_cam.global_position = mp
 	_refl_cam.look_at(mp + mf, Vector3.UP)
+
+
+## The water's box inside the camera's frustum (outside: all of it beyond one of the six
+## planes, whose normals point out). With its back to the lake the mirror drew the whole world
+## a second time for nothing, anywhere within REFL_NEAR of it, which is the whole camp (2. 12.:
+## 4.5 ms of the CPU and 2.4 of the card each frame by day).
+func _water_in_view(cam: Camera3D) -> bool:
+	var box: AABB = (_water_node.global_transform * _water_node.get_aabb()).grow(1.0)
+	for plane in cam.get_frustum():
+		var outside := true
+		for i in 8:
+			if not plane.is_point_over(box.get_endpoint(i)):
+				outside = false
+				break
+		if outside:
+			return false
+	return true
 
 
 func _near_water(at: Vector3) -> bool:

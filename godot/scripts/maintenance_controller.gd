@@ -27,6 +27,8 @@ const STINK_FX = preload("res://scripts/stink_fx.gd")
 const SFX_WORK := "res://assets/sfx/rednecksfx/rrtick.wav"
 const SFX_DONE := "res://assets/sfx/rednecksfx/rrgeneratorpowerup.wav"
 const SYNC_EVERY := 0.5
+const TARGET_HZ := 20.0
+var _target_wait := 0.0
 const VIEW_DISTANCE := 4.2
 const VIEW_DOT := 0.55
 const SIGN_PIXEL_SIZE := 0.05
@@ -111,7 +113,14 @@ func tick(delta: float, can_act: bool) -> void:
 		_sync_t = SYNC_EVERY
 		_sync_world()
 	_update_sign_blink()
-	_target = _find_target() if can_act else {}
+	# What you look at TARGET_HZ times a second: every building's wear gone through each frame
+	# was a third of a millisecond (2. 12.); while R is held the eye stands still anyway.
+	_target_wait -= delta
+	if not can_act:
+		_target = {}
+	elif _target_wait <= 0.0:
+		_target_wait = 1.0 / TARGET_HZ
+		_target = _find_target()
 	_update_work(delta, can_act)
 
 
@@ -422,6 +431,8 @@ func _update_work(delta: float, can_act: bool) -> void:
 		var target := _target.duplicate()
 		_reset_work()
 		_denied_key = key
+		# Looked at again next frame: mended, it is no longer what it was.
+		_target_wait = 0.0
 		# Co-op: mended in the host's camp (it comes back as a fact).
 		if INSTANCE.coop(self).is_client():
 			INSTANCE.coop(self).send_request("service", [target["coord"], int(target["cost"])])

@@ -7,6 +7,9 @@ extends "res://tools/shot_driver.gd"
 ##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/frame_cost.tscn -- --out=DIR [--quick]
 ## --quick: the frame, what drawing costs and all the scripts together, no part by part (a
 ## before-and-after of one change, run turn about with the old files).
+## --full: a camp as it is played: seven lodgings and two lamps, the guests in, at night
+## with two night things out, the warden among the lodgings near the lake. --full --day: the
+## same by day, the guests about (the night's hours on the clock lose them for now).
 ## 2. 12. 2026, an empty new camp on day 1 at ~17.5 ms a frame: RetroMaterials 4.2 ms (its
 ## rolling check of 400 nodes a frame), main.gd's own 2.7 ms, the world under Seat1 ~0.6,
 ## all the game's scripts 7.4 ms. After RetroMaterials looked a share a frame and the light and
@@ -14,6 +17,7 @@ extends "res://tools/shot_driver.gd"
 ## 16.4 ms before, 12.8 and 11.1 after; drawing ~2 ms of the CPU and ~3 of the card.
 
 const C := "get_tree().root.get_node('FrameCost')"
+const DEV_ACTIONS := preload("res://scripts/dev/dev_actions.gd")
 
 
 func _ready() -> void:
@@ -21,8 +25,30 @@ func _ready() -> void:
 	_steps = [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 4.0],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 3.0],
-		["eval", C + ".run()"], ["wait", 600.0],
 	]
+	if OS.get_cmdline_user_args().has("--full"):
+		_steps.append_array([
+			["money", 200000], ["clear", 7, 3, 12, 8], ["wait", 0.5],
+			["build", "cabin_1", 8, 4, 0], ["build", "cabin_1", 11, 4, 0], ["build", "cabin_1", 14, 4, 0], ["build", "cabin_1", 17, 4, 0],
+			["build", "tent_1", 8, 8, 0], ["build", "tent_1", 10, 8, 0], ["build", "tent_1", 12, 8, 0], ["build", "tent_1", 14, 8, 0],
+			["build", "lamp_post", 16, 8, 0], ["build", "lamp_post", 18, 8, 0], ["wait", 1.0], ["prep_all"], ["shot", "full_0_built"],
+			["book", "Novak family", "quiet_guy", 2, 3, 0], ["book", "Pepa", "drunk", 2, 3, 0], ["book", "Kristyna", "cheap_chick", 2, 3, 0],
+			["book", "Trampove", "tramp", 2, 3, 0], ["book", "Dvorakovi", "family", 2, 3, 0], ["book", "Houbari", "picker", 2, 3, 0],
+			["book", "Mirek", "quiet_guy", 2, 3, 0], ["book", "Lada", "drunk", 2, 3, 0],
+			["wait", 3.0], ["hours", 0.25], ["wait", 6.0], ["hours", 0.25], ["wait", 6.0], ["prep_all"], ["shot", "full_1_guests"],
+		])
+		if not OS.get_cmdline_user_args().has("--day"):
+			_steps.append_array([
+				["eval", C + ".to_night()"], ["wait", 3.0], ["prep_all"],
+				["eval", "debug_spawn_enemy('silent_man')"], ["eval", "debug_spawn_enemy('tourist')"], ["wait", 2.0],
+			])
+		_steps.append_array([["player", 12, 12, 0.0], ["wait", 2.0], ["shot", "full_2_view"]])
+	_steps.append_array([["eval", C + ".run()"], ["wait", 900.0]])
+
+
+## The clock on to 22:12 an hour at a time (each hour's rolls, as developer mode does it).
+func to_night() -> void:
+	DEV_ACTIONS.to_hour(_main, 22.2)
 
 
 ## The mean frame over `sec` seconds, in ms.
@@ -104,7 +130,13 @@ func run() -> void:
 		if absf(now - last) < 0.04 * last:
 			break
 		last = now
-	print("COST frame %.2f ms (%.0f fps)" % [last, 1000.0 / last])
+	var by := {}
+	for g in CoreRoot.get_state().guests:
+		if g is Dictionary:
+			by[str(g.get("status", ""))] = int(by.get(str(g.get("status", "")), 0)) + int(g.get("party_size", 1))
+	print("COST guests by status %s" % [by])
+	print("COST frame %.2f ms (%.0f fps), guests %d, night things %d, %02d:%02d" % [last, 1000.0 / last, CoreRoot.get_state().guests.size(),
+		(_main.get("_enemy_brains") as Array).size() if _main.get("_enemy_brains") is Array else -1, int(_main.get("_time_of_day_hours")), int(fposmod(float(_main.get("_time_of_day_hours")), 1.0) * 60.0)])
 	await _render_times()
 	var main: Node = _main
 	var top: Array = get_tree().root.get_children().filter(func(c): return c != self)
