@@ -213,6 +213,8 @@ var _storm_flash_cooldown: float = 0.0
 ## gameplay auto-cycle reads as weather moving in, not a switch being flipped.
 ## (24. 11.: 40 -> 70, "plynulý přechody počasí": about an hour and a half of game time.)
 const WEATHER_BLEND_SECONDS := 70.0
+const LIGHT_HZ := 20.0
+var _light_wait := 0.0
 var _weather_blend_target: int = -1
 var _weather_blend_from: Dictionary = {}
 var _weather_blend_now: Dictionary = {}
@@ -847,8 +849,14 @@ func update_frame(delta: float) -> void:
 	_update_wind(delta)
 	if _weather_blend_t < 1.0:
 		_weather_blend_t = minf(1.0, _weather_blend_t + maxf(delta, 0.0) / WEATHER_BLEND_SECONDS)
-	# Drive time/light profile every frame so color and energy transitions stay fully continuous.
-	apply_time_from_clock(false)
+	# The time's light and the weather's over the camp, LIGHT_HZ times a second: the clock goes
+	# a minute and a quarter a second and a change of weather blends over 70 s, so a twentieth
+	# of a second is nothing to see; every frame it was half a millisecond of each (2. 12.).
+	# A lightning flash is its own (update_weather_runtime).
+	_light_wait -= delta
+	if _light_wait <= 0.0:
+		_light_wait = 1.0 / LIGHT_HZ
+		apply_time_from_clock(false)
 	update_sky_runtime(delta)
 	update_celestial_bodies()
 	update_weather_runtime(delta)

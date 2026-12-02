@@ -14,14 +14,28 @@ extends Node
 ## It does not touch the game's materials: every StandardMaterial3D on a mesh or sprite
 ## stays the node's (the code that changes a lamp's glow or swaps a window's material
 ## goes on working on it); the renderer is handed a ShaderMaterial made from it instead
-## (RenderingServer instance overrides), and what changes on the original is copied over
-## (a rolling check, every frame for whatever changed lately).
+## (RenderingServer instance overrides), and what changes on the original is copied over.
+## Godot says nothing when a material's colour or picture changes, nor when a node gets
+## another material, so they are looked at a share a frame: the materials (2 500 in a camp)
+## one by one, not the nodes (8 600, most of them sharing one), what has changed once
+## (a lamp, a window, a fire) every frame from then on, and only what changed is handed on.
+## A sprite says when its picture changes (texture_changed). (It was a rolling check of 400
+## nodes a frame and every sprite every frame: 5.8 ms of each frame, 2. 12. 2026,
+## tools/frame_cost.)
 ##
 ## Started by RetroRender.register(), one per game (root/RetroMaterials).
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const AFFINE := 0.6
-const CHECK_PER_FRAME := 400
+## A frame's share: nodes looked at for another material (a swap shows at once as the plain
+## material, the look follows within a cycle), materials for a change of their own, and the
+## materials that have changed before (VOLATILE: every frame while there are few of them).
+const NODES_PER_FRAME := 160
+const STDS_PER_FRAME := 60
+const VOLATILE_PER_FRAME := 32
+## The multimeshes (the corn, the forest walls) every this many frames.
+const MULTIS_EVERY := 4
+## After a change a material is copied every frame for this long (a flicker, a fade).
 const HOT_SECONDS := 4.0
 ## Size buckets (how much a surface's texture may swim): 0 small, 1 medium, 2 big (the
 ## ground, the lake), 3 lying flat on the ground or a tiny tuft: no swim, 4 inside a room
@@ -44,12 +58,25 @@ var _shaders: Dictionary = {}       # variant key -> Shader
 var _conv: Dictionary = {}          # "std id|size bucket" -> {std (weak), mat, sig, hot, big}
 var _by_std: Dictionary = {}        # std id -> [conv records]
 var _hot: Array = []                # conv records being watched every frame
-var _nodes: Array = []              # {node (weakref), std: [per slot], kind}
+## The nodes as three lists side by side (a dictionary each took a third of the time):
+## the node, the material over all of it as last seen, its surfaces' as last seen.
+var _n_obj: Array = []
+var _n_over: Array = []
+var _n_slots: Array = []
 var _queue: Array = []
 var _cursor := 0
-var _sprites: Array = []            # {node wr, mat, tex}
+## The originals the same way: a weak ref, its stand-ins (the array in _by_std), its id.
+var _s_ref: Array = []
+var _s_convs: Array = []
+var _s_id: Array = []
+var _std_cursor := 0
+## Those that have changed before.
+var _volatile: Dictionary = {}      # std id -> true
+var _v_ref: Array = []
+var _v_convs: Array = []
+var _vol_cursor := 0
 var _multis: Array = []             # {node wr, over}
-var _checked: Dictionary = {}       # std ids looked at this frame
+var _multi_frame := 0
 ## Forgetting the stand-ins of originals nobody holds any more (a room's materials, made
 ## anew each time it is built: kept, they piled up visit after visit, hundreds of
 ## materials and their pictures each time, until the graphics memory ran out and rooms,
@@ -196,8 +223,14 @@ func _visibility() -> void:
 			night = (8.0 - hr) / 3.0
 	# Builder's 3D view (scripts/builder/map3d.gd) far up over the map wants to see it: the
 	# dark pushed out to its own distance while it shows (the player sits at the PC then).
-	RenderingServer.global_shader_parameter_set("build_vis_dist", maxf(lerpf(90.0, 34.0, night), vis_far))
-	RenderingServer.global_shader_parameter_set("build_vis_dark", lerpf(0.22, 0.55, night))
+	var vis := Vector2(maxf(lerpf(90.0, 34.0, night), vis_far), lerpf(0.22, 0.55, night))
+	if vis != _vis_set:
+		_vis_set = vis
+		RenderingServer.global_shader_parameter_set("build_vis_dist", vis.x)
+		RenderingServer.global_shader_parameter_set("build_vis_dark", vis.y)
+
+
+var _vis_set := Vector2(-1.0, -1.0)
 
 
 func _process(delta: float) -> void:
@@ -220,14 +253,33 @@ func _process(delta: float) -> void:
 		# (Its meta may come just after it went in: still left as it is.)
 		if n != null and is_instance_valid(n) and (n as Node).is_inside_tree() and not (n as Node).has_meta("retro_skip"):
 			_track(n)
-	# The rolling check: material swaps on the nodes, changes on the originals.
-	_checked.clear()
-	var count := mini(CHECK_PER_FRAME, _nodes.size())
-	for i in count:
-		if _nodes.is_empty():
+	# Another material on a node (the swap itself shows at once: the node hands it to the
+	# renderer; its look follows here).
+	for i in mini(NODES_PER_FRAME, _n_obj.size()):
+		if _n_obj.is_empty():
 			break
-		_cursor = (_cursor + 1) % _nodes.size()
-		_check_node(_cursor)
+		_cursor = (_cursor + 1) % _n_obj.size()
+		var o = _n_obj[_cursor]
+		if not is_instance_valid(o):
+			var last := _n_obj.size() - 1
+			_n_obj[_cursor] = _n_obj[last]
+			_n_over[_cursor] = _n_over[last]
+			_n_slots[_cursor] = _n_slots[last]
+			_n_obj.pop_back()
+			_n_over.pop_back()
+			_n_slots.pop_back()
+			continue
+		var mi: MeshInstance3D = o
+		var was = _n_over[_cursor]
+		if mi.material_override != was or (was == null and _slots_changed(mi, _n_slots[_cursor])):
+			_apply_at(_cursor)
+	# Changes on the originals: the ones that have changed before, then all in turn.
+	for i in mini(VOLATILE_PER_FRAME, _v_ref.size()):
+		_vol_cursor = (_vol_cursor + 1) % _v_ref.size()
+		_check_std(_v_ref[_vol_cursor], _v_convs[_vol_cursor], 0, false)
+	for i in mini(STDS_PER_FRAME, _s_ref.size()):
+		_std_cursor = (_std_cursor + 1) % _s_ref.size()
+		_check_std(_s_ref[_std_cursor], _s_convs[_std_cursor], int(_s_id[_std_cursor]), true)
 	var still: Array = []
 	for c in _hot:
 		c["hot"] = float(c["hot"]) - delta
@@ -235,7 +287,17 @@ func _process(delta: float) -> void:
 		if float(c["hot"]) > 0.0:
 			still.append(c)
 	_hot = still
-	# Multimeshes: their material swapped, their tint changed (the corn drying).
+	# Multimeshes: their material swapped (a change on it is the materials' round above).
+	_multi_frame += 1
+	if _multi_frame % MULTIS_EVERY == 0:
+		_check_multis()
+	_prune_t -= delta
+	if _prune_t <= 0.0:
+		_prune_t = PRUNE_EVERY_SEC
+		_prune()
+
+
+func _check_multis() -> void:
 	var multis_left: Array = []
 	for mr in _multis:
 		var mmi = mr["node"].get_ref()
@@ -247,27 +309,26 @@ func _process(delta: float) -> void:
 			mr["over"] = cur
 			var cm := _converted(cur, int(mr.get("big", 1)))
 			RenderingServer.instance_geometry_set_material_override(mmi.get_instance(), cm.get_rid() if cm != null else (cur.get_rid() if cur != null else RID()))
-		elif cur is StandardMaterial3D:
-			for c in _by_std.get((cur as Object).get_instance_id(), []):
-				_sync(c)
 	_multis = multis_left
-	_prune_t -= delta
-	if _prune_t <= 0.0:
-		_prune_t = PRUNE_EVERY_SEC
-		_prune()
-	# Sprites change pictures every few frames (birds, leaves, hens).
-	var keep: Array = []
-	for sp in _sprites:
-		var s = sp["node"].get_ref()
-		if s == null or not is_instance_valid(s):
-			continue
-		keep.append(sp)
-		var t: Texture2D = (s as Sprite3D).texture
-		if t != sp["tex"]:
-			sp["tex"] = t
-			(sp["mat"] as ShaderMaterial).set_shader_parameter("albedo_tex", t)
-			(sp["mat"] as ShaderMaterial).set_shader_parameter("has_tex", t != null)
-	_sprites = keep
+
+
+## One original looked at: what changed on it copied to each of its stand-ins (all synced
+## together, so the first one's values stand for them), and from then on it is one of the
+## volatile (`mark`; its id, which for a material is below zero). A gone one waits for _prune.
+func _check_std(ref: WeakRef, convs: Array, id: int, mark: bool) -> void:
+	var o = ref.get_ref()
+	if o == null or convs.is_empty():
+		return
+	var std: StandardMaterial3D = o
+	if _same(std, convs[0]["sig"]):
+		return
+	var now := _sig(std)
+	for c in convs:
+		_sync(c, false, now)
+	if mark and not _volatile.has(id):
+		_volatile[id] = true
+		_v_ref.append(ref)
+		_v_convs.append(convs)
 
 
 ## Drops the stand-ins whose original is gone (nothing draws with it any more: a node
@@ -288,8 +349,31 @@ func _prune() -> void:
 				live.append(c)
 		if live.is_empty():
 			_by_std.erase(id)
+			_volatile.erase(id)
 		else:
 			_by_std[id] = live
+	# The lists again from what is left (_by_std's arrays are new ones now).
+	var ref: Array = []
+	var convs: Array = []
+	var ids: Array = []
+	var vref: Array = []
+	var vconvs: Array = []
+	for k in _s_id.size():
+		var id: int = _s_id[k]
+		if _by_std.has(id):
+			ref.append(_s_ref[k])
+			convs.append(_by_std[id])
+			ids.append(id)
+			if _volatile.has(id):
+				vref.append(_s_ref[k])
+				vconvs.append(_by_std[id])
+	_s_ref = ref
+	_s_convs = convs
+	_s_id = ids
+	_v_ref = vref
+	_v_convs = vconvs
+	_std_cursor = 0
+	_vol_cursor = 0
 	var hot: Array = []
 	for c in _hot:
 		if (c["std"] as WeakRef).get_ref() != null:
@@ -309,9 +393,34 @@ func _track(n: Node) -> void:
 	var mi := n as MeshInstance3D
 	if mi == null or mi.mesh == null:
 		return
-	var rec := {"node": weakref(mi), "over": null, "slots": []}
-	_nodes.append(rec)
-	_apply_mesh(mi, rec)
+	_n_obj.append(mi)
+	_n_over.append(null)
+	_n_slots.append([])
+	_apply_at(_n_obj.size() - 1)
+
+
+## The look for node k, and what it has now kept to be compared.
+func _apply_at(k: int) -> void:
+	var got := _apply_mesh(_n_obj[k])
+	_n_over[k] = got[0]
+	_n_slots[k] = got[1]
+
+
+## Its surfaces' materials other than they were (a node with one over all of them has none
+## to look at).
+static func _slots_changed(mi: MeshInstance3D, slots: Array) -> bool:
+	var mesh := mi.mesh
+	if mesh == null:
+		return false
+	if slots.size() != mesh.get_surface_count():
+		return true
+	for s in slots.size():
+		var cur: Material = mi.get_surface_override_material(s)
+		if cur == null:
+			cur = mesh.surface_get_material(s)
+		if cur != slots[s]:
+			return true
+	return false
 
 
 ## The corn, the forest walls: one material over the lot.
@@ -370,10 +479,12 @@ func _pull_of(mi: MeshInstance3D) -> float:
 	return 0.0
 
 
-func _apply_mesh(mi: MeshInstance3D, rec: Dictionary) -> void:
+## The stand-ins handed to the renderer for a node: [the material over all of it, its
+## surfaces' materials] as they are now.
+func _apply_mesh(mi: MeshInstance3D) -> Array:
 	var rid := mi.get_instance()
 	if not rid.is_valid():
-		return
+		return [null, []]
 	var big := _bucket(mi)
 	if big != B_ROOM and _is_text(mi):
 		big = B_TEXT
@@ -381,11 +492,10 @@ func _apply_mesh(mi: MeshInstance3D, rec: Dictionary) -> void:
 	var pull := _pull_of(mi) if big != B_FLAT or mi.has_meta("retro_pull") else 0.0
 	var no_snow := _bare(mi)
 	var over := mi.material_override
-	rec["over"] = over
 	if over != null:
 		var m := _converted(over, big, pull, no_snow)
 		RenderingServer.instance_geometry_set_material_override(rid, m.get_rid() if m != null else (over as Material).get_rid())
-		return
+		return [over, []]
 	RenderingServer.instance_geometry_set_material_override(rid, RID())
 	var slots: Array = []
 	for i in mi.mesh.get_surface_count():
@@ -398,40 +508,7 @@ func _apply_mesh(mi: MeshInstance3D, rec: Dictionary) -> void:
 			RenderingServer.instance_set_surface_override_material(rid, i, m.get_rid())
 		elif src != null:
 			RenderingServer.instance_set_surface_override_material(rid, i, src.get_rid())
-	rec["slots"] = slots
-
-
-func _check_node(i: int) -> void:
-	var rec: Dictionary = _nodes[i]
-	var mi = rec["node"].get_ref()
-	if mi == null or not is_instance_valid(mi):
-		_nodes.remove_at(i)
-		return
-	var changed: bool = (mi as MeshInstance3D).material_override != rec["over"]
-	if not changed and rec["over"] == null and mi.mesh != null:
-		var slots: Array = rec["slots"]
-		if slots.size() != mi.mesh.get_surface_count():
-			changed = true
-		else:
-			for s in slots.size():
-				var cur: Material = mi.get_surface_override_material(s)
-				if cur == null:
-					cur = mi.mesh.surface_get_material(s)
-				if cur != slots[s]:
-					changed = true
-					break
-	if changed:
-		_apply_mesh(mi, rec)
-	var mats: Array = [rec["over"]] if rec["over"] != null else rec["slots"]
-	for over in mats:
-		if over is StandardMaterial3D:
-			# (Once a frame: a fence's planks and a wall's boards are one material.)
-			var id := (over as Object).get_instance_id()
-			if _checked.has(id):
-				continue
-			_checked[id] = true
-			for c in _by_std.get(id, []):
-				_sync(c)
+	return [null, slots]
 
 
 ## How much the texture may swim on a thing this size (big walls a little, the ground not).
@@ -528,11 +605,20 @@ func _bare(n: Node) -> bool:
 	return false
 
 
+## A sprite's stand-in, kept on it (meta: its own id, the material; a copy made with
+## duplicate() carries the meta but not the id) and told of a new picture by the sprite.
+const SPRITE_META := "retro_sprite_mat"
+
+
 func _track_sprite(s: Sprite3D) -> void:
 	var rid := s.get_instance()
 	if not rid.is_valid() or s.material_override != null:
 		return
-	var key := "sprite|%d|%d|%d|%d|%d" % [int(s.shaded), int(s.double_sided), int(s.alpha_cut), int(s.billboard), int(s.no_depth_test)]
+	var had = s.get_meta(SPRITE_META) if s.has_meta(SPRITE_META) else null
+	if had is Array and int(had[0]) == s.get_instance_id():
+		# Back in the tree (moved under another parent): the same stand-in.
+		RenderingServer.instance_geometry_set_material_override(rid, (had[1] as ShaderMaterial).get_rid())
+		return
 	var m := ShaderMaterial.new()
 	m.shader = _shader(_sprite_variant(s))
 	m.set_shader_parameter("albedo_tex", s.texture)
@@ -540,7 +626,21 @@ func _track_sprite(s: Sprite3D) -> void:
 	m.set_shader_parameter("albedo_color", Color(1, 1, 1, 1))
 	m.set_shader_parameter("affine", 0.0)
 	RenderingServer.instance_geometry_set_material_override(rid, m.get_rid())
-	_sprites.append({"node": weakref(s), "mat": m, "tex": s.texture, "key": key})
+	s.set_meta(SPRITE_META, [s.get_instance_id(), m])
+	s.texture_changed.connect(_on_sprite_texture.bind(weakref(s)))
+
+
+## Birds, leaves, hens: a new picture every few frames.
+func _on_sprite_texture(wr: WeakRef) -> void:
+	var s = wr.get_ref()
+	if s == null:
+		return
+	var had = (s as Object).get_meta(SPRITE_META) if (s as Object).has_meta(SPRITE_META) else null
+	if not (had is Array) or int(had[0]) != (s as Object).get_instance_id():
+		return
+	var t: Texture2D = (s as Sprite3D).texture
+	(had[1] as ShaderMaterial).set_shader_parameter("albedo_tex", t)
+	(had[1] as ShaderMaterial).set_shader_parameter("has_tex", t != null)
 
 
 func _sprite_variant(s: Sprite3D) -> Dictionary:
@@ -575,6 +675,9 @@ func _converted(src, big: int, pull := 0.0, no_snow := false) -> ShaderMaterial:
 	_conv[key] = c
 	if not _by_std.has(std.get_instance_id()):
 		_by_std[std.get_instance_id()] = []
+		_s_ref.append(c["std"])
+		_s_convs.append(_by_std[std.get_instance_id()])
+		_s_id.append(std.get_instance_id())
 	_by_std[std.get_instance_id()].append(c)
 	_sync(c, true)
 	return m
@@ -619,42 +722,69 @@ func _variant(std: StandardMaterial3D) -> Dictionary:
 	}
 
 
-## Copies what the game changes on the original (colour, picture, glow, tiling). Told by the
-## values themselves: all of them written out as text for each of 400 nodes a frame took
-## 7 ms of every frame, a quarter of it (measured 6. 11., onesun_check --part=vptime).
-func _sync(c: Dictionary, force := false) -> void:
+## What the game changes on an original (colour, picture, glow, tiling), as values compared
+## (written out as text for each of 400 nodes a frame they took 7 ms, 6. 11.).
+static func _sig(std: StandardMaterial3D) -> Array:
+	return [std.albedo_color, std.albedo_texture, std.emission_enabled, std.emission, std.emission_energy_multiplier, std.emission_texture, std.uv1_scale, std.uv1_offset]
+
+
+## The original as it was when last copied (nothing made to compare it: most never change,
+## and an array a look was half the cost). What changes most first.
+static func _same(std: StandardMaterial3D, s: Array) -> bool:
+	return (s.size() == 8 and std.emission_energy_multiplier == s[4] and std.albedo_color == s[0] and std.emission == s[3]
+		and std.albedo_texture == s[1] and std.emission_enabled == s[2] and std.uv1_offset == s[7] and std.emission_texture == s[5]
+		and std.uv1_scale == s[6])
+
+
+## Copies onto the stand-in what changed on its original, only that (`sig` the original's
+## values when the caller has them). The first time, or forced, or with another shader
+## (the glow switched on or off): everything.
+func _sync(c: Dictionary, force := false, sig = null) -> void:
 	var std := (c["std"] as WeakRef).get_ref() as StandardMaterial3D
 	if std == null:
 		return
-	var sig := [std.albedo_color, std.albedo_texture, std.emission_enabled, std.emission, std.emission_energy_multiplier, std.emission_texture, std.uv1_scale, std.uv1_offset]
-	if sig == c["sig"] and not force:
+	var old: Array = c["sig"]
+	if not force and not (sig is Array) and _same(std, old):
 		return
-	if not (c["sig"] as Array).is_empty() and not force:
+	var now: Array = sig if sig is Array else _sig(std)
+	if not force and now == old:
+		return
+	var all := force or old.is_empty()
+	if not all:
 		# Something about it is changing: watch it every frame for a while.
 		if float(c["hot"]) <= 0.0:
 			_hot.append(c)
 		c["hot"] = HOT_SECONDS
-	c["sig"] = sig
+	c["sig"] = now
 	var m: ShaderMaterial = c["mat"]
-	# Glow switched on or off, a different kind of see-through: another variant.
-	var sh := _shader(_variant(std))
-	if m.shader != sh:
-		m.shader = sh
-	m.set_shader_parameter("albedo_color", std.albedo_color)
-	m.set_shader_parameter("albedo_tex", std.albedo_texture)
-	m.set_shader_parameter("has_tex", std.albedo_texture != null)
-	m.set_shader_parameter("uv_scale", std.uv1_scale)
-	m.set_shader_parameter("uv_offset", std.uv1_offset)
-	m.set_shader_parameter("alpha_scissor", std.alpha_scissor_threshold)
-	m.set_shader_parameter("emission_color", std.emission if std.emission_enabled else Color(0, 0, 0))
-	m.set_shader_parameter("emission_energy", std.emission_energy_multiplier if std.emission_enabled else 0.0)
-	m.set_shader_parameter("emission_tex", std.emission_texture)
-	m.set_shader_parameter("has_emission_tex", std.emission_texture != null)
-	var big: int = c["big"]
-	m.set_shader_parameter("depth_pull", float(c.get("pull", 0.0)))
-	m.set_shader_parameter("room_thing", big == B_ROOM)
-	m.set_shader_parameter("bare", bool(c.get("no_snow", false)))
-	m.set_shader_parameter("affine", AFFINE_BY_BUCKET[big] if not std.uv1_triplanar else AFFINE_TRIPLANAR[big])
+	if all or now[2] != old[2]:
+		var sh := _shader(_variant(std))
+		if m.shader != sh:
+			m.shader = sh
+			all = true
+	if all:
+		var big: int = c["big"]
+		m.set_shader_parameter("alpha_scissor", std.alpha_scissor_threshold)
+		m.set_shader_parameter("depth_pull", float(c.get("pull", 0.0)))
+		m.set_shader_parameter("room_thing", big == B_ROOM)
+		m.set_shader_parameter("bare", bool(c.get("no_snow", false)))
+		m.set_shader_parameter("affine", AFFINE_BY_BUCKET[big] if not std.uv1_triplanar else AFFINE_TRIPLANAR[big])
+	if all or now[0] != old[0]:
+		m.set_shader_parameter("albedo_color", now[0])
+	if all or now[1] != old[1]:
+		m.set_shader_parameter("albedo_tex", now[1])
+		m.set_shader_parameter("has_tex", now[1] != null)
+	if all or now[2] != old[2] or now[3] != old[3]:
+		m.set_shader_parameter("emission_color", now[3] if now[2] else Color(0, 0, 0))
+	if all or now[2] != old[2] or now[4] != old[4]:
+		m.set_shader_parameter("emission_energy", now[4] if now[2] else 0.0)
+	if all or now[5] != old[5]:
+		m.set_shader_parameter("emission_tex", now[5])
+		m.set_shader_parameter("has_emission_tex", now[5] != null)
+	if all or now[6] != old[6]:
+		m.set_shader_parameter("uv_scale", now[6])
+	if all or now[7] != old[7]:
+		m.set_shader_parameter("uv_offset", now[7])
 
 
 ## One shader per combination of render modes and features.

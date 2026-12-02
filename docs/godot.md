@@ -27,6 +27,12 @@ Engine, GDScript and rendering traps that cost time.
 - **`get_meta(key, null)` still prints an error when the key is missing** (a null default
   is no default): `x.get_meta(k) if x.has_meta(k) else null`.
 
+- **A StandardMaterial3D says nothing when it changes** (no `changed` for its colour, glow,
+  picture or tiling, 4.7.1), and a MeshInstance3D nothing when it gets another material: only
+  looking tells (`retro_materials.gd`, a share a frame). A Sprite3D does say
+  (`texture_changed`). A material's instance id is below zero (every RefCounted's is): no -1
+  for "none" next to one.
+
 - **A Label3D leaves out the pixel fonts' one-stroke glyphs** (the I, the dash, the bar: in
   Jersey and Silkscreen alike they are solid rectangles in the font's page and come out
   blank in 3D; 2D text draws them). Words on a 3D surface go through

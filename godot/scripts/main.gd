@@ -1325,7 +1325,13 @@ func _process(delta: float) -> void:
 	_update_player_control_lock()
 	if not _is_any_interior_open() and not (_lake_trip != null and _lake_trip.is_active()) and not _in_attraction():
 		_sync_active_camera()
-	_update_interaction_hint()
+	_hint_wait -= delta
+	if _hint_wait <= 0.0:
+		# The line under the crosshair HINT_HZ times a second: up to nine rays and, looking at
+		# nothing, every building in the camp gone through took a third of a millisecond of
+		# each frame (2. 12.); a thirtieth of a second late is nothing to see.
+		_hint_wait = 1.0 / HINT_HZ
+		_update_interaction_hint()
 	_update_torch_hand()
 	_tick_day_regen(delta)
 	if _audio_manager != null and _audio_manager.has_method("process_runtime"):
@@ -2831,6 +2837,10 @@ func _update_torch_hand() -> void:
 	var b: Vector3 = _player.get("_bob_offset") if _player.get("_bob_offset") is Vector3 else Vector3.ZERO
 	_torch_hand.set("bob", Vector2(b.x * 90.0, -b.y * 140.0))
 	_torch_hand.set("dim", _player.has_method("get_flashlight_battery") and float(_player.get_flashlight_battery()) < 0.15)
+
+
+const HINT_HZ := 30.0
+var _hint_wait := 0.0
 
 
 func _update_interaction_hint() -> void:
