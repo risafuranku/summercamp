@@ -33,7 +33,7 @@ const AFFINE := 0.6
 const NODES_PER_FRAME := 160
 const STDS_PER_FRAME := 60
 const VOLATILE_PER_FRAME := 32
-## The multimeshes (the corn, the forest walls) every this many frames.
+## Spread a pass over the multimeshes (the corn, the forest walls) across these frames.
 const MULTIS_EVERY := 4
 ## After a change a material is copied every frame for this long (a flicker, a fade).
 const HOT_SECONDS := 4.0
@@ -57,7 +57,7 @@ var enabled := true
 var _shaders: Dictionary = {}       # variant key -> Shader
 var _conv: Dictionary = {}          # "std id|size bucket" -> {std (weak), mat, sig, hot, big}
 var _by_std: Dictionary = {}        # std id -> [conv records]
-var _hot: Array = []                # conv records being watched every frame
+var _hot: Array = []                # one list of variants per flickering original
 ## The nodes as three lists side by side (a dictionary each took a third of the time):
 ## the node, the material over all of it as last seen, its surfaces' as last seen.
 var _n_obj: Array = []
@@ -76,13 +76,7 @@ var _v_ref: Array = []
 var _v_convs: Array = []
 var _vol_cursor := 0
 var _multis: Array = []             # {node wr, over}
-var _multi_frame := 0
-## Forgetting the stand-ins of originals nobody holds any more (a room's materials, made
-## anew each time it is built: kept, they piled up visit after visit, hundreds of
-## materials and their pictures each time, until the graphics memory ran out and rooms,
-## windows and Builder's 3D went black; playtest 21. 10.).
-const PRUNE_EVERY_SEC := 3.0
-var _prune_t := 0.0
+var _multi_cursor := 0
 
 
 static func ensure(tree: SceneTree) -> void:
@@ -256,129 +250,97 @@ func _process(delta: float) -> void:
 	# Another material on a node (the swap itself shows at once: the node hands it to the
 	# renderer; its look follows here).
 	for i in mini(NODES_PER_FRAME, _n_obj.size()):
-		if _n_obj.is_empty():
-			break
-		_cursor = (_cursor + 1) % _n_obj.size()
+		_cursor %= _n_obj.size()
 		var o = _n_obj[_cursor]
 		if not is_instance_valid(o):
-			var last := _n_obj.size() - 1
-			_n_obj[_cursor] = _n_obj[last]
-			_n_over[_cursor] = _n_over[last]
-			_n_slots[_cursor] = _n_slots[last]
-			_n_obj.pop_back()
-			_n_over.pop_back()
-			_n_slots.pop_back()
+			_swap_pop(_n_obj, _cursor)
+			_swap_pop(_n_over, _cursor)
+			_swap_pop(_n_slots, _cursor)
 			continue
 		var mi: MeshInstance3D = o
 		var was = _n_over[_cursor]
 		if mi.material_override != was or (was == null and _slots_changed(mi, _n_slots[_cursor])):
 			_apply_at(_cursor)
-	# Changes on the originals: the ones that have changed before, then all in turn.
+		_cursor += 1
+	# Check the originals in batches. Retire a dead original and all its variants
+	# on the same visit, instead of re-indexing the entire camp every three seconds.
 	for i in mini(VOLATILE_PER_FRAME, _v_ref.size()):
-		_vol_cursor = (_vol_cursor + 1) % _v_ref.size()
-		_check_std(_v_ref[_vol_cursor], _v_convs[_vol_cursor], 0, false)
+		_vol_cursor %= _v_ref.size()
+		var std := (_v_ref[_vol_cursor] as WeakRef).get_ref() as StandardMaterial3D
+		if std == null:
+			_swap_pop(_v_ref, _vol_cursor)
+			_swap_pop(_v_convs, _vol_cursor)
+		else:
+			_sync_group(std, _v_convs[_vol_cursor], true)
+			_vol_cursor += 1
 	for i in mini(STDS_PER_FRAME, _s_ref.size()):
-		_std_cursor = (_std_cursor + 1) % _s_ref.size()
-		_check_std(_s_ref[_std_cursor], _s_convs[_std_cursor], int(_s_id[_std_cursor]), true)
-	var still: Array = []
-	for c in _hot:
-		c["hot"] = float(c["hot"]) - delta
-		_sync(c)
-		if float(c["hot"]) > 0.0:
-			still.append(c)
-	_hot = still
-	# Multimeshes: their material swapped (a change on it is the materials' round above).
-	_multi_frame += 1
-	if _multi_frame % MULTIS_EVERY == 0:
-		_check_multis()
-	_prune_t -= delta
-	if _prune_t <= 0.0:
-		_prune_t = PRUNE_EVERY_SEC
-		_prune()
+		_std_cursor %= _s_ref.size()
+		var id: int = _s_id[_std_cursor]
+		var std := (_s_ref[_std_cursor] as WeakRef).get_ref() as StandardMaterial3D
+		if std == null:
+			for c in _s_convs[_std_cursor]:
+				_conv.erase(c["key"])
+			_by_std.erase(id)
+			_volatile.erase(id)
+			_swap_pop(_s_ref, _std_cursor)
+			_swap_pop(_s_convs, _std_cursor)
+			_swap_pop(_s_id, _std_cursor)
+		else:
+			if not _volatile.has(id):
+				_sync_group(std, _s_convs[_std_cursor])
+			_std_cursor += 1
+	for i in range(_hot.size() - 1, -1, -1):
+		var convs: Array = _hot[i]
+		var first: Dictionary = convs[0]
+		var std := (first["std"] as WeakRef).get_ref() as StandardMaterial3D
+		if std != null:
+			_sync_group(std, convs)
+			first["hot"] = float(first["hot"]) - delta
+		if std == null or float(first["hot"]) <= 0.0:
+			_swap_pop(_hot, i)
+	_check_multis()
+
+
+## The loop bound is at most the initial list size. After a removal we visit
+## the item moved into this slot next, even when it belongs to the next frame.
+static func _swap_pop(items: Array, at: int) -> void:
+	items[at] = items.back()
+	items.pop_back()
 
 
 func _check_multis() -> void:
-	var multis_left: Array = []
-	for mr in _multis:
-		var mmi = mr["node"].get_ref()
-		if mmi == null or not is_instance_valid(mmi):
+	for i in ceili(float(_multis.size()) / MULTIS_EVERY):
+		_multi_cursor %= _multis.size()
+		var mr: Dictionary = _multis[_multi_cursor]
+		var mmi := (mr["node"] as WeakRef).get_ref() as MultiMeshInstance3D
+		if mmi == null:
+			_swap_pop(_multis, _multi_cursor)
 			continue
-		multis_left.append(mr)
-		var cur = (mmi as MultiMeshInstance3D).material_override
+		_multi_cursor += 1
+		var cur := mmi.material_override
 		if cur != mr["over"]:
 			mr["over"] = cur
-			var cm := _converted(cur, int(mr.get("big", 1)))
+			var cm := _converted(cur, int(mr["big"]))
 			RenderingServer.instance_geometry_set_material_override(mmi.get_instance(), cm.get_rid() if cm != null else (cur.get_rid() if cur != null else RID()))
-	_multis = multis_left
 
 
-## One original looked at: what changed on it copied to each of its stand-ins (all synced
-## together, so the first one's values stand for them), and from then on it is one of the
-## volatile (`mark`; its id, which for a material is below zero). A gone one waits for _prune.
-func _check_std(ref: WeakRef, convs: Array, id: int, mark: bool) -> void:
-	var o = ref.get_ref()
-	if o == null or convs.is_empty():
+## Watch the original once, including variants created in the middle of a fade.
+## Once an original has changed, it stays on the shorter volatile round.
+func _sync_group(std: StandardMaterial3D, convs: Array, skip_hot := false) -> void:
+	var first: Dictionary = convs[0]
+	if (skip_hot and float(first["hot"]) > 0.0) or _same(std, first["sig"]):
 		return
-	var std: StandardMaterial3D = o
-	if _same(std, convs[0]["sig"]):
-		return
+	if float(first["hot"]) <= 0.0:
+		_hot.append(convs)
+		var id := std.get_instance_id()
+		if not _volatile.has(id):
+			_volatile[id] = true
+			_v_ref.append(first["std"])
+			_v_convs.append(convs)
+	first["hot"] = HOT_SECONDS
 	var now := _sig(std)
 	for c in convs:
-		_sync(c, false, now)
-	if mark and not _volatile.has(id):
-		_volatile[id] = true
-		_v_ref.append(ref)
-		_v_convs.append(convs)
-
-
-## Drops the stand-ins whose original is gone (nothing draws with it any more: a node
-## that swaps it out is re-pointed by the rolling check while its record still holds it).
-func _prune() -> void:
-	var dead: Array = []
-	for key in _conv:
-		if (_conv[key]["std"] as WeakRef).get_ref() == null:
-			dead.append(key)
-	if dead.is_empty():
-		return
-	for key in dead:
-		_conv.erase(key)
-	for id in _by_std.keys():
-		var live: Array = []
-		for c in _by_std[id]:
-			if (c["std"] as WeakRef).get_ref() != null:
-				live.append(c)
-		if live.is_empty():
-			_by_std.erase(id)
-			_volatile.erase(id)
-		else:
-			_by_std[id] = live
-	# The lists again from what is left (_by_std's arrays are new ones now).
-	var ref: Array = []
-	var convs: Array = []
-	var ids: Array = []
-	var vref: Array = []
-	var vconvs: Array = []
-	for k in _s_id.size():
-		var id: int = _s_id[k]
-		if _by_std.has(id):
-			ref.append(_s_ref[k])
-			convs.append(_by_std[id])
-			ids.append(id)
-			if _volatile.has(id):
-				vref.append(_s_ref[k])
-				vconvs.append(_by_std[id])
-	_s_ref = ref
-	_s_convs = convs
-	_s_id = ids
-	_v_ref = vref
-	_v_convs = vconvs
-	_std_cursor = 0
-	_vol_cursor = 0
-	var hot: Array = []
-	for c in _hot:
-		if (c["std"] as WeakRef).get_ref() != null:
-			hot.append(c)
-	_hot = hot
+		_sync(c, std, now)
 
 
 # ── nodes ────────────────────────────────────────────────────────────────────
@@ -671,15 +633,18 @@ func _converted(src, big: int, pull := 0.0, no_snow := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader(_variant(std))
 	m.render_priority = std.render_priority
-	var c := {"std": weakref(std), "mat": m, "sig": [], "hot": 0.0, "big": big, "pull": pull, "no_snow": no_snow}
+	var c := {"key": key, "std": weakref(std), "mat": m, "sig": [], "hot": 0.0, "big": big, "pull": pull, "no_snow": no_snow}
 	_conv[key] = c
 	if not _by_std.has(std.get_instance_id()):
 		_by_std[std.get_instance_id()] = []
 		_s_ref.append(c["std"])
 		_s_convs.append(_by_std[std.get_instance_id()])
 		_s_id.append(std.get_instance_id())
-	_by_std[std.get_instance_id()].append(c)
-	_sync(c, true)
+	var convs: Array = _by_std[std.get_instance_id()]
+	if not convs.is_empty():
+		_sync_group(std, convs)
+	_sync(c, std, _sig(std) if convs.is_empty() else convs[0]["sig"])
+	convs.append(c)
 	return m
 
 
@@ -736,25 +701,10 @@ static func _same(std: StandardMaterial3D, s: Array) -> bool:
 		and std.uv1_scale == s[6])
 
 
-## Copies onto the stand-in what changed on its original, only that (`sig` the original's
-## values when the caller has them). The first time, or forced, or with another shader
-## (the glow switched on or off): everything.
-func _sync(c: Dictionary, force := false, sig = null) -> void:
-	var std := (c["std"] as WeakRef).get_ref() as StandardMaterial3D
-	if std == null:
-		return
+## Copy only changed parameters. On creation or a shader swap copy everything.
+func _sync(c: Dictionary, std: StandardMaterial3D, now: Array) -> void:
 	var old: Array = c["sig"]
-	if not force and not (sig is Array) and _same(std, old):
-		return
-	var now: Array = sig if sig is Array else _sig(std)
-	if not force and now == old:
-		return
-	var all := force or old.is_empty()
-	if not all:
-		# Something about it is changing: watch it every frame for a while.
-		if float(c["hot"]) <= 0.0:
-			_hot.append(c)
-		c["hot"] = HOT_SECONDS
+	var all := old.is_empty()
 	c["sig"] = now
 	var m: ShaderMaterial = c["mat"]
 	if all or now[2] != old[2]:

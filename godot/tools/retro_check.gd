@@ -59,6 +59,13 @@ func _ready() -> void:
 	_expect(n >= 0 and n <= ceili(float(rm._v_ref.size()) / RETRO.VOLATILE_PER_FRAME) + 2, "a volatile material's glow on the stand-in within a few frames (%d)" % n)
 	_expect(conv.shader != null and conv.shader.code.contains("EMISSION_MODE 1"), "the glow switched on: the stand-in's shader with it")
 
+	# A room variant created while its original is flickering has to keep up.
+	var inside: ShaderMaterial = rm._converted(red, RETRO.B_ROOM)
+	red.emission_energy_multiplier = 0.75
+	await _frames(2)
+	_expect(inside.get_shader_parameter("emission_energy") == 0.75 and conv.get_shader_parameter("emission_energy") == 0.75, "a late room variant follows the same flicker")
+	_expect(rm._hot.size() == 1, "one watch per original, including late variants")
+
 	# Another material on the node: its own stand-in.
 	var green := StandardMaterial3D.new()
 	green.albedo_color = Color(0, 1, 0)
@@ -108,17 +115,35 @@ func _ready() -> void:
 	var dry := StandardMaterial3D.new()
 	dry.albedo_color = Color(0.6, 0.5, 0.2)
 	mmi.material_override = dry
-	n = await _until(func(): return _conv_of(dry) != null, 30)
+	var dry_id := dry.get_instance_id()
+	n = await _until(func(): return rm._by_std.has(dry_id), 30)
 	_expect(n >= 0 and n <= RETRO.MULTIS_EVERY + 1, "a multimesh's new material converted (%d frames)" % n)
 
-	# Gone: forgotten at the next prune.
+	# Retire every variant, including a hot original and a volatile one.
 	var gone_id := green.get_instance_id()
+	var hot_id := red.get_instance_id()
+	rm._converted(green, RETRO.B_ROOM)
 	mi.queue_free()
 	green = null
-	await _frames(2)
-	rm._prune()
+	corn = null
+	red = null
+	await _frames(20)
 	_expect(not rm._by_std.has(gone_id) and not rm._s_id.has(gone_id), "a gone material forgotten")
+	_expect(not rm._volatile.has(hot_id) and rm._v_ref.is_empty() and rm._hot.is_empty(), "a volatile material forgotten")
 	_expect(rm._s_ref.size() == rm._s_convs.size() and rm._s_ref.size() == rm._s_id.size(), "the lists side by side")
+	_expect(rm._conv.size() == others.size() + 1, "only the live variants remain")
+	# Let the last visit shrink each list to zero and then start a new round.
+	world.queue_free()
+	dry = null
+	await _frames(24)
+	_expect(rm._s_ref.is_empty() and rm._multis.is_empty() and rm._conv.is_empty(), "empty after removing the world")
+	var fresh := StandardMaterial3D.new()
+	var next := MeshInstance3D.new()
+	next.mesh = BoxMesh.new()
+	next.material_override = fresh
+	add_child(next)
+	await _frames(3)
+	_expect(_conv_of(fresh) != null, "a new world after the last removal")
 
 	if _failures.is_empty():
 		print("RETRO CHECK: PASS")

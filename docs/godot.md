@@ -31,7 +31,13 @@ Engine, GDScript and rendering traps that cost time.
   picture or tiling, 4.7.1), and a MeshInstance3D nothing when it gets another material: only
   looking tells (`retro_materials.gd`, a share a frame). A Sprite3D does say
   (`texture_changed`). A material's instance id is below zero (every RefCounted's is): no -1
-  for "none" next to one.
+  for "none" next to one. The rolling check retires all shader variants of a dead original
+  on the same visit. A swap with the last slot leaves the cursor in place for the next visit.
+  Keep a separate cursor for volatile materials and spread the multimeshes over four frames.
+  Watch a flickering original once for its whole set of variants. A room variant can join
+  while the lamp is already fading and must follow the rest immediately.
+  In tests, capture the ID in a waiting lambda. Capturing the material itself can keep the
+  last reference alive through the cleanup check.
 
 - **A Label3D leaves out the pixel fonts' one-stroke glyphs** (the I, the dash, the bar: in
   Jersey and Silkscreen alike they are solid rectangles in the font's page and come out
