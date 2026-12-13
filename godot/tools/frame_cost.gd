@@ -7,9 +7,11 @@ extends "res://tools/shot_driver.gd"
 ##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/frame_cost.tscn -- --out=DIR [--quick]
 ## --quick: the frame, what drawing costs and all the scripts together, no part by part (a
 ## before-and-after of one change, run turn about with the old files).
-## --full: a camp as it is played: seven lodgings and two lamps, the guests in, at night
+## --full: a camp as it is played: ten guests checked in, two lamps, at night
 ## with two night things out, the warden among the lodgings near the lake. --full --day: the
-## same by day, the guests about (the night's hours on the clock lose them for now).
+## same by day, the guests about. --seed=98 sets the map and guest RNGs, not the whole game.
+## --seconds=5: sample real frame intervals after warmup. --sample-only skips the off/on tests.
+## --sweep: turn a full circle over the sample, then measure drawing from the starting view.
 ## 2. 12. 2026, an empty new camp on day 1 at ~17.5 ms a frame: RetroMaterials 4.2 ms (its
 ## rolling check of 400 nodes a frame), main.gd's own 2.7 ms, the world under Seat1 ~0.6,
 ## all the game's scripts 7.4 ms. After RetroMaterials looked a share a frame and the light and
@@ -18,37 +20,115 @@ extends "res://tools/shot_driver.gd"
 
 const C := "get_tree().root.get_node('FrameCost')"
 const DEV_ACTIONS := preload("res://scripts/dev/dev_actions.gd")
+const PARTIES := ["quiet_guy", "drunk", "cheap_chick", "tramp", "family"]
+const PARTY_SIZE := 2
+
+var _camp_seed := 98
+var _sample_seconds := 5.0
+var _sweep := false
+var _full := false
+var _night := false
 
 
 func _ready() -> void:
 	super._ready()
+	var args := OS.get_cmdline_user_args()
+	_sweep = args.has("--sweep")
+	_full = args.has("--full")
+	_night = _full and not args.has("--day")
+	for arg in args:
+		if arg.begins_with("--seed="):
+			_camp_seed = maxi(1, arg.get_slice("=", 1).to_int())
+		elif arg.begins_with("--seconds="):
+			_sample_seconds = clampf(arg.get_slice("=", 1).to_float(), 1.0, 120.0)
 	_steps = [
-		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 4.0],
+		["wait_menu"], ["eval", C + ".begin_camp()"], ["wait_gameplay"], ["wait", 4.0],
+		["eval", "weather_system.set_auto_cycle_enabled(false)"], ["eval", "weather_system.set_weather(0)"],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 3.0],
 	]
-	if OS.get_cmdline_user_args().has("--full"):
+	if _full:
 		_steps.append_array([
 			["money", 200000], ["clear", 7, 3, 12, 8], ["wait", 0.5],
-			["build", "cabin_1", 8, 4, 0], ["build", "cabin_1", 11, 4, 0], ["build", "cabin_1", 14, 4, 0], ["build", "cabin_1", 17, 4, 0],
+			["build", "cabin_1", 8, 4, 0], ["build", "cabin_1", 11, 4, 0], ["build", "cabin_1", 17, 4, 0],
 			["build", "tent_1", 8, 8, 0], ["build", "tent_1", 10, 8, 0], ["build", "tent_1", 12, 8, 0], ["build", "tent_1", 14, 8, 0],
 			["build", "lamp_post", 16, 8, 0], ["build", "lamp_post", 18, 8, 0], ["wait", 1.0], ["prep_all"], ["shot", "full_0_built"],
-			["book", "Novak family", "quiet_guy", 2, 3, 0], ["book", "Pepa", "drunk", 2, 3, 0], ["book", "Kristyna", "cheap_chick", 2, 3, 0],
-			["book", "Trampove", "tramp", 2, 3, 0], ["book", "Dvorakovi", "family", 2, 3, 0], ["book", "Houbari", "picker", 2, 3, 0],
-			["book", "Mirek", "quiet_guy", 2, 3, 0], ["book", "Lada", "drunk", 2, 3, 0],
-			["wait", 3.0], ["hours", 0.25], ["wait", 6.0], ["hours", 0.25], ["wait", 6.0], ["prep_all"], ["shot", "full_1_guests"],
+			["eval", C + ".fill_camp()"], ["wait", 3.0], ["shot", "full_1_guests"],
 		])
-		if not OS.get_cmdline_user_args().has("--day"):
+		if _night:
 			_steps.append_array([
-				["eval", C + ".to_night()"], ["wait", 3.0], ["prep_all"],
 				["eval", "debug_spawn_enemy('silent_man')"], ["eval", "debug_spawn_enemy('tourist')"], ["wait", 2.0],
 			])
-		_steps.append_array([["player", 12, 12, 0.0], ["wait", 2.0], ["shot", "full_2_view"]])
+		_steps.append_array([["player", 12, 12, 0.0], ["wait", 8.5], ["shot", "full_2_view"]])
 	_steps.append_array([["eval", C + ".run()"], ["wait", 900.0]])
 
 
-## The clock on to 22:12 an hour at a time (each hour's rolls, as developer mode does it).
-func to_night() -> void:
-	DEV_ACTIONS.to_hour(_main, 22.2)
+## The seeded menu entry has no profile of its own. Detach the last player's
+## camp as the ordinary unseeded test entry does.
+func begin_camp() -> void:
+	preload("res://scripts/profiles.gd").detach()
+	_main.call("_on_menu_new_camp", "", _camp_seed, false, false, {})
+
+
+## Set the hour before check-in: fast-forwarding through a whole day without
+## services makes guests storm off. Tick once after check-in for the night status.
+func fill_camp() -> void:
+	DEV_ACTIONS.to_hour(_main, 22.1 if _night else 11.9)
+	GuestManager._rng.seed = _camp_seed
+	GuestManager._life._rng.seed = _camp_seed
+	for kind in PARTIES:
+		GuestManager.debug_check_in_party(kind, kind, PARTY_SIZE, 3)
+	DEV_ACTIONS.step_hours(_main, 0.1)
+
+
+## Do not publish a faster sample if the camp has emptied or the night never started.
+func _check_load() -> bool:
+	var beds := GuestManager.get_bed_metrics()
+	var count := int(beds.get("in_camp", 0))
+	var enemies := (_main.get("_enemy_brains") as Array).size()
+	var by := {}
+	for g in CoreRoot.get_state().guests:
+		var status := str(g.get("status", ""))
+		by[status] = int(by.get(status, 0)) + int(g.get("party_size", 1))
+	print("COST guests by status %s, in camp %d, night things %d, hour %.2f, seed %d" % [
+		by, count, enemies, float(_main.get("_time_of_day_hours")), _main.world_generator.world_seed])
+	if _full and (count != PARTIES.size() * PARTY_SIZE or CoreRoot.is_night() != _night or enemies != (2 if _night else 0)):
+		push_error("COST invalid --full scene")
+		get_tree().quit(1)
+		return false
+	return true
+
+
+## Real intervals, without GPU timers, screenshots or the script switches.
+func _sample() -> bool:
+	var frames := PackedFloat64Array()
+	var player: Node3D = _main._player
+	var yaw := player.rotation.y
+	await get_tree().process_frame
+	var start := Time.get_ticks_usec()
+	var last := start
+	var stop := start + int(_sample_seconds * 1000000.0)
+	while last < stop:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		frames.append(float(now - last) / 1000.0)
+		last = now
+		if _sweep:
+			player.rotation.y = yaw + TAU * minf(1.0, float(now - start) / float(stop - start))
+	if _sweep:
+		player.rotation.y = yaw
+	if not _check_load():
+		return false
+	var n := frames.size()
+	var mean := float(last - start) / 1000.0 / n
+	var trace := FileAccess.open(_out_dir.path_join("frames.txt"), FileAccess.WRITE)
+	if trace != null:
+		for ms in frames:
+			trace.store_line("%.3f" % ms)
+		trace.close()
+	frames.sort()
+	print("COST frame %.2f ms (%.0f fps), %d frames, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, worst %.2f ms" % [
+		mean, 1000.0 / mean, n, frames[ceili(0.50 * n) - 1], frames[ceili(0.95 * n) - 1], frames[ceili(0.99 * n) - 1], frames[-1]])
+	return true
 
 
 ## The mean frame over `sec` seconds, in ms.
@@ -99,29 +179,44 @@ func _render_times() -> void:
 	var cpu := {}
 	var gpu := {}
 	var n := 0
+	var objects := 0.0
+	var calls := 0.0
+	var primitives := 0.0
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 2000:
 		await get_tree().process_frame
 		n += 1
+		objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+		calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		primitives += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		for v in vps:
 			if not is_instance_valid(v):
 				continue
 			var rid: RID = (v as Viewport).get_viewport_rid()
 			cpu[v] = float(cpu.get(v, 0.0)) + RenderingServer.viewport_get_measured_render_time_cpu(rid)
 			gpu[v] = float(gpu.get(v, 0.0)) + RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	print("COST per frame: %.0f objects, %.0f draw calls, %.0f primitives" % [objects / n, calls / n, primitives / n])
 	var tc := 0.0
 	var tg := 0.0
 	for v in cpu:
+		if not is_instance_valid(v):
+			continue
+		RenderingServer.viewport_set_measure_render_time((v as Viewport).get_viewport_rid(), false)
 		var c := float(cpu[v]) / n
 		var g := float(gpu[v]) / n
 		tc += c
 		tg += g
 		if c + g >= 0.05:
+			if v.get_camera_3d() != null:
+				print("COST 3D ", v.get_visible_rect().size, " window ", get_tree().root.size, " ", RetroRender.current_preset())
 			print("COST draw %-44s cpu %5.2f ms  gpu %5.2f ms" % [str((v as Node).get_path()).right(44), c, g])
 	print("COST draw all: cpu %.2f ms, gpu %.2f ms" % [tc, tg])
 
 
 func run() -> void:
+	print("COST before uncapping: %.1f Hz, cap %d, vsync %d, sweep %s" % [
+		DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()),
+		Engine.max_fps, DisplayServer.window_get_vsync_mode(), _sweep])
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var last := await _measure(2.0)
@@ -130,14 +225,17 @@ func run() -> void:
 		if absf(now - last) < 0.04 * last:
 			break
 		last = now
-	var by := {}
-	for g in CoreRoot.get_state().guests:
-		if g is Dictionary:
-			by[str(g.get("status", ""))] = int(by.get(str(g.get("status", "")), 0)) + int(g.get("party_size", 1))
-	print("COST guests by status %s" % [by])
-	print("COST frame %.2f ms (%.0f fps), guests %d, night things %d, %02d:%02d" % [last, 1000.0 / last, CoreRoot.get_state().guests.size(),
-		(_main.get("_enemy_brains") as Array).size() if _main.get("_enemy_brains") is Array else -1, int(_main.get("_time_of_day_hours")), int(fposmod(float(_main.get("_time_of_day_hours")), 1.0) * 60.0)])
+	if not _check_load():
+		return
+	if not await _sample():
+		return
+	if _sweep:
+		await _measure(0.5)
 	await _render_times()
+	if OS.get_cmdline_user_args().has("--sample-only"):
+		print("COST done")
+		get_tree().quit()
+		return
 	var main: Node = _main
 	var top: Array = get_tree().root.get_children().filter(func(c): return c != self)
 	await _ab("all the game's scripts", _off.bind(top), _on.bind(top))

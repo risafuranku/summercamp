@@ -241,7 +241,17 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   the step does nothing): write `Vector3(0, 1, 0)`. One step a frame: fields an enemy's tick
   checks together (`_neck_from`, `_neck_until`) are set in an order its tick survives.
 
-- **Measure frames on an idle machine**: another session's headless browsers took 82 % of the CPU and last night's build ran at 40 like today's. `tools/fps_check`; compare with a `git archive` of the old commit and a copy of `.godot`, turn about. The frame time falls for the first ~20 s of a camp (fps_check reads from 4 s, so it shows less than the camp runs at). `tools/frame_cost` waits for it to settle and prints what each part's processing costs (off and on four times, the median) and what drawing each picture costs (CPU and card): which code is worth making faster, before anyone rewrites anything in C++. `--quick` the frame and the scripts together (a change before and after, run turn about with the old files put back for the run), `--full` a camp with guests at night, `--full --day` by day.
+- **Measure frames** with `res://tools/frame_cost.tscn -- --out=DIR --full --sample-only --seconds=8`
+  using the hidden desktop above. Default seed 98, clear sky, ten guests and two enemies at
+  night. Add `--day` for ten guests by day. Check-in happens after advancing the clock, since
+  skipping a day without services used to drive everyone away. The test rejects an empty or
+  wrong-phase sample. Enemy motion can still vary. Compare alternating old and new builds on
+  the same machine and record competing work. After warmup, real intervals without VSync or
+  a cap go to `frames.txt`. The log reports percentiles and a separate two-second sample of
+  drawing costs, counts and resolution. With `--sweep` the warden turns a full circle during
+  the timed sample, then the draw counters are collected back at the starting view.
+  Use `--quick` instead of `--sample-only` for script cost too. Omit both to time individual
+  systems by switching each off and on four times.
 
 - **Python in the Bash tool**: the tool turns a doubled backslash into a single one before
   bash sees it, so an escaped backslash at the end of a line in a heredoc reaches Python as
