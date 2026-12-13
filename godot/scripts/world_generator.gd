@@ -463,10 +463,10 @@ func _add_wire_fence(parent: Node3D, node_name: String, x: float, z_from: float,
 	var wire_mat := StandardMaterial3D.new()
 	wire_mat.albedo_color = Color(0.42, 0.42, 0.4)
 	var n := int(absf(z_to - z_from) / 2.2)
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.1, height + 0.1, 0.1)
 	for i in n + 1:
 		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.1, height + 0.1, 0.1)
 		post.mesh = pm
 		post.material_override = post_mat
 		post.position = Vector3(0.0, 0.05, lerpf(z_from, z_to, float(i) / float(maxi(1, n))) - body.position.z)
@@ -1064,6 +1064,9 @@ func _tree_mesh(id: String) -> Mesh:
 	# (Cards bring their own: out from the crown, not across their faces.)
 	if not id.ends_with("_cards"):
 		st.generate_normals()
+	# All stands share these meshes. Reuse a corner only after its UVs and normal
+	# are final, keeping the facets and the seams of the leaf cards.
+	st.index()
 	var mesh := st.commit()
 	_tree_meshes[id] = mesh
 	return mesh
@@ -1218,12 +1221,15 @@ func _st_blob(st: SurfaceTool, c: Vector3, r: Vector3) -> void:
 			var p11 := c + Vector3(cos(a1) * w1 * r.x, y1 * r.y, sin(a1) * w1 * r.z)
 			var u0 := float(i) / float(sides)
 			var u1 := float(i + 1) / float(sides)
-			st.set_uv(Vector2(u0, 1.0 - float(ri) / 3.0)); st.add_vertex(p00)
-			st.set_uv(Vector2(u1, 1.0 - float(ri) / 3.0)); st.add_vertex(p01)
-			st.set_uv(Vector2(u1, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p11)
-			st.set_uv(Vector2(u0, 1.0 - float(ri) / 3.0)); st.add_vertex(p00)
-			st.set_uv(Vector2(u1, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p11)
-			st.set_uv(Vector2(u0, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p10)
+			# One edge collapses at each pole. Only the other triangle has area.
+			if w0 > 0.0:
+				st.set_uv(Vector2(u0, 1.0 - float(ri) / 3.0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, 1.0 - float(ri) / 3.0)); st.add_vertex(p01)
+				st.set_uv(Vector2(u1, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p11)
+			if w1 > 0.0:
+				st.set_uv(Vector2(u0, 1.0 - float(ri) / 3.0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, 1.0 - float(ri + 1) / 3.0)); st.add_vertex(p10)
 
 
 func _st_branch(st: SurfaceTool, from: Vector3, dir: Vector3, r: float) -> void:
@@ -1377,19 +1383,12 @@ func _spawn_horizon(map_size: Vector2, map_center: Vector3, grass_tex: Texture2D
 	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(apron)
 
-	# Spruce belt: one MultiMesh per part, dense at the fence, thinning outward.
-	var trunk_mm := MultiMesh.new()
-	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
-	trunk_mm.mesh = _tree_mesh("spruce_trunk")
-	var crown_mm := MultiMesh.new()
-	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
-	crown_mm.mesh = _tree_mesh("spruce_crown")
-	var bough_mm := MultiMesh.new()
-	bough_mm.transform_format = MultiMesh.TRANSFORM_3D
-	bough_mm.mesh = _tree_mesh("spruce_cards")
-	var xforms: Array[Transform3D] = []
+	# A single MultiMesh round the whole camp always put all 900 trees in view.
+	# Keep the same dice but give the renderer a box per eighth of the belt.
+	var sectors := {}
+	var planted := 0
 	var tries := 0
-	while xforms.size() < HORIZON_TREE_COUNT and tries < HORIZON_TREE_COUNT * 4:
+	while planted < HORIZON_TREE_COUNT and tries < HORIZON_TREE_COUNT * 4:
 		tries += 1
 		var dist := half + 3.0 + pow(_rng.randf(), 1.8) * half * 2.2
 		var ang := _rng.randf() * TAU
@@ -1409,31 +1408,29 @@ func _spawn_horizon(map_size: Vector2, map_center: Vector3, grass_tex: Texture2D
 			continue
 		var sc := _rng.randf_range(0.9, 1.7) * (1.0 + (dist - half) / (half * 4.0))
 		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(sc, sc * _rng.randf_range(0.9, 1.25), sc))
-		xforms.append(Transform3D(b, Vector3(p.x, 0.0, p.z)))
-	FAR_TREES.add_all(xforms)
-	trunk_mm.instance_count = xforms.size()
-	crown_mm.instance_count = xforms.size()
-	bough_mm.instance_count = xforms.size()
-	for i in xforms.size():
-		trunk_mm.set_instance_transform(i, xforms[i])
-		crown_mm.set_instance_transform(i, xforms[i])
-		bough_mm.set_instance_transform(i, xforms[i])
-	var trunks := MultiMeshInstance3D.new()
-	trunks.multimesh = trunk_mm
-	trunks.material_override = _tree_material("bark", 1)
-	trunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(trunks)
-	var crowns := MultiMeshInstance3D.new()
-	crowns.multimesh = crown_mm
-	crowns.material_override = _tree_material("needles", 1)
-	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(crowns)
+		var sector := floori(ang * 8.0 / TAU) % 8
+		if not sectors.has(sector):
+			sectors[sector] = []
+		sectors[sector].append(Transform3D(b, Vector3(p.x, 0.0, p.z)))
+		planted += 1
+	var parts := [["spruce_trunk", "bark"], ["spruce_crown", "needles"]]
 	if ResourceLoader.exists(SPRUCE_BOUGHS_TEX):
-		var boughs := MultiMeshInstance3D.new()
-		boughs.multimesh = bough_mm
-		boughs.material_override = _tree_material("bough_cards", 1)
-		boughs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(boughs)
+		parts.append(["spruce_cards", "bough_cards"])
+	for xforms: Array in sectors.values():
+		FAR_TREES.add_all(xforms)
+		for part in parts:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _tree_mesh(part[0])
+			mm.instance_count = xforms.size()
+			for i in xforms.size():
+				mm.set_instance_transform(i, xforms[i])
+			var trees := MultiMeshInstance3D.new()
+			trees.multimesh = mm
+			trees.material_override = _tree_material(part[1], 1)
+			trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			trees.extra_cull_margin = 2.0 # Wind bends the tips outside the static box.
+			root.add_child(trees)
 
 	# Hills: flattened faceted blobs far out, dark like distant forest.
 	var hill_mat := StandardMaterial3D.new()

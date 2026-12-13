@@ -27,6 +27,9 @@ const MODELS := ["toilet_block", "shower_block", "pub", "restaurant", "power_gen
 
 var _psx: Callable           # (color, wobble, snap, steps, corrosion, category) -> Material
 var _cache: Dictionary = {}
+# Repeated boards, window frames and posts can share geometry and be instanced.
+# Size is immutable. The individual node still owns its material and transform.
+var _boxes: Dictionary[Vector3, BoxMesh] = {}
 
 
 func _init(psx_material: Callable = Callable()) -> void:
@@ -2016,9 +2019,11 @@ func _use_script(r: Node3D, path: String) -> void:
 func _box(parent: Node3D, n: String, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = n
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
+	if not _boxes.has(size):
+		var b := BoxMesh.new()
+		b.size = size
+		_boxes[size] = b
+	m.mesh = _boxes[size]
 	m.position = pos
 	m.material_override = mat
 	parent.add_child(m)

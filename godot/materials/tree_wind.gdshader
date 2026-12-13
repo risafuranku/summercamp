@@ -46,14 +46,8 @@ float gust_front(vec2 p, float t) {
 	return band * band * band;
 }
 
-void vertex() {
-	// The sun's shadow pass (its view is orthographic): the tree as it stands, no sway and
-	// no shiver. Snapped to a 150-line grid in the light's view, and that view going with
-	// you, every shadow under the trees jumped and twisted as you walked (the playtest of
-	// 30. 10.: "the shadows must not wobble"; retro_materials.gd had it already).
-	bool shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
-	vec3 origin = MODEL_MATRIX[3].xyz;
-	float h = clamp(VERTEX.y / height, 0.0, 1.6);
+vec3 wind_offset(vec3 origin, vec3 wp, float y) {
+	float h = clamp(y / height, 0.0, 1.6);
 	float phase = origin.x * 0.37 + origin.z * 0.29;
 	float gust = 0.55 + 0.45 * sin(TIME * 0.6 + phase * 0.5);
 	// (Calmer from 21. 10.: the trees' play in the wind was too much; a little over half
@@ -63,18 +57,23 @@ void vertex() {
 	float bend = (lean + wave * wind_strength * gust * 0.12) * h * h * sway;
 	// A gust's front going through the wood: the trees it reaches bow further.
 	bend += gust_front(origin.xz, TIME) * wind_strength * 0.12 * h * h * sway;
-	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float f = flutter * wind_strength * sin(TIME * 6.0 + wp.x * 3.1 + wp.y * 2.3 + wp.z * 2.7) * 0.05 * h;
-	vec3 off_world = vec3(wind_dir.x * bend + f, -abs(bend) * 0.12, wind_dir.y * bend + f * 0.6);
+	return vec3(wind_dir.x * bend + f, -abs(bend) * 0.12, wind_dir.y * bend + f * 0.6);
+}
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wpos = wp;
-	v_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
-	v_normal = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
-	if (!shadow_pass) {
-		VERTEX += inverse(mat3(MODEL_MATRIX)) * off_world;
+	v_up = season_snow > 0.0 ? normalize(mat3(MODEL_MATRIX) * NORMAL).y : 0.0;
+	v_normal = own_normal ? normalize(mat3(MODELVIEW_MATRIX) * NORMAL) : vec3(0.0);
+	// No sway in the orthographic sun shadow pass (30. 10.: "the shadows must not wobble").
+	if (PROJECTION_MATRIX[3][3] <= 0.5 && wind_strength != 0.0) {
+		// Move this vertex's view-space translation. The engine then uses the bent
+		// position for both projection and lighting, without inverting each tree's
+		// basis. The autumn leaf pattern stays anchored to the unbent tree.
+		vec3 off_world = wind_offset(MODEL_MATRIX[3].xyz, wp, VERTEX.y);
+		MODELVIEW_MATRIX[3].xyz += mat3(VIEW_MATRIX) * off_world;
 	}
-	// (No PS1 shiver on the screen grid since 25. 11.: Richard „odstranit veškerý PS jiggle,
-	// hlavně stromy“.)
-	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 
 void fragment() {
@@ -99,10 +98,12 @@ void fragment() {
 	if (seasonal > 0.5) {
 		c *= season_leaf_tint;
 		// The crown thins in chunky clumps as the leaves come down.
-		vec3 q = floor(v_wpos * 5.0);
-		float n = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-		if (n > season_leaves) {
-			discard;
+		if (season_leaves < 1.0) {
+			vec3 q = floor(v_wpos * 5.0);
+			float n = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+			if (n > season_leaves) {
+				discard;
+			}
 		}
 	}
 	// Snow lies on whatever faces up.

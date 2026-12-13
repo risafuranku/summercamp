@@ -15,6 +15,10 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 - **Sky/weather profiles derive from a fresh time baseline** each frame; weather changes
   crossfade over 40 s (`weather_visuals`), don't snap the environment directly.
 
+- **The horizon belt** has eight sectors with their own bounds so trees behind the camera
+  can drop out of the picture. Keep the RNG sequence and register each sector with
+  `FAR_TREES` for collisions. In `geo_world`, the nearest load or unload threshold determines
+  when to rescan. A teleport, a new index or clearing land must invalidate the old queue.
 - **Grass and navigation** read the current instance’s GridModel. Ground cover compares the
   open grass cells per 8×8 patch after an edit and every two seconds for silent loads.
   Guest paths rebuild the navigation grid when a new plan needs it. Parties already walking

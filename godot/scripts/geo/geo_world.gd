@@ -65,6 +65,8 @@ var _mats: Dictionary = {}
 var _window_mats: Array[ShaderMaterial] = []
 var _chunks: Dictionary = {}       # Vector2i -> Node3D (built)
 var _queue: Array[Vector2i] = []
+var _scan_from := Vector2.INF
+var _scan_radius := 0.0
 var _index: Dictionary = {}        # Vector2i -> {"b": [...], "wood": [...], "res": [...], "rows": [...], "power": [...], "fence": [...], "road": [...]}
 var _clear: Array = []             # PackedVector2Array: the game's own places
 var _residential: Array = []       # PackedVector2Array: villages (no road posts inside)
@@ -101,6 +103,7 @@ func build(p_worldgen: Node) -> void:
 ## itself. Chunks already made there are made again.
 func clear_area(poly: PackedVector2Array) -> void:
 	_clear.append(poly)
+	_scan_from = Vector2.INF
 	var r := _poly_rect(poly)
 	for key in _chunks.keys():
 		if _chunk_rect(key).intersects(r):
@@ -113,33 +116,55 @@ func update(eye: Vector3) -> void:
 	_eye = eye
 	if _lojza_fig != null and _lojza.visible:
 		_lojza_fig.show(eye)
-	var c := _chunk_of(Vector2(eye.x, eye.z))
+	var here := Vector2(eye.x, eye.z)
+	if here != _scan_from and here.distance_squared_to(_scan_from) >= _scan_radius * _scan_radius:
+		_scan_chunks(here)
+	if _queue.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _queue.is_empty() and Time.get_ticks_usec() - t0 < BUDGET:
+		var key: Vector2i = _queue.pop_back()
+		_chunks[key] = _make_chunk(key)
+
+
+## A chunk's distance can change by at most the distance walked. Remember the
+## smallest movement that could cross a load or unload threshold, including
+## the first row of centres outside the square searched here.
+func _scan_chunks(here: Vector2) -> void:
+	_scan_from = here
+	var c := _chunk_of(here)
 	var reach := int(ceil(NEAR / CHUNK))
+	_scan_radius = (float(reach) + 0.5) * CHUNK - NEAR
+	_queue.clear() # A teleport can leave pending work at the other end of the map.
 	for dz in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
 			var key := c + Vector2i(dx, dz)
-			if _chunks.has(key) or _queue.has(key) or not _index.has(key):
+			if _chunks.has(key) or not _index.has(key):
 				continue
-			if _chunk_rect(key).get_center().distance_to(Vector2(eye.x, eye.z)) < NEAR:
+			var distance := _chunk_rect(key).get_center().distance_to(here)
+			_scan_radius = minf(_scan_radius, absf(distance - NEAR))
+			if distance < NEAR:
 				_queue.append(key)
 	for key in _chunks.keys():
-		if _chunk_rect(key).get_center().distance_to(Vector2(eye.x, eye.z)) > FAR:
+		var distance := _chunk_rect(key).get_center().distance_to(here)
+		if distance > FAR:
 			(_chunks[key] as Node).queue_free()
 			_chunks.erase(key)
-	if _queue.is_empty():
-		return
-	_queue.sort_custom(func(a, b): return _chunk_rect(a).get_center().distance_squared_to(Vector2(eye.x, eye.z)) < _chunk_rect(b).get_center().distance_squared_to(Vector2(eye.x, eye.z)))
-	var t0 := Time.get_ticks_usec()
-	while not _queue.is_empty() and Time.get_ticks_usec() - t0 < BUDGET:
-		var key: Vector2i = _queue.pop_front()
-		_chunks[key] = _make_chunk(key)
+			_scan_radius = minf(_scan_radius, distance - NEAR)
+		else:
+			_scan_radius = minf(_scan_radius, FAR - distance)
+	# Allow for float rounding at the boundary. Pop the closest from the end.
+	_scan_radius = maxf(0.0, _scan_radius - 0.01)
+	if _queue.size() > 1:
+		_queue.sort_custom(func(a, b): return _chunk_rect(a).get_center().distance_squared_to(here) > _chunk_rect(b).get_center().distance_squared_to(here))
 
 
 ## Builds every chunk round `eye` at once (a test, a teleport).
 func build_all_near(eye: Vector3) -> void:
+	_scan_from = Vector2.INF
 	update(eye)
 	while not _queue.is_empty():
-		var key: Vector2i = _queue.pop_front()
+		var key: Vector2i = _queue.pop_back()
 		_chunks[key] = _make_chunk(key)
 
 
@@ -205,6 +230,7 @@ func _add_spread(r: Rect2, what: String, i: int) -> void:
 
 
 func _make_index() -> void:
+	_scan_from = Vector2.INF
 	var bs: Array = _data.get("buildings", [])
 	for i in bs.size():
 		var poly := GEO.pts(bs[i]["p"])
