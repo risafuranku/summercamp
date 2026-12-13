@@ -252,6 +252,9 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   the timed sample, then the draw counters are collected back at the starting view.
   Use `--quick` instead of `--sample-only` for script cost too. Omit both to time individual
   systems by switching each off and on four times.
+- **Headless checks** in `tools/checks.py` include `retro_check` for updates, material retirement
+  and a fresh scene after cleanup, and `cover_check` for an edit, its reversal, an unaffected
+  neighbouring patch and a silent terrain change.
 
 - **Python in the Bash tool**: the tool turns a doubled backslash into a single one before
   bash sees it, so an escaped backslash at the end of a line in a heredoc reaches Python as

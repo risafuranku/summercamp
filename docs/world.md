@@ -15,6 +15,11 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 - **Sky/weather profiles derive from a fresh time baseline** each frame; weather changes
   crossfade over 40 s (`weather_visuals`), don't snap the environment directly.
 
+- **Grass and navigation** read the current instance’s GridModel. Ground cover compares the
+  open grass cells per 8×8 patch after an edit and every two seconds for silent loads.
+  Guest paths rebuild the navigation grid when a new plan needs it. Parties already walking
+  keep their own sampled paths.
+
 - **Guests asleep are `sleep`, not `active`**: anything that asks "who is in the camp" at
   night must take both (the director saw an empty camp every night because of it).
 

@@ -9,7 +9,7 @@ extends Node3D
 ##   - where each one stands comes from the camp's seed and its tile (the same on every
 ##     co-op machine, the same after a load), not from the world generator's dice;
 ##   - built in chunks of 8 x 8 tiles, each drawn only within VIEW_M of you;
-##   - built again when what stands on the grid changes (built, cleared, a camp loaded):
+##   - rebuild just the patches where the grass tiles changed (building, clearing, loading):
 ##     no grass through a floor;
 ##   - the wind and the season are the world's (the trees' global uniforms: the grass
 ##     yellows with the leaves, snow lies on it);
@@ -18,6 +18,7 @@ extends Node3D
 ##     as it is drawn now (season_look.gd's tint, the autumn's picture), its own light and
 ##     dark kept; the flowers only a little, the stones not at all.
 
+const INSTANCE = preload("res://scripts/instance/instance.gd")
 const DIR := "res://assets/textury/world/"
 const SHADER = preload("res://materials/ground_tuft.gdshader")
 ## Kind: picture, height (m), how often (weight), how far it leans in the wind, how far
@@ -44,7 +45,10 @@ var _mats: Dictionary = {}       # kind name -> ShaderMaterial
 var _quad: QuadMesh
 var _dirty := false
 var _check_t := 0.0
-var _occupied_hash := 0
+var _extent := Vector3.ZERO
+var _tiles: Dictionary = {}     # chunk -> ordered grass coordinates
+var _patches: Dictionary = {}   # chunk -> its multimeshes
+var _aspects: Dictionary = {}   # kind -> width / height
 var _tint_t := 0.0
 var _ground_key := ""
 ## A picture's average colour (its opaque pixels), by its path.
@@ -52,6 +56,8 @@ var _means: Dictionary = {}
 
 
 func build(grid_manager: Node, world_seed: int) -> void:
+	_extent = Vector3.ZERO
+	_ground_key = ""
 	grid = grid_manager
 	seed_value = world_seed
 	name = "GroundCover"
@@ -64,17 +70,20 @@ func build(grid_manager: Node, world_seed: int) -> void:
 			continue
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
-		m.set_shader_parameter("tex", load(path))
+		var tex := load(path) as Texture2D
+		m.set_shader_parameter("tex", tex)
+		_aspects[k[0]] = float(tex.get_width()) / maxf(1.0, float(tex.get_height())) if tex != null else 1.0
 		m.set_shader_parameter("sway", float(k[3]))
 		# Stones, twigs and cones keep their colour; what grows turns with the leaves.
 		m.set_shader_parameter("seasonal", 0.0 if float(k[3]) <= 0.0 else 0.55)
 		m.set_shader_parameter("ground_match", float(k[4]))
-		m.set_meta("mean", _mean_of(m.get_shader_parameter("tex")))
+		m.set_meta("mean", _mean_of(tex))
 		_mats[str(k[0])] = m
-	if not EventBus.BuildConfirmed.is_connected(_on_built):
-		EventBus.BuildConfirmed.connect(_on_built)
-	if not EventBus.DemolishConfirmed.is_connected(_on_cleared):
-		EventBus.DemolishConfirmed.connect(_on_cleared)
+	var events := INSTANCE.bus(grid)
+	if not events.BuildConfirmed.is_connected(_on_built):
+		events.BuildConfirmed.connect(_on_built)
+	if not events.DemolishConfirmed.is_connected(_on_cleared):
+		events.DemolishConfirmed.connect(_on_cleared)
 	_rebuild()
 
 
@@ -91,8 +100,7 @@ func _process(delta: float) -> void:
 	_check_t -= delta
 	if _check_t <= 0.0:
 		_check_t = 2.0
-		if _occupancy() != _occupied_hash:
-			_dirty = true
+		_dirty = true
 	_tint_t -= delta
 	if _tint_t <= 0.0:
 		_tint_t = 2.0
@@ -138,16 +146,13 @@ func _mean_of(tex: Texture2D) -> Color:
 		img.decompress()
 	var sum := Vector3.ZERO
 	var n := 0
-	var step := maxi(1, int(img.get_width() * img.get_height() / 4096))
-	var i := 0
-	for y in img.get_height():
-		for x in img.get_width():
-			i += 1
-			if i % step != 0:
-				continue
-			var c := img.get_pixel(x, y)
-			if c.a < 0.5:
-				continue
+	# Visit only the samples, keeping the previous one-based stride.
+	var width := img.get_width()
+	var pixels := width * img.get_height()
+	var step := maxi(1, int(pixels / 4096))
+	for i in range(step - 1, pixels, step):
+		var c := img.get_pixel(i % width, i / width)
+		if c.a >= 0.5:
 			sum += Vector3(c.r, c.g, c.b)
 			n += 1
 	var out := Color(sum.x / n, sum.y / n, sum.z / n) if n > 0 else Color(0.5, 0.5, 0.5)
@@ -155,45 +160,54 @@ func _mean_of(tex: Texture2D) -> Color:
 	return out
 
 
-## Which grass tiles have something on them, as one number.
-func _occupancy() -> int:
-	if grid == null:
-		return 0
-	var h := 17
-	for coord in grid.get_all_coords():
-		var tile = grid.get_tile(coord)
-		if tile != null and tile.occupied:
-			h = hash([h, coord])
-	return h
+func _drop_patch(ck: Vector2i) -> void:
+	for mi: MultiMeshInstance3D in _patches[ck]:
+		remove_child(mi)
+		mi.queue_free()
+	_patches.erase(ck)
 
 
+## Check the live grid even after a silent load. Compare actual coordinates so
+## a change of terrain also counts, without allocating a TileView for every tile.
 func _rebuild() -> void:
-	_occupied_hash = _occupancy()
-	# Out at once (the new chunks take the same names).
-	for c in get_children():
-		remove_child(c)
-		c.queue_free()
 	if grid == null or _mats.is_empty():
 		return
+	var model := INSTANCE.core(grid).get_state().grid as GridModel
+	var extent := Vector3(model.grid_width, model.grid_height, model.tile_size)
+	if _extent != extent:
+		for ck in _patches.keys():
+			_drop_patch(ck)
+		_tiles.clear()
+		_extent = extent
+	var tiles := {}
+	for coord: Vector2i in model.get_all_coords():
+		if model.get_tile_type(coord) != GridModel.TILE_GRASS or model.is_occupied_visual(coord):
+			continue
+		var ck := coord / CHUNK
+		if not tiles.has(ck):
+			tiles[ck] = []
+		tiles[ck].append(coord)
+	for ck in _tiles:
+		if not tiles.has(ck) or tiles[ck] != _tiles[ck]:
+			_drop_patch(ck)
+	for ck in tiles:
+		if not _patches.has(ck):
+			_patches[ck] = _make_patch(ck, tiles[ck], model)
+	_tiles = tiles
+
+
+func _make_patch(ck: Vector2i, coords: Array, model: GridModel) -> Array:
 	var weights := 0.0
 	for k in KINDS:
 		if _mats.has(str(k[0])):
 			weights += float(k[2])
-	# chunk -> kind -> [Transform3D]
-	var chunks: Dictionary = {}
-	var size: float = float(grid.get("tile_size"))
-	for coord in grid.get_all_coords():
-		var tile = grid.get_tile(coord)
-		if tile == null or tile.tile_type != grid.TILE_GRASS or tile.occupied:
-			continue
-		var rng := RandomNumberGenerator.new()
+	var by_kind := {}
+	var size := model.tile_size
+	var rng := RandomNumberGenerator.new()
+	for coord: Vector2i in coords:
 		rng.seed = hash("%d:%d:%d:cover" % [seed_value, coord.x, coord.y])
 		var n := rng.randi_range(PER_TILE.x, PER_TILE.y)
-		var ck := Vector2i(floori(float(coord.x) / CHUNK), floori(float(coord.y) / CHUNK))
-		if not chunks.has(ck):
-			chunks[ck] = {}
-		var by_kind: Dictionary = chunks[ck]
-		var base: Vector3 = tile.world_position
+		var base := model.grid_to_world(coord)
 		for _i in n:
 			var pick := rng.randf() * weights
 			var kind: Array = KINDS[0]
@@ -204,30 +218,30 @@ func _rebuild() -> void:
 				if pick <= 0.0:
 					kind = k
 					break
-			var tex: Texture2D = (_mats[str(kind[0])] as ShaderMaterial).get_shader_parameter("tex")
 			var h: float = float(kind[1]) * rng.randf_range(0.8, 1.2)
-			var w := h * float(tex.get_width()) / maxf(1.0, float(tex.get_height())) if tex != null else h
+			var w := h * float(_aspects[kind[0]])
 			var p := base + Vector3(rng.randf_range(-0.48, 0.48) * size, 0.0, rng.randf_range(-0.48, 0.48) * size)
 			var b := Basis.IDENTITY.scaled(Vector3(w * (1.0 if rng.randf() < 0.5 else -1.0), h, 1.0))
 			if not by_kind.has(str(kind[0])):
 				by_kind[str(kind[0])] = []
 			(by_kind[str(kind[0])] as Array).append(Transform3D(b, p))
-	for ck in chunks.keys():
-		var by_kind: Dictionary = chunks[ck]
-		for kind in by_kind.keys():
-			var list: Array = by_kind[kind]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = _quad
-			mm.instance_count = list.size()
-			for i in list.size():
-				mm.set_instance_transform(i, list[i])
-			var mi := MultiMeshInstance3D.new()
-			mi.name = "Cover_%d_%d_%s" % [ck.x, ck.y, kind]
-			mi.multimesh = mm
-			mi.material_override = _mats[kind]
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = VIEW_M
-			# The quads turn in the shader: grow the box so the chunk is not culled early.
-			mi.extra_cull_margin = 2.0
-			add_child(mi)
+	var patch: Array = []
+	for kind in by_kind.keys():
+		var list: Array = by_kind[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _quad
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Cover_%d_%d_%s" % [ck.x, ck.y, kind]
+		mi.multimesh = mm
+		mi.material_override = _mats[kind]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = VIEW_M
+		# The quads turn in the shader: grow the box so the chunk is not culled early.
+		mi.extra_cull_margin = 2.0
+		add_child(mi)
+		patch.append(mi)
+	return patch

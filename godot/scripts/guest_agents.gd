@@ -99,6 +99,7 @@ func clear_agents() -> void:
 			root.queue_free()
 	_parties.clear()
 	_snapshot.clear()
+	_nav_dirty = true
 
 
 func _on_building_changed(_id: String, _origin: Vector2i, _footprint: Vector2i, _rotation: int) -> void:
@@ -114,8 +115,6 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_nav_timer += delta
-	if _nav_dirty or _nav_timer >= NAV_REBUILD_INTERVAL_SEC:
-		_rebuild_nav()
 	_snapshot_timer -= delta
 	if _snapshot_timer <= 0.0:
 		_snapshot_timer = SNAPSHOT_INTERVAL_SEC
@@ -318,6 +317,9 @@ func _sync_party_plan(party: Dictionary, entry: Dictionary) -> void:
 	var key := "%s|%s|%s|%s" % [act.get("kind", ""), act.get("from", ""), act.get("to", ""), act.get("start", "")]
 	if key == str(party.get("plan_key", "")):
 		return
+	# Only a new plan reads A*. Existing walks follow their own sampled points.
+	if _nav_dirty or _nav_timer >= NAV_REBUILD_INTERVAL_SEC:
+		_rebuild_nav()
 	party["plan_key"] = key
 	var from_tile := _parse_key(str(act.get("from", entry.get("tile", ""))))
 	var to_tile := _parse_key(str(act.get("to", entry.get("tile", ""))))
@@ -862,9 +864,12 @@ func nearby_thoughts(world_pos: Vector3, radius: float = 9.0, max_age_minutes: i
 # ── navigation ───────────────────────────────────────────────────────────────
 
 func _rebuild_nav() -> void:
+	# GridManager.get_tile would resolve this same model and build a TileView
+	# (including a world position) for each square in the camp.
+	var grid := INSTANCE.core(self).get_state().grid as GridModel
 	_nav_dirty = false
 	_nav_timer = 0.0
-	var size: Vector2i = _grid_manager.get_grid_size()
+	var size := grid.get_grid_size()
 	_astar.region = Rect2i(Vector2i.ZERO, size)
 	_astar.cell_size = Vector2.ONE
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -873,30 +878,11 @@ func _rebuild_nav() -> void:
 	for y in size.y:
 		for x in size.x:
 			var c := Vector2i(x, y)
-			_astar.set_point_solid(c, not _is_walkable(c))
-			if _is_path_tile(c):
-				_astar.set_point_weight_scale(c, 0.6)
-
-
-func _is_walkable(c: Vector2i) -> bool:
-	var tile = _grid_manager.get_tile(c)
-	if tile == null:
-		return false
-	if int(tile.tile_type) == 1:  # lake
-		return false
-	# Anything standing on the tile blocks it (the reception too, which is placed
-	# without a builder cell and used to be walked straight through).
-	if not tile.occupied and tile.occupant == null:
-		return true
-	return _is_path_tile(c)
-
-
-func _is_path_tile(c: Vector2i) -> bool:
-	var state = INSTANCE.core(self).get_state()
-	if state == null or state.grid == null:
-		return false
-	var cell: Dictionary = state.grid.cells.get(c, {})
-	return str(cell.get("type", "")) == "path"
+			var path := grid.cells.has(c) and str(grid.cells[c].get("type", "")) == "path"
+			# The reception has a visual occupant but no builder cell.
+			var solid := grid.get_tile_type(c) == GridModel.TILE_LAKE or (grid.is_occupied_visual(c) and not path)
+			_astar.set_point_solid(c, solid)
+			_astar.set_point_weight_scale(c, 0.6 if path else 1.0)
 
 
 func _find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
