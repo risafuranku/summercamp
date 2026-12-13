@@ -668,7 +668,7 @@ func _tick_week_ledger() -> void:
 		var minute_of_day := int(round(_time_of_day_hours * 60.0))
 		var abs_minute := (maxi(1, _day_index) - 1) * 1440 + minute_of_day
 		var outdoors := not _is_any_interior_open() and not get_tree().paused
-		_omens.tick(get_process_delta_time(), abs_minute, outdoors, _player.global_position, _omen_context())
+		_omens.tick(get_process_delta_time(), abs_minute, outdoors, _player.global_position)
 		_tick_director()
 	# A sandbox camp has no month to end (no inspection, no books).
 	if _week_ledger == null or _game_over_active or _week_report_screen != null or _sandbox:
@@ -701,11 +701,19 @@ func _omen_context() -> Dictionary:
 	return _night_feed.omen_context()
 
 
-## The evening before the night (scripts/night/evening_unease.gd), read off the warden:
-## how hard tonight presses, whether they are at something, running, in a room, the office.
 func _tick_evening() -> void:
 	if _evening == null or not is_instance_valid(_evening) or _game_over_active or _player == null or not is_instance_valid(_player) or not camp_rule("threats"):
 		return
+	var abs_minute := (maxi(1, _day_index) - 1) * 1440 + int(round(_time_of_day_hours * 60.0))
+	_evening.tick(get_process_delta_time(), abs_minute, _player.global_position)
+
+
+## The evening reads the camp once to plan and the warden when a beat is due.
+func _evening_plan_context() -> Dictionary:
+	return {"pressure": OMENS_SCRIPT.pressure(_omen_context()), "quiet": _day_index <= QUIET_NIGHTS}
+
+
+func _evening_warden_context() -> Dictionary:
 	var bi = _interior_manager.get("_building_interior") if _interior_manager != null else null
 	var si = _interior_manager.get("_service_interior") if _interior_manager != null else null
 	var busy := false
@@ -717,17 +725,12 @@ func _tick_evening() -> void:
 	if si != null and si.has_method("_station_open") and str(si.call("_station_open")) != "":
 		busy = true
 	var v: Vector3 = (_player as CharacterBody3D).velocity if _player is CharacterBody3D else Vector3.ZERO
-	var ctx := {
-		"pressure": OMENS_SCRIPT.pressure(_omen_context()),
-		"quiet": _day_index <= QUIET_NIGHTS,
+	return {
 		"busy": busy or get_tree().paused,
 		"running": Vector2(v.x, v.z).length() > 4.2,
 		"indoors": _is_any_interior_open(),
 		"in_office": bi != null and bool(bi.get("visible")),
-		"player_pos": _player.global_position,
 	}
-	var abs_minute := (maxi(1, _day_index) - 1) * 1440 + int(round(_time_of_day_hours * 60.0))
-	_evening.tick(get_process_delta_time(), abs_minute, ctx)
 
 
 ## Those who came to the desk unbooked at night and were written in (checkin_desk.gd).
@@ -1319,11 +1322,12 @@ func _process(delta: float) -> void:
 	if _liminal_window != null:
 		_liminal_window.tick(delta)
 
+	var indoors := _is_any_interior_open()
 	if _hud_manager != null:
-		_hud_manager.set_world_hud_visible(not _is_any_interior_open(), true)
+		_hud_manager.set_world_hud_visible(not indoors, true)
 	_coop_camp.tick_down(delta)
-	_update_player_control_lock()
-	if not _is_any_interior_open() and not (_lake_trip != null and _lake_trip.is_active()) and not _in_attraction():
+	_update_player_control_lock(indoors)
+	if not indoors and not (_lake_trip != null and _lake_trip.is_active()) and not _in_attraction():
 		_sync_active_camera()
 	_hint_wait -= delta
 	if _hint_wait <= 0.0:
@@ -1364,7 +1368,7 @@ func _process(delta: float) -> void:
 	# The other warden's machine sees its own omens (they are only signs near you).
 	if not sim and _omens != null and not _game_over_active and _player != null and is_instance_valid(_player) and camp_rule("threats"):
 		var omen_minute := (maxi(1, _day_index) - 1) * 1440 + int(round(_time_of_day_hours * 60.0))
-		_omens.tick(get_process_delta_time(), omen_minute, not _is_any_interior_open() and not get_tree().paused, _player.global_position, _omen_context())
+		_omens.tick(get_process_delta_time(), omen_minute, not _is_any_interior_open() and not get_tree().paused, _player.global_position)
 	# The other warden's machine too: the host's day events shown and done from here
 	# (day_events.coop_follow), the lamps' signs and hold R (what it does goes to the host).
 	if _day_events != null:
@@ -2774,13 +2778,13 @@ func _is_structure_interior_open() -> bool:
 		return false
 	return bool(_interior_manager.is_structure_open())
 
-func _update_player_control_lock() -> void:
+func _update_player_control_lock(indoors: bool) -> void:
 	if _player == null or not _player.has_method("set_controls_enabled"):
 		return
-	_player.set_controls_enabled(not _is_any_interior_open() and not (_lake_trip != null and _lake_trip.is_active()) and not _coop_camp.menu_up() and not _in_attraction() and not _coop_down and not _enemy_holding_player() and not (_dev_mode != null and _dev_mode.holds_player()))
+	_player.set_controls_enabled(not indoors and not (_lake_trip != null and _lake_trip.is_active()) and not _coop_camp.menu_up() and not _in_attraction() and not _coop_down and not _enemy_holding_player() and not (_dev_mode != null and _dev_mode.holds_player()))
 	# In a room the torch is in the room's eye's hand (player_controller.in_room, hold_torch); not
 	# behind the title screen (it lit the menu's camp after Quit to menu: playtest 21. 10.).
-	_player.in_room = _is_any_interior_open()
+	_player.in_room = indoors
 	_player.torch_usable = not _menu_mode
 
 
@@ -2930,8 +2934,7 @@ func in_camp_room() -> bool:
 
 
 func _is_any_interior_open() -> bool:
-	if _is_structure_interior_open():
-		return true
+	# InteriorManager.is_any_open already checks all structures.
 	if _sewer_pipe_minigame != null and _sewer_pipe_minigame.is_open():
 		return true
 	if _utility_repair_minigame != null and _utility_repair_minigame.is_open():

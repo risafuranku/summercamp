@@ -486,7 +486,9 @@ func apply_dynamic_lighting(
 
 
 func is_structure_open() -> bool:
-	for interior in _get_registered_interior_nodes():
+	# This query runs throughout a frame. Check the live rooms without copying the registry.
+	for module_id in _interior_instances:
+		var interior: Object = _interior_instances[module_id]
 		if interior.has_method("is_open") and interior.is_open():
 			return true
 	return false
@@ -1730,11 +1732,7 @@ func _register_interior_instance(module_id: String, interior: Object) -> void:
 
 
 func _get_registered_interior_nodes() -> Array:
-	var interiors: Array = []
-	for interior in _interior_instances.values():
-		if interior != null:
-			interiors.append(interior)
-	return interiors
+	return _interior_instances.values()
 
 
 func _canonical_building_type(building_type: String) -> String:

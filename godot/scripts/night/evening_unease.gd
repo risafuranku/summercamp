@@ -63,17 +63,16 @@ func reset() -> void:
 	_used.clear()
 
 
-## Every frame. `ctx`: pressure (omens.pressure), quiet (a quiet first night), busy,
-## running, indoors, in_office, player_pos.
-func tick(delta: float, abs_minute: int, ctx: Dictionary) -> void:
+## The silence fades every frame. Planning and firing need fresh context only then.
+func tick(delta: float, abs_minute: int, player_pos: Vector3) -> void:
 	_since_beat += delta
-	_player_pos = ctx.get("player_pos", _player_pos)
+	_player_pos = player_pos
 	_tick_hold(delta)
 	var day := abs_minute / 1440
 	var minute := posmod(abs_minute, 1440)
 	if minute >= int(EVENING_FROM) and minute < int(NIGHT_FROM) and day != _planned_day:
 		_planned_day = day
-		_plan_evening(abs_minute, ctx)
+		_plan_evening(abs_minute, _main._evening_plan_context())
 	if minute >= int(NIGHT_FROM) or minute < int(EVENING_FROM):
 		_plan.clear()
 		return
@@ -81,6 +80,7 @@ func tick(delta: float, abs_minute: int, ctx: Dictionary) -> void:
 		return
 	if _since_beat < MIN_GAP_SEC or _hold_t >= 0.0:
 		return
+	var ctx: Dictionary = _main._evening_warden_context()
 	var b: Dictionary = _plan[0]
 	# Not while they are at something or running: unseen, unheard, it would be wasted.
 	if bool(ctx.get("busy", false)) or bool(ctx.get("running", false)):

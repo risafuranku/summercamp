@@ -107,8 +107,8 @@ func _pick(w: Dictionary) -> String:
 
 
 ## Every frame. `abs_minute` counts from day 1 00:00; `outdoors`: in the camp, not in an
-## interior or a minigame; `ctx` as for pressure().
-func tick(delta: float, abs_minute: int, outdoors: bool, player_pos: Vector3, ctx: Dictionary) -> void:
+## interior or a minigame. Simulations may supply the camp context directly.
+func tick(delta: float, abs_minute: int, outdoors: bool, player_pos: Vector3, ctx: Dictionary = {}) -> void:
 	_update_live(delta, abs_minute, player_pos)
 	if abs_minute == _last_minute:
 		return
@@ -121,6 +121,9 @@ func tick(delta: float, abs_minute: int, outdoors: bool, player_pos: Vector3, ct
 	var night := int(abs_minute / 1440) if mod >= NIGHT_FROM else int(abs_minute / 1440) - 1
 	if night == _last_night:
 		return
+	# The mood summary walks all the guests. Read it only when rolling an omen.
+	if ctx.is_empty() and _main != null:
+		ctx = _main._omen_context()
 	var p := pressure(ctx)
 	var chance := 1.0 - pow(1.0 - minf(0.5, RATE * p), float(minutes))
 	if _rng.randf() >= chance:
