@@ -106,8 +106,10 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
 #                                    Main stopped in turn (+-4 ms of noise: a first look at best). hover (headless, the real mouse
 #                                    stays put, the mouse is what the game is told): the cursor over the cabin's catalogue and
 #                                    switch, on the way out, the tent's way out; cabinswitch: the switch in all three cabins.
-#   res://tools/trhnuti_check.tscn   walkout: up from the PC, out and in by the door. firstrooms: tent, cabin, caravan, toilets walked
-#                                    into twice, the worst frames, which eyes are open. bizrooms: what a business's room
+#   res://tools/trhnuti_check.tscn   walkout: up from the PC, out and in by the door. firstrooms: menu, new camp (seed 98), tent,
+#                                    cabin, caravan, pub, restaurant and toilets twice each. Checks entry and exit, records frame
+#                                    times, memory, active views and pictures. Optional --rooms=pub,restaurant --hour=21.5.
+#                                    bizrooms: what a business's room
 #                                    costs at its door, cold and warm, and which files it loaded ("TRHNUTI make up", "LOADED").
 #   res://tools/noc_check.tscn       the night and the month's end played one by one (run with its own APPDATA, it saves): the Antlered Man seen and lost at a door, no window looked at from the PC, the PC on its UPS with a bill unpaid, the boy's job, the granny's bulbs, a catch holding you, dawn, your health in a save, the black after the bite: "NOC: PASS"; --part=report: the books with everything on them, at any --resolution, measured and shot
 #   res://tools/smycka_check.tscn    the core loop's holes played one by one (the checklist's bill, the corn stand, Mirek writing again, a building bulldozed, a guest storming off, deleted letters, the line at the desk, the left button on a door, the torch by day, a night loaded): "SMYCKA: PASS"; --part=hands (the made bed by day, the catalogue's grey line, the stand's Z report, the left button at the fire, E and Space on the far shore), --part=books (every page of every place's books as shots, --lang=cs)

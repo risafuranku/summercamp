@@ -14,6 +14,7 @@ var _t0 := 0
 var _last := 0
 var _worst := 0.0
 var _long: Array = []
+var _frames_ms := PackedFloat64Array()
 var _look := false
 
 
@@ -27,9 +28,17 @@ func log_frames(on: bool, tag := "") -> void:
 		_t0 = Time.get_ticks_usec()
 		_last = _t0
 		_worst = 0.0
+		_frames_ms.clear()
 		_long.clear()
 		return
 	_log = false
+	var n := _frames_ms.size()
+	if n > 0:
+		_frames_ms.sort()
+		print("TRHNUTI sample %s: %.2f s, %d frames, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, video %.1f MB, objects %d" % [
+			tag, float(_last - _t0) * 0.000001, n, _frames_ms[ceili(0.5 * n) - 1], _frames_ms[ceili(0.95 * n) - 1],
+			_frames_ms[ceili(0.99 * n) - 1], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+			int(Performance.get_monitor(Performance.OBJECT_COUNT))])
 	print("TRHNUTI %s: worst %.0f ms, %d frames over 40 ms" % [tag, _worst / 1000.0, _long.size()])
 	for l in _long:
 		print("TRHNUTI   at %.2f s: %.0f ms  %s" % [l[0], l[1], l[2]])
@@ -84,6 +93,7 @@ func _frame() -> void:
 	var now := Time.get_ticks_usec()
 	if _log:
 		var d := float(now - _last)
+		_frames_ms.append(d / 1000.0)
 		_worst = maxf(_worst, d)
 		if d > 40000.0:
 			_long.append([float(now - _t0) / 1000000.0, d / 1000.0, _monitors() + " at " + str(_main.get("time_system").call("get_time_string")) if _main != null and _main.get("time_system") != null else _monitors()])
@@ -255,6 +265,17 @@ func time_call(method: String, args: Array) -> void:
 	print("TRHNUTI %s took %.0f ms" % [method, float(Time.get_ticks_usec() - t) / 1000.0])
 
 
+## Fail a timed visit if it never got into its room, or never made it back to camp.
+func check_room(tag: String, field: String, inside: bool) -> void:
+	log_frames(false, tag)
+	var im = _main.get("_interior_manager")
+	var room = im.get(field)
+	var ok: bool = (room != null and bool(room.is_open()) and im.room_camera() != null) if inside else not bool(im.is_structure_open())
+	if not ok:
+		push_error("TRHNUTI invalid visit: " + tag)
+		get_tree().quit(1)
+
+
 func _ready() -> void:
 	super._ready()
 	get_tree().process_frame.connect(_frame)
@@ -286,23 +307,48 @@ func _ready() -> void:
 	if part == "firstrooms":
 		# Every kind of room walked into by its door, the first time and the second, its eye
 		# shut till then (interior_manager._tick_eyes): the worst frames in and out, a picture.
-		var st: Array = steps + [["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 8.0],
+		var only := PackedStringArray()
+		var hour := 13.0
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--rooms="):
+				only = arg.substr(8).split(",", false)
+			elif arg.begins_with("--hour="):
+				hour = clampf(arg.substr(7).to_float(), 0.0, 23.0)
+		preload("res://scripts/profiles.gd").detach()
+		log_frames(true)
+		# Use a fixed layout. _build_test_camp() clears ground the businesses need.
+		var st: Array = [
+			["wait_menu"], ["eval", C + ".log_frames(false, 'menu')"], ["wait", 1.0],
+			["eval", C + ".log_frames(true)"], ["call", "_on_menu_new_camp", ["", 98, false, true, {"threats": false, "events": false, "weather": false}]],
+			["wait_gameplay"], ["eval", C + ".log_frames(false, 'new camp')"], ["wait", 8.0],
+			["eval", "weather_system.set_auto_cycle_enabled(false)"], ["eval", "weather_system.set_weather(0)"],
 			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 2.0],
 			["money", 400000], ["clear", 4, 9, 5, 5], ["clear", 9, 9, 5, 5], ["clear", 9, 14, 5, 5], ["clear", 4, 14, 5, 5],
+			["clear", 7, 3, 5, 5], ["wait", 0.5],
 			["build", "caravan_1", 5, 10, 0], ["build", "pub", 10, 10, 0], ["build", "restaurant", 10, 15, 0], ["build", "toilet_block", 5, 15, 0],
-			["eval", "_build_test_camp('')"], ["wait", 1.0], ["eval", "debug_repair_ruined()"], ["wait", 2.0], ["eval", "debug_jump_to(1, 13.0)"], ["wait", 2.0]]
+			["build", "cabin_1", 8, 4, 0], ["build", "tent_1", 11, 4, 0], ["wait", 1.0],
+			["prep_all"], ["eval", "debug_jump_to(1, %.2f)" % hour], ["wait", 5.0]]
 		var rooms := [["tent_1", 1.4, "_tent_interior.close_tent()"], ["cabin_1", 1.6, "_cabin_interior.close_cabin()"], ["caravan_1", 1.6, "_caravan_interior.close_caravan()"],
 			["pub", 2.0, "_service_interior.close_service()"], ["restaurant", 2.0, "_service_interior.close_service()"], ["toilet_block", 2.0, "_service_interior.close_service()"]]
+		var visited := 0
 		for r in rooms:
+			if not only.is_empty() and not only.has(r[0]):
+				continue
+			visited += 1
+			var field := str(r[2]).get_slice(".", 0)
 			for visit in 2:
 				var tag := "%s %d" % [r[0], visit + 1]
 				st += [["door_front", r[0], r[1]], ["wait", 1.5], ["eval", C + ".log_frames(true)"],
 					["eval", "_interior_manager.handle_structure_interact(debug_structure_of_type('%s'))" % r[0]], ["wait", 5.0],
-					["eval", C + ".log_frames(false, '%s in')" % tag], ["shot", "%s_%d" % [r[0], visit + 1]],
+					["eval", C + ".check_room('%s in', '%s', true)" % [tag, field]], ["shot", "%s_%d" % [r[0], visit + 1]],
 					["eval", C + ".eyes('%s')" % tag],
 					["eval", C + ".log_frames(true)"], ["eval", "_interior_manager." + str(r[2])], ["wait", 3.0],
-					["eval", C + ".log_frames(false, '%s out')" % tag], ["eval", C + ".eyes('%s out')" % tag]]
-		_steps = st + [["eval", "get_tree().quit()"]]
+					["eval", C + ".check_room('%s out', '%s', false)" % [tag, field]], ["eval", C + ".eyes('%s out')" % tag]]
+		if visited == 0 or (not only.is_empty() and visited != only.size()):
+			push_error("TRHNUTI invalid --rooms list")
+			get_tree().quit(1)
+			return
+		_steps = st
 		return
 	if part == "walkout":
 		# The way everybody first leaves: up from the PC, out by the door, in and out again.
