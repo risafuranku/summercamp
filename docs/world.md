@@ -12,9 +12,10 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   the door and go in as it moves), main's pager line then; `guest_at_gate` (the barrier) is
   the gate's, Builder 98's ticker's and the arrivals'. Scenario `at_desk_notice`.
 
-- **Sky/weather profiles derive from a fresh time baseline** each frame; weather changes
-  crossfade over 40 s (`weather_visuals`), don't snap the environment directly.
-
+- **Sky and weather** share a fresh sample of the clock light at 20 Hz. The six reference
+  profiles in `weather_visuals` stay unchanged. Weather fades over 70 s, lightning can update
+  between samples, and local fog is added once after the blend. The sun and the lamps stay
+  warm against cooler shade. The dawn lifts the ground before the disc clears the horizon.
 - **The horizon belt** has eight sectors with their own bounds so trees behind the camera
   can drop out of the picture. Keep the RNG sequence and register each sector with
   `FAR_TREES` for collisions. In `geo_world`, the nearest load or unload threshold determines
@@ -110,5 +111,5 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   ground's light only from 6:15, so at 6:15 a pink sky stood over a black camp. Since then the
   night's profile eases toward the dawn's from 5:15 (`weather_visuals.PRE_DAWN` of the way by
   6:15, the night overlay with it), and the evening's and the blue hour's ambient are higher
-  (0.86, 0.52): the meadow under the red sky after sunset is dim, not black. The full night from
-  ~20:30 is as it was.
+  (0.86, 0.52): the meadow under the red sky after sunset is dim, not black. At full night the haze separates the far trees while
+  the foreground still needs the torch.

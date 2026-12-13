@@ -76,7 +76,7 @@ const DAWN_SKY_FULL_HOUR: float = 6.0
 const DAWN_SKY_END_HOUR: float = 7.25
 ## How far toward the dawn's light the ground has come when the day's fade starts (6:15):
 ## it has followed the sky up from DAWN_SKY_START_HOUR.
-const PRE_DAWN: float = 0.65
+const PRE_DAWN: float = 0.75
 ## The sun and the clouds (Grok, tools/artgen/light_sprites.py spr_sun, night_sky.py clouds).
 const SUN_TEX := "res://assets/textury/skybox/sun.png"
 const CLOUD_TEX := "res://assets/textury/skybox/cloud_%d.png"
@@ -865,7 +865,7 @@ func update_frame(delta: float) -> void:
 
 ## Weather vizuální overlay (fog, sky darkening, grain, sun mult).
 ## Volat z main po cache_base_weather_values().
-func apply_weather_profile(force_sky_snap: bool = false) -> void:
+func apply_weather_profile(force_sky_snap: bool = false, base_profile: Dictionary = {}) -> void:
 	var env = _world_env.environment
 	if env == null:
 		return
@@ -906,7 +906,8 @@ func apply_weather_profile(force_sky_snap: bool = false) -> void:
 	sky_darkening = min(0.92, sky_darkening + 0.08 * dusk_k)
 
 	var flash = _storm_flash_strength if _weather_state == WEATHER_STORM else 0.0
-	var base_profile = sample_time_profile(_time_of_day_hours)
+	if base_profile.is_empty():
+		base_profile = sample_time_profile(_time_of_day_hours)
 	var sky_color: Color = base_profile["sky_color"]
 	var sky_luma = (sky_color.r * 0.2126) + (sky_color.g * 0.7152) + (sky_color.b * 0.0722)
 	var sky_gray = Color(sky_luma, sky_luma, sky_luma, sky_color.a)
@@ -1100,15 +1101,15 @@ func apply_time_from_clock(force_sky_snap: bool = false) -> void:
 	env.ambient_light_energy = ambient_energy
 	env.fog_enabled = fog_density > 0.0001
 	env.fog_light_color = fog_color
-	env.fog_density = fog_density + fog_boost + walk_fog_boost
+	env.fog_density = fog_density # The weather pass adds each local fog boost once.
 	env.fog_sky_affect = fog_sky_affect
 	if _sun != null:
 		# The sun turns in steps of SUN_STEP_HOURS: turned a little every frame, every
 		# shadow in the camp crawled (playtest 18. 10.: "the shadows jiggle a lot").
 		# (By the sky's clock, the disc's: in October the disc had set an hour before its light.)
-		var sun_hour := floorf(_season_hour(_time_of_day_hours) / SUN_STEP_HOURS) * SUN_STEP_HOURS
+		var h := _season_hour(_time_of_day_hours)
+		var sun_hour := floorf(h / SUN_STEP_HOURS) * SUN_STEP_HOURS
 		var sun_source_dir = direction_to_source_from_hour(sun_hour)
-		var sun_height = sun_source_dir.y
 		var light_forward = -sun_source_dir
 		var look_up = Vector3.UP
 		if abs(light_forward.dot(look_up)) > 0.98:
@@ -1117,10 +1118,9 @@ func apply_time_from_clock(force_sky_snap: bool = false) -> void:
 		# Set is set (the user 5. 11.: "about 18:50 the paths began flashing red"): it went on
 		# in deep red from under the world till 19:20, along every path and stalk, the shadow
 		# map's noise on all of them, more of it at each step of the sun.
-		var above := smoothstep(0.0, SUN_FULL_HEIGHT, direction_to_source_from_hour(_season_hour(_time_of_day_hours)).y)
+		var above := smoothstep(0.0, SUN_FULL_HEIGHT, _sun_direction_to_source.y)
 		_sun.light_energy = sun_energy * above
 		_sun.light_color = sun_color
-		var h = _season_hour(_time_of_day_hours)
 		var shadows_time_window = _is_hour_in_window(h, DAY_SKY_FADE_START_HOUR, NIGHT_SKY_FADE_START_HOUR)
 		_sun.shadow_enabled = shadows_time_window and above > 0.0
 	if _psx_post_mat != null:
@@ -1144,11 +1144,9 @@ func apply_time_from_clock(force_sky_snap: bool = false) -> void:
 		_psx_post_mat.set_shader_parameter("horror_vignette_strength", 0.02 + (night_factor * 0.06))
 		_psx_post_mat.set_shader_parameter("barrel_distortion", barrel_distortion * GLOBAL_POST_BARREL_MULTIPLIER)
 	cache_base_weather_values()
-	apply_weather_profile(force_sky_snap)
+	apply_weather_profile(force_sky_snap, profile)
 
 
-## Vrací dict s barvami/energiemi pro danou hodinu.
-## Public — main volá z _apply_time_from_clock, interně i apply_weather_profile.
 ## The clock as the light sees it: as the autumn goes on the evening comes earlier and
 ## the morning later (Season.evening_earlier / morning_later), so 17:30 in October looks
 ## like 18:40 in September. Monotonic, back on the real hour by midnight and noon.
@@ -1171,152 +1169,163 @@ func _season_hour(hour: float) -> float:
 	return _normalized_hour(h + eve * k_eve - morn * k_morn)
 
 
+## Fixed light at each time of day. Build these once per world. Weather and
+## the season modify only the sampled result, never these reference values.
+var _night_profile = _make_time_profile(
+	Color(0.090, 0.110, 0.170),
+	# Enough sky in the haze to separate tree lines. Near ground still needs a torch.
+	Color(0.23, 0.29, 0.40),
+	0.52,
+	Color(0.24, 0.29, 0.40),
+	0.0108,
+	0.22,
+	Color(0.44, 0.50, 0.62),
+	0.12,
+	0.74,
+	Vector3(0.78, 0.84, 0.96),
+	0.12,
+	0.0102,
+	0.058,
+	0.074
+)
+
+var _dawn_profile = _make_time_profile(
+	Color(0.52, 0.62, 0.70),
+	Color(0.55, 0.59, 0.68),
+	0.78,
+	Color(0.72, 0.69, 0.76),
+	0.0130,
+	0.34,
+	Color(1.0, 0.78, 0.58),
+	0.74,
+	0.50,
+	Vector3(0.94, 0.91, 0.85),
+	0.10,
+	0.0096,
+	0.050,
+	0.072
+)
+
+var _hot_day_profile = _make_time_profile(
+	Color(0.54, 0.79, 0.95),
+	# Sky light in the shade, warmer direct light on the boards and grass.
+	Color(0.75, 0.81, 0.87),
+	2.12,
+	Color(0.82, 0.87, 0.92),
+	0.0026,
+	0.05,
+	Color(1.0, 0.96, 0.82),
+	3.10,
+	0.03,
+	Vector3(1.0, 0.98, 0.90),
+	0.02,
+	0.0050,
+	0.034,
+	0.054
+)
+
+# The golden hour (16:00-17:45): a lower, golden sun against the blue sky's cooler light
+# in the shade (it was warm all over, and it hardly showed: inventory 20. 10.).
+var _late_day_profile = _make_time_profile(
+	Color(0.78, 0.70, 0.52),
+	Color(0.65, 0.69, 0.79),
+	1.32,
+	Color(0.91, 0.78, 0.66),
+	0.0048,
+	0.11,
+	Color(1.0, 0.82, 0.55),
+	1.92,
+	0.10,
+	Vector3(1.0, 0.93, 0.76),
+	0.06,
+	0.0064,
+	0.040,
+	0.062
+)
+
+# The sunset (18:15): the sun's last light red on what it reaches, the shade lilac from
+# the sky, the haze rose (one flat red over everything before: inventory 20. 10.).
+var _evening_profile = _make_time_profile(
+	Color(0.94, 0.44, 0.22),
+	Color(0.49, 0.42, 0.54),
+	# (0.72 -> 0.86, 24. 11.: the sun gone under, the sky's red still lights the meadow.)
+	0.86,
+	Color(0.74, 0.48, 0.48),
+	0.0078,
+	# Over the sky only a little (it washed the red salmon: the user 20. 10.).
+	0.07,
+	Color(1.0, 0.50, 0.28),
+	0.76,
+	0.34,
+	Vector3(1.0, 0.86, 0.80),
+	0.08,
+	0.0082,
+	0.048,
+	0.071
+)
+
+# The blue hour (19:00): blue, the last red only low in the west's sky.
+var _dusk_profile = _make_time_profile(
+	Color(0.16, 0.18, 0.40),
+	Color(0.26, 0.30, 0.46),
+	# (0.38 -> 0.52, 24. 11.: under the blood-red and the blue sky the camp was black.)
+	0.52,
+	Color(0.31, 0.32, 0.46),
+	0.0116,
+	0.08,
+	Color(0.90, 0.40, 0.32),
+	0.08,
+	0.72,
+	Vector3(0.80, 0.84, 1.0),
+	0.12,
+	0.0108,
+	0.058,
+	0.078
+)
+
+var _pre_dawn := _lerp_time_profile(_night_profile, _dawn_profile, PRE_DAWN)
+
+
 func sample_time_profile(hour: float) -> Dictionary:
 	var real_h := _normalized_hour(hour)
 	var h = _season_hour(hour)
 
-	var night_profile = _make_time_profile(
-		Color(0.090, 0.110, 0.170),
-		Color(0.160, 0.176, 0.224),
-		0.42,
-		Color(0.170, 0.188, 0.240),
-		0.0108,
-		0.22,
-		Color(0.44, 0.50, 0.62),
-		0.12,
-		0.74,
-		Vector3(0.78, 0.84, 0.96),
-		0.12,
-		0.0102,
-		0.058,
-		0.074
-	)
-	var dawn_profile = _make_time_profile(
-		Color(0.52, 0.62, 0.70),
-		Color(0.52, 0.55, 0.58),
-		0.62,
-		Color(0.66, 0.70, 0.73),
-		0.0130,
-		0.34,
-		Color(1.0, 0.78, 0.58),
-		0.74,
-		0.50,
-		Vector3(0.94, 0.91, 0.85),
-		0.10,
-		0.0096,
-		0.050,
-		0.072
-	)
-	var hot_day_profile = _make_time_profile(
-		Color(0.54, 0.79, 0.95),
-		Color(0.86, 0.83, 0.69),
-		2.30,
-		Color(0.90, 0.88, 0.74),
-		0.0026,
-		0.05,
-		Color(1.0, 0.97, 0.78),
-		2.85,
-		0.03,
-		Vector3(1.0, 0.98, 0.90),
-		0.02,
-		0.0050,
-		0.034,
-		0.054
-	)
-	# The golden hour (16:00-17:45): a lower, golden sun against the blue sky's cooler light
-	# in the shade (it was warm all over, and it hardly showed: inventory 20. 10.).
-	var late_day_profile = _make_time_profile(
-		Color(0.78, 0.70, 0.52),
-		Color(0.74, 0.70, 0.62),
-		1.35,
-		Color(0.90, 0.76, 0.56),
-		0.0048,
-		0.11,
-		Color(1.0, 0.80, 0.48),
-		1.72,
-		0.10,
-		Vector3(1.0, 0.93, 0.76),
-		0.06,
-		0.0064,
-		0.040,
-		0.062
-	)
-	# The sunset (18:15): the sun's last light red on what it reaches, the shade lilac from
-	# the sky, the haze rose (one flat red over everything before: inventory 20. 10.).
-	var evening_profile = _make_time_profile(
-		Color(0.94, 0.44, 0.22),
-		Color(0.50, 0.38, 0.46),
-		# (0.72 -> 0.86, 24. 11.: the sun gone under, the sky's red still lights the meadow.)
-		0.86,
-		Color(0.74, 0.48, 0.48),
-		0.0078,
-		# Over the sky only a little (it washed the red salmon: the user 20. 10.).
-		0.07,
-		Color(1.0, 0.50, 0.28),
-		0.76,
-		0.34,
-		Vector3(1.0, 0.86, 0.80),
-		0.08,
-		0.0082,
-		0.048,
-		0.071
-	)
-	# The blue hour (19:00): blue, the last red only low in the west's sky.
-	var dusk_profile = _make_time_profile(
-		Color(0.16, 0.18, 0.40),
-		Color(0.20, 0.22, 0.38),
-		# (0.38 -> 0.52, 24. 11.: under the blood-red and the blue sky the camp was black.)
-		0.52,
-		Color(0.22, 0.22, 0.36),
-		0.0116,
-		0.08,
-		Color(0.90, 0.40, 0.32),
-		0.08,
-		0.72,
-		Vector3(0.80, 0.84, 1.0),
-		0.12,
-		0.0108,
-		0.058,
-		0.078
-	)
-
 	# The ground comes up with the dawn sky (24. 11., the environment pass: at 6:15 the sky was
 	# pink and the camp under it black as midnight): from the dawn sky's first light the night
 	# eases toward the dawn's, PRE_DAWN of the way by the day's fade, then on as before.
-	var pre_dawn = _lerp_time_profile(night_profile, dawn_profile, PRE_DAWN)
-	var profile = night_profile
+	var profile = _night_profile
 	if h < DAWN_SKY_START_HOUR:
-		profile = night_profile
+		profile = _night_profile
 	elif h < DAY_SKY_FADE_START_HOUR:
-		profile = _lerp_time_profile(night_profile, pre_dawn, smoothstep(DAWN_SKY_START_HOUR, DAY_SKY_FADE_START_HOUR, h))
+		profile = _lerp_time_profile(_night_profile, _pre_dawn, smoothstep(DAWN_SKY_START_HOUR, DAY_SKY_FADE_START_HOUR, h))
 	elif h < DAY_SKY_FADE_END_HOUR:
 		var t_day = (h - DAY_SKY_FADE_START_HOUR) / SKY_PHASE_BLEND_HOURS
-		profile = _lerp_time_profile(pre_dawn, dawn_profile, t_day)
+		profile = _lerp_time_profile(_pre_dawn, _dawn_profile, t_day)
 	elif h < 10.5:
 		var t_morning = (h - DAY_SKY_FADE_END_HOUR) / max(10.5 - DAY_SKY_FADE_END_HOUR, 0.001)
-		profile = _lerp_time_profile(dawn_profile, hot_day_profile, t_morning)
+		profile = _lerp_time_profile(_dawn_profile, _hot_day_profile, t_morning)
 	elif h < 16.0:
 		var t_day_heat = (h - 10.5) / max(16.0 - 10.5, 0.001)
-		profile = _lerp_time_profile(hot_day_profile, late_day_profile, t_day_heat)
+		profile = _lerp_time_profile(_hot_day_profile, _late_day_profile, t_day_heat)
 	elif h < EVENING_SKY_FADE_START_HOUR:
 		# Keep late-day stable until evening transition start.
 		# Avoids a visible brightness reset exactly at EVENING_SKY_FADE_START_HOUR.
-		profile = late_day_profile
+		profile = _late_day_profile
 	elif h < (EVENING_MID_HOUR + SKY_PHASE_HALF_BLEND_HOURS):
 		var t_evening = (h - EVENING_SKY_FADE_START_HOUR) / SKY_PHASE_BLEND_HOURS
-		profile = _lerp_time_profile(late_day_profile, evening_profile, t_evening)
+		profile = _lerp_time_profile(_late_day_profile, _evening_profile, t_evening)
 	elif h < DUSK_SKY_FADE_START_HOUR:
-		profile = evening_profile
+		profile = _evening_profile
 	elif h < (DUSK_MID_HOUR + SKY_PHASE_HALF_BLEND_HOURS):
 		var t_dusk = (h - DUSK_SKY_FADE_START_HOUR) / SKY_PHASE_BLEND_HOURS
-		profile = _lerp_time_profile(evening_profile, dusk_profile, t_dusk)
+		profile = _lerp_time_profile(_evening_profile, _dusk_profile, t_dusk)
 	elif h < NIGHT_SKY_FADE_START_HOUR:
-		profile = dusk_profile
+		profile = _dusk_profile
 	elif h < NIGHT_SKY_FADE_END_HOUR:
 		var t_night = (h - NIGHT_SKY_FADE_START_HOUR) / max(NIGHT_SKY_FADE_END_HOUR - NIGHT_SKY_FADE_START_HOUR, 0.001)
-		profile = _lerp_time_profile(dusk_profile, night_profile, t_night)
+		profile = _lerp_time_profile(_dusk_profile, _night_profile, t_night)
 	else:
-		profile = night_profile
+		profile = _night_profile
 
 	var sky_color: Color = profile["sky_color"]
 	var ambient_color: Color = profile["ambient_color"]
@@ -1348,7 +1357,7 @@ func sample_time_profile(hour: float) -> Dictionary:
 		sun_color = sun_color.lerp(Color(sun_color.r * 1.10, sun_color.g * 0.86, sun_color.b * 0.55), gold * 0.7)
 		sun_energy *= 1.0 + 0.22 * gold
 		sky_color = sky_color.lerp(Color(1.0, 0.80, 0.46), gold * 0.3)
-		ambient_color = ambient_color.lerp(Color(0.86, 0.66, 0.46), gold * 0.25)
+		ambient_color = ambient_color.lerp(Color(0.78, 0.63, 0.58), gold * 0.14)
 	var grey := clampf((Season.progress(season_day) - 0.45) / 0.55, 0.0, 1.0)
 	if grey > 0.0:
 		var sl := sky_color.r * 0.3 + sky_color.g * 0.59 + sky_color.b * 0.11
