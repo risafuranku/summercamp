@@ -3,7 +3,7 @@
 ## TODO
 
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
-- [ ] Výkon: plný kemp v noci s hosty (`frame_cost --full`: posun hodin do noci hosty ze stavu ztratí, opravit scénář) a co tam vyleze; dál vykreslování světa ~3 ms CPU (8 600 objektů) a hudba 0,25 ms.
+- [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
 - [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
@@ -39,6 +39,8 @@
 
 ## DONE
 
+- [x] Za šera jsou lépe vidět siluety, stíny mají chladnější barvu a v místní mlze se její hustota nepřičítá dvakrát (66d2a6b6)
+- [x] Plný kemp s deseti hosty i v noci a dvěma nepřáteli, kontrola pomalých snímků včetně otočky, v testované scéně o 29–31 % méně vykreslovacích příkazů (372b7f80, 84868ec7, 1d8d0244, 2c6bbc7e, 8d7b7418)
 - [x] Výkon: odraz v jezeře jen když je voda v záběru (plný kemp ve dne 63–75 → 85–93 fps), údržba hledá cíl 20× za vteřinu; `frame_cost --full/--day` (09d9d1e6)
 - [x] Výkon: RetroMaterials z 5,8 na ~1,5 ms za snímek (materiály místo objektů, změněné zblízka, sprity samy hlásí obrázek), světlo počasí 20× a nápověda 30× za vteřinu; prázdný kemp 61–64 → 78–90 fps; test `retro_check` (d3916edb)
 - [x] Vývojářský režim: panel F1 přehledně v záložkách (Hosté, Nábor, Batoh, Události, Noc, Hodiny, Svět, Nástroje, Přepínače), uchazeči o práci +3/+10 každý den, předměty do batohu, přepínač Vše v Builderu 98 i pro druhého hráče (c4bcdf83)
