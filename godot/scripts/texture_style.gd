@@ -3,10 +3,7 @@ class_name TextureStyle
 
 const RES_DIR = preload("res://scripts/res_dir.gd")
 
-const TEXTURE_ROOT_PRIMARY := "res://assets/textury/redneck"
-const TEXTURE_ROOT_SECONDARY := "res://assets/textury/redneck"
-const TEXTURE_ROOT_SECONDARY_ALIAS := "res://assets/textury/redneck"
-const TEXTURE_ROOTS := [TEXTURE_ROOT_PRIMARY, TEXTURE_ROOT_SECONDARY, TEXTURE_ROOT_SECONDARY_ALIAS]
+const TEXTURE_ROOT := "res://assets/textury/redneck"
 const SUPPORTED_EXT := ["png", "jpg", "jpeg", "webp", "bmp", "tga", "exr", "hdr"]
 
 # Curated virtual folders/tags for stable texture assignment.
@@ -273,14 +270,13 @@ const CATEGORY_FALLBACKS := {
 	"service_basement_rect_523": ["service_basement_wall", "wall", "decor_paper", "decor"],
 }
 
-## The pack, loaded and measured once a run and shared by every TextureStyle (the world,
-## the buildings, each room made its own and loaded all of it again: seconds each, at the
-## boot and on going into a room).
+## Named textures are shared by all rooms and warmed at boot. Only an unassigned
+## category needs the colour matcher and its readback of every picture in the pack.
 static var _loaded := false
-static var _candidates: Array[Dictionary] = []
 static var _category_cache: Dictionary = {}
+static var _candidates_loaded := false
+static var _candidates: Array[Dictionary] = []
 static var _tag_lookup: Dictionary = {}
-static var _active_roots: PackedStringArray = PackedStringArray()
 ## Each texture's measured colours, kept between runs (the measuring was most of the
 ## boot): path -> {"t": the file's modified time, "s": the stats}.
 const STATS_CACHE := "user://texture_stats.json"
@@ -323,16 +319,15 @@ static func _save_stats_cache() -> void:
 
 
 func pick_texture(category: String, target_color: Color) -> Texture2D:
-	_ensure_loaded()
-	var canonical = _canonical_category(category)
-	if canonical == "sky" and _category_cache.has(canonical):
+	var canonical := _canonical_category(category)
+	if _category_cache.has(canonical):
 		return _category_cache[canonical] as Texture2D
-
-	var override_tex = _pick_override_texture(canonical)
+	var override_tex := _pick_override_texture(canonical)
 	if override_tex != null:
-		if canonical == "sky":
-			_category_cache[canonical] = override_tex
+		_category_cache[canonical] = override_tex
 		return override_tex
+
+	_ensure_candidates()
 	if _candidates.is_empty():
 		return null
 
@@ -353,7 +348,7 @@ func pick_texture(category: String, target_color: Color) -> Texture2D:
 
 
 func pick_sky_texture(min_width: int = 512, min_height: int = 256) -> Texture2D:
-	_ensure_loaded()
+	_ensure_candidates()
 	var best_tex: Texture2D
 	var best_width := -1
 
@@ -519,41 +514,35 @@ func _category_keywords(category: String) -> PackedStringArray:
 			return PackedStringArray()
 
 
-func _ensure_loaded() -> void:
-	if _loaded:
-		return
-	_loaded = true
-	_build_tag_lookup()
-	_active_roots = PackedStringArray()
-	for root_any in TEXTURE_ROOTS:
-		var root = str(root_any)
-		if not DirAccess.dir_exists_absolute(root):
-			continue
-		_active_roots.append(root)
-		_load_candidates_from_dir(root)
-	_save_stats_cache()
-
-
-## _ensure_loaded for the boot (main.gd): the pack a batch of files at a time, `step(text,
-## progress)` awaited between batches (from `p0` to `p1`), so the boot screen moves while
-## the textures load and their colours are measured (seconds in one frame before).
+## Keep the usual picks resident. Their file names already decide the result,
+## regardless of the requested tint. Bound the work between loading screen updates.
 func ensure_loaded_stepped(step: Callable, p0: float, p1: float, batch: int = 24) -> void:
 	if _loaded:
 		return
-	_build_tag_lookup()
-	_active_roots = PackedStringArray()
-	var all: Array = []
-	for root_any in TEXTURE_ROOTS:
-		var root = str(root_any)
-		if not DirAccess.dir_exists_absolute(root):
-			continue
-		_active_roots.append(root)
-		_list_candidate_files(root, all)
-	for i in all.size():
-		_add_candidate(str(all[i][0]), str(all[i][1]))
-		if i % batch == batch - 1:
-			await step.call("Sorting the textures", lerpf(p0, p1, float(i) / float(maxi(1, all.size()))))
+	var started := Time.get_ticks_usec()
+	var i := 0
+	var since_step := 0
+	for category in CATEGORY_OVERRIDES:
+		var texture := _pick_override_texture(category)
+		if texture != null:
+			_category_cache[category] = texture
+		i += 1
+		since_step += 1
+		if since_step >= batch or Time.get_ticks_usec() - started >= 8000:
+			await step.call("Sorting the textures", lerpf(p0, p1, float(i) / CATEGORY_OVERRIDES.size()))
+			started = Time.get_ticks_usec()
+			since_step = 0
 	_loaded = true
+
+
+## The fallback uses the previous file order and first best score. Three aliases
+## used to walk the very same directory, adding each texture to the pool three times.
+func _ensure_candidates() -> void:
+	if _candidates_loaded:
+		return
+	_candidates_loaded = true
+	_build_tag_lookup()
+	_load_candidates_from_dir(TEXTURE_ROOT)
 	_save_stats_cache()
 
 
@@ -1082,11 +1071,12 @@ func _pick_override_from_category(category: String) -> Texture2D:
 		return null
 	for file_name_any in file_list:
 		var file_name = str(file_name_any)
-		for root_any in _active_roots:
-			var root = str(root_any)
-			var direct = _load_texture_from_path(root.path_join(file_name))
+		var path := TEXTURE_ROOT.path_join(file_name)
+		if ResourceLoader.exists(path) or FileAccess.file_exists(path):
+			var direct := _load_texture_from_path(path)
 			if direct != null:
 				return direct
+		_ensure_candidates()
 		var tex = _find_candidate_texture_by_file(file_name)
 		if tex != null:
 			return tex

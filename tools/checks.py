@@ -33,7 +33,7 @@ SCENES = ["hud_layout_check", "guest_sim_check", "upkeep_check", "billing_check"
 	"proto_check", "podniky_check", "post_check", "pa_check", "settings_check", "site_check", "box_check", "plot_check", "goal_check", "offer_check", "dev_check", "sponsor_check", "retro_check", "cover_check"]
 SCRIPTS = ["radio_dread_check", "radio_tiers_check", "steps_check", "bus_turn_check", "weather_check", "week_check",
 	"omens_check", "corn_check", "checkin_check", "season_check", "director_check", "bazaar_check", "goggle_check",
-	"builder98_check", "lang_check", "bistro_check", "bowling_check", "night_swell_check"]
+	"builder98_check", "lang_check", "bistro_check", "bowling_check", "night_swell_check", "texture_check"]
 CHECKS = [("smoke", ["--quit-after", "400"])]
 CHECKS += [(n, ["res://tools/%s.tscn" % n]) for n in SCENES]
 CHECKS += [(n, ["--script", "res://tools/%s.gd" % n]) for n in SCRIPTS]

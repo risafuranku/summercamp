@@ -87,6 +87,10 @@ Grok, the figures, fonts and audio generation.
   materials back by name); `cut_wall(wall, holes)` and `cut_arch(wall, a0, a1, spring, top)`
   (a round-headed opening, the corners over it filled smooth: the chapel's door and arch). New interior work uses it instead of `texture_style` (the old
   colour-matched rips are left only on the cellar machine animation and a few small bits).
+- **TextureStyle** warms the explicit paths in `CATEGORY_OVERRIDES` in small batches at boot.
+  Keep a working first choice for every category. A missing file or an unassigned category
+  can trigger the old colour matcher which reads back the whole pack on first use.
+  `texture_check` verifies the actual file choices across rooms with a cold cache.
 - **Fonts**: `python tools/gen_pixel_fonts.py` bakes `tools/font_src/*.ttf` into
   `godot/assets/fonts/*.fnt/.png` on their native grid. Import setting `scaling_mode=1`.
   Czech letters a font lacks (Silkscreen's č ř ě ď ť ň ů, all of W95FA's carons, its broken

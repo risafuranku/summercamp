@@ -256,7 +256,8 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   systems by switching each off and on four times.
 - **Headless checks** in `tools/checks.py` include `retro_check` for updates, material retirement
   and a fresh scene after cleanup, and `cover_check` for an edit, its reversal, an unaffected
-  neighbouring patch and a silent terrain change.
+  neighbouring patch and a silent terrain change. `texture_check` checks that all the named
+  textures resolve without an image scan and are reused by the next room.
 
 - **Python in the Bash tool**: the tool turns a doubled backslash into a single one before
   bash sees it, so an escaped backslash at the end of a line in a heredoc reaches Python as
