@@ -155,6 +155,9 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
   a parse error: the game still prints its normal startup lines after a failed script.
 - Harnesses that need autoloads must run as **scenes**, not `--script`.
 - Benign at exit: "N resources still in use" / leaked ObjectDB (audio thread race).
+- A check that runs the world must give Main the current scene. Move the driver
+  beside it as in `radio_game_check.gd` or `shot_driver.gd`. As a child of a
+  test scene, the camp can read the driver's missing menu flag every frame.
 - Benign headless only: `Parameter "t" is null` (texture_2d_initialize) and `Parameter
   "material" is null` (material_get_instance_shader_parameters), a handful a run, no script
   frames: the dummy renderer's; a windowed run has none.

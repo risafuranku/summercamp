@@ -28,9 +28,22 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	print("radio_game_check")
-	var main: Node = load("res://scenes/main.tscn").instantiate()
-	add_child(main)
+	# The host's instance looks up Main as the active scene. Keep this
+	# driver beside it, as shot_driver does, so the world sees Main too.
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	if tree.change_scene_to_file("res://scenes/main.tscn") != OK:
+		_check(false, "Main loads")
+		_finish()
+		return
+	await tree.scene_changed
+	var main := tree.current_scene
 	var t := 0.0
 	while not (bool(main.get("_gameplay_started")) and not bool(main.get("_menu_mode"))) and t < 30.0:
 		if t > 1.0 and bool(main.get("_menu_mode")):
