@@ -20,6 +20,10 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   can drop out of the picture. Keep the RNG sequence and register each sector with
   `FAR_TREES` for collisions. In `geo_world`, the nearest load or unload threshold determines
   when to rescan. A teleport, a new index or clearing land must invalidate the old queue.
+- **Spider webs** join posts up to 4.2 m apart. Keep the cells at least that wide
+  and pairs in original order for ties. The silk fades to zero by 11.6 m from the eye.
+  Its draw bound includes every moving point, even when the frame tears loose. The
+  spider, tear sounds and touch simulation keep their own ranges.
 - **Grass and navigation** read the current instance’s GridModel. Ground cover compares the
   open grass cells per 8×8 patch after an edit and every two seconds for silent loads.
   Guest paths rebuild the navigation grid when a new plan needs it. Parties already walking

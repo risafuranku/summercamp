@@ -117,6 +117,8 @@ func _ready() -> void:
 ## In the gap between two trunks (or a trunk and a lamp post) 1.4 to 4.2 m apart, always the same
 ## pairs (by where they stand), no more than MAX_WEBS of them.
 func _place() -> void:
+	if _webs.size() >= MAX_WEBS:
+		return
 	var posts: Array = []
 	for n in get_tree().get_nodes_in_group("trees"):
 		var t := n as Node3D
@@ -128,10 +130,30 @@ func _place() -> void:
 			posts.append([l.global_position, 0.07, l])
 	if posts.size() < 2:
 		return
+	# A gap spans at most 4.2 metres. Look in the post's cell and the
+	# eight touching it. Preserve the old order even for equal hashes.
+	var cells := {}
+	var keys: Array[Vector2i] = []
+	for i in posts.size():
+		var p: Vector3 = posts[i][0]
+		var key := Vector2i(floori(p.x / 4.5), floori(p.z / 4.5))
+		keys.append(key)
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(i)
 	var pairs: Array = []
 	for i in posts.size():
-		for j in range(i + 1, posts.size()):
-			var a: Vector3 = posts[i][0]
+		var a: Vector3 = posts[i][0]
+		var nearby: Array[int] = []
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				var key := keys[i] + Vector2i(x, z)
+				if cells.has(key):
+					for j in cells[key]:
+						if j > i:
+							nearby.append(j)
+		nearby.sort()
+		for j in nearby:
 			var b: Vector3 = posts[j][0]
 			var d := Vector2(a.x - b.x, a.z - b.z).length()
 			if d < 1.4 or d > 4.2:
@@ -293,7 +315,7 @@ func _spin(w: Dictionary) -> void:
 	var alive := PackedByteArray()
 	alive.resize(cons.size())
 	alive.fill(1)
-	w["pos"] = pos
+	_set_points(w, pos)
 	w["prev"] = pos.duplicate()
 	w["pinned"] = pinned
 	w["cons"] = cons
@@ -454,7 +476,7 @@ func _simulate(w: Dictionary, dt: float) -> void:
 			else:
 				pos[i] += corr * 0.5
 				pos[j] -= corr * 0.5
-	w["pos"] = pos
+	_set_points(w, pos)
 	w["prev"] = prev
 	w["alive"] = alive
 
@@ -519,10 +541,24 @@ func _touch(w: Dictionary, player: Node3D, eye: Vector3) -> void:
 			get_tree().create_timer(0.25).timeout.connect(func(): if is_instance_valid(_splutter): _splutter.play())
 
 
+## Keep a bound around the actual moving points. Even the midpoint
+## of a torn strand is inside it. The spider has its own visibility.
+static func _set_points(w: Dictionary, pos: PackedVector3Array) -> void:
+	var centre: Vector3 = w["centre"]
+	var radius_sq := 0.0
+	for p in pos:
+		radius_sq = maxf(radius_sq, centre.distance_squared_to(p))
+	w["pos"] = pos
+	w["radius"] = sqrt(radius_sq)
+
+
 ## The strands as thin ribbons turned to the eye, the silk's picture along them.
 func _draw(w: Dictionary, eye: Vector3, px_m: float) -> void:
 	var im: ImmediateMesh = (w["mesh"] as MeshInstance3D).mesh
 	im.clear_surfaces()
+	# The fade below is zero at 11.6 m. Leave a margin for rounding.
+	if eye.distance_to(w["centre"]) > 12.0 + float(w["radius"]):
+		return
 	var pos: PackedVector3Array = w["pos"]
 	var cons: Array = w["cons"]
 	var alive: PackedByteArray = w["alive"]
@@ -544,10 +580,10 @@ func _draw(w: Dictionary, eye: Vector3, px_m: float) -> void:
 		# distance (added light: dimmer is fainter, not thicker).
 		var silk := 0.0022 * (1.4 if int(c[3]) == 2 else 1.0)
 		var width := maxf(silk, dist * px_m * 0.55)
-		var side := ab.cross(eye - mid).normalized() * width
 		var k := clampf(silk / width, 0.3, 1.0) * clampf(1.2 - (dist - 2.0) / 8.0, 0.0, 1.0)
 		if k <= 0.02:
 			continue
+		var side := ab.cross(eye - mid).normalized() * width
 		if not began:
 			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _silk_mat)
 			began = true
