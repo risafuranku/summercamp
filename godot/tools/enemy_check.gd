@@ -64,6 +64,7 @@ var _director = null
 
 
 func _ready() -> void:
+	await _check_warmup()
 	_build_world()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -434,6 +435,31 @@ func _ready() -> void:
 		for f in _failures:
 			print("  - " + f)
 		get_tree().quit(1)
+
+
+## Only guests who have arrived need their enemies. The last asset in a
+## batch must stay cached once the loader has gone idle, through the night.
+func _check_warmup() -> void:
+	var loader := preload("res://scripts/night/night_warmup.gd").new()
+	add_child(loader)
+	var brains := {"drunk": PHOTO, "cheap_chick": GIRL}
+	var absent := {"archetype": "cheap_chick", "count": 0}
+	var present := {"archetype": "drunk", "count": 2}
+	loader.forecast([absent], brains)
+	_expect(not loader.is_processing(), "No guests, no night loading")
+	loader.forecast([present, absent], brains)
+	_expect(loader.is_processing(), "First party starts loading")
+	var deadline := Time.get_ticks_msec() + 20000
+	while loader.is_processing() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	_expect(not loader.is_processing(), "Night loading goes idle")
+	for path in [PHOTO.SPRITE, PHOTO.SFX_HUM, PHOTO.SFX_STEP[0], PHOTO.POSES.aim,
+			PHOTO.ANIM_DIR + "aim_0.png", PHOTO.ANIM_DIR + "neck_10.png"]:
+		_expect(ResourceLoader.has_cached(path), "Ready before the roll: " + path.get_file())
+	_expect(not loader._asked.has("cheap_chick"), "Absent party skipped")
+	loader.forecast([present], brains)
+	_expect(not loader.is_processing(), "Repeated forecast stays idle")
+	loader.queue_free()
 
 
 func _start(script: Script):

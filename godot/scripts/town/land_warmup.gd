@@ -1,4 +1,4 @@
-extends Node
+extends "res://scripts/asset_warmup.gd"
 
 ## The land round the camp and line 380's buses without a wait in a new camp's first
 ## frames (the polish pass of 4. 11.: the desk froze 0.5-1.3 s as the PC came on, nearly
@@ -30,12 +30,6 @@ const MOTEL := ["bath_basin", "chain_loose", "cleaning_cart", "corridor_carpet",
 	"hall_phone", "hall_plant", "hall_rubbish", "hall_shoes", "hall_tray", "mirror_cabinet", "mirror_crack",
 	"motel_bath_door", "motel_bath_tiles", "motel_door_in", "motel_toilet", "mould_grout", "razor", "roach_0",
 	"roach_1", "shower_curtain", "soap_hair", "stove_fire_0", "tiles_brown"]
-## How many asked for at once (the loader queues the rest; the boot goes on drawing).
-const BATCH := 16
-
-static var _held: Array = []
-var _todo := PackedStringArray()
-var _pending: Array = []
 
 
 func _ready() -> void:
@@ -49,31 +43,3 @@ func _ready() -> void:
 			_todo.append(f)
 	for r in ROOTS:
 		_collect(r)
-
-
-func _process(_delta: float) -> void:
-	for i in range(_pending.size() - 1, -1, -1):
-		var p: String = _pending[i]
-		var st := ResourceLoader.load_threaded_get_status(p)
-		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			continue
-		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			_held.append(ResourceLoader.load_threaded_get(p))
-		_pending.remove_at(i)
-	while _pending.size() < BATCH and not _todo.is_empty():
-		var p := _todo[_todo.size() - 1]
-		_todo.remove_at(_todo.size() - 1)
-		if ResourceLoader.has_cached(p):
-			continue
-		if ResourceLoader.load_threaded_request(p) == OK:
-			_pending.append(p)
-	if _todo.is_empty() and _pending.is_empty():
-		queue_free()
-
-
-func _collect(dir: String) -> void:
-	for e in ResourceLoader.list_directory(dir):
-		if e.ends_with("/"):
-			_collect(dir + e)
-		elif e.get_extension().to_lower() in ["png", "jpg", "webp", "mp3", "ogg", "wav", "gd"]:
-			_todo.append(dir + e)

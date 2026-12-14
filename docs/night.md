@@ -14,6 +14,12 @@ Enemy brains, the director, the night's rules.
   `enemy_base._ray_blocked(from, to, [them])`, or it stops on them (till 4. 11. no
   other warden's torch ever held the Girl or the Silent Man; `tools/coop_girl.py`).
 
+- **Prepare the night when the guests arrive.** With threats on, `night_roll.sync_forecast`
+  gives `night_warmup` the guest counts. It reads pictures and sounds in the background,
+  once per guest type, before the roll. A late arrival can still use the ordinary load.
+  List paths assembled at runtime there too (the Photographer shares `animation_frames`
+  with the loader). Keep the forecast free of random draws. See `tools/enemy_check.gd`.
+
 - **First-use hitches at night**: `main._prewarm_hurt` (when the night begins, and at an
   enemy's start) makes the night's layer, the hurt and the blood and draws them once
   unseen. A new material on the night's layer gets its see-through pixel in

@@ -134,6 +134,10 @@ Engine, GDScript and rendering traps that cost time.
 - **First-time loads**: what is built the first time costs its pictures and sounds from
   disk, not the building (the land 265-947 ms cold, 25 ms warm). Read them on the loader's
   threads while something else is on screen (`builder/warmup.gd`, `town/land_warmup.gd`).
+  `asset_warmup.gd` keeps the references for both the land at boot and `night/night_warmup.gd`
+  during play. During play it checks up to three paths per frame, even for cached files.
+  Build those paths from constants. Listing the Photographer's directory took 5–6 ms
+  on the frame his first guest arrived.
 
 - **A painted front (`_painted`) is `retro_text`:** it neither swims nor snaps, or its painted frames lean away from the real panes.
 

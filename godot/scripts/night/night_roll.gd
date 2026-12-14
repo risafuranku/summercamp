@@ -13,12 +13,14 @@ extends RefCounted
 ## out there. The forecast window (scripts/debug/liminal_window.gd) reads this state.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+const NIGHT_WARMUP = preload("res://scripts/night/night_warmup.gd")
 const NIGHT_SWELL = preload("res://core/systems/night_swell.gd")
 ## The boss night: three kinds turned at once, or a camp this full.
 const ANTLERED_GUESTS := 16
 ## Silent Men at once at most (one for each Quiet Guy turned).
 const SILENT_MEN_MAX := 3
 
+var _warmup: NIGHT_WARMUP
 var main: Node
 var rng := RandomNumberGenerator.new()
 ## The forecast as the HUD has it, and its lamps (0..4).
@@ -81,6 +83,10 @@ func sync_forecast(force: bool = false) -> void:
 	if not force and payload == forecast and hud_level == hud_level:
 		return
 
+	if _warmup == null:
+		_warmup = NIGHT_WARMUP.new()
+		main._screen.add_child(_warmup)
+	_warmup.forecast(payload.get("archetypes", []), main.ENEMY_FOR_ARCHETYPE)
 	forecast = payload.duplicate(true)
 	hud_level = hud_level
 	if main._hud_manager != null and main._hud_manager.has_method("set_liminal_forecast"):

@@ -256,6 +256,15 @@ func _on_stop() -> void:
 	_sfx_cache.clear()
 
 
+## Both the forecast and his first appearance need the same frames, including
+## the single twitch beyond the end of a loop.
+static func animation_frames(pose: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for i in int(ANIM[pose]["n"]) + (1 if ANIM[pose].has("spasm") else 0):
+		paths.append(ANIM_DIR + "%s_%d.png" % [pose, i])
+	return paths
+
+
 func _on_start() -> void:
 	_fig = FIGURE.set_of("ph")
 	# Every sound of his now, not off the disk mid-scare (the first flash, the first hit).
@@ -277,8 +286,7 @@ func _on_start() -> void:
 	_tex["idle"] = _body.texture
 	for pose in ANIM:
 		var fr: Array = []
-		for i in int(ANIM[pose]["n"]) + (1 if ANIM[pose].has("spasm") else 0):
-			var path := ANIM_DIR + "%s_%d.png" % [pose, i]
+		for path in animation_frames(pose):
 			if ResourceLoader.exists(path):
 				fr.append(load(path))
 		if not fr.is_empty():
