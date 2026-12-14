@@ -115,30 +115,43 @@ func building_at(coord: Vector2i) -> Dictionary:
 	return {}
 
 
-## Reads the camp: the ground, every building once, how each room stands, what is broken.
-func rebuild() -> void:
+## Focusing a building can bring one of the remote sites onto the plan.
+## Only the bounds change. The room list has just been refreshed.
+func focus_on(coord: Vector2i) -> void:
+	focus = coord
+	if grid_manager != null:
+		_view = _bounds()
+	queue_redraw()
+
+
+## Read each building once. The plan and the list share the same room details.
+func rebuild(rooms: Dictionary) -> void:
 	buildings.clear()
 	_lake.clear()
 	_paths.clear()
 	if grid_manager == null:
 		queue_redraw()
 		return
-	var st = INSTANCE.core(self).get_state() if CoreRoot != null else null
-	if st != null and st.grid != null:
-		for c in st.grid.tile_types:
-			if int(st.grid.tile_types[c]) == int(grid_manager.TILE_LAKE):
-				_lake.append(c)
-		for c in st.grid.cells:
-			if str((st.grid.cells[c] as Dictionary).get("type", "")) == "path":
-				_paths.append(c)
+	var st = INSTANCE.core(self).get_state()
+	if st == null or st.grid == null:
+		queue_redraw()
+		return
+	var model := st.grid as GridModel
+	for c in model.tile_types:
+		if int(model.tile_types[c]) == GridModel.TILE_LAKE:
+			_lake.append(c)
+	for c in model.cells:
+		if str((model.cells[c] as Dictionary).get("type", "")) == "path":
+			_paths.append(c)
 	var wear := _wear()
 	var seen := {}
-	for y in int(grid_manager.grid_height):
-		for x in int(grid_manager.grid_width):
-			var tile = grid_manager.get_tile(Vector2i(x, y))
-			if tile == null or not tile.occupied or tile.occupant == null:
+	# Look up occupants in drawing order without building a view of every tile.
+	for y in model.grid_height:
+		for x in model.grid_width:
+			var occupant = model.occupants.get(Vector2i(x, y))
+			if not occupant is Node3D:
 				continue
-			var root: Node = tile.occupant
+			var root: Node = occupant
 			while not root.has_meta("grid_origin") and root.get_parent() is Node3D:
 				root = root.get_parent()
 			if root.is_in_group("trees") or root.is_in_group("corn") or seen.has(root.get_instance_id()):
@@ -149,7 +162,7 @@ func rebuild() -> void:
 				continue
 			var og: Vector2i = root.get_meta("grid_origin", Vector2i(x, y))
 			var key := "%d:%d" % [og.x, og.y]
-			var rs: Dictionary = INSTANCE.guests(self).get_room_state(key) if GuestManager != null else {}
+			var rs: Dictionary = rooms.get(key, {})
 			var row := {"type": t, "origin": og, "footprint": root.get_meta("grid_footprint", Vector2i.ONE),
 				"col": SERVICE, "label": str(SHORT.get(t, "")), "lodging": not rs.is_empty(), "broken": bool((wear.get(og, {}) as Dictionary).get("broken", false)),
 				"condition": float((wear.get(og, {}) as Dictionary).get("condition", -1.0)), "room": rs}

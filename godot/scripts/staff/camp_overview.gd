@@ -9,6 +9,7 @@ extends RefCounted
 ## Read off what is there, nothing kept. Rows: {dept, who ([names], empty: you), state,
 ## level (RUNS, YOURS, WRONG), btn, act, on}.
 
+const INSTANCE = preload("res://scripts/instance/instance.gd")
 const STAFF := preload("res://core/systems/staff_rules.gd")
 const BIZ := preload("res://core/systems/business_rules.gd")
 const BUSINESS := preload("res://scripts/business/business_runtime.gd")
@@ -40,8 +41,10 @@ static func _row(dept: String, who: Array, state: String, wrong: bool, btn := ""
 ## `snap`: the electricity's (CampStat has it), `upkeep`: main's, `forecast`: the night's.
 static func rows(main: Node, snap: Dictionary, upkeep: Dictionary, forecast: Dictionary) -> Array:
 	var out: Array = []
-	var state = CoreRoot.get_state() if CoreRoot != null else null
-	if state == null or not (state.biz is Dictionary) or GuestManager == null:
+	var core := INSTANCE.core(main)
+	var guests := INSTANCE.guests(main)
+	var state = core.get_state() if core != null else null
+	if state == null or not (state.biz is Dictionary) or guests == null:
 		return out
 	var biz: Dictionary = state.biz
 	var crew: Array = (biz.get("staff", {}) as Dictionary).get("crew", [])
@@ -60,7 +63,7 @@ static func rows(main: Node, snap: Dictionary, upkeep: Dictionary, forecast: Dic
 	# The reception.
 	var at_desk := 0
 	var coming := 0
-	for r in GuestManager.get_arrivals():
+	for r in guests.get_arrivals():
 		if bool((r as Dictionary).get("at_gate", false)):
 			at_desk += 1
 		else:
@@ -78,9 +81,10 @@ static func rows(main: Node, snap: Dictionary, upkeep: Dictionary, forecast: Dic
 
 	# The letters.
 	var letters := 0
-	if EmailManager != null:
-		for m in EmailManager.inbox:
-			if m is Dictionary and EmailManager._is_customer_mail(m) and not bool((m as Dictionary).get("_actioned", false)):
+	var mail := INSTANCE.mail(main)
+	if mail != null:
+		for m in mail.inbox:
+			if m is Dictionary and mail._is_customer_mail(m) and not bool((m as Dictionary).get("_actioned", false)):
 				letters += 1
 	var writers: Array = []
 	for n in desk:
@@ -97,9 +101,11 @@ static func rows(main: Node, snap: Dictionary, upkeep: Dictionary, forecast: Dic
 	var to_do: Array = []
 	var keys: Array = state.accommodation_states.keys()
 	keys.sort()
+	if not keys.is_empty():
+		guests.refresh_room_states()
 	for key in keys:
-		var rs: Dictionary = GuestManager.get_room_state(str(key))
-		if not rs.is_empty() and str(rs.get("status", "")) != "ready" and not bool(rs.get("occupied", false)):
+		var rs: Dictionary = state.accommodation_states.get(key, {})
+		if not rs.is_empty() and str(rs.get("status", "")) != "ready" and int(rs.get("occupied", 0)) == 0:
 			to_do.append(str(key))
 	var housekeepers := _hands(crew, "rooms")
 	row = _row(LANG.f("Accommodation"), housekeepers, LANG.f("%d to make up", to_do.size()) if not to_do.is_empty() else LANG.f("All made up"), not to_do.is_empty() and housekeepers.is_empty())

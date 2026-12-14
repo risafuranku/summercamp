@@ -147,12 +147,13 @@ func reopen(args: Dictionary) -> void:
 func focus(coord: Vector2i) -> void:
 	if _tabs == null:
 		return
-	_tabs.current_tab = _room_page.get_index()
-	refresh()
+	if _tabs.current_tab == _room_page.get_index():
+		refresh()
+	else:
+		_tabs.current_tab = _room_page.get_index() # tab_changed refreshes it.
 	var b: Dictionary = _plan.building_at(coord)
 	var og: Vector2i = b.get("origin", coord)
-	_plan.focus = og
-	_plan.rebuild()
+	_plan.focus_on(og)
 	_select_room(og)
 	_tell(og)
 
@@ -276,17 +277,21 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	if _tabs == null or GuestManager == null:
 		return
-	var data: Dictionary = INSTANCE.guests(self).get_guestrack_overview_data()
+	var guests := INSTANCE.guests(self)
+	var data: Dictionary = guests.get_guestrack_overview_data()
 	if not bool(data.get("ok", false)):
 		_status.text = "The register is not available."
 		return
 	var day := int(data.get("day", 1))
 	var hour := int(data.get("hour", 0))
 	var ov: Dictionary = data.get("overview", {}) if data.get("overview", {}) is Dictionary else {}
-	var arrivals: Array = INSTANCE.guests(self).get_arrivals()
+	var arrivals: Array = guests.get_arrivals()
+	# The overview just synchronized this instance's guest assignments.
+	# Count statuses now, make task lists only for the tab that needs them.
+	var states: Dictionary = INSTANCE.core(self).get_state().accommodation_states
 	var to_do := 0
-	for key in INSTANCE.guests(self).get_accommodation_states():
-		var rs: Dictionary = INSTANCE.guests(self).get_room_state(str(key))
+	for key in states:
+		var rs: Dictionary = states[key]
 		if not rs.is_empty() and str(rs.get("status", "")) != "ready":
 			to_do += 1
 	_counter_values = [
@@ -305,10 +310,13 @@ func refresh() -> void:
 		0:
 			_fill_guests(data.get("guests", []) if data.get("guests", []) is Array else [], day, hour)
 		1:
-			_fill_arrivals(arrivals)
+			_fill_arrivals(arrivals, states)
 		2:
-			_fill_rooms()
-			_plan.rebuild()
+			var rooms := {}
+			for key in states:
+				rooms[key] = guests.room_details(states[key])
+			_fill_rooms(rooms)
+			_plan.rebuild(rooms)
 
 
 # ── lists ────────────────────────────────────────────────────────────────────
@@ -451,7 +459,7 @@ func _on_guest_selected() -> void:
 	_card.queue_redraw()
 
 
-func _fill_arrivals(rows: Array) -> void:
+func _fill_arrivals(rows: Array, states: Dictionary) -> void:
 	_arrivals.clear()
 	var root := _arrivals.create_item()
 	var i := 0
@@ -481,7 +489,8 @@ func _fill_arrivals(rows: Array) -> void:
 					it.set_metadata(0, Vector2i(int(kp[0]), int(kp[1])))
 			if not ok:
 				# What is still to do in it, as the room's own list has it.
-				for t in INSTANCE.guests(self).get_room_state(str(room.get("key", ""))).get("remaining", []):
+				var acc: Dictionary = states.get(str(room.get("key", "")), {})
+				for t in INSTANCE.guests(self).room_details(acc).get("remaining", []):
 					todo.append(str(t.get("label", t.get("id", ""))))
 		it.set_text(4, ", ".join(labels.map(func(x) -> String: return tr(str(x)))))
 		it.set_text(5, "yes" if ready else "NO")
@@ -496,16 +505,15 @@ func _fill_arrivals(rows: Array) -> void:
 	_status.text = "Nobody is on the way." if rows.is_empty() else "Make up the room, then check them in at the desk. Double-click for the map."
 
 
-func _fill_rooms() -> void:
+func _fill_rooms(rooms: Dictionary) -> void:
 	_rooms.clear()
 	var root := _rooms.create_item()
-	var states: Dictionary = INSTANCE.guests(self).get_accommodation_states()
-	var keys := states.keys()
+	var keys := rooms.keys()
 	keys.sort()
 	var to_do := 0
 	var i := 0
 	for key in keys:
-		var rs: Dictionary = INSTANCE.guests(self).get_room_state(str(key))
+		var rs: Dictionary = rooms[key]
 		if rs.is_empty():
 			continue
 		var it := _rooms.create_item(root)

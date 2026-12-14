@@ -126,6 +126,13 @@ se mění po minutách) a co přibylo, vytiskne, když je PC zapnuté: zvuk tisk
 předchozí leží vedle, drží se tři. První pohled po načtení jen zjistí, co už čeká (netiskne celý
 seznam). Jen připomínka, nic se za ni nedostává. Ve hře `--scenario=printer`.
 
+GuestRack, CampStat, Builder a mapa v PDA čtou obsazení jednou za celé překreslení.
+`GuestManager.get_room_state` synchronizuje celý kemp i pro jeden klíč. V seznamu proto
+volej `room_details` nad záznamy po synchronizaci. V GuestRack ji už provedlo
+`get_guestrack_overview_data`. Tabulka pokojů a mapa používají stejné podrobnosti.
+Při výběru pokoje z jiné záložky seznam obnoví signál `tab_changed`. Při výběru
+na otevřené záložce ho obnoví přímo `focus`. Ověřují `os98_check` a `arrival_check`.
+
 Hotovo 25. 11. (kemp naživo): GuestRack, záložka Pokoje: plánek kreslí každou partu jako tečku
 (zelená spokojení, oranžová tak napůl, červená nešťastní) tam, kde zrovna je, u pultu se tečky
 skládají do fronty; čte se 2× za sekundu, jen když je plánek vidět (`camp_plan._read_guests`), tečka

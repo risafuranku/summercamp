@@ -2037,12 +2037,13 @@ func _refresh_overlay() -> void:
 						_ov_data[c] = [kwh / top, "%.1f kWh" % kwh, Color8(255, 200, 40).lerp(Color8(255, 80, 20), kwh / top)]
 		"rooms":
 			if GuestManager != null:
-				for key in INSTANCE.guests(self).get_accommodation_states():
-					var rs: Dictionary = INSTANCE.guests(self).get_room_state(str(key))
+				var states: Dictionary = INSTANCE.guests(self).get_accommodation_states()
+				for key in states:
+					var rs: Dictionary = states[key]
 					if rs.is_empty():
 						continue
 					var st := str(rs.get("status", ""))
-					var occupied := bool(rs.get("occupied", false))
+					var occupied := int(rs.get("occupied", 0)) > 0
 					var col := OV_GOOD if st == "ready" else (OV_WARN if st == "unprepared" else OV_BAD)
 					var word := {"ready": "ready", "dirty": "DIRTY", "unprepared": "make up"}.get(st, st) as String
 					if occupied:

@@ -32,15 +32,16 @@ static func collect(main: Node) -> Dictionary:
 	var h := int(grid.grid_height)
 	var lake: Array = []
 	var trees: Array = []
+	# Keep the drawing order. The plan needs no TileView or world position.
+	var model := state.grid as GridModel
 	for y in h:
 		for x in w:
 			var c := Vector2i(x, y)
-			var tile = grid.get_tile(c)
-			if tile == null:
-				continue
-			if int(tile.tile_type) == int(grid.TILE_LAKE):
+			if model.get_tile_type(c) == GridModel.TILE_LAKE:
 				lake.append(c)
-			elif tile.occupant != null and _is_tree(tile.occupant):
+				continue
+			var occupant = model.occupants.get(c)
+			if occupant is Node3D and _is_tree(occupant):
 				trees.append(c)
 	var buildings: Array = []
 	var paths: Dictionary = {}
@@ -69,8 +70,9 @@ static func collect(main: Node) -> Dictionary:
 	if reception != null and reception.has_meta("grid_origin"):
 		buildings.append({"type": "main_building", "at": reception.get_meta("grid_origin"), "fp": reception.get_meta("grid_footprint", Vector2i(2, 2))})
 	var rooms := {}
-	for key in guests.get_accommodation_states():
-		var rs: Dictionary = guests.get_room_state(str(key))
+	var states: Dictionary = guests.get_accommodation_states()
+	for key in states:
+		var rs: Dictionary = guests.room_details(states[key])
 		if not rs.is_empty():
 			rooms[str(key)] = rs
 	var broken := {}

@@ -1134,8 +1134,16 @@ func get_room_state(key: String) -> Dictionary:
 	refresh_room_states()
 	var state = INSTANCE.core(self).get_state()
 	var acc: Dictionary = state.accommodation_states.get(key, {}) if state != null else {}
+	return room_details(acc)
+
+
+## A room in an already synchronized list (get_accommodation_states or
+## get_guestrack_overview_data). Build the same detail as the interior
+## without re-reading every building and guest for every row of the plan.
+func room_details(acc: Dictionary) -> Dictionary:
 	if acc.is_empty():
 		return {}
+	var key := str(acc["key"])
 	var building_type := str(acc.get("building_type", ""))
 	var done: Array = acc.get("prep_done", []) if acc.get("prep_done", []) is Array else []
 	var mess: Dictionary = acc.get("mess", {}) if acc.get("mess", {}) is Dictionary else {}

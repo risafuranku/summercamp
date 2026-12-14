@@ -218,6 +218,25 @@ func _run() -> void:
 	_expect(_shell.open_app("guestrack") != null, "GuestRack did not open")
 	await _frames(3)
 	await _shot("guestrack")
+	var rack = _shell.app_of("guestrack")
+	if rack != null:
+		# GuestRack is open, but the Rooms page has never been shown.
+		var model := CoreRoot.get_state().grid as GridModel
+		var cell := Vector2i(6, 6)
+		model.occupy_cell(cell, "tent_1", "tent_1_6_6", cell)
+		rack._tabs.current_tab = 1
+		await _frames()
+		_expect(rack._arrivals.get_root() != null, "GuestRack did not refresh the Arrivals tab")
+		rack.focus(cell)
+		await _frames()
+		var picked = rack._rooms.get_selected()
+		_expect(rack._tabs.current_tab == 2 and picked != null and picked.get_metadata(0) == cell, "GuestRack did not pick the new room from Arrivals")
+		_expect(picked != null and not picked.get_text(3).is_empty(), "the new tent has no task in GuestRack")
+		await _shot("guestrack_rooms")
+		model.cells.erase(cell)
+		rack.focus(cell)
+		_expect(rack._rooms.get_selected() == null, "the plan kept a room that has gone")
+		rack._tabs.current_tab = 0
 
 	# Files: Vera's documents, a text read in place, a letter out of the bin.
 	_shell.open_app("vera")

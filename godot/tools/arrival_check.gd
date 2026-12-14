@@ -61,6 +61,12 @@ func _ready() -> void:
 		and bool(work[0].get("wanted", false)) and not work[1].has("wanted"), "both tents on the HUD, the booked bed first")
 	_expect(state.guests == before, "reading the HUD leaves guest assignments intact")
 
+	var states: Dictionary = GuestManager.get_accommodation_states()
+	var untouched := states.duplicate(true)
+	for room_key in states:
+		_expect(GuestManager.room_details(states[room_key]) == GuestManager.get_room_state(room_key), "the plan and the room agree for " + str(room_key))
+	_expect(states == untouched and GuestManager.room_details({}).is_empty(), "the plan leaves the snapshot alone and skips absent rooms")
+
 	# At the barrier.
 	_run_minutes(30)
 	_expect(_at_gate.size() == 1, "reaching the barrier is announced")
