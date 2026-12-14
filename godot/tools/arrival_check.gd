@@ -52,6 +52,15 @@ func _ready() -> void:
 	_expect(GuestManager.get_guest_life_snapshot().is_empty(), "nobody is in the camp before arriving")
 	_expect(int(GuestManager.get_bed_metrics().get("free", -1)) == 1, "the booking holds a bed")
 
+	# The HUD lists the expected party's bed first without changing any booking.
+	var board := preload("res://scripts/ui/trouble_board.gd").new(self)
+	var booked := str(arrivals[0]["rooms"][0]["key"])
+	var before: Array = state.guests.duplicate(true)
+	var work := board.work_rows()
+	_expect(work.size() == 2 and work[0].id == "w" + booked and work[0].kind == "bed"
+		and bool(work[0].get("wanted", false)) and not work[1].has("wanted"), "both tents on the HUD, the booked bed first")
+	_expect(state.guests == before, "reading the HUD leaves guest assignments intact")
+
 	# At the barrier.
 	_run_minutes(30)
 	_expect(_at_gate.size() == 1, "reaching the barrier is announced")
@@ -75,6 +84,8 @@ func _ready() -> void:
 	_expect(_checked_in.is_empty(), "nobody walks in by themselves")
 	_expect(bool(GuestManager.request_check_in(pepa_id).get("ok", false)), "the player checks the party in")
 	_expect(_checked_in.size() == 1, "the waiting party is let in once checked in")
+	work = board.work_rows()
+	_expect(work.size() == 1 and work[0].id != "w" + booked and work[0].kind == "bed", "only the second tent still needs a bed")
 	snap = GuestManager.get_guest_life_snapshot()
 	_expect(snap.size() == 1 and str(snap[0]["activity"].get("kind", "")) == "arrive", "and walks in from the gate")
 	_expect(snap.size() == 1 and float(snap[0]["mood"]) < 60.0, "an 80-minute wait sours the mood (%.0f)" % float(snap[0]["mood"]) if snap.size() == 1 else "")
@@ -95,6 +106,8 @@ func _ready() -> void:
 	room = GuestManager.get_room_state(key)
 	_expect(str(room.get("status", "")) == ROOM_RULES.STATUS_DIRTY, "the tent is dirty after the guests leave (%s)" % room.get("status", "?"))
 	_expect((room.get("done", []) as Array).is_empty(), "and every task is to do again")
+	work = board.work_rows()
+	_expect(work.size() == 2 and work.any(func(row): return row.id == "w" + booked and row.kind == "clean"), "the vacated tent needs cleaning on the HUD")
 	var after: Array = room.get("tasks", [])
 	_expect(after.map(func(t): return t["id"]) != first.map(func(t): return t["id"]) or after.map(func(t): return t["mess"] if t.has("mess") else "") != first.map(func(t): return t["mess"] if t.has("mess") else ""), "the mess after guests is not the builders' mess")
 	var save_round: Dictionary = SAVE_CODEC.deserialize_accommodation_states(JSON.parse_string(JSON.stringify(SAVE_CODEC.serialize_accommodation_states(CoreRoot.get_state().accommodation_states))))

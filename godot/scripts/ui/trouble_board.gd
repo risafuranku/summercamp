@@ -279,7 +279,8 @@ func work_rows() -> Array:
 	# Who is coming for which lodging (key -> minutes till they are here, 0 at the desk): its
 	# plate has their time under its word and goes to the top (Richard 8. 11.).
 	var wanted := {}
-	for row_any in INSTANCE.guests(main).get_arrivals():
+	var guests := INSTANCE.guests(main)
+	for row_any in guests.get_arrivals():
 		var row: Dictionary = row_any
 		var mins := 0 if bool(row.get("at_gate", false)) else int(row.get("minutes", 0))
 		for room_any in row.get("rooms", []):
@@ -288,15 +289,19 @@ func work_rows() -> Array:
 				wanted[room_key] = mins
 	var keys: Array = state.accommodation_states.keys()
 	keys.sort_custom(func(a, b): return int(wanted.get(str(a), 1 << 20)) < int(wanted.get(str(b), 1 << 20)))
+	# A single-room query rebuilds occupancy for the whole grid and lays
+	# out the mess. The plates only need the counts, status and number.
+	if not keys.is_empty():
+		guests.refresh_room_states()
 	for key in keys:
-		var rs: Dictionary = INSTANCE.guests(main).get_room_state(str(key))
-		if rs.is_empty() or bool(rs.get("occupied", false)):
+		var rs: Dictionary = state.accommodation_states.get(key, {})
+		if rs.is_empty() or int(rs.get("occupied", 0)) > 0:
 			continue
 		var st := str(rs.get("status", ""))
 		if st != "dirty" and st != "unprepared":
 			continue
-		var kind = INSTANCE.guests(main).lodging_kind(str(rs.get("building_type", "")))
-		var no: int = INSTANCE.guests(main).room_number(str(key))
+		var kind = guests.lodging_kind(str(rs.get("building_type", "")))
+		var no := int(rs.get("no", 0))
 		var word := tr(kind.capitalize()) + (" %d" % no if no > 0 else "")
 		var r2 := {"id": "w%s" % str(key), "kind": "clean" if st == "dirty" else "bed", "word": word, "cat": "work", "left": -1.0, "job": "rooms"}
 		if wanted.has(str(key)):

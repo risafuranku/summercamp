@@ -1123,9 +1123,15 @@ func _number_lodgings(accs: Dictionary) -> void:
 		acc["no"] = n
 
 
+## Refresh all occupancy counts, numbers and normalized statuses once for
+## a list reading state.accommodation_states. Do not reassign any beds.
+func refresh_room_states() -> void:
+	_sync_accommodation_states_from_guests(false)
+
+
 ## Everything an interior needs to show a room's state.
 func get_room_state(key: String) -> Dictionary:
-	_sync_accommodation_states_from_guests(false)
+	refresh_room_states()
 	var state = INSTANCE.core(self).get_state()
 	var acc: Dictionary = state.accommodation_states.get(key, {}) if state != null else {}
 	if acc.is_empty():
