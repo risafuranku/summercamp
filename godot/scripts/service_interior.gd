@@ -502,6 +502,7 @@ func close_service() -> void:
 	if _upkeep_prep != null and _upkeep_prep.tasks != null and _upkeep_prep.tasks.is_scrubbing():
 		_upkeep_prep.tasks._scrub.close()
 	_is_open = false
+	_stop_late_night()
 	visible = false
 	# Shut, nobody looks through its eye (interior_manager._tick_eyes).
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -942,6 +943,8 @@ func _open_ledger() -> void:
 const LATE_NIGHT = preload("res://scripts/business/late_night.gd")
 var _late_night: Node
 var _late_check := 0.0
+var _late_day := -1
+var _late_shifts: Dictionary = {}
 var _late_level := 1.0
 var _lamp_target := 0.0
 
@@ -954,9 +957,22 @@ func _update_late_night(delta: float) -> void:
 	var late := false
 	if _current_profile in ["rest", "pub", "vecerka"]:
 		var BUSINESS := load("res://scripts/business/business_runtime.gd")
-		late = BUSINESS.shift_now(_business_site()) == "late"
+		late = BUSINESS.shift_now(BUSINESS.site(_anchor_key(), self)) == "late"
 	if late and (_late_night == null or not is_instance_valid(_late_night)):
+		var building := _service_anchor()
+		if building == null:
+			return
+		# The room is reused by every place of this kind. Keep only the
+		# events of this particular shift when leaving through the door.
+		var day: int = INSTANCE.core(self).get_day()
+		if day != _late_day:
+			_late_day = day
+			_late_shifts.clear()
+		var id := building.get_instance_id()
+		if not _late_shifts.has(id):
+			_late_shifts[id] = LATE_NIGHT.Shift.new()
 		_late_night = LATE_NIGHT.new()
+		_late_night.shift = _late_shifts[id]
 		_late_night.name = "LateNight"
 		_late_night.tension_of = func() -> float:
 			var d = INSTANCE.main_of(self).get("_director") if INSTANCE.main_of(self) != null else null
@@ -967,7 +983,13 @@ func _update_late_night(delta: float) -> void:
 		_late_night.camera_of = func() -> Camera3D: return _interior_camera
 		_late_night.front_room = func() -> bool: return (_current_profile == "rest" and _restaurant_room == "dining") or (_current_profile == "pub" and _pub_room == "main") or _current_profile == "vecerka"
 		add_child(_late_night)
-	elif not late and _late_night != null and is_instance_valid(_late_night):
+	elif not late and is_instance_valid(_late_night):
+		_stop_late_night()
+
+
+func _stop_late_night() -> void:
+	_late_check = 0.0
+	if is_instance_valid(_late_night):
 		_late_night.queue_free()
 		_late_night = null
 

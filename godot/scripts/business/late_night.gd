@@ -36,15 +36,21 @@ var camera_of: Callable
 ## The place's room the static plays in ("dining", "main"): -> bool.
 var front_room: Callable
 
+## Only the cooldown and the two once-per-shift events survive a visit.
+## The players, the figure and the light effect go away at the door.
+class Shift:
+	var next_event := 10.0
+	var broke := false
+	var had_figure := false
+
+
+var shift: Shift
 var _t := 0.0
-var _next := 10.0
 var _flick := -1.0
 var _dark := -1.0
-var _broke := false
 var _figure: Node3D
 var _figure_t := 0.0
 var _looked := 0.0
-var _had_figure := false
 var _hum: AudioStreamPlayer
 var _static: AudioStreamPlayer
 var _one: AudioStreamPlayer
@@ -112,20 +118,20 @@ func _process(delta: float) -> void:
 		if _figure != null and step == 4:
 			_drop_figure()
 	_watch_figure(delta)
-	_next -= delta
-	if _next > 0.0:
+	shift.next_event -= delta
+	if shift.next_event > 0.0:
 		return
-	_next = lerpf(40.0, 12.0, k) * _rng.randf_range(0.7, 1.3)
+	shift.next_event = lerpf(40.0, 12.0, k) * _rng.randf_range(0.7, 1.3)
 	if _rng.randf() > 0.25 + k * 0.6:
 		return
 	var roll := _rng.randf()
-	if k > 0.6 and not _broke and roll < 0.18:
+	if k > 0.6 and not shift.broke and roll < 0.18:
 		# The breaker: dark for a few seconds, once a shift.
-		_broke = true
+		shift.broke = true
 		_dark = _rng.randf_range(4.0, 7.0)
 		_set_dim(0.0)
 		_play(SFX_TRIP, -6.0)
-	elif k > 0.5 and not _had_figure and front and roll < 0.32:
+	elif k > 0.5 and not shift.had_figure and front and roll < 0.32:
 		_place_figure()
 	elif k > 0.35 and roll < 0.6:
 		_play(SFX_BELOW[_rng.randi() % SFX_BELOW.size()], -16.0 + k * 4.0, _rng.randf_range(0.85, 1.0))
@@ -145,7 +151,7 @@ func _place_figure() -> void:
 	var room: Node3D = room_of.call() if room_of.is_valid() else null
 	if seats.is_empty() or room == null:
 		return
-	_had_figure = true
+	shift.had_figure = true
 	var seat: Array = seats[_rng.randi() % seats.size()]
 	var f := Node3D.new()
 	f.name = "LateFigure"

@@ -250,6 +250,10 @@ Interiors, the one-world rooms, doorways and windows.
   Each bistro or shop shares one material across its four fluorescent tubes.
   Restoring power uses the current wall switch and grid, even if they changed
   during the flicker. A clock update must not turn a tripped lamp on.
+  Shut down `LateNight` on leaving. Its two looping players and director
+  kept running outdoors because the cached room skips its own update when
+  closed. Only the event countdown and flags for this building and day
+  survive the visit. They belong to the local player.
   Compare `trhnuti_check --part=firstrooms --rooms=pub,restaurant,vecerka,toilet_block --lamps`
   at noon, dusk, night, with the switch off and with the supply cut. Test the torch
   separately so the pictures show the light from the room itself.

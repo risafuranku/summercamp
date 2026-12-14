@@ -120,6 +120,8 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
 #                                    and back outdoors, both walking in with the torch on and switching it on inside.
 #                                    --lamps with --rooms=pub,restaurant,vecerka,toilet_block checks the wall switch,
 #                                    power cuts, and the late-shift flicker. The shop is built only when requested.
+#                                    --part=lateexit leaves during a blackout, checks that the effect has been freed,
+#                                    then visits the same pub again this evening and the next.
 #                                    bizrooms: what a business's room
 #                                    costs at its door, cold and warm, and which files it loaded ("TRHNUTI make up", "LOADED").
 #   res://tools/noc_check.tscn       the night and the month's end played one by one (run with its own APPDATA, it saves): the Antlered Man seen and lost at a door, no window looked at from the PC, the PC on its UPS with a bill unpaid, the boy's job, the granny's bulbs, a catch holding you, dawn, your health in a save, the black after the bite: "NOC: PASS"; --part=report: the books with everything on them, at any --resolution, measured and shot

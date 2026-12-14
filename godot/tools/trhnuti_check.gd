@@ -375,6 +375,33 @@ func _service_lighting(building: String, visit: int) -> Array:
 	return out
 
 
+var _last_visit: WeakRef
+
+
+func check_late_exit(visit: int, inside: bool) -> void:
+	var room = _main._interior_manager._service_interior
+	var effect = room._late_night
+	var ok: bool = room.is_open() == inside
+	if inside:
+		ok = ok and is_instance_valid(effect) and effect._hum.playing and effect._static.playing
+		ok = ok and effect.shift.broke == (visit == 2) and effect.shift.had_figure == (visit == 2)
+		if ok:
+			_last_visit = weakref(effect)
+			effect.shift.broke = true
+			effect.shift.had_figure = true
+			effect._dark = 6.0
+			effect._set_dim(0.0)
+			ok = is_zero_approx(room._main_light.light_energy)
+	else:
+		ok = ok and effect == null and _last_visit != null and _last_visit.get_ref() == null
+		ok = ok and is_equal_approx(room._late_level, 1.0) and room._main_light.light_energy > 0.0
+	if not ok:
+		push_error("TRHNUTI invalid late exit visit %d, inside %s" % [visit, inside])
+		get_tree().quit(1)
+		return
+	print("TRHNUTI late visit %d inside %s PASS" % [visit, inside])
+
+
 func _ready() -> void:
 	super._ready()
 	get_tree().process_frame.connect(_frame)
@@ -383,6 +410,20 @@ func _ready() -> void:
 		if a.begins_with("--part="):
 			part = a.substr(7)
 	var steps: Array = [["wait_menu"], ["wait", 1.0]]
+	if part == "lateexit":
+		preload("res://scripts/profiles.gd").detach()
+		_steps = steps + [["call", "_on_menu_new_camp", ["", 98, false, true, {"threats": false, "events": false, "weather": false}]],
+			["wait_gameplay"], ["wait", 4.0], ["eval", "_interior_manager.close_everything(true)"], ["wait", 1.0],
+			["money", 400000], ["clear", 9, 9, 5, 5], ["wait", 0.5], ["build", "pub", 10, 10, 0], ["wait", 1.5],
+			["eval", "get_node('/root/CoreRoot').actions.biz_set_late('10:10', true)"], ["eval", "debug_jump_to(1, 21.5)"], ["wait", 1.5]]
+		for visit in [1, 2, 3]:
+			if visit == 3:
+				_steps += [["eval", "debug_jump_to(2, 21.5)"], ["wait", 1.5]]
+			_steps += [["eval", "_interior_manager._on_service_interact(debug_structure_of_type('pub'))"], ["wait", 6.0],
+				["eval", C + ".check_late_exit(%d, true)" % visit], ["wait", 0.5], ["shot", "trip_%d" % visit],
+				["eval", "_interior_manager._service_interior.close_service()"], ["wait", 2.0],
+				["eval", C + ".check_late_exit(%d, false)" % visit]]
+		return
 	if part == "bizrooms":
 		# The businesses, each room built the first time and the second: what it costs at the
 		# door (door_ready), then each walked into. "TRHNUTI make up ...".
