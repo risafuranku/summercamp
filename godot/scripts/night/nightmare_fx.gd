@@ -80,7 +80,12 @@ var _spores := 0.0
 var _spores_src := {}
 var _sense: AudioStreamPlayer
 var _sense_pb: AudioStreamGeneratorPlayback
-var _sense_ph := [0.0, 0.0, 0.0]
+## Audio phases stay in typed doubles in the per-sample loop.
+var _drone_phase_a := 0.0
+var _drone_phase_b := 0.0
+var _whine_phase := 0.0
+var _beating_phase := 0.0
+var _sour_phase := 0.0
 var _beat_t := 0.0
 var _beat_env := 0.0
 var _beat_n := 0
@@ -146,7 +151,6 @@ var _heat := 0.0
 var _heat_src := {}
 var _noise_lp := 0.0
 var _noise_hp := 0.0
-var _ear_ph := [0.0, 0.0]
 var _ear_t := 0.0
 var _breath: AudioStreamPlayer
 var _swallow_wait := 9.0
@@ -1214,6 +1218,8 @@ func _update_sense(delta: float) -> void:
 	var dt := 1.0 / SENSE_RATE
 	var f1 := lerpf(48.0, 62.0, p)
 	var f2 := f1 + lerpf(1.5, 6.0, p)
+	var step_a := f1 * dt
+	var step_b := f2 * dt
 	var fw0 := lerpf(2900.0, 4300.0, e)
 	var beat_hz := lerpf(0.8, 3.5, e)
 	var a_drone := 0.10 * clampf(p * 1.6, 0.0, 1.0)
@@ -1248,16 +1254,16 @@ func _update_sense(delta: float) -> void:
 		# The ring: wandering, two tones beating, the sour third at the worst.
 		var drift := 1.0 + 0.012 * sin(TAU * 0.13 * _ear_t) + 0.005 * sin(TAU * 0.71 * _ear_t)
 		var fw := fw0 * drift
-		_sense_ph[0] = fmod(_sense_ph[0] + f1 * dt, 1.0)
-		_sense_ph[1] = fmod(_sense_ph[1] + f2 * dt, 1.0)
-		_sense_ph[2] = fmod(_sense_ph[2] + fw * dt, 1.0)
-		_ear_ph[0] = fmod(_ear_ph[0] + (fw + beat_hz) * dt, 1.0)
-		_ear_ph[1] = fmod(_ear_ph[1] + fw * 1.414 * dt, 1.0)
-		var ring := (sin(TAU * _sense_ph[2]) + sin(TAU * _ear_ph[0])) * 0.5 * a_whine + sin(TAU * _ear_ph[1]) * a_sour
+		_drone_phase_a = fmod(_drone_phase_a + step_a, 1.0)
+		_drone_phase_b = fmod(_drone_phase_b + step_b, 1.0)
+		_whine_phase = fmod(_whine_phase + fw * dt, 1.0)
+		_beating_phase = fmod(_beating_phase + (fw + beat_hz) * dt, 1.0)
+		_sour_phase = fmod(_sour_phase + fw * 1.414 * dt, 1.0)
+		var ring := (sin(TAU * _whine_phase) + sin(TAU * _beating_phase)) * 0.5 * a_whine + sin(TAU * _sour_phase) * a_sour
 		# Which ear rings louder, slowly changing.
 		var pan := 0.5 + 0.5 * sin(TAU * 0.045 * _ear_t)
 		var heart := sin(TAU * 52.0 * tb) * env * a_heart
-		var mid := (sin(TAU * _sense_ph[0]) + sin(TAU * _sense_ph[1])) * 0.5 * a_drone + heart + _noise_lp * whoosh_env * a_whoosh + (n - _noise_hp) * a_hiss
+		var mid := (sin(TAU * _drone_phase_a) + sin(TAU * _drone_phase_b)) * 0.5 * a_drone + heart + _noise_lp * whoosh_env * a_whoosh + (n - _noise_hp) * a_hiss
 		buf[i] = Vector2(mid + ring * lerpf(1.0, 0.4, pan), mid + ring * lerpf(0.4, 1.0, pan)) * gone
 	_sense_pb.push_buffer(buf)
 

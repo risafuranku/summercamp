@@ -20,6 +20,11 @@ Enemy brains, the director, the night's rules.
   List paths assembled at runtime there too (the Photographer shares `animation_frames`
   with the loader). Keep the forecast free of random draws. See `tools/enemy_check.gd`.
 
+- **The generated night sound** in `nightmare_fx._update_sense` advances five phases
+  22,050 times a second. Keep them as typed floats. Check the entire stereo buffer
+  and the phase and noise state across blocks when changing this loop, including
+  the quiet parts and the instant the sound falls away.
+
 - **First-use hitches at night**: `main._prewarm_hurt` (when the night begins, and at an
   enemy's start) makes the night's layer, the hurt and the blood and draws them once
   unseen. A new material on the night's layer gets its see-through pixel in
