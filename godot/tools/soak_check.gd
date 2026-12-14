@@ -4,7 +4,7 @@ extends "res://tools/shot_driver.gd"
 ## pass of 4. 11.): every system at once, as a long session plays, the warden kept alive.
 ## An hourly line "SOAK day d hh:00 money, guests, things out, fps", a picture at noon,
 ## dusk and midnight; then grep the log for SCRIPT ERROR. Lines "SOAK ...".
-##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/soak_check.tscn -- --out=DIR [--days=3] [--speed=12] [--seed=98]
+##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/soak_check.tscn -- --out=DIR [--days=3] [--speed=12] [--seed=98] [--repeat-view]
 
 const C := "get_tree().root.get_node('SoakCheck')"
 const KINDS := ["quiet_guy", "drunk", "cheap_chick", "tramp", "family", "picker"]
@@ -19,6 +19,8 @@ var _since := 0
 var _worst := 0.0
 var _last_us := 0
 var _running := false
+var _repeat_view := false
+var _post: Transform3D
 
 
 func begin_camp() -> void:
@@ -41,6 +43,7 @@ func camp() -> void:
 func check_in() -> void:
 	GuestManager._rng.seed = _camp_seed
 	GuestManager._life._rng.seed = _camp_seed
+	_main._night_roll.rng.seed = _camp_seed
 	_main.weather_system.set_seed(_camp_seed)
 	_main.weather_system.set_weather(0)
 	var n := 0
@@ -59,6 +62,11 @@ func check_in() -> void:
 
 
 func go() -> void:
+	if not is_instance_valid(_main._player):
+		push_error("SOAK invalid starting player")
+		get_tree().quit(1)
+		return
+	_post = _main._player.global_transform
 	_start_day = int(_main.get("_day_index"))
 	_running = true
 	_since = Time.get_ticks_usec()
@@ -74,6 +82,10 @@ func _process(delta: float) -> void:
 	_worst = maxf(_worst, float(now - _last_us))
 	_last_us = now
 	_frames += 1
+	if _main._game_over_active:
+		push_error("SOAK invalid game over: " + str(_main._game_over_reason))
+		get_tree().quit(1)
+		return
 	var p: Node3D = _main.get("_player")
 	if p != null and _main.has_method("_set_player_health") and int(_main.get("_player_health")) < 60:
 		_main.call("_set_player_health", 100, false)
@@ -83,6 +95,16 @@ func _process(delta: float) -> void:
 	if h == _last_hour:
 		return
 	_last_hour = h
+	# Keep a long unattended run alive. The first bill falls due on day
+	# five at 20:00. Otherwise the UPS ends the game at 03:30 on day six.
+	if h == 10:
+		for bill in _main.get_electricity_ui_snapshot().get("bills", []):
+			var paid: Dictionary = _main.request_pay_electricity_bill(str(bill["id"]))
+			if not paid.get("ok", false):
+				push_error("SOAK invalid bill payment: " + str(paid))
+				get_tree().quit(1)
+				return
+			print("SOAK paid day %d: %s" % [day, str(paid.get("amount", 0))])
 	var secs := float(now - _since) / 1000000.0
 	var brains: Array = _main.get("_enemy_brains")
 	var ids := []
@@ -95,7 +117,7 @@ func _process(delta: float) -> void:
 	_frames = 0
 	_worst = 0.0
 	_since = now
-	if h in [12, 19, 0]:
+	if h in [19, 0]:
 		_shot_now("soak_d%d_%02d" % [day, h])
 	if h == 12:
 		_costs(day)
@@ -106,11 +128,33 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
-## At normal speed after the noon screenshot. Calling every node's _process
-## manually here used to advance gameplay, physics and audio a second time.
+## An encounter can turn or move the warden. Optionally put the player
+## back on the same mark for each noon sample, then let the view settle.
 func _costs(day: int) -> void:
 	Engine.time_scale = 1.0
-	await get_tree().create_timer(0.5).timeout
+	var player: CharacterBody3D = _main._player
+	if not is_instance_valid(player):
+		push_error("SOAK invalid player at noon")
+		get_tree().quit(1)
+		return
+	if _repeat_view:
+		player.global_transform = _post
+		player.velocity = Vector3.ZERO
+		player.call("set_stance", 0)
+		player.set("_pitch_target", 0.0)
+		player.reset_physics_interpolation()
+	# The current frame can still carry half a second at the accelerated
+	# rate. Let the next physics step run at normal speed before settling.
+	await get_tree().physics_frame
+	await get_tree().create_timer(0.75).timeout
+	var cam := player.get_viewport().get_camera_3d() if is_instance_valid(player) else null
+	if cam == null:
+		push_error("SOAK invalid camera at noon")
+		get_tree().quit(1)
+		return
+	print("SOAK view day %d: at %s facing %s fov %.1f, body %s stance %d" % [
+		day, cam.global_position, -cam.global_basis.z, cam.fov, player.global_position, player.get("stance")])
+	await _shot_now("soak_d%d_12" % day)
 	var views: Array = [get_tree().root]
 	for v in get_tree().root.find_children("*", "SubViewport", true, false):
 		if (v as SubViewport).render_target_update_mode != SubViewport.UPDATE_DISABLED:
@@ -163,6 +207,7 @@ func _shot_now(name: String) -> void:
 
 func _ready() -> void:
 	super._ready()
+	_repeat_view = OS.get_cmdline_user_args().has("--repeat-view")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="):
 			_days = maxi(1, int(a.substr(7)))
@@ -174,7 +219,8 @@ func _ready() -> void:
 		["wait_menu"], ["eval", C + ".begin_camp()"], ["wait_gameplay"], ["wait", 2.0],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
 		["eval", C + ".camp()"], ["prep_all"], ["eval", C + ".check_in()"], ["wait", 2.0],
-		["player", 10, 9, 180.0],
+		# The player step starts just above ground. Save the standing pose.
+		["player", 10, 9, 180.0], ["wait", 1.0],
 		["eval", C + ".go()"],
 		# Held here till the days are done (_process quits).
 		["wait", 1000000.0],

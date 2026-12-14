@@ -98,9 +98,13 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
 #   res://tools/trhnuti_check.tscn   every frame over 40 ms from a new camp's first frame (script time, pipelines), the autosave's,
 #                                    the line's and the land's parts; --part=night: each thing made and seen; --part=nightstart: 20:00 with every kind in
 #   res://tools/soak_check.tscn      --days=3 --speed=12 --seed=98. Check in 12 parties (18 guests, all six kinds).
-#                                    Each hour logs occupancy and enemies. At noon the clock returns to normal
-#                                    for 3 s of frame times, draw CPU/GPU, geometry and memory. Compare like
-#                                    weather and occupancy. Check for SOAK: done, SOAK invalid and SCRIPT ERROR.
+#                                    Seed the map, guests, weather and night roll. Each hour logs occupancy
+#                                    and enemies. The unattended warden pays the electricity bills at 10:00
+#                                    so the UPS does not end the run on day six. No changes to billing in
+#                                    gameplay. At noon the clock returns to normal for 3 s of frame times,
+#                                    draw CPU/GPU, geometry and memory. --repeat-view puts the warden back on
+#                                    the mark each noon after a scare. Compare like views, weather and occupancy.
+#                                    Check for SOAK: done, SOAK invalid and SCRIPT ERROR.
 # Where a frame goes (6. 11.; windowed unless said, --audio-driver Dummy, -- --out=DIR --part=...):
 #   res://tools/onesun_check.tscn    vptime: at the PC, in the reception and in the camp, each viewport's time on the processor and
 #                                    the graphics card and what it draws ("VP ..."), each node's own _process, biggest first
