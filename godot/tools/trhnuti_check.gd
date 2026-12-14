@@ -15,6 +15,7 @@ var _last := 0
 var _worst := 0.0
 var _long: Array = []
 var _frames_ms := PackedFloat64Array()
+var _spec_start := 0
 var _look := false
 
 
@@ -29,6 +30,7 @@ func log_frames(on: bool, tag := "") -> void:
 		_last = _t0
 		_worst = 0.0
 		_frames_ms.clear()
+		_spec_start = int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 		_long.clear()
 		return
 	_log = false
@@ -39,7 +41,9 @@ func log_frames(on: bool, tag := "") -> void:
 			tag, float(_last - _t0) * 0.000001, n, _frames_ms[ceili(0.5 * n) - 1], _frames_ms[ceili(0.95 * n) - 1],
 			_frames_ms[ceili(0.99 * n) - 1], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 			int(Performance.get_monitor(Performance.OBJECT_COUNT))])
-	print("TRHNUTI %s: worst %.0f ms, %d frames over 40 ms" % [tag, _worst / 1000.0, _long.size()])
+	print("TRHNUTI %s: worst %.0f ms, %d frames over 40 ms, %d specializations" % [
+		tag, _worst / 1000.0, _long.size(),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)) - _spec_start])
 	for l in _long:
 		print("TRHNUTI   at %.2f s: %.0f ms  %s" % [l[0], l[1], l[2]])
 
