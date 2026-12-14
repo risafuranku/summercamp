@@ -31,6 +31,10 @@ const MOTEL := ["bath_basin", "chain_loose", "cleaning_cart", "corridor_carpet",
 	"motel_bath_door", "motel_bath_tiles", "motel_door_in", "motel_toilet", "mould_grout", "razor", "roach_0",
 	"roach_1", "shower_curtain", "soap_hair", "stove_fire_0", "tiles_brown"]
 
+const STYLE = preload("res://scripts/texture_style.gd")
+const FIRST := ["res://scripts/ambient/window_lights.gd", "res://scripts/reception/porch_bulb.gd",
+	"res://assets/models/interior/rowboat.glb"]
+
 
 func _ready() -> void:
 	name = "LandWarmup"
@@ -43,3 +47,15 @@ func _ready() -> void:
 			_todo.append(f)
 	for r in ROOTS:
 		_collect(r)
+	# Taken from the end. Start with the pictures that the terrain and
+	# buildings will ask for before any of the roads are on screen.
+	var unique := {}
+	for choices in STYLE.CATEGORY_OVERRIDES.values():
+		if not choices.is_empty():
+			unique[STYLE.TEXTURE_ROOT.path_join(choices[0])] = true
+	for path in unique:
+		if ResourceLoader.exists(path):
+			_todo.append(path)
+	for path in FIRST:
+		if ResourceLoader.exists(path):
+			_todo.append(path)

@@ -3,6 +3,7 @@ extends SceneTree
 ## The first installed picture of every category must be the one selected at
 ## boot, and again for a different tint in a new room, without a colour scan.
 const STYLE = preload("res://scripts/texture_style.gd")
+const LAND = preload("res://scripts/town/land_warmup.gd")
 
 var _steps := 0
 
@@ -33,6 +34,17 @@ func _run() -> void:
 			ok = false
 		paths[expected] = true
 	ok = ok and not STYLE._candidates_loaded and STYLE._candidates.is_empty()
+	# The loader works backwards. All these pictures must precede the
+	# town and the motel, including categories sharing one file.
+	var warmup := LAND.new()
+	warmup.set_process(false)
+	root.add_child(warmup)
+	var priority := warmup._todo.slice(-paths.size() - LAND.FIRST.size())
+	warmup.free()
+	for path in paths.keys() + LAND.FIRST:
+		if priority.count(path) != 1:
+			print("Unexpected loading priority for ", path)
+			ok = false
 	print("TEXTURE CHECK: %s (%d categories, %d paths, %d updates, %.1f ms)" % [
 		"PASS" if ok else "FAIL", STYLE.CATEGORY_OVERRIDES.size(), paths.size(), _steps,
 		float(Time.get_ticks_usec() - t0) * 0.001])

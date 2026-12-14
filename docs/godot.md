@@ -135,7 +135,11 @@ Engine, GDScript and rendering traps that cost time.
   disk, not the building (the land 265-947 ms cold, 25 ms warm). Read them on the loader's
   threads while something else is on screen (`builder/warmup.gd`, `town/land_warmup.gd`).
   `asset_warmup.gd` keeps the references for both the land at boot and `night/night_warmup.gd`
-  during play. During play it checks up to three paths per frame, even for cached files.
+  during play. The boot queue is read from the end. Start with the boat, porch bulb,
+  window lights and the first choice of each texture category (one request per picture).
+  This leaves the logo alone and lets the loader work while the office opens. Keep the
+  synchronous fallback for missing files in TextureStyle. Test with `texture_check`.
+  During play the night loader checks up to three paths per frame, even for cached files.
   Build those paths from constants. Listing the Photographer's directory took 5–6 ms
   on the frame his first guest arrived.
 
