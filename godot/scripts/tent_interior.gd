@@ -603,8 +603,10 @@ func _apply_time_profile() -> void:
 				_tent_env.ambient_light_energy = 0.20
 			_:
 				_tent_env.background_color = Color(0.02, 0.03, 0.05)
-				_tent_env.ambient_light_color = Color(0.08, 0.10, 0.14)
-				_tent_env.ambient_light_energy = 0.03
+				# A trace of cold sky through the canvas. With the torch off
+				# the ridge and floor used to fall on the same black palette step.
+				_tent_env.ambient_light_color = Color(0.24, 0.31, 0.44)
+				_tent_env.ambient_light_energy = 0.075
 
 	if _tent_light != null:
 		match _time_state:
@@ -615,8 +617,8 @@ func _apply_time_profile() -> void:
 				_tent_light.light_color = Color(0.84, 0.62, 0.46)
 				_tent_light.light_energy = 0.22
 			_:
-				_tent_light.light_color = Color(0.44, 0.50, 0.72)
-				_tent_light.light_energy = 0.05
+				_tent_light.light_color = Color(0.46, 0.58, 0.82)
+				_tent_light.light_energy = 0.085
 
 	var daylight = clampf(_daylight_factor, 0.0, 1.0)
 	var sun_tint = _sunlight_color.lerp(Color(1.0, 0.96, 0.90), 0.25)

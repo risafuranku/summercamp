@@ -227,6 +227,10 @@ Interiors, the one-world rooms, doorways and windows.
   through the window or the ambient (off by day took the daylight to a fifth). Check a light
   change by the picture's mean brightness: the office, lights on / off, day / night
   (12:00: 134 / 121, 22:30: 81 / 21 on 25. 10.), not by eye.
+  In a tent at night the probe picks up a little cold sky through the canvas.
+  Keep the end wall distinct from the bed with the torch off, the floor dark.
+  Check `trhnuti_check --part=firstrooms --rooms=tent_1 --hour=21.5` and compare
+  the same view at noon. Loss of power still turns off the lamp completely.
 
 - **A room's windows from the camp look through openings in its walls**: a window's glass
   (its portal) on a solid wall showed the wall's own boards from outside (the caravan,
