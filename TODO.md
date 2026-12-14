@@ -38,11 +38,16 @@
 - [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
 - [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
 - [ ] Dohledat původ varování o 7 texturách při ukončení hry v Direct3D 12, při místním co-opu o 14 (odloženo).
-- [ ] Ověřit načtení staršího testu oken `y_check --y=curtains2`. Godot 4.7.1 nenačetl rodiče `onesun_check.gd` (odloženo).
-- [ ] Prověřit, proč se při ukončení grafického testu PC `os98_check --lang=cs` jednou neodložilo osm zdrojů (odloženo).
+- [ ] Ve starším testu oken `y_check --y=curtains2` opravit odkaz na chybějící `HandCursor._shown` v `onesun_check.gd:880` (odloženo).
+- [ ] Prověřit, proč někdy zůstane při vypnutí grafického testu PC `os98_check --lang=cs` osm zvukových zdrojů včetně `pc_hum.ogg` (odloženo).
+- [ ] Prověřit občasné dvojí vytvoření RID textury v rendereru Dummy při headless testu `enemy_check` v Godotu 4.7.1 (odloženo).
 
 ## DONE
 
+- [x] Po opakovaném načtení hry zůstane v PC jeden spořič obrazovky se stejným nastavením (78bc1a74)
+- [x] Odchod z pozdní směny ukončí zvuk a poblikávání uvnitř, při návratu platí limity událostí daného večera (844c9f1c)
+- [x] Výpadek při noční směně ovládá všechny lampy v hospodě i zářivky v restauraci a večerce, po obnovení proudu respektuje vypínač (b597830e)
+- [x] Interiéry už při načtení nezakládají devět zbytečných správců zvuku (d6e6b66d)
 - [x] Český test evidence ubytování a dalších programů v PC ověřuje i přeložené údaje (3275835f)
 - [x] Linka 380 počítá polohu jen u jedoucích spojů, reaguje i na zastávku na znamení a změny od hostitele (b331b5b3)
 - [x] Při přijetí kempu v co-opu osvětlení oken přeskočí odpojené budovy, pozici správce zjistí jednou pro všechny (72bae10b)
