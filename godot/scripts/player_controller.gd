@@ -1480,8 +1480,8 @@ func _aim_beam(delta: float) -> void:
 
 
 ## Stepping in over a sill the torch goes down (interior_manager._walk_up_first): at arm's length
-## from the walls of a lit room it burnt them white, and went out as the room took over: the
-## room seen in one light and entered in another (the user 7. 11.). Back with the keys.
+## from the walls it burnt them white (the user 7. 11.). Bring it back once the room's eye
+## holds the torch, or when the player regains control outside.
 var torch_fade := 1.0
 
 
@@ -1490,7 +1490,8 @@ func _update_flashlight_effect(delta: float) -> void:
 	_aim_beam(delta)
 	if _flashlight == null or not _flashlight_active:
 		return
-	if controls_enabled and torch_fade < 1.0:
+	# _flashlight_active in a room already requires hold_torch(). Movement stays locked there.
+	if torch_fade < 1.0 and (controls_enabled or in_room):
 		torch_fade = move_toward(torch_fade, 1.0, delta * 3.0)
 
 	_flashlight_flicker_time += delta * flashlight_flicker_speed

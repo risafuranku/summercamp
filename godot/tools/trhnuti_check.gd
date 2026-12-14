@@ -280,6 +280,17 @@ func check_room(tag: String, field: String, inside: bool) -> void:
 		get_tree().quit(1)
 
 
+## The hand can be visible even with the bulb stuck at zero after walking in.
+func check_torch(tag: String, inside: bool, on: bool) -> void:
+	var player = _main.get("_player")
+	var beam: SpotLight3D = player.get("_flashlight")
+	var lit := beam.is_visible_in_tree() and beam.light_energy > 0.0
+	print("TRHNUTI torch %s: energy %.2f, fade %.2f" % [tag, beam.light_energy, player.torch_fade])
+	if player.in_room != inside or player.is_flashlight_active() != on or lit != on or (on and player.torch_fade < 0.99):
+		push_error("TRHNUTI invalid torch: " + tag)
+		get_tree().quit(1)
+
+
 func _ready() -> void:
 	super._ready()
 	get_tree().process_frame.connect(_frame)
@@ -313,6 +324,7 @@ func _ready() -> void:
 		# shut till then (interior_manager._tick_eyes): the worst frames in and out, a picture.
 		var only := PackedStringArray()
 		var hour := 13.0
+		var torch := OS.get_cmdline_user_args().has("--torch")
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--rooms="):
 				only = arg.substr(8).split(",", false)
@@ -342,12 +354,22 @@ func _ready() -> void:
 			var field := str(r[2]).get_slice(".", 0)
 			for visit in 2:
 				var tag := "%s %d" % [r[0], visit + 1]
+				if torch:
+					# Walk in with the beam on first, switch on after entering the second time.
+					st += [["torch", visit == 0]]
 				st += [["door_front", r[0], r[1]], ["wait", 1.5], ["eval", C + ".log_frames(true)"],
 					["eval", "_interior_manager.handle_structure_interact(debug_structure_of_type('%s'))" % r[0]], ["wait", 5.0],
 					["eval", C + ".check_room('%s in', '%s', true)" % [tag, field]], ["shot", "%s_%d" % [r[0], visit + 1]],
-					["eval", C + ".eyes('%s')" % tag],
-					["eval", C + ".log_frames(true)"], ["eval", "_interior_manager." + str(r[2])], ["wait", 3.0],
+					["eval", C + ".eyes('%s')" % tag]]
+				if torch:
+					if visit == 1:
+						st += [["eval", C + ".check_torch('%s off', true, false)" % tag], ["torch", true], ["wait", 1.0],
+							["shot", "%s_on" % r[0]]]
+					st += [["eval", C + ".check_torch('%s in', true, true)" % tag]]
+				st += [["eval", C + ".log_frames(true)"], ["eval", "_interior_manager." + str(r[2])], ["wait", 3.0],
 					["eval", C + ".check_room('%s out', '%s', false)" % [tag, field]], ["eval", C + ".eyes('%s out')" % tag]]
+				if torch:
+					st += [["eval", C + ".check_torch('%s out', false, true)" % tag]]
 		if visited == 0 or (not only.is_empty() and visited != only.size()):
 			push_error("TRHNUTI invalid --rooms list")
 			get_tree().quit(1)

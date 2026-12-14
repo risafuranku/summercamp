@@ -84,7 +84,9 @@ What the warden is and how the player drives them.
 
 - **TAB is the PDA since 24. 11.** (the paper site plan `paper_map.gd` and the belt pager `ui/pager.gd` are gone): a new building needs a name in `scripts/pda/apps/map_app.gd` `NAMES` (small ones in `DOTS`).
 
-- **`player.torch_fade`:** going in by a door the torch goes down over the walk; a lit room burnt white at arm's length.
+- **`player.torch_fade`** dims the beam during the walk through a door so nearby walls don't burn white.
+  The beam comes back when the room calls `hold_torch`, even though movement stays locked. Waiting
+  for movement alone left a visible hand and a working switch with zero light inside the room.
 
 - **The configuration is in tabs** (Richard 24. 11.: „udělat pořádný settings, rozdělený
   audio video etc“): `settings_rows.TABS` (Video: window, resolution, render, palette, field
