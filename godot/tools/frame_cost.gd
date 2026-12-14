@@ -14,6 +14,7 @@ extends "res://tools/shot_driver.gd"
 ## --menu-wait=7: wait on the title before building the same scene.
 ## --verify-rooms: require idle views and complete window pictures and save one face per tier.
 ## --sweep: turn a full circle over the sample, then measure drawing from the starting view.
+## --full --walk: eight seconds walking across the tent row, repeated for the draw statistics.
 ## 2. 12. 2026, an empty new camp on day 1 at ~17.5 ms a frame: RetroMaterials 4.2 ms (its
 ## rolling check of 400 nodes a frame), main.gd's own 2.7 ms, the world under Seat1 ~0.6,
 ## all the game's scripts 7.4 ms. After RetroMaterials looked a share a frame and the light and
@@ -30,6 +31,8 @@ var _menu_wait := 0.0
 var _camp_seed := 98
 var _sample_seconds := 5.0
 var _sweep := false
+var _walk := false
+var _walking := false
 var _full := false
 var _night := false
 
@@ -40,6 +43,11 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_sweep = args.has("--sweep")
 	_full = args.has("--full")
+	_walk = args.has("--walk")
+	if _walk and (_sweep or not _full):
+		push_error("COST invalid route: --walk needs --full and its own run without --sweep")
+		get_tree().quit(1)
+		return
 	_night = _full and not args.has("--day")
 	for arg in args:
 		if arg.begins_with("--seed="):
@@ -67,7 +75,7 @@ func _ready() -> void:
 			_steps.append_array([
 				["eval", "debug_spawn_enemy('silent_man')"], ["eval", "debug_spawn_enemy('tourist')"], ["wait", 2.0],
 			])
-		_steps.append_array([["player", 12, 12, 0.0], ["wait", 8.5], ["shot", "full_2_view"]])
+		_steps.append_array([["player", 12, 10 if _walk else 12, 0.0], ["wait", 8.5], ["shot", "full_2_view"]])
 	_steps.append_array([["eval", C + ".run()"], ["wait", 900.0]])
 
 
@@ -108,6 +116,28 @@ func _check_load() -> bool:
 	return true
 
 
+## Face the tents. Use the player's movement actions so collisions, terrain,
+## view motion and streaming all run. Reject a blocked or stationary route.
+func _walk_path() -> void:
+	_walking = true
+	var player: Node3D = _main._player
+	var origin := player.global_position.x
+	var last := origin
+	var distance := 0.0
+	for leg in [[&"move_left", 2.0], [&"move_right", 4.0], [&"move_left", 2.0]]:
+		Input.action_press(leg[0])
+		await get_tree().create_timer(leg[1]).timeout
+		Input.action_release(leg[0])
+		var x := player.global_position.x
+		distance += absf(x - last)
+		last = x
+	_walking = false
+	print("COST walk %.2f m, finish offset %.2f m" % [distance, last - origin])
+	if distance < 24.0 or absf(last - origin) > 2.0:
+		push_error("COST invalid walking distance")
+		get_tree().quit(1)
+
+
 ## Real intervals, without GPU timers, screenshots or the script switches.
 func _sample() -> bool:
 	var frames := PackedFloat64Array()
@@ -117,7 +147,9 @@ func _sample() -> bool:
 	var start := Time.get_ticks_usec()
 	var last := start
 	var stop := start + int(_sample_seconds * 1000000.0)
-	while last < stop:
+	if _walk:
+		_walk_path()
+	while _walking or (not _walk and last < stop):
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		frames.append(float(now - last) / 1000.0)
@@ -193,7 +225,9 @@ func _render_times() -> void:
 	var calls := 0.0
 	var primitives := 0.0
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 2000:
+	if _walk:
+		_walk_path()
+	while _walking or (not _walk and Time.get_ticks_msec() - t0 < 2000):
 		await get_tree().process_frame
 		n += 1
 		objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
@@ -273,7 +307,7 @@ func run() -> void:
 		return
 	if not await _sample():
 		return
-	if _sweep:
+	if _sweep or _walk:
 		await _measure(0.5)
 	await _render_times()
 	if OS.get_cmdline_user_args().has("--sample-only"):
