@@ -261,9 +261,12 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   skipping a day without services used to drive everyone away. The test rejects an empty or
   wrong-phase sample. Enemy motion can still vary. Compare alternating old and new builds on
   the same machine and record competing work. After warmup, real intervals without VSync or
-  a cap go to `frames.txt`. The log reports percentiles and a separate two-second sample of
-  drawing costs, counts and resolution. With `--sweep` the warden turns a full circle during
-  the timed sample, then the draw counters are collected back at the starting view.
+  a cap go to `frames.txt`. Drawing costs, counts and resolution are measured separately,
+  for two seconds when stationary. With `--sweep` the warden turns once in each pass at
+  the same speed. Look for `COST draw sweep 4/4`. Older logs measured the drawing at the
+  starting view only. Do not compare those counts to a rotating view.
+  Include views enabled during the turn, such as LakeMirror. COST coverage shows
+  their active frame counts. The total averages their cost over the entire sample.
   For movement instead, add `--walk` to `--full`. The two passes each take eight seconds
   regardless of `--seconds`. They use the actual lateral movement actions in front of the tents
   and check distance and return to the start. Keep a separate run for `--sweep`.

@@ -13,7 +13,7 @@ extends "res://tools/shot_driver.gd"
 ## --seconds=5: sample real frame intervals after warmup. --sample-only skips the off/on tests.
 ## --menu-wait=7: wait on the title before building the same scene.
 ## --verify-rooms: require idle views and complete window pictures and save one face per tier.
-## --sweep: turn a full circle over the sample, then measure drawing from the starting view.
+## --sweep: turn a full circle over the sample, then repeat the same turn for the draw statistics.
 ## --full --walk: eight seconds walking across the tent row, repeated for the draw statistics.
 ## 2. 12. 2026, an empty new camp on day 1 at ~17.5 ms a frame: RetroMaterials 4.2 ms (its
 ## rolling check of 400 nodes a frame), main.gd's own 2.7 ms, the world under Seat1 ~0.6,
@@ -138,6 +138,11 @@ func _walk_path() -> void:
 		get_tree().quit(1)
 
 
+## Both passes follow the same turn at the same speed.
+func _turn(player: Node3D, yaw: float, start: int, stop: int, now: int) -> void:
+	player.rotation.y = yaw + TAU * minf(1.0, float(now - start) / float(stop - start))
+
+
 ## Real intervals, without GPU timers, screenshots or the script switches.
 func _sample() -> bool:
 	var frames := PackedFloat64Array()
@@ -155,7 +160,7 @@ func _sample() -> bool:
 		frames.append(float(now - last) / 1000.0)
 		last = now
 		if _sweep:
-			player.rotation.y = yaw + TAU * minf(1.0, float(now - start) / float(stop - start))
+			_turn(player, yaw, start, stop, now)
 	if _sweep:
 		player.rotation.y = yaw
 	if not _check_load():
@@ -210,12 +215,14 @@ func _on(nodes: Array) -> void:
 
 
 ## What drawing each picture costs (the window's and every SubViewport that draws): the
-## CPU's share of the renderer and the graphics card's, over two seconds.
-func _render_times() -> void:
+## CPU's share of the renderer and the graphics card's. Two seconds standing
+## still, or a full repeat of the movement measured above.
+func _render_times() -> bool:
 	var vps: Array = [get_tree().root]
-	for v in get_tree().root.find_children("*", "SubViewport", true, false):
-		if (v as SubViewport).render_target_update_mode != SubViewport.UPDATE_DISABLED:
-			vps.append(v)
+	# A turn can bring the lake into view. Arm its timer with the
+	# others, even if its camera is still off when the sample starts.
+	vps.append_array(get_tree().root.find_children("*", "SubViewport", true, false))
+	var active := {}
 	for v in vps:
 		RenderingServer.viewport_set_measure_render_time((v as Viewport).get_viewport_rid(), true)
 	var cpu := {}
@@ -224,11 +231,23 @@ func _render_times() -> void:
 	var objects := 0.0
 	var calls := 0.0
 	var primitives := 0.0
-	var t0 := Time.get_ticks_msec()
+	var player: Node3D = _main._player
+	var yaw := player.rotation.y
+	var directions := 0
+	var start := Time.get_ticks_usec()
+	var stop := start + int((_sample_seconds if _sweep else 2.0) * 1000000.0)
+	var now := start
 	if _walk:
 		_walk_path()
-	while _walking or (not _walk and Time.get_ticks_msec() - t0 < 2000):
+	while _walking or (not _walk and now < stop):
 		await get_tree().process_frame
+		now = Time.get_ticks_usec()
+		if _sweep:
+			_turn(player, yaw, start, stop, now)
+			var cam := player.get_viewport().get_camera_3d()
+			if cam != null:
+				var z := cam.global_basis.z
+				directions |= 1 << (int(z.x > 0) + 2 * int(z.z > 0))
 		n += 1
 		objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -236,16 +255,31 @@ func _render_times() -> void:
 		for v in vps:
 			if not is_instance_valid(v):
 				continue
+			# A disabled viewport can still report its last drawn frame.
+			if v is SubViewport and v.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+				continue
+			active[v] = int(active.get(v, 0)) + 1
 			var rid: RID = (v as Viewport).get_viewport_rid()
 			cpu[v] = float(cpu.get(v, 0.0)) + RenderingServer.viewport_get_measured_render_time_cpu(rid)
 			gpu[v] = float(gpu.get(v, 0.0)) + RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	if _sweep:
+		player.rotation.y = yaw
+		if directions != 15:
+			push_error("COST invalid drawing turn: missed a quadrant")
+		else:
+			print("COST draw sweep 4/4 directions, %.2f s" % ((now - start) * 0.000001))
 	print("COST per frame: %.0f objects, %.0f draw calls, %.0f primitives" % [objects / n, calls / n, primitives / n])
 	var tc := 0.0
 	var tg := 0.0
-	for v in cpu:
+	for v in vps:
 		if not is_instance_valid(v):
 			continue
 		RenderingServer.viewport_set_measure_render_time((v as Viewport).get_viewport_rid(), false)
+		if not active.has(v):
+			continue
+		if int(active[v]) < n:
+			print("COST coverage %s %d/%d frames" % [v.name, int(active[v]), n])
+		# Divide by all frames so a temporary reflection only adds its share.
 		var c := float(cpu[v]) / n
 		var g := float(gpu[v]) / n
 		tc += c
@@ -255,6 +289,7 @@ func _render_times() -> void:
 				print("COST 3D ", v.get_visible_rect().size, " window ", get_tree().root.size, " ", RetroRender.current_preset())
 			print("COST draw %-44s cpu %5.2f ms  gpu %5.2f ms" % [str((v as Node).get_path()).right(44), c, g])
 	print("COST draw all: cpu %.2f ms, gpu %.2f ms" % [tc, tg])
+	return not _sweep or directions == 15
 
 
 ## The title can stay up long enough to outlive a timer meant for gameplay.
@@ -320,7 +355,9 @@ func run() -> void:
 		return
 	if _sweep or _walk:
 		await _measure(0.5)
-	await _render_times()
+	if not await _render_times():
+		get_tree().quit(1)
+		return
 	if OS.get_cmdline_user_args().has("--sample-only"):
 		print("COST done")
 		get_tree().quit()
