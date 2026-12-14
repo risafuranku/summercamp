@@ -275,6 +275,8 @@ func check_room(tag: String, field: String, inside: bool) -> void:
 	var im = _main.get("_interior_manager")
 	var room = im.get(field)
 	var ok: bool = (room != null and bool(room.is_open()) and im.room_camera() != null) if inside else not bool(im.is_structure_open())
+	if inside and ok and field == "_service_interior" and not room.USE_LEGACY_SEWER_AMBIENCE:
+		ok = not room.has_node("SewerAmbience")
 	if not ok:
 		push_error("TRHNUTI invalid visit: " + tag)
 		get_tree().quit(1)

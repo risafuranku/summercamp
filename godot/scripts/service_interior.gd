@@ -197,7 +197,6 @@ var _swipe_overlay: ColorRect
 var _swipe_tween: Tween
 var _swipe_animating: bool = false
 var _sewer_ambience_player: AudioStreamPlayer
-var _audio_loader: Node
 var _basement_machine_anim_materials: Array[StandardMaterial3D] = []
 var _basement_machine_anim_frames: Array[Texture2D] = []
 var _basement_machine_anim_timer: float = 0.0
@@ -264,13 +263,13 @@ static func profile_for(service_type: String) -> String:
 
 func _ready() -> void:
 	_texture_style = TEXTURE_STYLE_SCRIPT.new()
-	_audio_loader = AUDIO_MANAGER_SCRIPT.new()
 	# Under the HUD (65), whose messages show over a room.
 	layer = 58
 	visible = false
 	_build_viewport()
 	_sync_viewport_to_window()
-	_setup_sewer_ambience_player()
+	if USE_LEGACY_SEWER_AMBIENCE:
+		_setup_sewer_ambience_player()
 	_current_profile = kind
 	_build_service_room(_current_profile)
 
@@ -1268,37 +1267,24 @@ func _setup_sewer_ambience_player() -> void:
 	_sewer_ambience_player.name = "SewerAmbience"
 	_sewer_ambience_player.volume_db = SEWER_AMBIENCE_VOLUME_DB
 	_sewer_ambience_player.bus = "OutdoorAmbience"
-	var stream = _load_service_stream(SFX_SEWER_AMBIENCE)
+	_sewer_ambience_player.stream = _load_service_stream(SFX_SEWER_AMBIENCE)
+	add_child(_sewer_ambience_player)
+
+
+func _load_service_stream(res_path: String) -> AudioStream:
+	var stream: AudioStream = load(res_path) as AudioStream if ResourceLoader.exists(res_path) else null
+	if stream == null:
+		# Raw fallback only. This Node never enters the tree.
+		var loader := AUDIO_MANAGER_SCRIPT.new()
+		stream = loader._try_load_stream(res_path)
+		loader.free()
 	if stream is AudioStreamWAV:
 		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
 	elif stream is AudioStreamMP3:
 		(stream as AudioStreamMP3).loop = true
 	elif stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = true
-	_sewer_ambience_player.stream = stream
-	add_child(_sewer_ambience_player)
-
-
-func _load_service_stream(res_path: String) -> AudioStream:
-	var stream = load(res_path) as AudioStream
-	if stream != null:
-		if stream is AudioStreamWAV:
-			(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-		elif stream is AudioStreamMP3:
-			(stream as AudioStreamMP3).loop = true
-		elif stream is AudioStreamOggVorbis:
-			(stream as AudioStreamOggVorbis).loop = true
-		return stream
-	if _audio_loader != null and _audio_loader.has_method("_try_load_stream"):
-		var fallback = _audio_loader.call("_try_load_stream", res_path) as AudioStream
-		if fallback is AudioStreamWAV:
-			(fallback as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-		elif fallback is AudioStreamMP3:
-			(fallback as AudioStreamMP3).loop = true
-		elif fallback is AudioStreamOggVorbis:
-			(fallback as AudioStreamOggVorbis).loop = true
-		return fallback
-	return null
+	return stream
 
 
 func _update_sewer_ambience_state() -> void:

@@ -6,6 +6,11 @@ Interiors, the one-world rooms, doorways and windows.
 
 ## Traps
 
+- The sewer minigame plays its own loop. With legacy ambience off, service rooms
+  should create neither a sewer player nor its audio loader. A standalone loader
+  for a raw file is a Node and has to be freed by the caller. Check service doors
+  in trhnuti_check and run with --verbose to check for orphan AudioManagers at exit.
+
 - **The back room to the office is a walk of 2.4 s** (`reception_extras.BACK_RETURN_SEC`):
   1.9 s was "crazy fast and flustered" (13. 11.), 3.4 s „trvá moc dlouho“ (24. 11.); the way
   in is 2.1 s.
