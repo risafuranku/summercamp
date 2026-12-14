@@ -52,6 +52,10 @@ static func bake(host: Node, world: World3D, eye: Vector3, cull_mask: int, px :=
 static func _drawn(vp: SubViewport) -> void:
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(vp):
+		# Keep the finished picture. Shadows are already in it and this view
+		# never draws again. Releasing the atlases saves 288 MiB on D3D12.
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.positional_shadow_atlas_size = 0
 		RenderingServer.viewport_set_scenario(vp.get_viewport_rid(), RID())
 
 

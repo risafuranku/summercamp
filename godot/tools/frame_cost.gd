@@ -275,16 +275,27 @@ func _report_rooms() -> bool:
 		return true
 	if idle_draws != 0 or cubes != 9:
 		return false
+	var baked := 0
 	for room in lodgings:
 		for tier in [1, 2, 3]:
 			var faces: Array = room.cubes.get(tier, [])
 			if faces.size() != 6:
 				return false
+			# Identify just the single-use cameras by their actual window textures.
+			for view in room.get_children():
+				if view is SubViewport and faces.has(view.get_texture()):
+					if view.positional_shadow_atlas_size != 0 or view.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+						print("COST face %s atlas %d mode %d" % [view.get_path(), view.positional_shadow_atlas_size, view.render_target_update_mode])
+						return false
+					baked += 1
 			var picture: Image = faces[0].get_image()
 			var path := _out_dir.path_join("%s_%d.png" % [room.name, tier])
 			if picture == null or picture.is_empty() or picture.save_png(path) != OK:
 				return false
-	return true
+	print("COST finished faces %d/54 without shadow atlases, textures %.2f MiB, video %.2f MiB" % [
+		baked, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	return baked == 54
 
 
 func run() -> void:

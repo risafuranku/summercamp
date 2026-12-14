@@ -155,6 +155,9 @@ Interiors, the one-world rooms, doorways and windows.
  at a time** under the loading card. Keep their spots at `BAKE_UP` over 40 m apart.
  The first van picture picked up the previous cabin through its windows at a shared spot.
  Each room needs three frames, six faces per tier. Make it visible even in an empty camp.
+ After `frame_post_draw`, free each face's positional shadow atlas. Clearing it before
+ drawing loses shadows. Keeping it after the one draw cost 288 MiB on D3D12 across the
+ 54 faces. The viewport texture still holds the picture for every distant window.
  Skip baking headless, where the wait for `frame_post_draw` would never finish.
  **A room's lit side is its inside**: the camp's eye sees a curtain's back, unlit, a lit
  window was the darkest thing on the wall. For the eye out in the dark a lit room has more
