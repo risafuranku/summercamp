@@ -145,6 +145,17 @@ func _ready() -> void:
 	await _frames(3)
 	_expect(_conv_of(fresh) != null, "a new world after the last removal")
 
+	# Joining a camp replaces the preview. It can change a detached mesh's
+	# material before adding it to the new world.
+	remove_child(next)
+	var replacement := StandardMaterial3D.new()
+	next.material_override = replacement
+	await _frames(3)
+	_expect(_conv_of(replacement) == null and rm._n_obj.is_empty(), "detached mesh retired without reading its transform")
+	add_child(next)
+	await _frames(3)
+	_expect(_conv_of(replacement) != null and rm._n_obj.size() == 1, "reattached mesh converted in its new world once")
+
 	if _failures.is_empty():
 		print("RETRO CHECK: PASS")
 	else:

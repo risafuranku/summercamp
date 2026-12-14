@@ -252,7 +252,9 @@ func _process(delta: float) -> void:
 	for i in mini(NODES_PER_FRAME, _n_obj.size()):
 		_cursor %= _n_obj.size()
 		var o = _n_obj[_cursor]
-		if not is_instance_valid(o):
+		# A join may detach the preview before replacing its materials.
+		# _on_node_added will register the mesh in its new world.
+		if not is_instance_valid(o) or not (o as MeshInstance3D).is_inside_tree():
 			_swap_pop(_n_obj, _cursor)
 			_swap_pop(_n_over, _cursor)
 			_swap_pop(_n_slots, _cursor)
