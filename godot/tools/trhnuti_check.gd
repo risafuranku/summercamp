@@ -285,6 +285,11 @@ func check_torch(tag: String, inside: bool, on: bool) -> void:
 	var player = _main.get("_player")
 	var beam: SpotLight3D = player.get("_flashlight")
 	var lit := beam.is_visible_in_tree() and beam.light_energy > 0.0
+	for lamp: Light3D in [beam, player._flashlight_halo, player._flashlight_fill]:
+		if (lamp.light_cull_mask & preload("res://scripts/one_world_room.gd").NO_EYE) == 0:
+			push_error("TRHNUTI invalid torch layer: " + tag)
+			get_tree().quit(1)
+			return
 	print("TRHNUTI torch %s: energy %.2f, fade %.2f" % [tag, beam.light_energy, player.torch_fade])
 	if player.in_room != inside or player.is_flashlight_active() != on or lit != on or (on and player.torch_fade < 0.99):
 		push_error("TRHNUTI invalid torch: " + tag)

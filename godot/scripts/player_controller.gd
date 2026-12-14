@@ -9,6 +9,9 @@ const PROFILES = preload("res://scripts/profiles.gd")
 const WORLD_GEN = preload("res://scripts/world_generator.gd")
 const PAD = preload("res://scripts/input/pad.gd")
 const TORCH_BEAM = preload("res://scripts/torch_beam.gd")
+## The doorway changes layers under a lit torch. Keep it within the light mask
+## even while cameras skip it, so Godot can unpair the mesh at the next door.
+const TORCH_LIGHT_MASK := 0xFFFFF | preload("res://scripts/one_world_room.gd").NO_EYE
 const YAW_SENSITIVITY_FACTOR := 2.0
 ## Stamina: a full bar is ~7.5 s of sprinting (6 was too short: the user 20. 10., +25 %);
 ## it refills in ~9 s and, once empty, sprinting stays locked until it is back to
@@ -1331,7 +1334,7 @@ func _ensure_flashlight() -> void:
 	_flashlight.position = Vector3(0.18, -0.08, -0.22)
 	_flashlight.rotation = Vector3(deg_to_rad(-25.0), 0.0, 0.0)
 	_flashlight.light_energy = flashlight_energy
-	_flashlight.light_cull_mask = 1048575
+	_flashlight.light_cull_mask = TORCH_LIGHT_MASK
 	_flashlight.spot_range = flashlight_range
 	_flashlight.spot_attenuation = flashlight_attenuation
 	# The old bulb's beam: its picture, its yellow, its cone (scripts/torch_beam.gd).
@@ -1345,7 +1348,7 @@ func _ensure_flashlight() -> void:
 		_head.add_child(_flashlight_halo)
 	_flashlight_halo.light_color = TORCH_BEAM.HALO_COLOR
 	_flashlight_halo.light_energy = flashlight_halo_energy
-	_flashlight_halo.light_cull_mask = 1048575
+	_flashlight_halo.light_cull_mask = TORCH_LIGHT_MASK
 	_flashlight_halo.spot_range = flashlight_range * 0.65
 	_flashlight_halo.spot_angle = flashlight_halo_angle
 	_flashlight_halo.spot_attenuation = 1.6
@@ -1360,7 +1363,7 @@ func _ensure_flashlight() -> void:
 	_flashlight_fill.position = FILL_AT
 	_flashlight_fill.light_color = Color(1.0, 0.94, 0.82)
 	_flashlight_fill.light_energy = flashlight_fill_energy
-	_flashlight_fill.light_cull_mask = 1048575
+	_flashlight_fill.light_cull_mask = TORCH_LIGHT_MASK
 	_flashlight_fill.omni_range = flashlight_fill_range
 	_flashlight_fill.omni_attenuation = 2.2
 	_flashlight_fill.shadow_enabled = false

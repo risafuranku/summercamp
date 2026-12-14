@@ -87,6 +87,9 @@ What the warden is and how the player drives them.
 - **`player.torch_fade`** dims the beam during the walk through a door so nearby walls don't burn white.
   The beam comes back when the room calls `hold_torch`, even though movement stays locked. Waiting
   for movement alone left a visible hand and a working switch with zero light inside the room.
+  The beam, halo and fill include the hidden doorway layer `one_world_room.NO_EYE`. Excluding
+  it as the door changed layers left geometry paired with all three lights at shutdown.
+  Check `trhnuti_check --part=firstrooms --hour=21.5 --torch`, including the log after exit.
 
 - **The configuration is in tabs** (Richard 24. 11.: „udělat pořádný settings, rozdělený
   audio video etc“): `settings_rows.TABS` (Video: window, resolution, render, palette, field
