@@ -36,6 +36,15 @@ func _ready() -> void:
 	_shell.size = Vector2(640, 480)
 	_vp.add_child(_shell)
 	_shell.setup(null, null, null, self)
+	var saver = _shell.extras()
+	var settings: Dictionary = saver.export_state()
+	saver.import_state({"saver": "Starfield", "saver_wait": 180.0})
+	var children: int = _shell.get_child_count()
+	for i in 3:
+		_shell.setup(null, null, null, self)
+	_expect(_shell.extras() == saver and _shell.get_child_count() == children, "rebinding the desk added a screen saver")
+	_expect(_shell.extras().saver == "Starfield" and _shell.extras().saver_wait == 180.0, "rebinding lost display settings")
+	saver.import_state(settings)
 	EventBus.program_installed.connect(func(id): _installed.append(id))
 	_run.call_deferred()
 

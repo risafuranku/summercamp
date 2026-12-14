@@ -6,6 +6,12 @@ The camp computer, its programs and Builder 98.
 
 ## Traps
 
+- `os_shell.setup()` can run several times on one panel. Refresh the manager
+  and host references every time, but keep one `os_extras.gd` child. Every copy
+  ticks and draws its own screen saver. Three more were left behind per load.
+  Rebinding wakes the existing saver and preserves its display settings.
+  `os98_check` repeats setup before boot.
+
 - **The camp computer is a panel, not a desktop** (playtest 19. 10.): one program on the
   screen at a time, all kept running; tabs by keys 1-9 (read by `physical_keycode`, a
   Czech keyboard types +ěšč on that row). A program's own keys must not use the digits,

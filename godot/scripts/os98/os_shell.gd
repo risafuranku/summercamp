@@ -304,6 +304,11 @@ func setup(grid_mgr, building_mgr, _ui_adapter = null, interior_host: Node = nul
 	_grid_mgr = grid_mgr
 	_building_mgr = building_mgr
 	_host = interior_host
+	# Spawn, save load and coming back to the desk can all rebind this
+	# shell. A second saver would keep running behind the first one.
+	if is_instance_valid(_extras):
+		_extras.poke()
+		return
 	_extras = EXTRAS.new()
 	_extras.name = "Extras"
 	add_child(_extras)
