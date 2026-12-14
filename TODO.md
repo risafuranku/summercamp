@@ -38,9 +38,17 @@
 - [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
 - [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
 - [ ] Dohledat původ varování o 7 texturách při ukončení hry v Direct3D 12, při místním co-opu o 14 (odloženo).
+- [ ] Ověřit načtení staršího testu oken `y_check --y=curtains2`. Godot 4.7.1 nenačetl rodiče `onesun_check.gd` (odloženo).
+- [ ] Prověřit, proč se při ukončení grafického testu PC `os98_check --lang=cs` jednou neodložilo osm zdrojů (odloženo).
 
 ## DONE
 
+- [x] Český test evidence ubytování a dalších programů v PC ověřuje i přeložené údaje (3275835f)
+- [x] Linka 380 počítá polohu jen u jedoucích spojů, reaguje i na zastávku na znamení a změny od hostitele (b331b5b3)
+- [x] Při přijetí kempu v co-opu osvětlení oken přeskočí odpojené budovy, pozici správce zjistí jednou pro všechny (72bae10b)
+- [x] Při testu otočky se měří i odraz jezera po dobu, kdy jej kamera vidí (9c32c679)
+- [x] Při načítání se nejprve připraví textury světa pro hlavní menu (1993600f)
+- [x] Zrychlená kontrola šesti herních dnů se stejnou kamerou při každém poledním měření a placením faktur (b4545351)
 - [x] Vypínač hospody ovládá všechny tři lampy i jejich sklo, stav patří budově a sdílí se mezi hráči (353d1e00)
 - [x] Seznam úklidu, GuestRack, CampStat a plány pokojů získají stav ubytování jednou pro celý přehled (d37c94d8, 4bdc231f)
 - [x] Obě noční trasy služebních autobusů se počítají jen při jejich vytvoření (8e630fdb)
