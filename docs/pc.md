@@ -132,6 +132,9 @@ volej `room_details` nad záznamy po synchronizaci. V GuestRack ji už provedlo
 `get_guestrack_overview_data`. Tabulka pokojů a mapa používají stejné podrobnosti.
 Při výběru pokoje z jiné záložky seznam obnoví signál `tab_changed`. Při výběru
 na otevřené záložce ho obnoví přímo `focus`. Ověřují `os98_check` a `arrival_check`.
+Pro snímky GuestRacku spusť `os98_check.tscn -- --shots=<složka> --lang=cs`.
+Test počká na doběhnutí animace okna a u dopisu, chybové stránky a nočního
+záznamu kontroluje text ve zvoleném jazyce.
 
 Hotovo 25. 11. (kemp naživo): GuestRack, záložka Pokoje: plánek kreslí každou partu jako tečku
 (zelená spokojení, oranžová tak napůl, červená nešťastní) tam, kde zrovna je, u pultu se tečky

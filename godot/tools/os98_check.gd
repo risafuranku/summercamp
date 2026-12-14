@@ -8,6 +8,7 @@ extends Control
 ##   godot --headless --path godot res://tools/os98_check.tscn
 ##   godot --path godot res://tools/os98_check.tscn -- --shots=<dir> [--lang=cs]   (screenshots)
 
+const LANG = preload("res://scripts/lang.gd")
 const SHELL = preload("res://scripts/os98/os_shell.gd")
 const WEB = preload("res://scripts/os98/web_pages.gd")
 
@@ -20,7 +21,7 @@ var _installed: Array = []
 
 func _ready() -> void:
 	# (English, unless -- --lang=cs: the screens as the Czech game has them.)
-	preload("res://scripts/lang.gd").apply("en")
+	LANG.apply("en")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots = a.trim_prefix("--shots=")
@@ -103,6 +104,7 @@ func _install(id: String) -> void:
 
 
 func _run() -> void:
+	var czech := LANG.current == "cs"
 	# Boot: BIOS, the maker, Okna, the panel. (About seven seconds.)
 	_shell.open_panel()
 	await _wait(1.0)
@@ -217,6 +219,9 @@ func _run() -> void:
 	_shell._on_program_installed("guestrack")
 	_expect(_shell.open_app("guestrack") != null, "GuestRack did not open")
 	await _frames(3)
+	if not _shots.is_empty():
+		# The opening outlines otherwise cross both the guest and the room list.
+		await _wait(_shell.extras().ZOOM_SEC + 0.05)
 	await _shot("guestrack")
 	var rack = _shell.app_of("guestrack")
 	if rack != null:
@@ -257,7 +262,8 @@ func _run() -> void:
 		fa._restore_file()
 		await _frames(2)
 		_expect(not _shell.bin_items().has("DOPIS.TXT") and _shell.list_dir("C:\\VERA").has("DOPIS.TXT"), "restoring from the bin did not put DOPIS.TXT back")
-		_expect(fa._text.visible and fa._text.get_parsed_text().find("Vero") >= 0, "the restored letter is not shown")
+		_expect(fa._text.visible and fa._text.get_parsed_text().contains("Věro," if czech else "Vero,"), "the restored letter is not shown")
+		await _shot("files_restored")
 
 	# The screen saver comes on when nobody touches it, and the slightest move wakes it
 	# (playtest 2026-10-16: it would not go away).
@@ -314,7 +320,8 @@ func _run() -> void:
 	_expect(br._page.get_parsed_text().find("Stavitel") >= 0, "searching 'builder' does not find Stavitel")
 	br.navigate("www.nowhere.cz")
 	await _wait(2.4)
-	_expect(br._page.get_parsed_text().find("cannot be displayed") >= 0, "an unknown address does not give the error page")
+	_expect(br._page.get_parsed_text().contains("Stránku nelze zobrazit" if czech else "The page cannot be displayed"), "an unknown address does not give the error page")
+	await _shot("web_missing")
 	# A download link on a page installs on its tab.
 	_shell.start_download("DATAPNCH.EXE", "http://www.kuryr-hlubocany.cz")
 	await _frames(2)
@@ -542,7 +549,7 @@ func _run() -> void:
 	_expect(mail != null, "CampMail did not open after a reboot")
 	if mail != null:
 		var night_log := {"day": 4, "time": "03:00", "stamp_day_offset": 1}
-		_expect(mail._date_label(night_log) == "Wed 23.9.  03:00", "night log label: %s" % mail._date_label(night_log))
+		_expect(mail._date_label(night_log) == ("St 23.9.  03:00" if czech else "Wed 23.9.  03:00"), "night log label: %s" % mail._date_label(night_log))
 		# Delete goes to Deleted Items, then away; a reply lands in Sent Items.
 		var probe := {"from": "Test <t@t.cz>", "subject": "probe", "body": "x", "day": 2, "time": "10:00", "type": "spam", "_runtime_id": 99999, "image": "spam_chain", "attachment": "ANDEL.GIF"}
 		EmailManager.inbox.append(probe)
