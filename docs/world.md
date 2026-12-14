@@ -76,6 +76,12 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 - **Trees on the map**: spruce, birch and linden (`world_generator._tree_mesh`: `linden_trunk`, `linden_crown`, `linden_cards`, `LINDEN_BLOBS`); the broadleaves, alleys, single trees and fruit trees are lindens at their scales (`geo_world._trees`); birch and linden get leaf cards round their lumps within 420 m (`_multimesh`), or they read as balls.
 
+- **Line 380** checks the start and end of all today's and yesterday's runs once
+  in `bus_line.on_road`. It still samples the exact position of each active bus on
+  every call. Rebuild the intervals with the plans when the day or the road changes,
+  or when a request, a hold or the host's updates change the timetable.
+  `tools/bus_line_check.gd` compares the list against individual runs at the edges.
+
 - **The two overnight works buses** sample their sections of road 12 once per bus
   in `town_trip._run_works`. The road is fixed. Keep position and speed on the clock,
   including the camp run across midnight. `tools/bus_line_check.gd` covers both ends.

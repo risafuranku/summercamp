@@ -68,6 +68,9 @@ var _env := PackedFloat32Array()
 var _plans := {}
 var _plans_ver := -1
 var _ver := 0
+var _span_day := -1
+var _span_ver := -1
+var _spans: Array[Dictionary] = []
 
 
 ## The way round for the camp's road (`road`: road_south.gd). False when the land's data
@@ -86,6 +89,7 @@ func build(road) -> bool:
 	lim = PackedFloat32Array()
 	_legs.clear()
 	_plans.clear()
+	_span_ver = -1
 	# Down: in from the land's end past Liblice and Pristoupim to the camp's road, down it,
 	# round the loop to the shelter.
 	_line(s_end, 60.0)
@@ -433,11 +437,23 @@ func on_road(at: float) -> Array:
 	if not is_built():
 		return out
 	var today := int(floor(at / 24.0))
-	for day in [today - 1, today]:
-		for r in rounds():
-			var st := state(day, r, at)
-			if not st.is_empty():
-				out.append({"day": day, "r": r, "st": st})
+	# On every frame, only ask for the state of rounds actually running.
+	# Each plan's first and last times stay fixed until a request, a hold,
+	# the host's books or a change of road. Include yesterday across midnight.
+	if _span_day != today or _span_ver != _ver:
+		_spans.clear()
+		_span_day = today
+		_span_ver = _ver
+		for day in [today - 1, today]:
+			for r in rounds():
+				var segs := plan(day, r)
+				if not segs.is_empty():
+					_spans.append({"day": day, "r": r, "start": segs[0]["t0"], "end": segs[-1]["t1"]})
+	for span in _spans:
+		if at >= float(span["start"]) and at < float(span["end"]):
+			var r: Dictionary = span["r"]
+			var day := int(span["day"])
+			out.append({"day": day, "r": r.duplicate(), "st": state(day, r, at)})
 	return out
 
 

@@ -74,6 +74,44 @@ func legs() -> void:
 		var st2: Dictionary = line.state(2, r, 48.0 + float(TIMES.CAMP_LEAVE[i]) - 1.0 / 60.0)
 		if str(st2.get("stand", "")) != "camp":
 			_fail("round %d is not at the camp a minute before %s: %s" % [i, TIMES.hm(TIMES.CAMP_LEAVE[i]), str(st2)])
+	_check_spans(line)
+
+
+# Rebuild the expected list from each round at the edges of its run, even
+# after the clock jumps, a new stop, a delayed departure or a host update.
+func _check_road(line, at: float) -> void:
+	var day := floori(at / 24.0)
+	var want := []
+	for d in [day - 1, day]:
+		for r in LINE.rounds():
+			var st: Dictionary = line.state(d, r, at)
+			if not st.is_empty():
+				want.append({"day": d, "r": r, "st": st})
+	if line.on_road(at) != want:
+		_fail("rounds on road differ from timetable at %.6f" % at)
+
+
+func _check_spans(line) -> void:
+	for r in LINE.rounds():
+		var plan: Array = line.plan(1, r)
+		for edge in [float(plan[0]["t0"]), float(plan[-1]["t1"]), 48.0]:
+			_check_road(line, edge - 0.00001)
+			_check_road(line, edge)
+	var first: Dictionary = LINE.rounds()[0]
+	var finish := float(line.plan(1, first)[-1]["t1"])
+	_check_road(line, finish)
+	line.hold(1, first, "l_up", finish + 0.1)
+	_check_road(line, finish)
+	line.take_live({})
+	_check_road(line, finish)
+	var camp := 24.0 + float(first["camp_out"]) - 1.0 / 60.0
+	if line.request(1, first, "p_up", "you", camp) != "ok":
+		_fail("could not request Pristoupim just before the first departure")
+	_check_road(line, finish)
+	line.take_live({LINE.key_of(1, first): {"h": {"camp": 1.0}}})
+	_check_road(line, finish + 0.5)
+	line.forget_before(3)
+	_check_road(line, finish + 0.5)
 
 
 func give_ticket() -> void:
