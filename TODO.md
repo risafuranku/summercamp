@@ -44,6 +44,7 @@
 
 ## DONE
 
+- [x] Při připojení hráče se odpojené modely vyřadí z kontroly materiálů, po návratu znovu dostanou správný vzhled (dd9f3ed1)
 - [x] Po opakovaném načtení hry zůstane v PC jeden spořič obrazovky se stejným nastavením (78bc1a74)
 - [x] Odchod z pozdní směny ukončí zvuk a poblikávání uvnitř, při návratu platí limity událostí daného večera (844c9f1c)
 - [x] Výpadek při noční směně ovládá všechny lampy v hospodě i zářivky v restauraci a večerce, po obnovení proudu respektuje vypínač (b597830e)
