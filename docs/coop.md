@@ -151,6 +151,11 @@ Two to four wardens, the host's authority, and the split screen's instances.
   joining machine every `actions.biz_*` change also calls `biz_remote` (main sends it as
   a "biz" request; the host replays it without money: `biz_sale(..., credit=false)`,
   `biz_add_order`). New mutations of the books belong in actions.gd with `_biz_tell`.
+  The `pub_light` request carries the site key and the desired switch setting.
+  Refresh the active pub from that instance's books after the host applies the
+  request and after a client receives a pulse. Only the player using the switch
+  sends a change. `local_split_check.tscn -- --pub` checks both directions on
+  loopback, including the pendants seen through the glass.
 
 - **Two in the pipes** (`scripts/pipes/pipe_mate.gd`): the crawl's network is seeded by
   the sewer and the day it broke, the holes by the raccoon level; the second one down

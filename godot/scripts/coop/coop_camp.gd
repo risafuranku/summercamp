@@ -315,6 +315,12 @@ func names_said() -> String:
 	return ", ".join(names.slice(0, names.size() - 1)) + " and " + str(names[-1])
 
 
+func _refresh_pub_light() -> void:
+	var im = main._interior_manager
+	if im != null and im._service_interior != null and im._service_interior.is_open():
+		im._service_interior.sync_pub_light()
+
+
 func _biz_change(kind: String, a: Array) -> void:
 	var act = INSTANCE.core(main).actions if CoreRoot != null else null
 	if act == null or a.is_empty():
@@ -357,6 +363,10 @@ func _biz_change(kind: String, a: Array) -> void:
 				act.aid_used(str(a[0]), int(a[1]))
 		"job":
 			act.biz_set_job(str(a[0]), str(a[1]), str(a[2]), str(a[3]))
+		"pub_light":
+			if a.size() == 2 and a[0] is String and a[1] is bool:
+				act.biz_set_pub_light(a[0], a[1])
+				_refresh_pub_light()
 		"late":
 			act.biz_set_late(str(a[0]), bool(a[1]))
 		"auto":
@@ -504,6 +514,7 @@ func apply_pulse(p: Dictionary) -> void:
 				INSTANCE.coop(main).send_request("biz", [kind, args])
 	if p.get("biz", null) is Dictionary and not (p["biz"] as Dictionary).is_empty():
 		state.biz = (p["biz"] as Dictionary).duplicate(true)
+		_refresh_pub_light()
 	# The camp's goals and score (the host's).
 	if p.get("goals", null) is Dictionary:
 		state.goals = (p["goals"] as Dictionary).duplicate(true)

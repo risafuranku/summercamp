@@ -6,6 +6,13 @@ The pub, the bistro, the Jednota, the corn stand and their work.
 
 ## Traps
 
+- The pub's wall switch belongs to the building. `actions.biz_set_pub_light`
+  writes `lights_off` in that site's books only when off. Existing saves default
+  to on. Read it again on entry because all pubs share a service interior.
+  A power cut leaves the switch alone. The room seen through the windows
+  follows the shift, power and switch. The sign still follows last orders.
+  Tests in `business_check` and `local_split_check --pub` cover both views.
+
 - **At a station Space serves when pressed and leaves when held** (Richard 24. 11.:
   „podržením space odejdu z obsluhování… ale ne na stisknutí protože tím vydávám
   objednávku“): `station_hud.key_action` gives "serve" for the press and starts

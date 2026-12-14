@@ -375,10 +375,6 @@ func _room_inside(r: Node3D, at: Vector3, room_name: String, build: Callable, la
 	lights.set("layout", layout)
 	lights.set("roles", roles)
 	lights.set("records_group", records_group)
-	var shades: Array = []
-	for m in room.find_children("PubLamp*", "MeshInstance3D", true, false):
-		shades.append(m)
-	lights.set("shades", shades)
 	r.add_child(lights)
 	return room
 

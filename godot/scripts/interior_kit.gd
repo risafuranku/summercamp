@@ -246,9 +246,22 @@ static func wall_sign(parent: Node3D, text: String, pos: Vector3, font_size: int
 	return root
 
 
+## The shade belongs to its lamp even after Godot renames the other
+## pendants or the retro renderer wraps their materials.
+class PubLamp extends OmniLight3D:
+	var glass: StandardMaterial3D
+
+	func set_glow(energy: float) -> void:
+		if not is_equal_approx(light_energy, energy):
+			light_energy = energy
+		var strength := 0.7 if energy > 0.0 else 0.0
+		if not is_equal_approx(glass.emission_energy_multiplier, strength):
+			glass.emission_energy_multiplier = strength
+
+
 ## A pub's lamp hung over `at` from the ceiling at 2.85: its chain, the shade glowing, its
 ## light (returned).
-static func pub_lamp(parent: Node3D, at: Vector3) -> OmniLight3D:
+static func pub_lamp(parent: Node3D, at: Vector3) -> PubLamp:
 	slab(parent, Vector3(0.015, 2.85 - at.y, 0.015), Vector3(at.x, (2.85 + at.y) * 0.5, at.z), surface("galvanized", 0.3, Color(0.3, 0.3, 0.3)), "LampChain")
 	var shade := cutout(parent, "pub_lamp", Vector2(0.24, 0.42), at - Vector3(0, 0.42, 0), 0.0, true, "PubLamp")
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -258,7 +271,8 @@ static func pub_lamp(parent: Node3D, at: Vector3) -> OmniLight3D:
 	m.emission_texture = m.albedo_texture
 	m.emission = Color(1.0, 0.8, 0.5)
 	m.emission_energy_multiplier = 0.7
-	var l := OmniLight3D.new()
+	var l := PubLamp.new()
+	l.glass = m
 	l.name = "PubLampLight"
 	l.light_color = Color(1.0, 0.76, 0.45)
 	l.light_energy = 0.55

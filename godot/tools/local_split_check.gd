@@ -5,6 +5,7 @@ extends "res://tools/shot_driver.gd"
 ## its instance's own Coop joins the host over 127.0.0.1, its main gets the host's camp and
 ## starts, the window is split; joined by pad 1's Menu, each pad walks only its own warden,
 ## pad 1's Menu held leaves. Prints "LOCAL ok|FAIL ..." and "LOCAL: PASS".
+## Add --pub to check the pub's switch from both sides of the network.
 ##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/local_split_check.tscn -- --out=DIR
 
 const C := "get_tree().root.get_node('LocalCheck')"
@@ -16,6 +17,10 @@ var _client: Node
 func _ready() -> void:
 	super._ready()
 	name = "LocalCheck"
+	if OS.get_cmdline_user_args().has("--pub"):
+		preload("res://scripts/profiles.gd").detach()
+		_steps = _lamp_steps()
+		return
 	_steps = [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 6.0],
 		["eval", "_interior_manager.close_everything(true)"], ["wait", 1.5],
@@ -33,6 +38,68 @@ func _ready() -> void:
 		["eval", C + ".check_left()"], ["shot", "ls2_left"],
 		["eval", C + ".verdict()"], ["eval", "get_tree().quit()"],
 	]
+
+
+## Both wardens inside the same pub. Exercise the real network, not
+## the other's methods. One works the switch, the other sees the lamp.
+func _lamp_steps() -> Array:
+	return [
+		["wait_menu"], ["call", "_on_menu_new_camp", ["", 98, false, true, {"threats": false, "events": false, "weather": false}]],
+		["wait_gameplay"], ["wait", 6.0], ["eval", "_interior_manager.close_everything(true)"], ["wait", 1.5],
+		["money", 400000], ["clear", 9, 9, 5, 5], ["build", "pub", 10, 10, 0], ["wait", 2.0],
+		["eval", "debug_jump_to(1, 13.00)"], ["wait", 1.0], ["pad_button", 0, JOY_BUTTON_X], ["wait", 0.5],
+		["pad_button", 1, JOY_BUTTON_START], ["wait", 1.0], ["eval", C + ".find_client()"], ["wait", 32.0],
+		["eval", C + ".check_client()"], ["eval", C + ".open_pub()"], ["wait", 6.0],
+		["eval", C + ".lamps(true)"], ["shot", "local_pub_on"],
+		["eval", C + ".switch_pub(false)"], ["wait", 3.0], ["eval", C + ".lamps(false)"], ["shot", "local_pub_off"],
+		["eval", C + ".switch_pub(true)"], ["wait", 3.0], ["eval", C + ".lamps(true)"], ["shot", "local_pub_back"],
+		["eval", C + ".verdict()"], ["eval", "get_tree().quit()"],
+	]
+
+
+func open_pub() -> void:
+	if not is_instance_valid(_client) or not is_instance_valid(_client.get("main")) or _fails > 0:
+		check("both instances ready", false)
+		verdict()
+		get_tree().quit(1)
+		return
+	for m in [_main, _client.main]:
+		var pub = m.debug_structure_of_type("pub")
+		check("pub built", pub != null)
+		if pub == null:
+			verdict()
+			get_tree().quit(1)
+			return
+		m._interior_manager.close_everything(true)
+		m._interior_manager._on_service_interact(pub)
+
+
+func switch_pub(host: bool) -> void:
+	var m = _main if host else _client.main
+	m._interior_manager._service_interior._toggle_manual_service_lights()
+
+
+func lamps(on: bool) -> void:
+	for m in [_main, _client.main]:
+		var room = m._interior_manager._service_interior
+		if not is_instance_valid(room) or not room.is_open() or room._current_profile != "pub":
+			check("inside the pub", false)
+			verdict()
+			get_tree().quit(1)
+			return
+		var ok: bool = room._manual_lights_on == on and room._pub_lamps.size() == 3
+		ok = ok and (room._main_light.light_energy > 0.0) == on
+		for lamp in room._pub_lamps:
+			ok = ok and (lamp.light_energy > 0.0) == on and (lamp.glass.emission_energy_multiplier > 0.0) == on
+		var outside = m.debug_structure_of_type("pub").find_child("RoomLights", true, false)
+		check("%s in %s, switch and three pendants %s" % ["host" if m == _main else "client", room._anchor_key(), on], ok)
+		if outside != null:
+			var lit: bool = outside.lamps.size() == 3
+			for lamp in outside.lamps:
+				lit = lit and (lamp.light_energy > 0.0) == on and (lamp.glass.emission_energy_multiplier > 0.0) == on
+			check("three pendants through the glass %s" % on, lit)
+		else:
+			check("outside lights", false)
 
 
 func check(what: String, ok: bool) -> void:

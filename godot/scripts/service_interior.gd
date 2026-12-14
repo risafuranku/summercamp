@@ -189,6 +189,7 @@ var _restaurant_basement_root: Node3D
 var _restaurant_room: String = "dining"
 var _kitchen_texture_variant_alt: bool = false
 var _pub_main_root: Node3D
+var _pub_lamps: Array[INTERIOR_KIT.PubLamp] = []
 var _vecerka_shop_root: Node3D
 var _vecerka_storage_root: Node3D
 var _active_subroom: String = "shop" # Generic subroom tracker
@@ -329,6 +330,7 @@ func door_ready(structure: Node3D) -> void:
 	if t == "toilet_block" and im != null and im.has_method("_toilet_door_of"):
 		toilet_entry = im.call("_toilet_door_of", structure)
 	_make_up(t)
+	sync_pub_light(false)
 	# A business: in this building now, the walk in sees it through the doorway, its people
 	# and what is on its racks and counters too (they came up only once you were in, an
 	# empty room in the open door).
@@ -435,6 +437,7 @@ func _leave_on_foot() -> bool:
 
 func open_service(service_type: String) -> void:
 	_make_up(service_type)
+	sync_pub_light(false)
 	if _interior_camera == null:
 		return
 	if _is_open:
@@ -1184,6 +1187,23 @@ func _toggle_manual_service_lights() -> void:
 	_manual_lights_on = not _manual_lights_on
 	_apply_service_switch_visual()
 	_apply_time_profile(true)
+	if _current_profile == "pub":
+		INSTANCE.core(self).actions.biz_set_pub_light(_anchor_key(), _manual_lights_on)
+
+
+## The same room is reused in every pub. Read this building's setting at
+## the door and when another warden changes it. Never echo a received switch.
+func sync_pub_light(animated := true) -> void:
+	if _current_profile != "pub":
+		return
+	var business := load("res://scripts/business/business_runtime.gd")
+	var site: Dictionary = business.site(_anchor_key(), self)
+	var on := not bool(site.get("lights_off", false))
+	if _manual_lights_on == on:
+		return
+	_manual_lights_on = on
+	_apply_service_switch_visual()
+	_apply_time_profile(animated)
 
 
 func _build_viewport() -> void:
@@ -1361,6 +1381,7 @@ func _build_service_room(profile: String) -> void:
 	_restaurant_kitchen_root = null
 	_restaurant_basement_root = null
 	_pub_main_root = null
+	_pub_lamps.clear()
 	_vecerka_shop_root = null
 	_vecerka_storage_root = null
 	_light_switch_body = null
@@ -1914,7 +1935,7 @@ func _meshes_in_box(body: StaticBody3D) -> Array:
 
 ## A lamp on its chain over a table, its brown glass shade a sprite, warm light.
 func _pub_lamp(parent: Node3D, at: Vector3) -> void:
-	INTERIOR_KIT.pub_lamp(parent, at)
+	_pub_lamps.append(INTERIOR_KIT.pub_lamp(parent, at))
 
 
 func _set_vecerka_room(room: String, update_camera: bool = true) -> void:
@@ -4421,6 +4442,12 @@ func _apply_time_profile(animated: bool = false) -> void:
 	if _main_light != null:
 		_main_light.light_color = _main_light.light_color.lerp(sun_tint, 0.10 * daylight)
 		_main_light.light_energy = lerpf(_main_light.light_energy * 0.90, _main_light.light_energy * 1.10, daylight)
+	# After dusk the pendants pick out the tables against the dark boards.
+	if not _pub_lamps.is_empty():
+		var on := _manual_lights_on and _grid_power_available
+		var energy := lerpf(1.15, 0.55, daylight) if on else 0.0
+		for lamp in _pub_lamps:
+			lamp.set_glow(energy)
 	_apply_manual_service_light_profile(animated)
 	# The bistro's windows go dark with the evening (the view is a day picture).
 	if _restaurant_dining_root != null:
@@ -4438,18 +4465,11 @@ func _apply_time_profile(animated: bool = false) -> void:
 func _apply_manual_service_light_profile(animated: bool) -> void:
 	if _main_light == null:
 		return
-	var target_ambient = _room_env.ambient_light_energy if _room_env != null else 0.0
-	var target_light = _main_light.light_energy
-	if not _manual_lights_on:
-		target_ambient *= 0.45
-		target_light = 0.0
-	else:
-		# If ON, we want a decent minimum brightness even at night
-		target_ambient = max(target_ambient, 0.50)
-		target_light = max(target_light, 1.10)
-	if not _grid_power_available:
-		target_ambient *= 0.30
-		target_light = 0.0
+	# The switch and the supply operate the lamps. Leave the light
+	# through the windows and the sky caught by the probe alone.
+	var target_ambient := maxf(_room_env.ambient_light_energy, 0.50) if _room_env != null else 0.0
+	var on := _manual_lights_on and _grid_power_available
+	var target_light := maxf(_main_light.light_energy, 1.10) if on else 0.0
 	if _current_profile == "rest" and _restaurant_room == "basement":
 		target_ambient *= 0.28
 		target_light *= 0.15
@@ -4457,25 +4477,26 @@ func _apply_manual_service_light_profile(animated: bool) -> void:
 	# do the toilets, the showers and the generator shed).
 	if _at_front_door() and not _windows.is_empty():
 		var dw: Vector2 = ONE_WORLD_ROOM.day_of(_daylight_factor, get_tree(), _camp_weather())
+		# A little cold skylight keeps the tables distinct from the pub's
+		# dark boards at night, even when the supply is out.
+		if _current_profile == "pub" and _time_state == TIME_NIGHT:
+			target_ambient = maxf(target_ambient, 0.90)
 		target_ambient *= lerpf(1.0, DAY_FILL, dw.x)
 		target_light *= lerpf(1.0, DAY_LAMP, dw.y)
 		if _one_eye != null:
 			_one_eye.exposure_multiplier = lerpf(1.0, DAY_EXPOSURE, dw.y)
 	elif _one_eye != null:
 		_one_eye.exposure_multiplier = 1.0
+	if _room_env != null:
+		_room_env.ambient_light_energy = target_ambient
 	if animated:
 		if _manual_light_tween != null and is_instance_valid(_manual_light_tween):
 			_manual_light_tween.kill()
 		_manual_light_tween = create_tween()
-		_manual_light_tween.set_parallel(true)
 		_manual_light_tween.set_ease(Tween.EASE_IN_OUT)
 		_manual_light_tween.set_trans(Tween.TRANS_SINE)
-		if _room_env != null:
-			_manual_light_tween.tween_property(_room_env, "ambient_light_energy", target_ambient, 0.56)
 		_manual_light_tween.tween_property(_main_light, "light_energy", target_light, 0.56)
 		return
-	if _room_env != null:
-		_room_env.ambient_light_energy = target_ambient
 	_main_light.light_energy = target_light
 
 

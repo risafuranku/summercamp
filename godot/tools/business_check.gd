@@ -136,6 +136,17 @@ func _ready() -> void:
 	_expect(n == 3, "a basket of three dishes (%s)" % str(b))
 	_expect(RULES.needs_for("rest", {"goulash": 2}).get("dumplings", 0) == 2, "goulash comes with dumplings")
 
+	# Two doors share the same interior. Its switch follows the building.
+	var other: Dictionary = a.biz_site("15:15", "pub")
+	_expect(not site.has("lights_off"), "an old pub starts with the lights on")
+	a.biz_set_pub_light(key, false)
+	_expect(bool(BUSINESS.site(key, self).get("lights_off", false)) and not other.has("lights_off"), "only one pub goes dark")
+	a.biz_set_pub_light("8:8", false)
+	a.biz_set_pub_light("5:7", false)
+	_expect(not shop.has("lights_off") and not state.biz["sites"].has("5:7"), "the pub switch leaves other businesses and empty ground alone")
+	a.biz_set_pub_light(key, true)
+	_expect(not site.has("lights_off"), "turning the light back on clears the setting")
+
 	# The pub goes, its books go.
 	state.grid.cells.clear()
 	a.biz_prune([])

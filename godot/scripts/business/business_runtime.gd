@@ -788,10 +788,12 @@ static func stock_of(key: String, good: String) -> int:
 	return int(s["stock"].get(good, 0))
 
 
-static func site(key: String) -> Dictionary:
-	if CoreRoot == null or CoreRoot.get_state() == null:
+static func site(key: String, viewer: Node = null) -> Dictionary:
+	var core := INSTANCE.core(viewer) if viewer != null else CoreRoot
+	var state = core.get_state() if core != null else null
+	if state == null:
 		return {}
-	return (CoreRoot.get_state().biz.get("sites", {}) as Dictionary).get(key, {})
+	return (state.biz.get("sites", {}) as Dictionary).get(key, {})
 
 
 ## Units of `good` already on order for `key`.

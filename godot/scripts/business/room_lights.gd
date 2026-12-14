@@ -22,8 +22,6 @@ const SHUT_DAY := 0.6
 ## The room's own light (as the service interior's room has), and its lamps.
 var main: OmniLight3D
 var lamps: Array = []
-## The lamps' shades (their glow goes with the light).
-var shades: Array = []
 
 ## The hands seen at work through the glass (crew_figures.gd, as in the service interior):
 ## the room they stand in, the layout (its STATIONS), role -> station of the stations in
@@ -86,14 +84,21 @@ func _process(delta: float) -> void:
 			if ((c as GeometryInstance3D).layers & (1 << 16)) == 0:
 				(c as GeometryInstance3D).layers |= 1 << 13
 	var on := 0
+	var dark := false
 	if _key != "":
-		var s := BUSINESS.site(_key)
+		var s := BUSINESS.site(_key, self)
+		if records_group == "taprooms":
+			var scene := INSTANCE.main_of(self)
+			dark = bool(s.get("lights_off", false)) or (scene != null and scene.has_method("_is_grid_powered") and not scene._is_grid_powered())
 		on = 1 if not s.is_empty() and BUSINESS.shift_now(s) != "closed" else 0
 	# The card turned at last orders already: nobody new goes in (who ordered still eats).
 	var sign := "open" if on == 1 and BUSINESS.to_last_orders(_key) > 0 else "closed"
 	if sign != _sign and door_sign != null and is_instance_valid(door_sign):
 		_sign = sign
 		door_sign.texture = load("res://assets/textury/camp/door_sign_%s.png" % sign)
+	# A dark room can still be open. The sign follows the shift.
+	if dark:
+		on = 0
 	if main != null and is_instance_valid(main):
 		var full: float = float(MAIN_BY_PLACE.get(records_group, MAIN))
 		main.light_energy = full if on == 1 else full * SHUT_DAY * _daylight()
@@ -102,12 +107,7 @@ func _process(delta: float) -> void:
 	_on = on
 	for l in lamps:
 		if is_instance_valid(l):
-			(l as OmniLight3D).light_energy = 2.5 if on == 1 else 0.0
-	for sh in shades:
-		if is_instance_valid(sh):
-			var m := (sh as MeshInstance3D).material_override as StandardMaterial3D
-			if m != null:
-				m.emission_energy_multiplier = 0.7 if on == 1 else 0.0
+			l.set_glow(2.5 if on == 1 else 0.0)
 
 
 ## How much of the day there is out there (weather_visuals), 0 at night.

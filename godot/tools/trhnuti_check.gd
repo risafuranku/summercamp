@@ -296,6 +296,61 @@ func check_torch(tag: String, inside: bool, on: bool) -> void:
 		get_tree().quit(1)
 
 
+## The three shades must go out with the pendants. The wall switch
+## does not operate the sky outside. Trip the actual camp supply too.
+func breaker(tripped: bool) -> void:
+	_main._night_jobs.breaker_tripped = tripped
+	_main._apply_time_from_clock()
+
+
+var _sky_before_switch := 0.0
+
+
+func check_lamps(building: String, tag: String, manual: bool, grid: bool) -> void:
+	var room = _main._interior_manager._service_interior
+	var on := manual and grid
+	var ok: bool = room.is_open() and room._manual_lights_on == manual and room._grid_power_available == grid
+	ok = ok and room._service_type == building and (room._main_light.light_energy > 0.0) == on
+	ok = ok and room._pub_lamps.size() == (3 if building == "pub" else 0)
+	for lamp in room._pub_lamps:
+		ok = ok and (lamp.light_energy > 0.0) == on and (lamp.glass.emission_energy_multiplier > 0.0) == on
+	if building == "pub":
+		var site: Dictionary = CoreRoot.get_state().biz.get("sites", {}).get(room._anchor_key(), {})
+		ok = ok and site.get("kind") == "pub" and bool(site.get("lights_off", false)) != manual
+	var sky: float = room._one_probe.ambient_color_energy
+	if tag == "noon" or tag == "night":
+		_sky_before_switch = sky
+	elif tag != "dusk":
+		# The clock keeps running for a few minutes between pictures.
+		ok = ok and absf(_sky_before_switch - sky) < 0.025
+	print("TRHNUTI %s lamps %s: %d, switch %s, grid %s, sky %.3f" % [
+		building, tag, room._pub_lamps.size(), room._manual_lights_on, room._grid_power_available, sky])
+	if not ok:
+		push_error("TRHNUTI invalid lights: " + building + " " + tag)
+		get_tree().quit(1)
+
+
+func _service_lighting(building: String, visit: int) -> Array:
+	var flip := "_interior_manager._service_interior._toggle_manual_service_lights()"
+	var prefix := "" if building == "pub" else building + "_"
+	var tests := [["noon", "debug_jump_to(1, 13.0)", true, true], ["day_off", flip, false, true], ["day_again", flip, true, true],
+			["dusk", "debug_jump_to(1, 18.45)", true, true], ["night", "debug_jump_to(1, 21.5)", true, true],
+			["off", flip, false, true], ["again", flip, true, true], ["cut", C + ".breaker(true)", true, false],
+			["restored", C + ".breaker(false)", true, true]]
+	if visit == 1:
+		if building != "pub":
+			return []
+		tests = [["reopen", "", false, true], ["back_on", flip, true, true]]
+	elif building == "pub":
+		tests.append(["leaving", flip, false, true])
+	var out := []
+	for test in tests:
+		if test[1] != "":
+			out += [["eval", test[1]], ["wait", 2.5]]
+		out += [["eval", C + ".check_lamps('%s', '%s', %s, %s)" % [building, test[0], test[2], test[3]]], ["shot", prefix + str(test[0])]]
+	return out
+
+
 func _ready() -> void:
 	super._ready()
 	get_tree().process_frame.connect(_frame)
@@ -335,6 +390,11 @@ func _ready() -> void:
 				only = arg.substr(8).split(",", false)
 			elif arg.begins_with("--hour="):
 				hour = clampf(arg.substr(7).to_float(), 0.0, 23.0)
+		var lamps := OS.get_cmdline_user_args().has("--lamps")
+		if lamps and (torch or only.is_empty() or not only.has("pub") and not only.has("restaurant") and not only.has("toilet_block")):
+			push_error("TRHNUTI invalid --lamps: choose service rooms with --rooms, without --torch")
+			get_tree().quit(1)
+			return
 		preload("res://scripts/profiles.gd").detach()
 		log_frames(true)
 		# Use a fixed layout. _build_test_camp() clears ground the businesses need.
@@ -371,6 +431,8 @@ func _ready() -> void:
 						st += [["eval", C + ".check_torch('%s off', true, false)" % tag], ["torch", true], ["wait", 1.0],
 							["shot", "%s_on" % r[0]]]
 					st += [["eval", C + ".check_torch('%s in', true, true)" % tag]]
+				if lamps and field == "_service_interior":
+					st += _service_lighting(r[0], visit)
 				st += [["eval", C + ".log_frames(true)"], ["eval", "_interior_manager." + str(r[2])], ["wait", 3.0],
 					["eval", C + ".check_room('%s out', '%s', false)" % [tag, field]], ["eval", C + ".eyes('%s out')" % tag]]
 				if torch:

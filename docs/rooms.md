@@ -237,6 +237,13 @@ Interiors, the one-world rooms, doorways and windows.
   Keep the end wall distinct from the bed with the torch off, the floor dark.
   Check `trhnuti_check --part=firstrooms --rooms=tent_1 --hour=21.5` and compare
   the same view at noon. Loss of power still turns off the lamp completely.
+  In service interiors, apply the ambient value to the probe independently of the
+  main lamp's fade. Keep a little cold sky at the pub windows after dark. Its
+  pendants warm up at dusk. Each `INTERIOR_KIT.PubLamp` keeps its own shade
+  material. Finding `PubLamp*` by name missed two of the three renamed siblings.
+  Compare `trhnuti_check --part=firstrooms --rooms=pub,restaurant,toilet_block --lamps`
+  at noon, dusk, night, with the switch off and with the supply cut. Test the torch
+  separately so the pictures show the light from the room itself.
 
 - **A room's windows from the camp look through openings in its walls**: a window's glass
   (its portal) on a solid wall showed the wall's own boards from outside (the caravan,

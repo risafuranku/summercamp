@@ -1021,6 +1021,19 @@ func biz_set_late(key: String, on: bool) -> void:
 	_biz_tell("late", [key, on])
 
 
+## The pub's switch is on the wall of this building. Another pub may
+## have it on. The host's books carry the setting to the other wardens.
+func biz_set_pub_light(key: String, on: bool) -> void:
+	var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
+	if site.get("kind") != "pub":
+		return
+	if on:
+		site.erase("lights_off")
+	else:
+		site["lights_off"] = true
+	_biz_tell("pub_light", [key, on])
+
+
 ## The books' ORDER page: whether the hands order what runs low by themselves.
 func biz_set_auto(key: String, on: bool) -> void:
 	var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
