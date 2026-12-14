@@ -37,9 +37,16 @@
 - [ ] Nápad: velká parta (zájezd 8–15, lákavá 7–10) se kreslí jen jako 4 postavy (guest_agents MAX_MEMBERS_PER_PARTY); víc postav chce jiné rozestavení při chůzi.
 - [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
 - [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
+- [ ] Dohledat původ varování o 7 texturách při ukončení hry v Direct3D 12, při místním co-opu o 14 (odloženo).
 
 ## DONE
 
+- [x] Vypínač hospody ovládá všechny tři lampy i jejich sklo, stav patří budově a sdílí se mezi hráči (353d1e00)
+- [x] Seznam úklidu, GuestRack, CampStat a plány pokojů získají stav ubytování jednou pro celý přehled (d37c94d8, 4bdc231f)
+- [x] Obě noční trasy služebních autobusů se počítají jen při jejich vytvoření (8e630fdb)
+- [x] Příprava zvuků a animací nočních návštěv, rychlejší hledání pavučin a míchání nočního zvuku (bc65ddca, 5fdd14b5, 4bae9fe6)
+- [x] Svítilna se rozsvítí i po vstupu bez světla, po změně místnosti se při ukončení hry správně odpojí, první lesk předmětu je připravený při načtení (58c24d7c, 01cf1c8a, 4a254ad3)
+- [x] Hotové obrazy v oknech uvolní 288 MiB stínových map, test u dveří počítá nově sestavené varianty shaderů (c19c2b31, 376baa2a)
 - [x] V noci lze ve stanu bez baterky rozeznat plátno a obrys lůžka (aa663d80)
 - [x] Testy změří cestu kolem stanů, opakované vstupy a tři dny provozu s 18 skutečně ubytovanými hosty na začátku (7ee810cb, 6d5badd9, 91358aac)
 - [x] Po čekání v menu už prázdné místnosti nezatěžují grafiku a v oknech jsou vidět všechny úrovně výbavy, hra vybere textury povrchů bez měření barev celé složky (ca2283a9, ff565acf)
