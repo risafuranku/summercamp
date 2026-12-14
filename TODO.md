@@ -36,8 +36,13 @@
 - [ ] Nápad: hlídka po kempu, viditelné cesty ven z kempu
 - [ ] Nápad: velká parta (zájezd 8–15, lákavá 7–10) se kreslí jen jako 4 postavy (guest_agents MAX_MEMBERS_PER_PARTY); víc postav chce jiné rozestavení při chůzi.
 - [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
+- [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
 
 ## DONE
+
+- [x] V noci lze ve stanu bez baterky rozeznat plátno a obrys lůžka (aa663d80)
+- [x] Testy změří cestu kolem stanů, opakované vstupy a tři dny provozu s 18 skutečně ubytovanými hosty na začátku (7ee810cb, 6d5badd9, 91358aac)
+- [x] Po čekání v menu už prázdné místnosti nezatěžují grafiku a v oknech jsou vidět všechny úrovně výbavy, hra vybere textury povrchů bez měření barev celé složky (ca2283a9, ff565acf)
 
 - [x] Za šera jsou lépe vidět siluety, stíny mají chladnější barvu a v místní mlze se její hustota nepřičítá dvakrát (66d2a6b6)
 - [x] Plný kemp s deseti hosty i v noci a dvěma nepřáteli, kontrola pomalých snímků včetně otočky, v testované scéně o 29–31 % méně vykreslovacích příkazů (372b7f80, 84868ec7, 1d8d0244, 2c6bbc7e, 8d7b7418)
