@@ -142,16 +142,20 @@ Interiors, the one-world rooms, doorways and windows.
  (bit 20, no camera has it); a hole casts no shadow, it would still stand in the sun's way.
  **A room nobody is in is not drawn**: `render_target_update_mode` ALWAYS in its open,
  DISABLED in its close (door_through opens it as you walk up), and interior_manager's
- `_tick_eyes` shuts them all 5 s in, once what they show is compiled. The cabin, the tent, the
+ `_tick_eyes` shuts unused views after five warm frames. Start counting in `setup_all`,
+ after the rooms exist. Counting from the office on the title screen left four views running
+ all game after a long stay on the menu. The cabin, the tent, the
  van and the service room were left on: 3000 draws and a quarter of every frame for pictures
  nobody saw, in the camp and at the PC alike (33-37 fps, 50 without them and the next
  line). A new room does the same. **Nothing makes text per node per frame**: retro_materials'
  rolling check wrote eight values of each material out as a string to compare them, 400
  nodes a frame, 7 ms. **The first step into a business**: its stations' scripts compile in
  LandWarmup's threads while the boot is up (the restaurant froze for 1.3 s, 190 ms now);
- a business in a new folder goes on `land_warmup.ROOTS`. **Headless nothing is drawn**, so a
- room's cubes never finish and the rooms stay up at `BAKE_UP` on top of each other: a ray from
- one finds another's curtains (`--part=hover` clears `_cube_baking`).
+ a business in a new folder goes on `land_warmup.ROOTS`. **Bake distant windows one lodging
+ at a time** under the loading card. Keep their spots at `BAKE_UP` over 40 m apart.
+ The first van picture picked up the previous cabin through its windows at a shared spot.
+ Each room needs three frames, six faces per tier. Make it visible even in an empty camp.
+ Skip baking headless, where the wait for `frame_post_draw` would never finish.
  **A room's lit side is its inside**: the camp's eye sees a curtain's back, unlit, a lit
  window was the darkest thing on the wall. For the eye out in the dark a lit room has more
  fill and a lamp more (`one_world_room.camp_lamp`, `glow_step`, `glow_fill`, gone as you

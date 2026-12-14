@@ -170,28 +170,25 @@ func town_trip() -> Node:
 func _process(delta: float) -> void:
 	_tick_tent_doors(delta)
 	_coop_rooms_from_camp(delta)
-	_tick_cubes(delta)
-	_tick_eyes(delta)
+	if _cubes_pending:
+		_tick_cubes()
+	if _eyes_frames >= 0:
+		_tick_eyes()
 
 
-## A room nobody is in is not drawn: the cabin's, the tent's, the van's and the service room's
-## eyes stayed open all game, a quarter of every frame on the processor and half of it on the
-## graphics card for pictures nobody saw (measured 6. 11., onesun_check --part=vptime). Open
-## for the game's first seconds, so that what they show is compiled before anyone walks in;
-## from then on each room opens its eye as it opens, door_through as you walk up to it.
-var _eyes_t := 5.0
+## Give the rooms a few frames under the loading card to compile their views.
+## The office can spend minutes on the title before the other rooms even exist.
+## After this, opening the room or walking up to its door turns its view on.
+var _eyes_frames := -1
 
 
-func _tick_eyes(delta: float) -> void:
-	if _eyes_t < 0.0:
-		return
-	_eyes_t -= delta
-	if _eyes_t > 0.0:
+func _tick_eyes() -> void:
+	if _eyes_frames > 0:
+		_eyes_frames -= 1
 		return
 	if through != null and through.get("_state") != "":
-		_eyes_t = 0.5
 		return
-	_eyes_t = -1.0
+	_eyes_frames = -1
 	for it in [_cabin_interior, _tent_interior, _caravan_interior] + _service_rooms.values():
 		if it == null or not is_instance_valid(it) or it.is_open():
 			continue
@@ -200,25 +197,28 @@ func _tick_eyes(delta: float) -> void:
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
-## The cabins' and the vans' rooms drawn into their cubes for their windows from far off
-## (scripts/ui/room_cube.gd), a few seconds into the game; later if one was open then.
-var _cubes_t := 3.0
+## Bake one lodging at a time. Their views share the camp world.
+## Each tier needs six views for one frame. A room in use can wait until it closes.
+var _cubes_pending := false
 
 
-func _tick_cubes(delta: float) -> void:
-	if _cubes_t < 0.0:
+func _tick_cubes() -> void:
+	if through != null and through.get("_state") != "":
 		return
-	_cubes_t -= delta
-	if _cubes_t > 0.0:
-		return
-	_cubes_t = -1.0
+	var pending := false
+	var next_room
 	for it in [_cabin_interior, _caravan_interior, _tent_interior]:
-		if it == null or not is_instance_valid(it) or not it.has_method("bake_cubes") or not (it.get("cubes") as Dictionary).is_empty():
+		if not is_instance_valid(it):
 			continue
-		if it.is_open():
-			_cubes_t = 2.0
-		else:
-			it.bake_cubes()
+		if it._cube_baking:
+			return
+		if it.cubes.is_empty():
+			pending = true
+			if next_room == null and not it.is_open():
+				next_room = it
+	_cubes_pending = pending
+	if next_room != null:
+		next_room.bake_cubes()
 
 
 ## The camp is about to give way to a room, or a room has just closed: the frame on
@@ -449,6 +449,8 @@ func setup_all() -> void:
 	_setup_bowling_interior()
 	_setup_building_upgrade_menu()
 	_setup_guest_dialog()
+	_eyes_frames = 5
+	_cubes_pending = DisplayServer.get_name() != "headless"
 
 
 func sync_time(time_state: int) -> void:
@@ -1557,8 +1559,7 @@ func _service_room(kind: String) -> Node:
 		room.request_repair.connect(_on_service_repair_requested)
 	_apply_grid_power_to_interior(room)
 	_apply_time_to_interior(room)
-	# Its eye shut till it opens (the first one's stays open the game's first seconds, as
-	# every room's did: _tick_eyes).
+	# Only the first service room warms its view under the loading card (_tick_eyes).
 	var vp := room.get("_viewport") as SubViewport
 	if vp != null and _service_rooms.size() > 1:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED

@@ -12,6 +12,11 @@ const GLASS_LAYER := 1 << 19
 ## Where a room is put to have its cube drawn (scripts/ui/room_cube.gd): high over the camp,
 ## past the camp's eye's far plane (under the land nothing is drawn at all).
 const BAKE_UP := 2000.0
+## A room can still be visible at its old transform for one draw while it is
+## being put back. Keep the next one beyond the cube cameras' 40 m far plane.
+const BAKE_CABIN := Vector3(0.0, BAKE_UP, 0.0)
+const BAKE_CARAVAN := Vector3(96.0, BAKE_UP, 0.0)
+const BAKE_TENT := Vector3(-96.0, BAKE_UP, 0.0)
 ## The camp's weather -> how much of the day's light it lets through (WEATHER_DAY_K, the
 ## reception's).
 const WEATHER_DAY_K := {1: 0.94, 2: 0.76, 3: 0.68, 4: 0.54, 5: 0.36}

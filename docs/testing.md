@@ -252,6 +252,9 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
   a cap go to `frames.txt`. The log reports percentiles and a separate two-second sample of
   drawing costs, counts and resolution. With `--sweep` the warden turns a full circle during
   the timed sample, then the draw counters are collected back at the starting view.
+  Add `--menu-wait=7 --verify-rooms` to linger on the title, check that closed rooms have
+  stopped drawing and save one window face per lodging tier. The normal texture candidate
+  count is zero. Compare with a run without the wait.
   Use `--quick` instead of `--sample-only` for script cost too. Omit both to time individual
   systems by switching each off and on four times.
 - **Headless checks** in `tools/checks.py` include `retro_check` for updates, material retirement

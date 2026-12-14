@@ -865,7 +865,7 @@ func bake_cubes() -> void:
 	set_guest_occupants([])
 	# Drawn far over the camp (the room is in the camp's world; under the land nothing is
 	# drawn: its cubes came out sky): nothing round it, past the camp's eye's reach.
-	_cabin_root.transform = Transform3D(Basis(), Vector3(0.0, ONE_WORLD_ROOM.BAKE_UP, 0.0))
+	_cabin_root.transform = Transform3D(Basis(), ONE_WORLD_ROOM.BAKE_CABIN)
 	for lv in [1, 2, 3]:
 		if _is_open:
 			break

@@ -11,6 +11,8 @@ extends "res://tools/shot_driver.gd"
 ## with two night things out, the warden among the lodgings near the lake. --full --day: the
 ## same by day, the guests about. --seed=98 sets the map and guest RNGs, not the whole game.
 ## --seconds=5: sample real frame intervals after warmup. --sample-only skips the off/on tests.
+## --menu-wait=7: wait on the title before building the same scene.
+## --verify-rooms: require idle views and complete window pictures and save one face per tier.
 ## --sweep: turn a full circle over the sample, then measure drawing from the starting view.
 ## 2. 12. 2026, an empty new camp on day 1 at ~17.5 ms a frame: RetroMaterials 4.2 ms (its
 ## rolling check of 400 nodes a frame), main.gd's own 2.7 ms, the world under Seat1 ~0.6,
@@ -23,6 +25,8 @@ const DEV_ACTIONS := preload("res://scripts/dev/dev_actions.gd")
 const PARTIES := ["quiet_guy", "drunk", "cheap_chick", "tramp", "family"]
 const PARTY_SIZE := 2
 
+var _boot_ms := 0
+var _menu_wait := 0.0
 var _camp_seed := 98
 var _sample_seconds := 5.0
 var _sweep := false
@@ -31,6 +35,7 @@ var _night := false
 
 
 func _ready() -> void:
+	_boot_ms = Time.get_ticks_msec()
 	super._ready()
 	var args := OS.get_cmdline_user_args()
 	_sweep = args.has("--sweep")
@@ -39,6 +44,8 @@ func _ready() -> void:
 	for arg in args:
 		if arg.begins_with("--seed="):
 			_camp_seed = maxi(1, arg.get_slice("=", 1).to_int())
+		elif arg.begins_with("--menu-wait="):
+			_menu_wait = clampf(arg.get_slice("=", 1).to_float(), 0.0, 60.0)
 		elif arg.begins_with("--seconds="):
 			_sample_seconds = clampf(arg.get_slice("=", 1).to_float(), 1.0, 120.0)
 	_steps = [
@@ -46,6 +53,8 @@ func _ready() -> void:
 		["eval", "weather_system.set_auto_cycle_enabled(false)"], ["eval", "weather_system.set_weather(0)"],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 3.0],
 	]
+	if _menu_wait > 0.0:
+		_steps.insert(1, ["wait", _menu_wait])
 	if _full:
 		_steps.append_array([
 			["money", 200000], ["clear", 7, 3, 12, 8], ["wait", 0.5],
@@ -65,6 +74,7 @@ func _ready() -> void:
 ## The seeded menu entry has no profile of its own. Detach the last player's
 ## camp as the ordinary unseeded test entry does.
 func begin_camp() -> void:
+	print("COST title ready plus %.1f s wait: %.2f s" % [_menu_wait, float(Time.get_ticks_msec() - _boot_ms) * 0.001])
 	preload("res://scripts/profiles.gd").detach()
 	_main.call("_on_menu_new_camp", "", _camp_seed, false, false, {})
 
@@ -213,7 +223,41 @@ func _render_times() -> void:
 	print("COST draw all: cpu %.2f ms, gpu %.2f ms" % [tc, tg])
 
 
+## The title can stay up long enough to outlive a timer meant for gameplay.
+## In camp all closed rooms should be idle and every lodging have three tiers.
+func _report_rooms() -> bool:
+	var im: Node = _main._interior_manager
+	var lodgings: Array = [im._cabin_interior, im._caravan_interior, im._tent_interior]
+	var cubes := 0
+	var idle_draws := 0
+	for room in lodgings:
+		cubes += room.cubes.size()
+	for room in lodgings + im._service_rooms.values():
+		if not room.is_open() and room._viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			idle_draws += 1
+	print("COST closed rooms updating %d, baked tiers %d/9, texture candidates %d" % [
+		idle_draws, cubes, preload("res://scripts/texture_style.gd")._candidates.size()])
+	if not OS.get_cmdline_user_args().has("--verify-rooms"):
+		return true
+	if idle_draws != 0 or cubes != 9:
+		return false
+	for room in lodgings:
+		for tier in [1, 2, 3]:
+			var faces: Array = room.cubes.get(tier, [])
+			if faces.size() != 6:
+				return false
+			var picture: Image = faces[0].get_image()
+			var path := _out_dir.path_join("%s_%d.png" % [room.name, tier])
+			if picture == null or picture.is_empty() or picture.save_png(path) != OK:
+				return false
+	return true
+
+
 func run() -> void:
+	if not _report_rooms():
+		push_error("COST invalid room views")
+		get_tree().quit(1)
+		return
 	print("COST before uncapping: %.1f Hz, cap %d, vsync %d, sweep %s" % [
 		DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()),
 		Engine.max_fps, DisplayServer.window_get_vsync_mode(), _sweep])
