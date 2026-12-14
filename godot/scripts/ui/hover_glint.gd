@@ -19,6 +19,21 @@ static var _sprite_mats: Dictionary = {}
 var _meshes: Array = []
 
 
+## Let the renderer prepare the shared highlight while the office loads.
+## A curtain under the cursor used to stall the first step into a caravan.
+static func prewarm(world: Node3D) -> void:
+	if world == null or DisplayServer.get_name() == "headless":
+		return
+	var sample := MeshInstance3D.new()
+	sample.set_meta("retro_skip", true)
+	sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sample.mesh = BoxMesh.new()
+	sample.material_override = material()
+	sample.position.y = -1000.0
+	world.add_child(sample)
+	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+
 static func material() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()

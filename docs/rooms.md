@@ -140,6 +140,9 @@ Interiors, the one-world rooms, doorways and windows.
  engine's "BUG, indexing did not unpair geometries from light" when the game is shut, and
  a crash after it (the doorway's dark behind a cabin's door). Hide on `one_world_room.NO_EYE`
  (bit 20, no camera has it); a hole casts no shadow, it would still stand in the sun's way.
+ **The first hover** in any room uses the same glint. `office_jobs` prepares it on a box
+ below the map for a single frame during boot. The first curtain under the cursor used to
+ stall a frame on entry. Test with `trhnuti_check --part=firstrooms --rooms=caravan_1`.
  **A room nobody is in is not drawn**: `render_target_update_mode` ALWAYS in its open,
  DISABLED in its close (door_through opens it as you walk up), and interior_manager's
  `_tick_eyes` shuts unused views after five warm frames. Start counting in `setup_all`,

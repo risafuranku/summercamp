@@ -432,6 +432,7 @@ func room_jobs() -> Array:
 func office_jobs() -> Array:
 	if _building_interior != null and is_instance_valid(_building_interior):
 		return []
+	HOVER_GLINT.prewarm(_world_3d)
 	_office_later = true
 	var jobs: Array = [_setup_building_interior]
 	for i in BUILDING_INTERIOR_SCRIPT.BUILD_JOBS:
