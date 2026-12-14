@@ -342,7 +342,7 @@ func lit_state(key: String) -> Dictionary:
 
 func _update() -> void:
 	var main := INSTANCE.main_of(self)
-	if main == null:
+	if main == null or _lodgings.is_empty():
 		return
 	var hour: float = float(main.get("_time_of_day_hours")) if main.get("_time_of_day_hours") != null else 12.0
 	var day: int = int(main.get("_day_index")) if main.get("_day_index") != null else 1
@@ -350,9 +350,12 @@ func _update() -> void:
 	var daylight := float(wv.compute_daylight_factor()) if wv != null and wv.has_method("compute_daylight_factor") else 1.0
 	var dark := daylight < DARK_BELOW
 	var powered: bool = not main.has_method("_is_grid_powered") or bool(main.call("_is_grid_powered"))
+	# One warden for all panes on this machine. A camp sent by the host
+	# can replace the lodgings between scans, before the old nodes are freed.
+	var eye := _outside_eye(main)
 	for key in _lodgings:
 		var rec: Dictionary = _lodgings[key]
-		if not is_instance_valid(rec["root"]):
+		if not is_instance_valid(rec["root"]) or not (rec["root"] as Node3D).is_inside_tree():
 			continue
 		var on := dark and _in.has(key) and lit_at(str(key), day, hour)
 		# Something at the door in the night (scripts/enemies/basket_brain.gd): they woke
@@ -361,18 +364,22 @@ func _update() -> void:
 		if forced != "":
 			on = dark and forced == "on"
 		var tv := str(rec["kind"]) == "cabin" and powered and hour >= 12.0 and _dice(str(key), day, 7) < 0.33 and forced == ""
-		_watched(rec, str(key), on, dark, hour, day, main)
+		var distance := INF
+		if eye.is_finite() and (on or bool(rec.get("near", false))):
+			var pos := (rec["root"] as Node3D).global_position
+			distance = Vector2(pos.x, pos.z).distance_to(eye)
+		_watched(rec, str(key), on, dark, hour, day, main, distance)
 		# A tent has no curtain: its light is out while you are about.
 		if str(rec["kind"]) == "tent" and bool(rec.get("hiding", false)):
 			on = false
 		_show(rec, on, tv, powered, dark, hour)
-		_life(rec, on, main)
+		_life(rec, on, distance)
 
 
 # ── being looked at ──────────────────────────────────────────────────────────
 
 ## This lodging's night: whether it wants its curtains pulled now, you near or not.
-func _watched(rec: Dictionary, key: String, lit: bool, dark: bool, hour: float, day: int, main: Node) -> void:
+func _watched(rec: Dictionary, key: String, lit: bool, dark: bool, hour: float, day: int, main: Node, distance: float) -> void:
 	var night := day if hour >= 12.0 else day - 1
 	if int(rec.get("night", -9)) != night:
 		rec["night"] = night
@@ -382,13 +389,12 @@ func _watched(rec: Dictionary, key: String, lit: bool, dark: bool, hour: float, 
 		rec["back_at"] = -1.0
 		rec["hiding"] = false
 	var near := bool(rec.get("near", false))
-	var d := _from_you(rec, main)
 	var at: float = float(SPY_NEAR.get(str(rec["kind"]), 8.0))
-	if lit and not near and d < at:
+	if lit and not near and distance < at:
 		near = true
 		rec["spied"] = int(rec["spied"]) + 1
 		rec["back_at"] = -1.0
-	elif near and (d > at + SPY_GONE or not lit):
+	elif near and (distance > at + SPY_GONE or not lit):
 		near = false
 		var n := mini(int(rec["spied"]) - 1, REOPEN.size() - 1)
 		if randf() >= float(REOPEN[n]):
@@ -418,13 +424,13 @@ static func _past(now: float, hour: float) -> bool:
 	return now >= hour or now < 12.0
 
 
-## How far you are from the lodging's middle (INF in a room: you are not out there).
-func _from_you(rec: Dictionary, main: Node) -> float:
-	var p: Node3D = main.get("_player") as Node3D
-	if p == null or not is_instance_valid(rec["root"]) or (main.has_method("_is_any_interior_open") and bool(main.call("_is_any_interior_open"))):
-		return INF
-	var a: Vector3 = (rec["root"] as Node3D).global_position
-	return Vector2(a.x - p.global_position.x, a.z - p.global_position.z).length()
+## In a room or between scenes the warden cannot look in from outside.
+func _outside_eye(main: Node) -> Vector2:
+	var p := main.get("_player") as Node3D
+	if p == null or not p.is_inside_tree() or (main.has_method("_is_any_interior_open") and bool(main.call("_is_any_interior_open"))):
+		return Vector2.INF
+	var pos := p.global_position
+	return Vector2(pos.x, pos.z)
 
 
 ## Every pane to go shut or back, one after another in an order of their own.
@@ -485,7 +491,7 @@ func _curtain_sound(mi: MeshInstance3D, shut: bool) -> void:
 
 
 ## Somebody moving about in there: across a pane now and then, near enough to be seen.
-func _life(rec: Dictionary, lit: bool, main: Node) -> void:
+func _life(rec: Dictionary, lit: bool, distance: float) -> void:
 	var panes: Array = rec["windows"]
 	if panes.is_empty():
 		return
@@ -503,7 +509,7 @@ func _life(rec: Dictionary, lit: bool, main: Node) -> void:
 			var x := float(rec["walk_from"]) + (float(rec["walk_to"]) - float(rec["walk_from"])) * (k if k < 0.45 else (0.45 if k < 0.6 else (k - 0.15) / 0.85))
 			mi.set_instance_shader_parameter("figure", Vector3(x, FIGURE_H, FIGURE_DARK))
 		return
-	if not lit or _clock < float(rec.get("walk_next", 0.0)) or _from_you(rec, main) > LIFE_WITHIN:
+	if not lit or _clock < float(rec.get("walk_next", 0.0)) or distance > LIFE_WITHIN:
 		return
 	rec["walk_next"] = _clock + randf_range(WALK_EVERY.x, WALK_EVERY.y)
 	var one = panes[randi() % panes.size()]

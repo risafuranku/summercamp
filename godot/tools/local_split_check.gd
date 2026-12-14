@@ -57,6 +57,25 @@ func _lamp_steps() -> Array:
 	]
 
 
+# Simulate a lodging left in the window scan when co-op replaces the camp.
+func _check_lodging(m: Node) -> void:
+	var wl := m.find_child("WindowLights", true, false)
+	if wl == null:
+		check("found lodging lights", false)
+		return
+	var saved: Dictionary = wl.get("_lodgings")
+	var old := Node3D.new()
+	var rec := {"root": old, "kind": "tent", "windows": []}
+	wl.set("_lodgings", {"-1:-1": rec})
+	wl.call("_update")
+	var skipped := not rec.has("night")
+	wl.add_child(old)
+	wl.call("_update")
+	wl.set("_lodgings", saved)
+	old.free()
+	check("detached lodging skipped and attached lodging updated", skipped and rec.has("night"))
+
+
 func open_pub() -> void:
 	if not is_instance_valid(_client) or not is_instance_valid(_client.get("main")) or _fails > 0:
 		check("both instances ready", false)
@@ -64,6 +83,7 @@ func open_pub() -> void:
 		get_tree().quit(1)
 		return
 	for m in [_main, _client.main]:
+		_check_lodging(m)
 		var pub = m.debug_structure_of_type("pub")
 		check("pub built", pub != null)
 		if pub == null:
