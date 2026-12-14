@@ -190,6 +190,7 @@ var _restaurant_room: String = "dining"
 var _kitchen_texture_variant_alt: bool = false
 var _pub_main_root: Node3D
 var _pub_lamps: Array[INTERIOR_KIT.PubLamp] = []
+var tube_glass: StandardMaterial3D
 var _vecerka_shop_root: Node3D
 var _vecerka_storage_root: Node3D
 var _active_subroom: String = "shop" # Generic subroom tracker
@@ -941,7 +942,8 @@ func _open_ledger() -> void:
 const LATE_NIGHT = preload("res://scripts/business/late_night.gd")
 var _late_night: Node
 var _late_check := 0.0
-var _late_base: Array = []
+var _late_level := 1.0
+var _lamp_target := 0.0
 
 
 func _update_late_night(delta: float) -> void:
@@ -1000,26 +1002,13 @@ func _late_seats() -> Array:
 	return out
 
 
-## The room's light at `level` (0 dark, 1 as it was): the main light, the ambient, the
-## tubes' glow; what it was is kept and put back at 1.
+## A late-shift flicker only changes the lamp output. Weather, the wall
+## switch and the supply can all change while the breaker is down.
 func _late_dim(level: float) -> void:
-	if _main_light == null:
+	if is_equal_approx(_late_level, level) or not is_instance_valid(_main_light):
 		return
-	if _late_base.is_empty():
-		if level >= 1.0:
-			return
-		_late_base = [_main_light.light_energy, _room_env.ambient_light_energy if _room_env != null else 0.0]
-	_main_light.light_energy = float(_late_base[0]) * level
-	if _room_env != null:
-		_room_env.ambient_light_energy = float(_late_base[1]) * (0.2 + 0.8 * level)
-	var room := _late_room()
-	if room != null:
-		for t in room.find_children("Tube*", "MeshInstance3D", false, false):
-			var m := (t as MeshInstance3D).material_override as StandardMaterial3D
-			if m != null:
-				m.emission_energy_multiplier = 1.2 * level
-	if level >= 1.0:
-		_late_base = []
+	_late_level = level
+	_apply_lamps(false)
 
 
 ## The shift's Z report off the till (scripts/business/zreport_closeup.gd): out of the
@@ -1368,6 +1357,7 @@ func _build_service_room(profile: String) -> void:
 	_restaurant_basement_root = null
 	_pub_main_root = null
 	_pub_lamps.clear()
+	tube_glass = null
 	_vecerka_shop_root = null
 	_vecerka_storage_root = null
 	_light_switch_body = null
@@ -4428,12 +4418,6 @@ func _apply_time_profile(animated: bool = false) -> void:
 	if _main_light != null:
 		_main_light.light_color = _main_light.light_color.lerp(sun_tint, 0.10 * daylight)
 		_main_light.light_energy = lerpf(_main_light.light_energy * 0.90, _main_light.light_energy * 1.10, daylight)
-	# After dusk the pendants pick out the tables against the dark boards.
-	if not _pub_lamps.is_empty():
-		var on := _manual_lights_on and _grid_power_available
-		var energy := lerpf(1.15, 0.55, daylight) if on else 0.0
-		for lamp in _pub_lamps:
-			lamp.set_glow(energy)
 	_apply_manual_service_light_profile(animated)
 	# The bistro's windows go dark with the evening (the view is a day picture).
 	if _restaurant_dining_root != null:
@@ -4454,8 +4438,7 @@ func _apply_manual_service_light_profile(animated: bool) -> void:
 	# The switch and the supply operate the lamps. Leave the light
 	# through the windows and the sky caught by the probe alone.
 	var target_ambient := maxf(_room_env.ambient_light_energy, 0.50) if _room_env != null else 0.0
-	var on := _manual_lights_on and _grid_power_available
-	var target_light := maxf(_main_light.light_energy, 1.10) if on else 0.0
+	var target_light := maxf(_main_light.light_energy, 1.10)
 	if _current_profile == "rest" and _restaurant_room == "basement":
 		target_ambient *= 0.28
 		target_light *= 0.15
@@ -4475,9 +4458,24 @@ func _apply_manual_service_light_profile(animated: bool) -> void:
 		_one_eye.exposure_multiplier = 1.0
 	if _room_env != null:
 		_room_env.ambient_light_energy = target_ambient
-	if animated:
-		if _manual_light_tween != null and is_instance_valid(_manual_light_tween):
+	_lamp_target = target_light
+	_apply_lamps(animated)
+
+
+func _apply_lamps(animated: bool) -> void:
+	var level := _late_level if _manual_lights_on and _grid_power_available else 0.0
+	if tube_glass != null and not is_equal_approx(tube_glass.emission_energy_multiplier, 1.2 * level):
+		tube_glass.emission_energy_multiplier = 1.2 * level
+	# After dusk the pendants pick out the tables against the dark boards.
+	if not _pub_lamps.is_empty():
+		var energy := lerpf(1.15, 0.55, _daylight_factor)
+		for lamp in _pub_lamps:
+			lamp.set_glow(energy, level)
+	var target_light := _lamp_target * level
+	if animated or _late_level < 1.0:
+		if _manual_light_tween != null and _manual_light_tween.is_valid():
 			_manual_light_tween.kill()
+	if animated and _late_level >= 1.0:
 		_manual_light_tween = create_tween()
 		_manual_light_tween.set_ease(Tween.EASE_IN_OUT)
 		_manual_light_tween.set_trans(Tween.TRANS_SINE)

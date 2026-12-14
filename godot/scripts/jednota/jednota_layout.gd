@@ -197,15 +197,6 @@ static func station_body(parent: Node3D, id: String) -> StaticBody3D:
 	return body
 
 
-static func _tube(parent: Node3D, at: Vector3, length := 1.2) -> void:
-	K.slab(parent, Vector3(length + 0.1, 0.06, 0.16), at + Vector3(0, 0.03, 0), K.surface("steel_kitchen", 0.5, Color(0.85, 0.85, 0.82)), "TubeFitting")
-	var tube := K.slab(parent, Vector3(length, 0.04, 0.05), at - Vector3(0, 0.02, 0), BISTRO._flat(Color(0.95, 0.97, 0.92)), "Tube")
-	var m := tube.material_override as StandardMaterial3D
-	m.emission_enabled = true
-	m.emission = Color(0.9, 0.95, 0.88)
-	m.emission_energy_multiplier = 1.2
-
-
 static func _green() -> StandardMaterial3D:
 	return K.surface("steel_brushed", 0.6, Color(0.36, 0.52, 0.38))
 
@@ -216,8 +207,8 @@ static func shop(parent: Node3D, si) -> void:
 	K.room(parent, SIZE, "shop_floor", "oil_wall", "ceiling_board", SIZE.y, 1.0, 0.05)
 	K.skirting(parent, SIZE, "planks_dark", 0.05)
 	for z: float in [-1.3, 0.9]:
-		_tube(parent, Vector3(-1.2, SIZE.y + 0.02, z), 1.4)
-		_tube(parent, Vector3(1.2, SIZE.y + 0.02, z), 1.4)
+		BISTRO.tube(si, parent, Vector3(-1.2, SIZE.y + 0.02, z), 1.4)
+		BISTRO.tube(si, parent, Vector3(1.2, SIZE.y + 0.02, z), 1.4)
 	# The long rack at the back: a green steel body, its front the Grok picture (the
 	# goods on it are the shelves' station's), the sign over it.
 	var body_at := RACK_AT + Vector3(0, 0, -0.15)

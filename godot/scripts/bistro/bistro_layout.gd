@@ -240,14 +240,17 @@ static func _cyl(parent: Node3D, r: float, h: float, at: Vector3, mat: Material,
 	return mi
 
 
-## A fluorescent tube in its fitting on the ceiling, lit.
-static func _tube(parent: Node3D, at: Vector3, length := 1.2) -> void:
+## The bistro and the shop each have a single circuit. Keep its glass
+## with the room that operates it, separate from the copy behind the windows.
+static func tube(host, parent: Node3D, at: Vector3, length := 1.2) -> void:
+	if host.tube_glass == null:
+		var m := _flat(Color(0.95, 0.97, 0.92))
+		m.emission_enabled = true
+		m.emission = Color(0.9, 0.95, 0.88)
+		m.emission_energy_multiplier = 1.2
+		host.tube_glass = m
 	K.slab(parent, Vector3(length + 0.1, 0.06, 0.16), at + Vector3(0, 0.03, 0), K.surface("steel_kitchen", 0.5, Color(0.85, 0.85, 0.82)), "TubeFitting")
-	var tube := K.slab(parent, Vector3(length, 0.04, 0.05), at - Vector3(0, 0.02, 0), _flat(Color(0.95, 0.97, 0.92)), "Tube")
-	var m := tube.material_override as StandardMaterial3D
-	m.emission_enabled = true
-	m.emission = Color(0.9, 0.95, 0.88)
-	m.emission_energy_multiplier = 1.2
+	K.slab(parent, Vector3(length, 0.04, 0.05), at - Vector3(0, 0.02, 0), host.tube_glass, "Tube")
 
 
 # ── the dining room ──────────────────────────────────────────────────────────
@@ -323,8 +326,8 @@ static func dining(parent: Node3D, si) -> void:
 	# Fly paper over the middle table, the fan, two tubes.
 	_cut(parent, "bistro_flypaper", Vector2(0.1, 0.5), Vector3(-0.2, 2.35, -1.45), 20.0, true, "FlyPaper")
 	look(parent, "fly paper", "Fourteen flies. Fifteen.", Vector3(-0.2, 2.6, -1.45), Vector3(0.15, 0.5, 0.15))
-	_tube(parent, Vector3(-1.2, 2.88, -0.6))
-	_tube(parent, Vector3(1.4, 2.88, -0.6))
+	tube(si, parent, Vector3(-1.2, 2.88, -0.6))
+	tube(si, parent, Vector3(1.4, 2.88, -0.6))
 	# The coat stand by the door you came in at, a coat on it.
 	_cut(parent, "bistro_coatstand", Vector2(0.55, 1.75), Vector3(-2.75, 0.05, 1.9), 0.0, true, "CoatStand")
 	look(parent, "coat stand", "A grey coat and a hat. Nobody came in wearing them.", Vector3(-2.75, 1.0, 1.9), Vector3(0.5, 1.7, 0.5))
@@ -439,8 +442,8 @@ static func kitchen(parent: Node3D, si) -> void:
 	_counter(parent, "bufet", steel, 0.95, "counter_steel", true)
 	surface(parent, "bufet")
 	_cut(parent, "bistro_flour", Vector2(0.45, 0.55), Vector3(1.05, 0.05, 0.85), 0.0, true, "FlourSack")
-	_tube(parent, Vector3(-1.0, 2.88, 0.0))
-	_tube(parent, Vector3(1.2, 2.88, 0.0))
+	tube(si, parent, Vector3(-1.0, 2.88, 0.0))
+	tube(si, parent, Vector3(1.2, 2.88, 0.0))
 	# The ticket clock (gear) over the pass, its stubs in its rim: hidden till bought.
 	var clock := _cut(parent, "gear_clock" if has_tex("gear_clock") else "wall_clock", Vector2(0.34, 0.34), Vector3(-3.07, 2.15, -1.25), 90.0, false, "GearClock")
 	if clock != null:

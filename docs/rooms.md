@@ -246,7 +246,11 @@ Interiors, the one-world rooms, doorways and windows.
   main lamp's fade. Keep a little cold sky at the pub windows after dark. Its
   pendants warm up at dusk. Each `INTERIOR_KIT.PubLamp` keeps its own shade
   material. Finding `PubLamp*` by name missed two of the three renamed siblings.
-  Compare `trhnuti_check --part=firstrooms --rooms=pub,restaurant,toilet_block --lamps`
+  The late shift dims both the lamps and their glowing glass.
+  Each bistro or shop shares one material across its four fluorescent tubes.
+  Restoring power uses the current wall switch and grid, even if they changed
+  during the flicker. A clock update must not turn a tripped lamp on.
+  Compare `trhnuti_check --part=firstrooms --rooms=pub,restaurant,vecerka,toilet_block --lamps`
   at noon, dusk, night, with the switch off and with the supply cut. Test the torch
   separately so the pictures show the light from the room itself.
 

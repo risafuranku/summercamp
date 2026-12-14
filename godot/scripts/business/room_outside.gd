@@ -10,6 +10,7 @@ extends RefCounted
 const K := preload("res://scripts/interior_kit.gd")
 
 var lamps: Array = []
+var tube_glass: StandardMaterial3D
 
 
 func _sign(parent: Node3D, text: String, pos: Vector3, font_size: int, style: String = "enamel") -> Node3D:

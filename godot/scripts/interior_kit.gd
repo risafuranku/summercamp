@@ -251,10 +251,11 @@ static func wall_sign(parent: Node3D, text: String, pos: Vector3, font_size: int
 class PubLamp extends OmniLight3D:
 	var glass: StandardMaterial3D
 
-	func set_glow(energy: float) -> void:
+	func set_glow(energy: float, level := 1.0) -> void:
+		energy *= level
 		if not is_equal_approx(light_energy, energy):
 			light_energy = energy
-		var strength := 0.7 if energy > 0.0 else 0.0
+		var strength := 0.7 * level if energy > 0.0 else 0.0
 		if not is_equal_approx(glass.emission_energy_multiplier, strength):
 			glass.emission_energy_multiplier = strength
 

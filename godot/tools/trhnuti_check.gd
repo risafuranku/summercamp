@@ -310,12 +310,28 @@ var _sky_before_switch := 0.0
 
 func check_lamps(building: String, tag: String, manual: bool, grid: bool) -> void:
 	var room = _main._interior_manager._service_interior
-	var on := manual and grid
+	var level := 0.25 if tag == "flicker" else (0.0 if tag == "trip" else 1.0)
+	var on := manual and grid and level > 0.0
 	var ok: bool = room.is_open() and room._manual_lights_on == manual and room._grid_power_available == grid
 	ok = ok and room._service_type == building and (room._main_light.light_energy > 0.0) == on
+	if tag in ["flicker", "trip", "recovered"]:
+		# The normal light profile can be refreshed mid-flicker.
+		room._apply_time_profile()
+		ok = ok and is_equal_approx(room._main_light.light_energy, room._lamp_target * level if on else 0.0)
 	ok = ok and room._pub_lamps.size() == (3 if building == "pub" else 0)
 	for lamp in room._pub_lamps:
-		ok = ok and (lamp.light_energy > 0.0) == on and (lamp.glass.emission_energy_multiplier > 0.0) == on
+		ok = ok and (lamp.light_energy > 0.0) == on
+		ok = ok and is_equal_approx(lamp.glass.emission_energy_multiplier, 0.7 * level if on else 0.0)
+	if building in ["restaurant", "vecerka"]:
+		var glass: StandardMaterial3D = room.tube_glass
+		var tubes := 0
+		for root in [room._restaurant_dining_root, room._restaurant_kitchen_root, room._vecerka_shop_root]:
+			if root == null:
+				continue
+			for mesh in root.get_children():
+				if mesh is MeshInstance3D and mesh.material_override == glass:
+					tubes += 1
+		ok = ok and tubes == 4 and glass != null and is_equal_approx(glass.emission_energy_multiplier, 1.2 * level if on else 0.0)
 	if building == "pub":
 		var site: Dictionary = CoreRoot.get_state().biz.get("sites", {}).get(room._anchor_key(), {})
 		ok = ok and site.get("kind") == "pub" and bool(site.get("lights_off", false)) != manual
@@ -343,8 +359,14 @@ func _service_lighting(building: String, visit: int) -> Array:
 		if building != "pub":
 			return []
 		tests = [["reopen", "", false, true], ["back_on", flip, true, true]]
-	elif building == "pub":
-		tests.append(["leaving", flip, false, true])
+	elif building in ["pub", "restaurant", "vecerka"]:
+		# Hold the existing late-shift effect through a clock update,
+		# then restore it while the player has switched the room off.
+		var dim := "_interior_manager._service_interior._late_dim"
+		tests.append_array([["flicker", dim + "(0.25)", true, true], ["trip", dim + "(0.0)", true, true],
+			["trip_off", flip, false, true], ["recovered", dim + "(1.0)", false, true]])
+		if building != "pub":
+			tests.append(["back_on", flip, true, true])
 	var out := []
 	for test in tests:
 		if test[1] != "":
@@ -393,7 +415,7 @@ func _ready() -> void:
 			elif arg.begins_with("--hour="):
 				hour = clampf(arg.substr(7).to_float(), 0.0, 23.0)
 		var lamps := OS.get_cmdline_user_args().has("--lamps")
-		if lamps and (torch or only.is_empty() or not only.has("pub") and not only.has("restaurant") and not only.has("toilet_block")):
+		if lamps and (torch or only.is_empty() or not only.has("pub") and not only.has("restaurant") and not only.has("toilet_block") and not only.has("vecerka")):
 			push_error("TRHNUTI invalid --lamps: choose service rooms with --rooms, without --torch")
 			get_tree().quit(1)
 			return
@@ -409,10 +431,14 @@ func _ready() -> void:
 			["money", 400000], ["clear", 4, 9, 5, 5], ["clear", 9, 9, 5, 5], ["clear", 9, 14, 5, 5], ["clear", 4, 14, 5, 5],
 			["clear", 7, 3, 5, 5], ["wait", 0.5],
 			["build", "caravan_1", 5, 10, 0], ["build", "pub", 10, 10, 0], ["build", "restaurant", 10, 15, 0], ["build", "toilet_block", 5, 15, 0],
-			["build", "cabin_1", 8, 4, 0], ["build", "tent_1", 11, 4, 0], ["wait", 1.0],
-			["prep_all"], ["eval", "debug_jump_to(1, %.2f)" % hour], ["wait", 5.0]]
+			["build", "cabin_1", 8, 4, 0], ["build", "tent_1", 11, 4, 0], ["wait", 1.0]]
+		if only.has("vecerka"):
+			st += [["clear", 14, 14, 5, 5], ["wait", 0.5], ["build", "vecerka", 15, 15, 0], ["wait", 1.0]]
+		st += [["prep_all"], ["eval", "debug_jump_to(1, %.2f)" % hour], ["wait", 5.0]]
 		var rooms := [["tent_1", 1.4, "_tent_interior.close_tent()"], ["cabin_1", 1.6, "_cabin_interior.close_cabin()"], ["caravan_1", 1.6, "_caravan_interior.close_caravan()"],
 			["pub", 2.0, "_service_interior.close_service()"], ["restaurant", 2.0, "_service_interior.close_service()"], ["toilet_block", 2.0, "_service_interior.close_service()"]]
+		if only.has("vecerka"):
+			rooms.append(["vecerka", 2.0, "_service_interior.close_service()"])
 		var visited := 0
 		for r in rooms:
 			if not only.is_empty() and not only.has(r[0]):
