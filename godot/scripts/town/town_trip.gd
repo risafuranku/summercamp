@@ -106,6 +106,8 @@ var _hamlet
 ## The works bus after midnight (one for the camp's road, one for Lesna's).
 var _works_camp
 var _works_town
+var _works_camp_path := PackedVector3Array()
+var _works_town_path := PackedVector3Array()
 var _boarding_stop := ""
 var _driver_line := 0
 var _lojza_line := 0
@@ -1506,9 +1508,10 @@ func _run_works(h: float, delta: float) -> void:
 		road.add_child(_works_camp)
 		_works_camp.destination = "SLUZEBNI"
 		_works_camp.set_running(false)
-	# Along road 12 past the camp's turn, eastwards (scripts/geo/).
-	var r12a := GEO.mark_s("main_from")
-	_pass(_works_camp, GEO.line_path(r12a - 160.0, r12a + 700.0, 1.6, 10.0), fposmod(h - (TIMES.WORKS_CAMP - WORKS_HOURS * 0.5), 24.0) / WORKS_HOURS, delta)
+		# Road 12 is fixed. Sample each route once when its bus is built.
+		var r12a := GEO.mark_s("main_from")
+		_works_camp_path = GEO.line_path(r12a - 160.0, r12a + 700.0, 1.6, 10.0)
+	_pass(_works_camp, _works_camp_path, fposmod(h - (TIMES.WORKS_CAMP - WORKS_HOURS * 0.5), 24.0) / WORKS_HOURS, delta)
 	if _town != null:
 		if _works_town == null or not is_instance_valid(_works_town):
 			_works_town = BUS_MODEL.new()
@@ -1516,9 +1519,9 @@ func _run_works(h: float, delta: float) -> void:
 			_town.add_child(_works_town)
 			_works_town.destination = "SLUZEBNI"
 			_works_town.set_running(false)
-		var s_l := GEO.stop_s("liblice")
-		var path := GEO.line_path(s_l - 300.0, s_l + 520.0, 1.6, 10.0)
-		_pass(_works_town, path, fposmod(h - (TIMES.WORKS_TOWN - WORKS_HOURS * 0.5), 24.0) / WORKS_HOURS, delta)
+			var s_l := GEO.stop_s("liblice")
+			_works_town_path = GEO.line_path(s_l - 300.0, s_l + 520.0, 1.6, 10.0)
+		_pass(_works_town, _works_town_path, fposmod(h - (TIMES.WORKS_TOWN - WORKS_HOURS * 0.5), 24.0) / WORKS_HOURS, delta)
 
 
 func _pass(bus: Node3D, path: PackedVector3Array, k: float, delta: float) -> void:

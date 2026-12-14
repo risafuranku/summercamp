@@ -260,7 +260,31 @@ func _spike(d: float) -> void:
 		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 
 
+## Both overnight works buses use the same fixed road every day. The
+## camp run straddles midnight. Verify both paths while the town is built.
+func _check_works() -> void:
+	var tt = trip()
+	if tt._town == null:
+		_fail("No town for the works bus")
+		return
+	var camp := LINE.GEO.mark_s("main_from")
+	var town := LINE.GEO.stop_s("liblice")
+	for spec in [["_works_camp", TIMES.WORKS_CAMP, camp - 160.0, camp + 700.0],
+			["_works_town", TIMES.WORKS_TOWN, town - 300.0, town + 520.0]]:
+		var h := float(spec[1])
+		for f in [0.001, 0.999]:
+			tt._run_works(fposmod(h + (f - 0.5) * tt.WORKS_HOURS, 24.0), 1.0 / 60.0)
+			var bus: Node3D = tt.get(spec[0])
+			var end: Vector3 = LINE.GEO.at(float(spec[2 if f < 0.5 else 3]), 1.6)["p"]
+			if not is_instance_valid(bus) or not bus.visible or bus.global_position.distance_to(end) > 2.0:
+				_fail("%s off route at %.3f" % [spec[0], f])
+		tt._run_works(12.0, 1.0 / 60.0)
+		if is_instance_valid(tt.get(spec[0])) and tt.get(spec[0]).visible:
+			_fail("%s still out at noon" % spec[0])
+
+
 func verdict() -> void:
+	_check_works()
 	print("BUSLINE: %s" % ("PASS" if fails == 0 else "%d FAILURE(S)" % fails))
 
 

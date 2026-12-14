@@ -76,6 +76,10 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 - **Trees on the map**: spruce, birch and linden (`world_generator._tree_mesh`: `linden_trunk`, `linden_crown`, `linden_cards`, `LINDEN_BLOBS`); the broadleaves, alleys, single trees and fruit trees are lindens at their scales (`geo_world._trees`); birch and linden get leaf cards round their lumps within 420 m (`_multimesh`), or they read as balls.
 
+- **The two overnight works buses** sample their sections of road 12 once per bus
+  in `town_trip._run_works`. The road is fixed. Keep position and speed on the clock,
+  including the camp run across midnight. `tools/bus_line_check.gd` covers both ends.
+
 - **Rebuilding the map data**: `python -I tools/geo/design_world.py` (no map data, the
   user's points only). Check `route_len` and the stops' `s` it prints after a change, and
   the times in `bus_timetable.gd` (7 minutes camp to Liblice, four runs a day; the clock
