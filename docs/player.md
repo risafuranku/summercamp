@@ -4,6 +4,26 @@ What the warden is and how the player drives them.
 
 *Moved out of AGENTS.md on 23. 11. 2026 (one file an area: add what you learn here, not to AGENTS.md).*
 
+## Reception at dusk
+
+On the title screen, follow a line of the guest book with the pointer or the arrow keys
+to look at the matching object in the office. Click the printer to start an application
+for a new camp, the keys to load a camp, the phone for co-op, the ID to change warden
+or the CRT for settings. Click the last entry on the right to continue. Developer mode
+and Quit are available only in the book. L still opens the test nights.
+
+The visible book owns the enabled actions. `main_menu.gd` sends both the keys and the
+office clicks through `title_book.gd`. A disabled or missing line has no shortcut.
+The pointer must rest briefly on a line before the view moves. When pointing into the
+room, pick from the title camera in its own viewport and hold the framing. The book,
+the pages over it and the loading card take precedence. `title_stage.gd` restores the
+phone and removes the card, rack and highlight before handing the office back to play.
+
+Clear the showcase camp’s patch once before construction in `title_camp.gd`.
+The previous per-building clearance removed neighbours that were still waiting for
+their deferred setup. `tools/title_check.gd` checks the resulting buildings after
+the first boot and, with `--resume`, on the return to the menu.
+
 ## Traps
 
 - **Leaving is Esc or Space, the pause menu P or F10** (the user, 4. 11.): Esc leaves a

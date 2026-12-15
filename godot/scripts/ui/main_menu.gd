@@ -78,6 +78,8 @@ var _built_for: Vector2 = Vector2.ZERO
 var _page: String = "main"
 var _root: Control
 var _book
+var stage
+var _pointed := ""
 var _desk
 ## The pages on the counter, by name.
 var _pages: Dictionary = {}
@@ -117,7 +119,8 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.name = "Root"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.gui_input.connect(_office_input)
 	add_child(_root)
 	_rebuild()
 
@@ -156,6 +159,10 @@ func show_page(page: String) -> void:
 	if page == "main":
 		for_coop = false
 	_page = page
+	_pointed = ""
+	if stage != null:
+		var id := str({"newcamp": "new", "camps": "load", "saves": "load"}.get(page, page))
+		stage.focus(id if _pages.has(page) else "")
 	if _pages.has(page):
 		_desk.open_page(_pages[page])
 	else:
@@ -223,6 +230,7 @@ func show_loading(message: String) -> void:
 	_loading_label.text = tr(message).trim_suffix("...").to_upper()
 	# The camp it is about, under the bar.
 	_loading_tip.text = PROFILES.profile_name().to_upper() if PROFILES.has_profile() else ""
+	_leave_office()
 	_loading.visible = true
 
 
@@ -263,6 +271,8 @@ func _rebuild() -> void:
 	_root.add_child(_book)
 	_book.layout(vp)
 	_book.activated.connect(_on_main_activated)
+	_book.hovered.connect(_line_hovered)
+	_book.mouse_entered.connect(_leave_office)
 	# The test nights' plate over the dimmed office.
 	_sub_shade = RETRO_MENU.DitherShade.new()
 	_sub_shade.ui_scale = _scale
@@ -367,7 +377,10 @@ func _main_items() -> Array[Dictionary]:
 	items.append({"id": "new", "text": "New camp"})
 	# A camp to try the mechanics in (scripts/dev/dev_mode.gd, docs/devmode.md 1. 12.).
 	items.append({"id": "dev", "text": "Developer mode"})
-	items.append({"id": "load", "text": "Load camp", "enabled": not PROFILES.list_camps().is_empty()})
+	var count := PROFILES.list_camps().size()
+	if stage != null and stage.is_open():
+		stage.counter.refresh(count)
+	items.append({"id": "load", "text": "Load camp", "enabled": count > 0})
 	if COOP.line_available():
 		items.append({"id": "coop", "text": "Co-op"})
 	items.append({"id": "warden", "text": "Warden"})
@@ -394,7 +407,41 @@ func _process(_delta: float) -> void:
 		return
 	var vp := get_viewport().get_visible_rect().size
 	if vp != _built_for:
+		_leave_office()
 		_rebuild()
+	if not _loading.visible and (_pointed != "" or _book.pointing()):
+		HandCursor.want(HandCursor.POINT, self)
+
+
+func _line_hovered(id: String, pointer: bool) -> void:
+	_pointed = ""
+	if stage != null:
+		stage.focus(id, pointer and id != "")
+
+
+func _leave_office() -> void:
+	if _pointed != "" and stage != null:
+		stage.point("")
+	_pointed = ""
+
+
+## The book itself stops the event before it reaches the room. Sample the ray again
+## on press, including a press without a preceding mouse motion.
+func _office_input(event: InputEvent) -> void:
+	if not visible or _page != "main" or _loading.visible or stage == null or not stage.is_open():
+		return
+	var click := event as InputEventMouseButton
+	if click != null:
+		if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+			return
+	elif not event is InputEventMouseMotion:
+		return
+	var id: String = stage.pick((event as InputEventMouse).position / _root.size)
+	if click != null:
+		_book.select_id(id, true)
+		return
+	_pointed = id if _book.select_id(id) else ""
+	stage.point(_pointed)
 
 
 ## The guest book's keys and the test nights' (the counter's pages take their own:

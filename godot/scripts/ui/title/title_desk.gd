@@ -167,6 +167,13 @@ func field(rect: Rect2, placeholder := "") -> LineEdit:
 	e.add_theme_color_override("selection_color", Color(RED, 0.25))
 	e.add_theme_font_override("font", RETRO_UI.FONT_TEXT)
 	e.context_menu_enabled = false
+	# LineEdit otherwise consumes Escape before the page sees it. Leave with
+	# one press even while the camp name, seed or phone number has focus.
+	e.gui_input.connect(func(event: InputEvent) -> void:
+		if visible and event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			back.emit()
+	)
 	add_child(e)
 	_fields.append(e)
 	_place_field(e)

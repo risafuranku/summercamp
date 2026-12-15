@@ -10,6 +10,10 @@ Godot **4.7.1**. Portable binary on the dev PC:
 
 ```bash
 godot --headless --path godot --quit-after 400            # smoke
+python tools/checks.py --only title_check                 # real title, isolated profile, clicks, keys, camera at 30/60/144 Hz and cleanup
+# Hidden desktop, empty APPDATA, Dummy audio, 1280x720 or 1920x1080
+#   res://tools/title_check.tscn -- --out=DIR --lang=cs --resume
+#   Also start a sandbox, save outside and resume seed 81723 from the photo in the guest book.
 godot --headless --path godot res://tools/hud_layout_check.tscn
 godot --headless --path godot res://tools/guest_sim_check.tscn
 godot --headless --path godot res://tools/upkeep_check.tscn

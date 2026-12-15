@@ -8,13 +8,14 @@ extends Node
 ## and moves the eye a little, as somebody standing there breathes. The menu
 ## (scripts/ui/main_menu.gd) is drawn over it, its pages the counter's own things.
 
+const TITLE_COUNTER = preload("res://scripts/ui/title/title_counter.gd")
 const WEATHER_SYSTEM = preload("res://core/systems/weather_system.gd")
 ## The last of the light: the sky still red over the trees, the camp's lamps coming on.
 const HOURS := 19.45
 ## The eye in the office's room space (ReceptionLayout: the front wall's window over the
 ## counter at z -2.5, the PC's desk on the left) and the point it looks at.
-const EYE := Vector3(-0.2, 1.32, 1.7)
-const LOOK := Vector3(-1.2, 1.3, -0.6)
+const EYE := Vector3(-0.13, 1.575, 1.82)
+const LOOK := Vector3(-1.22, 1.14, -0.6)
 const FOV := 50.0
 ## The shot as it is (the shot driver tries others).
 var eye := EYE
@@ -31,6 +32,15 @@ var _open := false
 var _hold := true
 var _t := 0.0
 var _snap := 0
+var counter: TITLE_COUNTER
+## Horizontal and vertical glance in the resting camera's plane, and how far to lean.
+const RESPONSE := 13.0
+const DWELL := 0.115
+var _aim := Vector3.ZERO
+var _glance := Vector3.ZERO
+var _velocity := Vector3.ZERO
+var _pending := ""
+var _delay := 0.0
 
 
 func setup(main_node: Node) -> void:
@@ -43,6 +53,8 @@ func is_open() -> bool:
 
 ## The office as the title: the light set, the room shown, the eye placed.
 func open() -> void:
+	if _open:
+		return
 	var im = main.get("_interior_manager") if main != null else null
 	_bi = im.get("_building_interior") if im != null else null
 	if _bi == null or not _bi.has_method("set_title_view"):
@@ -52,7 +64,13 @@ func open() -> void:
 	# The clock stopped there (a jump back of it burnt the bonfire's whole day away).
 	main.set("clock_scale", 0.0)
 	_bi.set_title_view(true)
+	counter = TITLE_COUNTER.new()
+	counter.arrange(_bi.room_root())
 	_open = true
+	_glance = Vector3.ZERO
+	_velocity = Vector3.ZERO
+	_aim = Vector3.ZERO
+	_delay = 0.0
 	_t = 0.0
 	_place(0.0)
 
@@ -61,6 +79,9 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	if is_instance_valid(counter):
+		counter.restore()
+	counter = null
 	main.set("clock_scale", 1.0)
 	if _bi != null and is_instance_valid(_bi):
 		_bi.set_title_view(false)
@@ -90,6 +111,7 @@ func update(delta: float) -> void:
 			var visuals = main.get("_weather_visuals")
 			if visuals != null and visuals.has_method("apply_time_from_clock"):
 				visuals.apply_time_from_clock(true)
+	_advance(delta)
 	_place(_t)
 
 
@@ -107,12 +129,73 @@ func _hold_light() -> void:
 	_snap = 2
 
 
+## Don't follow every line the pointer crosses on its way down the page.
+func focus(id: String, dwell := false) -> void:
+	if not _open:
+		return
+	_pending = id
+	_delay = DWELL if dwell else 0.0
+	if not dwell:
+		_look_at(id)
+
+
+func _look_at(id: String) -> void:
+	_aim = Vector3.ZERO
+	counter.light(id)
+	var point := counter.spot(id)
+	if point == Vector3.ZERO:
+		return
+	var local := Basis.looking_at(look - eye).inverse() * eye.direction_to(point)
+	_aim = Vector3(clampf(local.x * 0.4, -0.21, 0.21), local.y * 0.42, 1.0)
+
+
+func pick(uv: Vector2) -> String:
+	if not _open or not _hold:
+		return ""
+	return counter.pick(_bi.title_camera(), uv)
+
+
+## Hold the framing over a target, ease back to the full desk over empty space.
+func point(id: String) -> void:
+	if not _open:
+		return
+	if id == "":
+		focus("")
+		return
+	_delay = 0.0
+	_aim = _glance
+	_velocity = Vector3.ZERO
+	counter.light(id)
+
+
+## Exact critically damped step. Keep velocity across changes of direction. If the
+## dwell ends partway through this frame only the remaining time goes to the new view.
+func _advance(delta: float) -> void:
+	if _delay > 0.0:
+		var wait := minf(_delay, delta)
+		_step(wait)
+		_delay -= wait
+		delta -= wait
+		if _delay <= 0.0:
+			_look_at(_pending)
+	_step(delta)
+
+
+func _step(dt: float) -> void:
+	var offset := _glance - _aim
+	var rate := _velocity + offset * RESPONSE
+	var decay := exp(-RESPONSE * dt)
+	_glance = _aim + (offset + rate * dt) * decay
+	_velocity = (_velocity - rate * (RESPONSE * dt)) * decay
+
+
 func _place(t: float) -> void:
 	var cam: Camera3D = _bi.title_camera()
 	if cam == null:
 		return
 	var s := Vector3(sin(t * TAU / SWAY_SEC) * SWAY.x, sin(t * TAU / (SWAY_SEC * 1.7)) * SWAY.y, 0.0)
-	var at := eye + s
-	cam.position = at
-	cam.rotation = Basis.looking_at(look - at, Vector3.UP).get_euler()
-	cam.fov = fov
+	var base := Basis.looking_at(look - eye - s)
+	var direction := base * Vector3(_glance.x, _glance.y, -1.0)
+	cam.position = eye + s + direction * (0.105 * _glance.z)
+	cam.basis = Basis.looking_at(direction)
+	cam.fov = fov - 3.2 * _glance.z

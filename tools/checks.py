@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import time
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(ROOT, "godot")
@@ -30,7 +31,7 @@ OUT = os.path.join(os.environ.get("TEMP", "/tmp"), "summercamp-checks")
 SCENES = ["hud_layout_check", "guest_sim_check", "upkeep_check", "billing_check", "pipes_check", "uncanny_check",
 	"radio_game_check", "chase_check", "look_check", "mail_check", "arrival_check", "enemy_check", "nightjobs_check",
 	"dayevents_check", "os98_check", "business_check", "staff_check", "pub_check", "stand_check", "jednota_check",
-	"proto_check", "podniky_check", "post_check", "pa_check", "settings_check", "site_check", "box_check", "plot_check", "goal_check", "offer_check", "dev_check", "sponsor_check", "retro_check", "cover_check"]
+	"proto_check", "podniky_check", "post_check", "pa_check", "settings_check", "title_check", "site_check", "box_check", "plot_check", "goal_check", "offer_check", "dev_check", "sponsor_check", "retro_check", "cover_check"]
 SCRIPTS = ["radio_dread_check", "radio_tiers_check", "steps_check", "bus_turn_check", "weather_check", "week_check",
 	"omens_check", "corn_check", "checkin_check", "season_check", "director_check", "bazaar_check", "goggle_check",
 	"builder98_check", "lang_check", "bistro_check", "bowling_check", "night_swell_check", "texture_check"]
@@ -46,6 +47,9 @@ def run(name, args):
 	env = dict(os.environ)
 	env["APPDATA"] = os.path.join(OUT, "appdata", name)
 	os.makedirs(env["APPDATA"], exist_ok=True)
+	if name == "title_check":
+		# This check exercises the first run, including an empty register.
+		env["APPDATA"] = tempfile.mkdtemp(dir=env["APPDATA"])
 	t0 = time.time()
 	with open(log, "w", encoding="utf-8", errors="replace") as f:
 		try:

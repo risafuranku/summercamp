@@ -652,11 +652,9 @@ func _show_crt_title(on: bool) -> void:
 	if on and _crt_title == null:
 		_crt_title = Control.new()
 		_crt_title.name = "CrtTitle"
-		_crt_title.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_crt_title.size = Vector2(CRT_RESOLUTION)
 		var bg := ColorRect.new()
 		bg.color = Color(0.012, 0.01, 0.008)
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		bg.size = Vector2(CRT_RESOLUTION)
 		_crt_title.add_child(bg)
 		var s := maxi(1, int(float(CRT_RESOLUTION.y) / 160.0))

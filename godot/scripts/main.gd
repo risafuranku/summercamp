@@ -3192,6 +3192,7 @@ func _ensure_main_menu() -> void:
 	if _main_menu != null:
 		return
 	_main_menu = MAIN_MENU_SCRIPT.new()
+	_main_menu.stage = _title_stage
 	_screen.add_child(_main_menu)
 	_main_menu.continue_requested.connect(_on_menu_continue_pressed)
 	_main_menu.new_game_requested.connect(_on_menu_new_game_pressed)

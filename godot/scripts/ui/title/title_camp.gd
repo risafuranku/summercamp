@@ -13,11 +13,10 @@ const SEED := 19981031
 ## [building, metres out of the window, metres across (room x)].
 const PLAN := [
 	["bonfire", 14.0, -1.2],
-	["picnic_table", 14.5, 1.0],
-	["lamp_post", 12.0, 1.4],
+	["picnic_table", 14.5, 3.5],
+	["lamp_post", 12.0, -3.5],
 	["tent_1", 17.0, -3.6],
-	["tent_2", 19.0, 1.8],
-	["tent_1", 21.0, -0.2],
+	["tent_1", 19.0, 1.8],
 	["lamp_post", 24.0, -4.4],
 	["cabin_1", 30.0, -1.2],
 ]
@@ -33,15 +32,21 @@ static func build(main: Node) -> void:
 		return
 	CoreRoot.actions.add_money(20000)
 	var room_xf: Transform3D = office.global_transform * RL.room_to_local()
-	var taken := {}
+	# Clear the view once, before placing anything. A 3x3 clearance per item
+	# used to demolish the fire, the lamp and a just-built tent still waiting
+	# for its deferred setup. The Builder accepts level one tents here.
+	var plan: Dictionary[Vector2i, String] = {}
+	var clearing := Rect2i()
 	for item in PLAN:
 		var p: Vector3 = room_xf * Vector3(float(item[2]), 0.0, RL.OFFICE_WINDOW_CENTER.z - float(item[1]))
 		var tile: Vector2i = grid.world_to_grid(p)
-		if taken.has(tile):
-			continue
-		taken[tile] = true
-		EventBus.RequestDemolish.emit(Rect2i(tile.x - 1, tile.y - 1, 3, 3))
-		EventBus.RequestBuild.emit(str(item[0]), tile, 0)
+		var cell := Rect2i(tile, Vector2i.ONE)
+		clearing = cell if plan.is_empty() else clearing.merge(cell)
+		plan[tile] = str(item[0])
+	var bounds := Rect2i(Vector2i.ZERO, Vector2i(grid.grid_width, grid.grid_height))
+	EventBus.RequestDemolish.emit(clearing.grow(1).intersection(bounds))
+	for tile in plan:
+		EventBus.RequestBuild.emit(plan[tile], tile, 0)
 
 
 ## The bonfire going (the guests have just put a piece on), once the camp stands.

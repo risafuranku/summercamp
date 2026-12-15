@@ -10,7 +10,7 @@ extends Control
 ## is underlined in red with a red mark before it. Nothing moves while nothing is done.
 
 signal activated(id: String)
-signal hovered(id: String)
+signal hovered(id: String, pointer: bool)
 
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
 const LANG = preload("res://scripts/lang.gd")
@@ -83,6 +83,7 @@ func layout(vp: Vector2) -> void:
 
 func set_items(new_items: Array[Dictionary], select_id := "") -> void:
 	items = new_items
+	_hover = -1
 	_sel = 0
 	for i in items.size():
 		if str(items[i].get("id", "")) == select_id:
@@ -97,11 +98,28 @@ func set_entry(d: Dictionary) -> void:
 	_redraw()
 
 
-func select_id(id: String) -> void:
+func _index_of(id: String) -> int:
 	for i in items.size():
 		if str(items[i].get("id", "")) == id and _enabled(i):
-			_sel = i
-	_redraw()
+			return i
+	return -1
+
+
+## A thing on the counter can only do what its enabled line in the book can do.
+func select_id(id: String, activate := false) -> bool:
+	var i := _index_of(id)
+	if i < 0:
+		return false
+	if activate:
+		_activate(i)
+	elif i != _sel:
+		_sel = i
+		_redraw()
+	return true
+
+
+func pointing() -> bool:
+	return visible and _hover >= 0
 
 
 ## Keys and pad on the main page (main_menu._unhandled_input): true when used.
@@ -127,7 +145,7 @@ func _gui_input(event: InputEvent) -> void:
 			_hover = row
 			if row >= 0:
 				_sel = row
-				hovered.emit(str(items[row].get("id", "")))
+			hovered.emit(str(items[row].get("id", "")) if row >= 0 else "", true)
 			_redraw()
 		HandCursor.want(HandCursor.POINT if row >= 0 else HandCursor.ARROW, self)
 	elif event is InputEventMouseButton:
@@ -149,8 +167,10 @@ func _native(p: Vector2) -> Vector2:
 	return p / float(_k)
 
 
-## The left page's line under `p` (native px), -1 none.
+## The last entry on the right, or the line on the left under `p` (native px), -1 none.
 func _row_at(p: Vector2) -> int:
+	if not entry.is_empty() and Rect2(RIGHT_X, 8, RIGHT_W, 108).has_point(p):
+		return _index_of("continue")
 	if p.x < LEFT_X - 10 or p.x > LEFT_X + LEFT_W:
 		return -1
 	for i in items.size():
@@ -176,7 +196,7 @@ func _next_enabled(from: int, dir: int) -> int:
 func _move(dir: int) -> void:
 	_sel = _next_enabled(_sel, dir)
 	_hover = -1
-	hovered.emit(str(items[_sel].get("id", "")))
+	hovered.emit(str(items[_sel].get("id", "")), false)
 	_redraw()
 
 
