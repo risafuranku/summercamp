@@ -15,7 +15,7 @@
 - [ ] Herní internet (P12): vlastní titulky her, zvuky, nemožné rekordy; výdělek navázaný na kemp.
 - [ ] Builder 98: druhé Grok varianty, nápověda k cheatům někde v PC, ikony nových programů, karta pro cesty a lampy, víc stránek Bohemia Online.
 - [ ] Druhý monitor: dodávka zepředu i zezadu a fotka PC Servisu (Grok), dodávka se při odjezdu otočí.
-- [ ] Hlavní menu: místa v kanceláři podle řádků knihy a kamera k nim (M5), vlastní načítací obrazovka (M6), logo (M7, Grok, nejdřív 2 vzorky).
+- [ ] Hlavní menu: vlastní načítací obrazovka (M6), logo (M7, Grok, nejdřív 2 vzorky).
 - [ ] Záseky první hodiny: první pohled na věc venku kompiluje shadery; Jednota jeden snímek 289 ms; dveře chatky, hospody a záchodů 4–8 snímků po 50–97 ms. Měřit na volném PC (`tools/dvere_check.tscn`).
 - [ ] Čeština celá: den a noc hrát česky (`--lang-audit`), obrázky s nápisy (cedule, plakáty, web, splash Builderu).
 - [ ] Úklid kódu: `main.gd` (~3,7k řádků) jen na průběh hry, `BuildingManager` jako čistý pohled na `GridModel`, pryč `GameActions.end_day()`, mrtvý kód a nepoužité assety.
@@ -44,6 +44,8 @@
 
 ## DONE
 
+- [x] Test rádia počká na hotové menu a spustí jediný kemp (a5e5d501)
+- [x] Recepce v hlavním menu (M5). Kamera sleduje řádky knihy, pět předmětů otevře své stránky a poslední zápis načte rozehraný kemp. Za oknem po návratu zůstanou stany, světla a oheň (6ee7dc86)
 - [x] Při připojení hráče se odpojené modely vyřadí z kontroly materiálů, po návratu znovu dostanou správný vzhled (dd9f3ed1)
 - [x] Po opakovaném načtení hry zůstane v PC jeden spořič obrazovky se stejným nastavením (78bc1a74)
 - [x] Odchod z pozdní směny ukončí zvuk a poblikávání uvnitř, při návratu platí limity událostí daného večera (844c9f1c)
