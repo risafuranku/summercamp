@@ -45,8 +45,12 @@ func _run() -> void:
 	await tree.scene_changed
 	var main := tree.current_scene
 	var t := 0.0
+	# The menu stays up through world generation. Request the camp only once,
+	# after the title office is ready, even when boot takes longer than a second.
+	var requested := false
 	while not (bool(main.get("_gameplay_started")) and not bool(main.get("_menu_mode"))) and t < 30.0:
-		if t > 1.0 and bool(main.get("_menu_mode")):
+		if not requested and bool(main.get("_startup_bootstrap_complete")) and bool(main.get("_menu_mode")):
+			requested = true
 			main.call("_on_menu_new_game_pressed")
 		await get_tree().process_frame
 		t += get_process_delta_time()
