@@ -180,6 +180,17 @@ func _process(delta: float) -> void:
 ## The office can spend minutes on the title before the other rooms even exist.
 ## After this, opening the room or walking up to its door turns its view on.
 var _eyes_frames := -1
+var _warm_views: Array[SubViewport] = []
+
+
+## Draw each room once on creation. It used to keep rendering the entire world
+## on every subsequent furniture job. At handoff give all four views their
+## usual five warm frames with gameplay lighting, then _tick_eyes rests them.
+func _prime_view(room: Node) -> void:
+	var vp := room.get("_viewport") as SubViewport
+	if vp != null:
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_warm_views.append(vp)
 
 
 func _tick_eyes() -> void:
@@ -450,6 +461,10 @@ func setup_all() -> void:
 	_setup_bowling_interior()
 	_setup_building_upgrade_menu()
 	_setup_guest_dialog()
+	for vp in _warm_views:
+		if is_instance_valid(vp):
+			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_warm_views.clear()
 	_eyes_frames = 5
 	_cubes_pending = DisplayServer.get_name() != "headless"
 
@@ -1275,6 +1290,7 @@ func _setup_tent_interior() -> void:
 	# (playtest 2026-10-17: "render scale makes the HUD huge"). Rooms have their own 3D.
 	add_child(_tent_interior)
 	_register_interior_instance(INTERIOR_MODULE_TENT, _tent_interior)
+	_prime_view(_tent_interior)
 	if _tent_interior.has_signal("request_close"):
 		_tent_interior.request_close.connect(_on_tent_closed)
 	if _tent_interior.has_signal("request_upgrade"):
@@ -1292,6 +1308,7 @@ func _setup_caravan_interior() -> void:
 	_caravan_interior.name = "CaravanInterior"
 	add_child(_caravan_interior)
 	_register_interior_instance(INTERIOR_MODULE_CARAVAN, _caravan_interior)
+	_prime_view(_caravan_interior)
 	_caravan_interior.request_close.connect(_on_caravan_closed)
 	_caravan_interior.request_upgrade.connect(_on_caravan_upgrade_requested)
 	_caravan_interior.room_task_completed.connect(func(task_id: String): _on_room_task_completed(_caravan_interior, _active_caravan_node, task_id))
@@ -1415,6 +1432,7 @@ func _setup_cabin_interior() -> void:
 	# (playtest 2026-10-17: "render scale makes the HUD huge"). Rooms have their own 3D.
 	add_child(_cabin_interior)
 	_register_interior_instance(INTERIOR_MODULE_CABIN, _cabin_interior)
+	_prime_view(_cabin_interior)
 	if _cabin_interior.has_signal("request_close"):
 		_cabin_interior.request_close.connect(_on_cabin_closed)
 	if _cabin_interior.has_signal("request_upgrade"):
@@ -1562,7 +1580,9 @@ func _service_room(kind: String) -> Node:
 	_apply_time_to_interior(room)
 	# Only the first service room warms its view under the loading card (_tick_eyes).
 	var vp := room.get("_viewport") as SubViewport
-	if vp != null and _service_rooms.size() > 1:
+	if _service_rooms.size() == 1:
+		_prime_view(room)
+	elif vp != null:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	return room
 

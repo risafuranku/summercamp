@@ -240,8 +240,15 @@ func _check_camp() -> void:
 ## and verify the resulting world rather than invoking Continue directly.
 func _check_resume() -> void:
 	await _main._on_menu_new_camp("U jezera", 81723, false, true, {})
+	var rooms = _main._interior_manager
+	var views := [rooms._cabin_interior, rooms._tent_interior, rooms._caravan_interior, rooms._service_interior]
+	_expect(rooms._warm_views.is_empty(), "the new rooms handed off their cameras")
+	for room in views:
+		_expect(room._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "warm view of " + str(room.name))
 	if not await _wait_play():
 		return
+	for room in views:
+		_expect(room._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closed view of " + str(room.name))
 	await _shot("desk")
 	_main._leave_everything(true)
 	await get_tree().create_timer(1.0).timeout

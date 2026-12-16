@@ -162,6 +162,10 @@ Interiors, the one-world rooms, doorways and windows.
  a business in a new folder goes on `land_warmup.ROOTS`. **Bake distant windows one lodging
  at a time** under the loading card. Keep their spots at `BAKE_UP` over 40 m apart.
  The first van picture picked up the previous cabin through its windows at a shared spot.
+ A newly built room's normal camera draws once on creation. `setup_all` restarts
+ the new views for the five warm frames before `_tick_eyes` stops them. This
+ keeps early rooms from rendering throughout the later rooms' construction.
+ The window baking cameras are separate.
  Each room needs three frames, six faces per tier. Make it visible even in an empty camp.
  After `frame_post_draw`, free each face's positional shadow atlas. Clearing it before
  drawing loses shadows. Keeping it after the one draw cost 288 MiB on D3D12 across the
