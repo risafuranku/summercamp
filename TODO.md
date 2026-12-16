@@ -16,7 +16,7 @@
 - [ ] Builder 98: druhé Grok varianty, nápověda k cheatům někde v PC, ikony nových programů, karta pro cesty a lampy, víc stránek Bohemia Online.
 - [ ] Druhý monitor: dodávka zepředu i zezadu a fotka PC Servisu (Grok), dodávka se při odjezdu otočí.
 - [ ] Hlavní menu – logo (M7, Grok, nejdřív 2 vzorky).
-- [ ] Záseky první hodiny: první pohled na věc venku kompiluje shadery; Jednota jeden snímek 289 ms; dveře chatky, hospody a záchodů 4–8 snímků po 50–97 ms. Měřit na volném PC (`tools/dvere_check.tscn`).
+- [ ] Záseky první hodiny: první pohled na věc venku kompiluje shadery; Jednota jeden snímek 289 ms; dveře chatky, hospody a záchodů 4–8 snímků po 50–97 ms. Při odchodu z karavanu naměřeno až 77 ms. Měřit na volném PC (`tools/dvere_check.tscn`).
 - [ ] Čeština celá: den a noc hrát česky (`--lang-audit`), obrázky s nápisy (cedule, plakáty, web, splash Builderu).
 - [ ] Úklid kódu: `main.gd` (~3,7k řádků) jen na průběh hry, `BuildingManager` jako čistý pohled na `GridModel`, pryč `GameActions.end_day()`, mrtvý kód a nepoužité assety.
 - [ ] Nahradit vykradené textury z Redneck Rampage vygenerovanými (docs/art.md).
@@ -44,6 +44,7 @@
 
 ## DONE
 
+- [x] Během úvodní stavby terénu venkovní kamera nekreslí skrytý svět. Po odchodu od pultu se výhled ven vrátí (483f558f).
 - [x] Hotové pokoje se při zařizování dalších nevykreslují dokola. Před vstupem do hry se všechny čtyři pohledy na chvíli zapnou a pak usnou (2c67c331).
 - [x] Úvodní recepce použije terén připravený při startu. Břeh, les a okolí vznikají po menších krocích (25ab2bf2).
 - [x] Samostatná načítací obrazovka (M6). Cedule se jménem kempu, průběh přípravy a různé světlo při založení, návratu a volání. Po chybě lze pokračovat v menu (25ecc50b).
