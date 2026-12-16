@@ -1623,9 +1623,9 @@ Built once for all four places (the bistro first); `core/systems/business_rules.
   till; then the others) and a shift (day, or late at half as much again). They are seen
   at their job in the room, at work; one whose station a warden takes stands back. They
   are slower and worse than a good warden: a slice left to burn, a plate dropped, six
-  dumplings for four, a badly breaded slice. About one shift in twenty one does not come
-  in (a note on the door, a line in the feed); paid at the day's close for the shift they
-  did, and two days unpaid they leave.
+  dumplings for four, a badly breaded slice. Every employee arrives with the first shift,
+  works their full scheduled hours and goes home with the last shift. Wages fall due
+  at the close of the day. Two days unpaid and they leave.
 - **The two nobody quite remembers** (asking now and then among the others, every few
   days): *Jaromir*, "has worked here before" though the camp was shut all last year:
   quick, warm, honest, cheap; when the place is shut at night he is at his place in the

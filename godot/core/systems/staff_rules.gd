@@ -19,7 +19,7 @@ extends RefCounted
 ## the books scripts/staff/staff_ledger.gd, the PC program os98/apps/boss_app.gd.
 ##
 ##   biz.staff = {
-##     "crew": [person + {"since", "jobs": {job: bool}, "owed", "absent"}],
+##     "crew": [person + {"since", "jobs": {job: bool}, "owed"}],
 ##     "gear": {"locker": n, "armchair": n},
 ##     "act": {slug: {do, a, b, t0, t1, what, ev, room, spot}},   (where each one is)
 ##     "log": [{"day", "t", "text"}],                               (the day's work)
@@ -77,8 +77,8 @@ const GEAR := {
 
 ## Their day: in from the gate from 7:00 (each a little later than the last), home at
 ## 20:00. (Game hours.)
-const START_HOUR := 7.0
-const HOME_HOUR := 20.0
+const START_HOUR := float(BRT.OPEN_HOUR)
+const HOME_HOUR := float(BRT.DAY_CLOSE)
 ## A walk, in metres a game minute (a little quicker than the guests' stroll).
 const WALK_M_PER_MIN := 1.6 / 0.8
 ## Between two jobs, at least this long sitting down (game minutes).
@@ -161,7 +161,7 @@ static func covered(staff: Dictionary, job: String, hour: float, day: int) -> bo
 	var crew: Array = staff.get("crew", []) if staff.get("crew", []) is Array else []
 	for i in crew.size():
 		var p: Dictionary = crew[i]
-		if not does(p, job) or int(p.get("since", 0)) > day or int(p.get("absent", -1)) == day:
+		if not does(p, job) or int(p.get("since", 0)) > day:
 			continue
 		if job != "desk" and does(p, "desk"):
 			continue
@@ -229,24 +229,47 @@ const OVERTIME_H := 1.25
 ## The hands' day on the clock's line (the user 7. 11.: "what I miss in the HUD is a time line:
 ## when the staff come to work and when their shift ends"): [[from hour, to hour, late?], ...],
 ## the camp's own and each business's, those who are off today left out. `biz`: state.biz.
-static func day_bands(biz: Dictionary, day: int, late_close: float) -> Array:
+static func day_bands(biz: Dictionary, day: int, _late_close: float) -> Array:
+	var out: Array = []
+	for row in roster(biz, day):
+		var hours: Vector2 = row["hours"]
+		out.append([hours.x, hours.y, hours.y > HOME_HOUR])
+	return out
+
+
+## Keep the queue in a stable order even if the network reorders dictionaries.
+## Empty key = staffroom employee. Both peers can reconstruct any point of the trip.
+static func roster(biz: Dictionary, day: int) -> Array:
 	var out: Array = []
 	var staff: Dictionary = biz.get("staff", {}) if biz.get("staff", {}) is Dictionary else {}
 	var crew: Array = staff.get("crew", []) if staff.get("crew", []) is Array else []
 	for i in crew.size():
-		var p: Dictionary = crew[i]
-		if int(p.get("since", 0)) <= day and int(p.get("absent", -1)) != day:
-			out.append([start_hour(i), HOME_HOUR, false])
+		if int(crew[i].get("since", 0)) <= day:
+			out.append({"key": "", "p": crew[i], "hours": Vector2(start_hour(i), HOME_HOUR)})
 	var sites: Dictionary = biz.get("sites", {}) if biz.get("sites", {}) is Dictionary else {}
-	for key in sites:
-		for p in (sites[key] as Dictionary).get("crew", []):
-			if int((p as Dictionary).get("since", 0)) > day or int((p as Dictionary).get("absent", -1)) == day:
-				continue
-			if str((p as Dictionary).get("shift", "day")) == "late":
-				out.append([HOME_HOUR, late_close, true])
-			else:
-				out.append([START_HOUR, HOME_HOUR, false])
+	var keys := sites.keys()
+	keys.sort()
+	for key in keys:
+		for p in sites[key].get("crew", []):
+			var hours := BRT.shift_hours(sites[key], p, day)
+			if hours != Vector2.ZERO:
+				out.append({"key": key, "p": p, "hours": hours})
 	return out
+
+
+## Evening service 1 leaves at 20:55, service 2 at 23:55. A receptionist still
+## checking in a guest past 20:20 needs time to walk back, so everyone waits.
+static func home_run(rows: Array, acts: Dictionary, day: int, hour: float) -> int:
+	for row in rows:
+		if (row["hours"] as Vector2).y > HOME_HOUR:
+			return 2
+		if row["key"] == "" and hour >= HOME_HOUR + 20.0 / 60.0:
+			var act: Dictionary = acts.get(row["p"].get("slug", ""), {})
+			if act.get("do", "") in ["work", "walk"]:
+				return 2
+			if int(act.get("day", -1)) == day and float(act.get("left", 0.0)) >= HOME_HOUR + 20.0 / 60.0:
+				return 2
+	return 1
 
 
 ## The applicants at the staffroom today: business_rules' people who ask for this kind,

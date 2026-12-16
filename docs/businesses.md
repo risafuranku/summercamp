@@ -4,6 +4,19 @@ The pub, the bistro, the Jednota, the corn stand and their work.
 
 *Moved out of AGENTS.md on 23. 11. 2026 (one file an area: add what you learn here, not to AGENTS.md).*
 
+## Společná doprava a směny (16. 12.)
+
+Čas práce podniku určuje `business_rules.shift_hours`. Nový člověk nastoupí
+až další den. Do té doby denní směna v podniku otevřeném do 23 h zůstává
+i večer. Staré příznaky absence se nečtou. `staff_rules.roster` spojuje obsluhu
+a služebnu. Rozpis slouží i pro mzdy, Šéf98, ukazatel dne a obě strany v kooperaci.
+
+Služební autobus přijede v 6.42. Kdo začíná později, čeká před služebnou
+nebo u brány. `hands_commute` dopočítá cestu z času i po načtení hry. Při
+odchodu ze služebny se ukládá skutečný čas a místo konce práce. Všichni čekají
+na jediný večerní spoj. Odjíždí ve 20.55 nebo ve 23.55 podle poslední směny
+a přesčasu na recepci. Při změnách ověřit `staff_check` a `provoz_check --part=boss`.
+
 ## Traps
 
 - The pub's wall switch belongs to the building. `actions.biz_set_pub_light`

@@ -996,7 +996,7 @@ func biz_set_job(key: String, slug: String, role: String, shift: String) -> void
 	_biz_tell("job", [key, slug, role, shift])
 
 
-## A crew member's record changed by the running side (absent today, owed, the photo of
+## A crew member's record changed by the running side (owed, the photo of
 ## the one whose face will not hold still): `fields` merged in.
 func biz_crew_note(key: String, slug: String, fields: Dictionary) -> void:
 	var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
@@ -1214,8 +1214,8 @@ func biz_close_day(day := -1) -> Dictionary:
 		var site_wages := 0
 		for i in range(crew.size() - 1, -1, -1):
 			var p: Dictionary = crew[i]
-			# (Away, or taken on for a later day: no shift worked.)
-			if day >= 0 and (int(p.get("absent", -1)) == day or int(p.get("since", 0)) > day):
+			# Only employees with an actual shift earn a wage.
+			if day >= 0 and BIZ_RULES.shift_hours(site, p, day) == Vector2.ZERO:
 				continue
 			var due := BIZ_RULES.shift_pay(p) + int(p.get("owed", 0))
 			if _state.money >= due:
@@ -1252,7 +1252,7 @@ func biz_close_day(day := -1) -> Dictionary:
 	var staff_wages := 0
 	for i in range(screw.size() - 1, -1, -1):
 		var p: Dictionary = screw[i]
-		if day >= 0 and (int(p.get("absent", -1)) == day or int(p.get("since", 0)) > day):
+		if day >= 0 and int(p.get("since", 0)) > day:
 			continue
 		var due := STAFF_RULES.wage_of(p) + int(p.get("owed", 0))
 		if _state.money >= due:
@@ -1395,7 +1395,7 @@ func staff_log(text: String, minute: int) -> void:
 	st["done_n"] = int(st.get("done_n", 0)) + 1
 
 
-## A hand's record changed by the running side (absent today, the bed they took).
+## A hand's record changed by the running side (the bed they took).
 func staff_note(slug: String, fields: Dictionary) -> void:
 	for p in _staff()["crew"]:
 		if str(p.get("slug", "")) == slug:

@@ -26,6 +26,7 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const T = preload("res://scripts/os98/os_theme.gd")
 const LANG = preload("res://scripts/lang.gd")
 const RULES := preload("res://core/systems/business_rules.gd")
+const BUSES := preload("res://scripts/town/bus_timetable.gd")
 const STAFF := preload("res://core/systems/staff_rules.gd")
 const BUSINESS := preload("res://scripts/business/business_runtime.gd")
 const LEDGER := preload("res://scripts/staff/staff_ledger.gd")
@@ -288,8 +289,25 @@ func _status(e: Dictionary) -> String:
 	var day: int = INSTANCE.core(self).get_day()
 	if int(p.get("since", 0)) > day:
 		return "From tomorrow"
-	if int(p.get("absent", -1)) == day:
-		return "Away today"
+	var main: Node = _shell.main_node()
+	if main != null:
+		var at := str(e["at"])
+		var h := float(main.get("_time_of_day_hours"))
+		var biz := _biz()
+		var rows := STAFF.roster(biz, day)
+		var acts: Dictionary = _st().get("act", {})
+		var run := STAFF.home_run(rows, acts, day, h)
+		for row in rows:
+			if row["key"] != ("" if at == "staff" else at) or row["p"].get("slug") != p.get("slug"):
+				continue
+			var hours: Vector2 = row["hours"]
+			if h >= float(BUSES.STAFF_ARRIVE[0]) and h < hours.x:
+				return "Waiting for shift"
+			if h >= hours.y and h < float(BUSES.STAFF_LEAVE[run]):
+				if at != "staff" or acts.get(p.get("slug"), {}).get("do", "home") in ["home", "bus"]:
+					return "Bus stop"
+			if h >= float(BUSES.STAFF_LEAVE[run]) or h < float(BUSES.STAFF_ARRIVE[0]):
+				return "Home"
 	if str(e["at"]) == "staff":
 		return LEDGER.whereabouts(p, (_st().get("act", {}) as Dictionary).get(str(p.get("slug", "")), {}))
 	for q in BUSINESS.crew_now(str(e["at"])):
@@ -383,14 +401,11 @@ func _wants() -> Array:
 				out.append([LANG.f("%s: %s running out", [name, str(w["label"])]), 1, "nav:order"])
 		if _losing(s):
 			out.append([LANG.f("%s: a loss three days running", name), 1, "nav:books"])
-	var day: int = INSTANCE.core(self).get_day()
 	for e in _everyone():
 		var p: Dictionary = e["p"]
 		var who := tr(str(p.get("name", "")))
 		if int(p.get("owed", 0)) > 0:
 			out.append([LANG.f("%s is owed $%d", [who, int(p["owed"])]), 2, "crew:" + str(p.get("slug", ""))])
-		elif int(p.get("absent", -1)) == day:
-			out.append([LANG.f("%s is away today", who), 1, "crew:" + str(p.get("slug", ""))])
 	out.sort_custom(func(a, b): return int(a[1]) > int(b[1]))
 	return out
 
@@ -733,7 +748,7 @@ func _buy_restock() -> void:
 func _restock_control(at: Vector2, key := "") -> void:
 	var biz := _biz()
 	if not bool(biz.get("autorestock", false)):
-		_button(Rect2(at, Vector2(168, 20)), LANG.f("AutoRestock  $%d", RULES.AUTORESTOCK_PRICE), "restock_buy")
+		_button(Rect2(at, Vector2(142, 20)), LANG.f("AutoRestock  $%d", RULES.AUTORESTOCK_PRICE), "restock_buy")
 	elif key != "":
 		_check(at, tr("AutoRestock"), RULES.orders_itself(biz, BUSINESS.site(key)), "restock_set")
 	else:
@@ -1016,9 +1031,8 @@ func _badge(id: String) -> Array:
 				return [str(n), Color8(190, 40, 30)]
 		"people":
 			var bad := 0
-			var day: int = INSTANCE.core(self).get_day()
 			for e in _everyone():
-				if int((e["p"] as Dictionary).get("owed", 0)) > 0 or int((e["p"] as Dictionary).get("absent", -1)) == day:
+				if int((e["p"] as Dictionary).get("owed", 0)) > 0:
 					bad += 1
 			if bad > 0:
 				return [str(bad), Color8(190, 40, 30)]
@@ -1350,7 +1364,7 @@ func _pager(right_top: Vector2, page: int, pages: int, what: String) -> void:
 
 ## What is written in, one van, what it comes to, and the buttons.
 func _order_foot(foot: Rect2) -> void:
-	_restock_control(foot.position + Vector2(2, 0))
+	_restock_control(foot.position + Vector2(2, -4))
 	foot.position.y += 24
 	foot.size.y -= 24
 	_group(foot, tr("Order for the camp"))

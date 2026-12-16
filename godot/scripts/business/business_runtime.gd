@@ -9,7 +9,7 @@ extends Node
 ##     hands work its kitchen instead, each at their job (kitchen.gd crew_tick). Without
 ##     anybody they wait for you to serve them, and go away unserved if you do not;
 ##   - nothing on the shelf, nothing sold: they go away grumbling;
-##   - the hands come in for their shift (or do not: a note on the door), work, now and
+##   - the hands come in for their shift, work, now and
 ##     then take something that is not theirs (the dishonest ones), and are paid at the
 ##     day's close for the shift they did; two days unpaid and they leave;
 ##   - orders are due the morning after: the van comes (scripts/day_events.gd asks
@@ -32,7 +32,7 @@ const CORNSTAND_PATH := "res://scripts/corn/cornstand.gd"
 const JEDNOTA_PATH := "res://scripts/jednota/jednota.gd"
 const BOWLING_PATH := "res://scripts/bowling/bowling.gd"
 ## The day shift's first hour.
-const OPEN_HOUR := 7
+const OPEN_HOUR := RULES.OPEN_HOUR
 
 signal changed
 ## A place shut for the day: its Z report (actions.biz_close_shift).
@@ -151,22 +151,7 @@ func _new_day(was: int, day: int) -> void:
 	for who in closed.get("left", []):
 		_say("%s has left. Two days without pay." % str(who), 2)
 	for key in (INSTANCE.core(self).get_state().biz.get("sites", {}) as Dictionary):
-		_attendance(str(key), day)
 		_night_hand(str(key))
-
-
-## Who of a place's hands does not come in today (a note on the door). The two nobody
-## remembers are never away.
-func _attendance(key: String, day: int) -> void:
-	var s := site(key)
-	for p in s.get("crew", []):
-		if str(p.get("strange", "")) != "":
-			continue
-		var h := absi(hash("%s|%s|%d" % [key, str(p.get("slug", "")), day])) % 1000
-		var chance := 50 + (40 if str(p.get("temper", "")) == "sour" else 0) + (30 if int(p.get("speed", 1)) == 0 else 0)
-		if h < chance:
-			INSTANCE.core(self).actions.biz_crew_note(key, str(p.get("slug", "")), {"absent": day})
-			_say("%s did not come in to the %s today. A note on the door." % [str(p.get("name", "A hand")), _place_name(str(s.get("kind", ""))).to_lower()], 1)
 
 
 ## A dishonest hand who worked yesterday helps themselves now and then: money from the
@@ -174,7 +159,7 @@ func _attendance(key: String, day: int) -> void:
 func _thieves(key: String, day: int) -> void:
 	var s := site(key)
 	for p in s.get("crew", []):
-		if bool(p.get("honest", true)) or int(p.get("absent", -1)) == day:
+		if bool(p.get("honest", true)) or RULES.shift_hours(s, p, day) == Vector2.ZERO:
 			continue
 		var h := absi(hash("%s|%s|t%d" % [key, str(p.get("slug", "")), day]))
 		if h % 2 != 0:
@@ -197,7 +182,7 @@ func _night_hand(key: String) -> void:
 	if bool(s.get("late", false)):
 		return
 	for p in s.get("crew", []):
-		if str(p.get("strange", "")) != "night":
+		if str(p.get("strange", "")) != "night" or int(p.get("since", 0)) > INSTANCE.core(self).get_day():
 			continue
 		var did := false
 		if str(s.get("kind", "")) == "rest":
@@ -251,7 +236,7 @@ func _watch_shifts(sites: Dictionary) -> void:
 			continue
 		var wages := 0
 		for p in s.get("crew", []):
-			if int(p.get("absent", -1)) != INSTANCE.core(self).get_day():
+			if RULES.shift_hours(s, p, INSTANCE.core(self).get_day()) != Vector2.ZERO:
 				wages += RULES.shift_pay(p)
 		var z: Dictionary = INSTANCE.core(self).actions.biz_close_shift(key, wages, INSTANCE.core(self).get_day(), was == "late")
 		if int(z.get("orders", 0)) > 0 or int(z.get("takings", 0)) > 0:
@@ -394,22 +379,15 @@ static func crew_now(key: String) -> Array:
 	if now == "closed":
 		return out
 	var day := CoreRoot.get_day() if CoreRoot != null else 0
-	# Open late with nobody on the late shift: the day's hands stay on.
-	var late_crew := false
+	var hour := float(GuestManager._last_known_hour) if GuestManager != null else 12.0
 	for p in s.get("crew", []):
-		late_crew = late_crew or str(p.get("shift", "day")) == "late"
-	for p in s.get("crew", []):
-		# Taken on today: in tomorrow (the user 4. 11.: "hired and at work at once?").
-		if int(p.get("since", 0)) > day:
-			continue
-		var shift := str(p.get("shift", "day"))
-		if (shift == now or (now == "late" and not late_crew)) and int(p.get("absent", -1)) != day and not arriving.has(key + "/" + str(p.get("slug", ""))):
+		var hours := RULES.shift_hours(s, p, day)
+		if hour >= hours.x and hour < hours.y and not arriving.has(key + "/" + str(p.get("slug", ""))):
 			out.append(p)
 	return out
 
 
-## "key/slug" of the hands still on their way in from the bus (hands_commute.gd, from the
-## clock: the same on every machine).
+## "key/slug" temporarily carrying deliveries, from hands_commute.gd.
 static var arriving: Dictionary = {}
 
 

@@ -13,17 +13,62 @@ extends Node
 ##   the two strange ones turn up now and then;
 ## - an old save's one hand becomes a person at the front job;
 ## - who works now: the shift and who came in today; the front job covered = staffed;
-## - about one hand in twenty stays away a day, the strange ones never;
+## - everyone works their whole shift and shares the works bus;
 ## - a dishonest hand leaves the books short now and then, an honest one never;
 ## - the kitchen's hands: the cellar fills the trays, the stove turns and racks a slice
 ##   (golden: good quality), the sink washes up, the pass plates a ready ticket.
 
 const RULES = preload("res://core/systems/business_rules.gd")
+const STAFF := preload("res://core/systems/staff_rules.gd")
+const COMMUTE := preload("res://scripts/business/hands_commute.gd")
 const BUSINESS = preload("res://scripts/business/business_runtime.gd")
 const KITCHEN = preload("res://scripts/bistro/kitchen.gd")
 const BISTRO = preload("res://core/systems/bistro_rules.gd")
 
 var _failures: Array[String] = []
+
+
+class WalkGrid extends Node:
+	func way(a: Vector3, b: Vector3) -> PackedVector3Array:
+		return PackedVector3Array([a, b])
+
+
+func _bus_tests() -> void:
+	var early := {"slug": "franta"}
+	var late := {"slug": "anna", "shift": "late", "since": 3}
+	var shop := {"crew": [early, late], "late": true}
+	var biz := {"sites": {"1:1": shop}, "staff": {"crew": [{"slug":"iva"}, {"slug":"adam"}]}}
+	_expect(RULES.shift_hours(shop, early, 2) == Vector2(7, 23), "tomorrow's relief cannot leave the counter empty")
+	var rows := STAFF.roster(biz, 3)
+	_expect(rows.size() == 4 and rows[1]["hours"] == Vector2(7.25, 20), "both departments on one roster")
+	_expect(rows[2]["hours"] == Vector2(7, 20) and rows[3]["hours"] == Vector2(20, 23), "exact handover at eight")
+	_expect(STAFF.home_run(rows, {}, 3, 20.1) == 2, "late hand keeps the entire team")
+	shop["late"] = false
+	rows = STAFF.roster(biz, 3)
+	_expect(rows.size() == 3 and STAFF.home_run(rows, {}, 3, 20.1) == 1, "nobody works an unplanned late shift")
+	_expect(STAFF.home_run(rows, {"iva":{"do":"bus","day":3,"left":20.5}}, 3, 21.0) == 2, "overtime holds the group")
+	var walker := COMMUTE.new()
+	var grid := WalkGrid.new()
+	var stop := Vector3.ZERO
+	var road := Vector3(3, 0, 0)
+	var door := Vector3(15, 0, 0)
+	var post := Vector3(94, 0, 0)
+	var slots := []
+	for i in 12:
+		var slot := COMMUTE.waiting_spot(stop, road, i)
+		_expect(not slots.has(slot), "separate places at the stop")
+		slots.append(slot)
+		var hours := Vector2(7, 20) if i % 2 == 0 else Vector2(20, 23)
+		for h in [6.76, 6.99, 7.0, 11.0, 19.99, 20.0, 20.91, 22.99, 23.0, 23.72, 23.92]:
+			var w := walker._trip(grid, str(i), hours, h, stop, road, door, post, i, 12, 2)
+			var on := float(h) >= hours.x and float(h) < hours.y
+			_expect(w.is_empty() == (on or float(h) > 23.9), "visible on shared trip, never twice: %s at %s" % [i, h])
+			if h == 11.0 and hours.x == 20:
+				_expect(w.get("standing", false), "late hand waits by the staffroom")
+			if h == 22.99 and hours.y == 20:
+				_expect(w.get("standing", false), "still at the stop three hours later")
+	grid.free()
+	walker.free()
 
 
 func _ready() -> void:
@@ -80,7 +125,7 @@ func _ready() -> void:
 	_expect(BUSINESS.shift_now(site) == "day", "ten in the morning: the day shift")
 	_expect(BUSINESS.crew_now("4:4").size() == 1, "Pepa is in")
 	a.biz_crew_note("4:4", "pepa", {"absent": CoreRoot.get_day()})
-	_expect(BUSINESS.crew_now("4:4").is_empty(), "away today: not in")
+	_expect(BUSINESS.crew_now("4:4").size() == 1, "an old absence flag never skips a shift")
 	a.biz_crew_note("4:4", "pepa", {"absent": -1})
 	GuestManager._last_known_hour = 21
 	_expect(BUSINESS.shift_now(site) == "closed" and BUSINESS.crew_now("4:4").is_empty(), "nine at night, not open late: shut")
@@ -94,24 +139,11 @@ func _ready() -> void:
 	a.biz_set_late("4:4", false)
 	GuestManager._last_known_hour = 10
 
-	# Away now and then; the strange ones never.
+	_bus_tests()
 	var rt = BUSINESS.new()
 	add_child(rt)
 	for slug in ["hanka", "dvorakova", "marta"]:
 		a.biz_hire("4:4", RULES.person(slug, "rest"), 1)
-	var away := {}
-	for d in range(100, 400):
-		for p in site["crew"]:
-			p["absent"] = -1
-		rt._attendance("4:4", d)
-		for p in site["crew"]:
-			if int(p.get("absent", -1)) == d:
-				away[str(p["slug"])] = int(away.get(str(p["slug"]), 0)) + 1
-	_expect(int(away.get("marta", 0)) == 0, "Marta is never away")
-	var normal := int(away.get("pepa", 0)) + int(away.get("hanka", 0)) + int(away.get("dvorakova", 0))
-	_expect(normal >= 15 and normal <= 120, "the others now and then (%d in 900 shifts)" % normal)
-	for p in site["crew"]:
-		p["absent"] = -1
 
 	# A dishonest hand leaves the books short; an honest one never.
 	for p in site["crew"]:

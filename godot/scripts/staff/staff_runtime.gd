@@ -285,13 +285,20 @@ func _run() -> void:
 		var on := RULES.on_duty(p, hour, i, INSTANCE.core(self).get_day())
 		var doing := str(act.get("do", "home"))
 		match doing:
-			"home":
-				if on and hour < RULES.HOME_HOUR - 0.4:
-					_walk(slug, _gate(), _door(), {"do": "coffee"})
+			"home", "bus":
+				# Already at the staffroom when the shift starts.
+				if on:
+					if not _find_work(slug, p, {}, now):
+						_arrive(slug, p, {"next": {"do": "coffee"}}, now)
+				elif doing == "bus" and int(act.get("day", -1)) != INSTANCE.core(self).get_day():
+					INSTANCE.core(self).actions.staff_act(slug, {})
+
 			"walk":
 				var next: Dictionary = act.get("next", {})
 				# A job done meanwhile by somebody else: back from where they are.
-				if int(act.get("ev", -1)) >= 0 and str(next.get("do", "")) == "work" and not _events_open(int(act["ev"])):
+				if not on:
+					_leave(slug, act)
+				elif int(act.get("ev", -1)) >= 0 and str(next.get("do", "")) == "work" and not _events_open(int(act["ev"])):
 					_back(slug, _pos_of(act, now))
 				elif now >= float(act.get("t1", now)):
 					_arrive(slug, p, act, now)
@@ -901,7 +908,8 @@ func _back(slug: String, from: Vector3) -> void:
 
 func _leave(slug: String, act: Dictionary) -> void:
 	_unmake_bed(slug, act)
-	_walk(slug, _here(act), _gate(), {"do": "home"})
+	# Keep the point and time of departure across saves, late finishes and co-op.
+	INSTANCE.core(self).actions.staff_act(slug, {"do": "bus", "day": INSTANCE.core(self).get_day(), "from": _a(_here(act)), "left": _hour()})
 
 
 ## Where a hand is now (world).

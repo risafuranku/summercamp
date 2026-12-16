@@ -19,6 +19,7 @@ extends Node
 ## close-ups and the ride count as rooms (is_open): the HUD and the camp's controls step
 ## aside. Created and owned by InteriorManager.
 
+const SHIFT_RULES := preload("res://core/systems/staff_rules.gd")
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const TIMES = preload("res://scripts/town/bus_timetable.gd")
 ## The leaves of the places' doors, walked through (interior_manager._walk_up_first).
@@ -1577,6 +1578,8 @@ func _run_line() -> void:
 	var entries: Array = line.on_road(at)
 	var seen := {}
 	for e in entries:
+		if not _runs_today(e):
+			continue
 		var st: Dictionary = e["st"]
 		var key := str(st["key"])
 		var xf: Transform3D = line.pose_at(float(st["s"]))
@@ -1662,9 +1665,26 @@ func bus_at(ui_stop: String) -> Node3D:
 	return _line_buses.get(str(e["st"]["key"])) if not e.is_empty() else null
 
 
+## The service buses in the timetable are alternatives. Public runs, which
+## the player may be riding, are never filtered.
+func _runs_today(e: Dictionary) -> bool:
+	var r: Dictionary = e["r"]
+	if not bool(r.get("staff", false)):
+		return true
+	var core = INSTANCE.core(self)
+	var state = core.get_state()
+	if state == null or not state.biz is Dictionary:
+		return false
+	var day := int(e["day"])
+	var rows := SHIFT_RULES.roster(state.biz, day)
+	var acts: Dictionary = state.biz.get("staff", {}).get("act", {})
+	var home := SHIFT_RULES.home_run(rows, acts, day, hour() if day == core.get_day() else 24.0)
+	return not rows.is_empty() and int(r["i"]) in [10, 10 + home]
+
+
 func _round_at(stop: String) -> Dictionary:
 	for e in line.on_road(abs_hour()):
-		if str((e["st"] as Dictionary).get("stand", "")) == stop:
+		if _runs_today(e) and str((e["st"] as Dictionary).get("stand", "")) == stop:
 			return e
 	return {}
 

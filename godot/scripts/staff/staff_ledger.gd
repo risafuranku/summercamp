@@ -96,6 +96,8 @@ static func whereabouts(p: Dictionary, act: Dictionary) -> String:
 	match str(act.get("do", "home")):
 		"home":
 			return "Home"
+		"bus":
+			return "Bus stop"
 		"coffee":
 			return "Coffee"
 		"rest":

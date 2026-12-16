@@ -6,15 +6,9 @@ extends Node
 ## Drawn from the clock on every machine, with no state of its own (who works today is
 ## the books', the hour is the camp's), so in co-op both wardens see the same hand at the
 ## same place:
-##   in    a day hand comes up from the stop through the barrier off the works bus after
-##         the night (bus_timetable.STAFF_ARRIVE; a little apart) and walks to their place;
-##         a late hand comes off the 380's last run and walks in for the evening shift. A
-##         building's hand goes in at its door and is gone; the corn stand's stands at
-##         their place behind the counter till it opens. Still on the way when it opens,
-##         they are not at work yet (business_runtime.crew_now leaves them out: nobody at
-##         the counter, no figure behind it) till they get there.
-##   out   when their shift is over, from their place the same way out to the road, for
-##         the works bus after the closing (the day's and the late shift's)
+##   in    one bus before opening. Later shifts wait near the staffroom.
+##   out   leave the post at the end of the shift, gather at the stop and board
+##         together after the last colleague. No timeout at the stop.
 ##   boxes the van's boxes (docs/businesses.md, 25. 11. „Krabice u závory“): a place's hand
 ##         on shift fetches its box from the pallet by the barrier and carries it in. The
 ##         host gives a free box on the pallet to a hand of its place who is in (one box a
@@ -36,19 +30,11 @@ const TIMES := preload("res://scripts/town/bus_timetable.gd")
 const GEO := preload("res://scripts/geo/geo_data.gd")
 const PALLET := preload("res://scripts/business/delivery_pallet.gd")
 const BOX_SIZE := Vector3(0.46, 0.32, 0.36)
-## How long a hand stands at the stop for the works bus at most (hours): past that there is
-## none tonight and they are gone down the road.
-const STOP_WAIT_H := 2.5
+const STAFF := preload("res://core/systems/staff_rules.gd")
 const PERSON_M := 1.74
 ## Their pace, in metres a game minute: the staffroom's hands' (at the guests' stroll the
 ## walk up from the bus took till eight and the place stood open with nobody in it).
 const M_PER_MIN := 2.0
-## When the day hands come through the barrier: the works bus at the stop after the night
-## (it ends at 6:30), and the few steps up from it.
-const DAY_IN: float = TIMES.STAFF_ARRIVE[0] + 2.0 / 60.0
-## A late hand: off the 380's last run in (it stands at the camp till after six).
-static func _late_in() -> float:
-	return float(TIMES.CAMP_ARRIVE[TIMES.CAMP_ARRIVE.size() - 1]) + 2.0 / 60.0
 const BOB_HZ := 2.4
 
 var _figs: Dictionary = {}      # "key/slug" -> Sprite3D
@@ -109,74 +95,118 @@ func _place_of(key: String, role: String) -> Dictionary:
 	return {}
 
 
-## Today's comings and goings at the hour `h`: [{id, slug, path, k (0..1 along), standing}].
+## Only draw outside of the employee's actual shift. An employee fetching a
+## box is still working and handled separately below.
 func _now_walking(h: float) -> Array:
 	var out: Array = []
-	var st = INSTANCE.core(self).get_state() if CoreRoot != null else null
-	if st == null or not (st.biz is Dictionary):
+	var state = INSTANCE.core(self).get_state() if CoreRoot != null else null
+	var staff := _staff_runtime()
+	if state == null or staff == null or not (state.biz is Dictionary):
 		return out
-	var sr := _staff_runtime()
-	if sr == null or not sr.has_method("way"):
-		return out
-	var road: Vector3 = sr.road_spot()
+	var road: Vector3 = staff.road_spot()
 	if road == Vector3.INF:
 		return out
-	var day := int(INSTANCE.core(self).get_day())
-	var sites: Dictionary = st.biz.get("sites", {})
-	for key in sites:
-		var s: Dictionary = sites[key]
-		var late := bool(s.get("late", false))
-		var n := 0
-		for p in s.get("crew", []):
-			n += 1
-			if int(p.get("absent", -1)) == day or str(p.get("strange", "")) != "" or int(p.get("since", 0)) > day:
-				continue
-			var slug := str(p.get("slug", ""))
-			var role := str(p.get("role", ""))
-			var place := _place_of(str(key), role)
-			if place.is_empty():
-				continue
-			var shift := str(p.get("shift", "day"))
-			# A little apart, off the bus one after another.
-			var lag := float(n % 4) * 1.5 / 60.0
-			var come := (DAY_IN + lag) if shift == "day" else (_late_in() + lag)
-			var opens := float(BUSINESS.OPEN_HOUR) if shift == "day" else float(RULES.DAY_CLOSE)
-			var ends := (float(RULES.DAY_CLOSE) if shift == "day" else float(RULES.LATE_CLOSE)) + lag
-			if shift == "late" and not late:
-				continue
-			var id := "%s/%s" % [key, slug]
-			var path_in := _way(id + "/in/%d" % day, sr, road, place["at"])
-			var walk_h := maxf(1.0, _len(path_in) / M_PER_MIN) / 60.0
-			# A late hand off the 380 takes their time at the stop: in a few minutes before
-			# their shift (not standing by the day's hand at the stand for an hour).
-			if shift == "late":
-				come = maxf(come, opens - walk_h - 5.0 / 60.0 + lag)
-			if h >= come and h < come + walk_h:
-				out.append({"id": id, "slug": slug, "path": path_in, "k": (h - come) / walk_h, "in": true, "key": str(key)})
-			elif bool(place.get("stays", false)) and h >= come + walk_h and h < opens:
-				out.append({"id": id, "slug": slug, "path": PackedVector3Array([place["at"], place["at"] + (place.get("face", Vector3.FORWARD) as Vector3) * 0.2]), "k": 0.0, "standing": true})
-			elif (h + 24.0 if h < 6.0 else h) >= ends:
-				# Out through the barrier and on down the road to the stop, to wait there
-				# for the works bus (they went out of being just past the barrier: the
-				# user 4. 11.).
-				var hh := h + 24.0 if h < 6.0 else h
-				var path_out := _way(id + "/out/%d" % day, sr, place["at"], road)
-				if not _ways.has(id + "/home/%d" % day):
-					var home := PackedVector3Array(path_out)
-					home.append(_camp_stop(road))
-					_ways[id + "/home/%d" % day] = home
-				path_out = _ways[id + "/home/%d" % day]
-				var out_h := maxf(1.0, _len(path_out) / M_PER_MIN) / 60.0
-				var gone := ends + out_h
-				for t in TIMES.STAFF_LEAVE:
-					if float(t) >= gone and float(t) - gone < STOP_WAIT_H:
-						gone = float(t)
-						break
-				if hh < gone:
-					var k := (hh - ends) / out_h
-					out.append({"id": id, "slug": slug, "path": path_out, "k": minf(k, 1.0), "standing": k >= 1.0})
-	_box_walks(out, sr, road)
+	if h >= float(TIMES.STAFF_ARRIVE[0]) and h < float(TIMES.STAFF_LEAVE[2]):
+		var day: int = INSTANCE.core(self).get_day()
+		var rows := STAFF.roster(state.biz, day)
+		var acts: Dictionary = staff._acts()
+		var run := STAFF.home_run(rows, acts, day, h)
+		if h < float(TIMES.STAFF_LEAVE[run]):
+			var stop := _camp_stop(road)
+			var door: Vector3 = staff._door()
+			var count := rows.size()
+			for i in count:
+				var row: Dictionary = rows[i]
+				var hours: Vector2 = row["hours"]
+				if h >= hours.x and h < hours.y:
+					continue
+				var p: Dictionary = row["p"]
+				var key: String = row["key"]
+				var slug := str(p.get("slug", ""))
+				var act: Dictionary = acts.get(slug, {}) if key == "" else {}
+				if act.get("do", "") in ["walk", "work", "rest", "coffee"]:
+					continue
+				var at := door
+				if key != "":
+					at = _place_of(key, str(p.get("role", ""))).get("at", Vector3.INF)
+				if at == Vector3.INF:
+					continue
+				if int(act.get("day", -1)) == day and act.get("do") == "bus":
+					hours.y = maxf(hours.y, float(act["left"]))
+					at = staff._v(act["from"])
+				var id := key + "/" + slug
+				var cache := "%s/%d/%d/%s" % [id, day, i, at]
+				var trip := _trip(staff, cache, hours, h, stop, road, door, at, i, count, run)
+				if not trip.is_empty():
+					trip["id"] = id
+					trip["slug"] = slug
+					out.append(trip)
+	_box_walks(out, staff, road)
 	return out
+
+
+## A pair of people can face one another without standing on the same pixel.
+## The queue grows along the kerb on the side of the road nearest the gate.
+static func waiting_spot(stop: Vector3, road: Vector3, i: int) -> Vector3:
+	var across := (road - stop).normalized()
+	if across.is_zero_approx():
+		across = Vector3.FORWARD
+	var along := across.cross(Vector3.UP)
+	var pair := i / 2
+	return stop + across * (0.85 + (i % 2) * 0.83) + along * (1.1 + (pair / 2) * 1.03) * (-1.0 if pair % 2 else 1.0)
+
+
+static func _stand(at: Vector3, face: Vector3) -> Dictionary:
+	return {"path": PackedVector3Array([at, face]), "k": 0.0, "standing": true}
+
+
+static func _walk_at(path: PackedVector3Array, h: float, start: float, end: float) -> Dictionary:
+	return {"path": path, "k": clampf((h - start) / maxf(0.0001, end - start), 0.0, 1.0)}
+
+
+func _trip(staff: Node, cache: String, hours: Vector2, h: float, stop: Vector3, road: Vector3, door: Vector3, at: Vector3, i: int, n: int, run: int) -> Dictionary:
+	var step := (i + 0.5) / maxf(1.0, n)
+	if h >= hours.y:
+		var bye := float(TIMES.STAFF_LEAVE[run])
+		var board := minf(bye - 1.0 / 60.0, maxf(float(TIMES.STAFF_ARRIVE[run]), hours.y)) + step * 6.0 / 60.0
+		if h >= bye:
+			return {}
+		var slot := waiting_spot(stop, road, i)
+		var home := _way(cache + "/out", staff, at, road)
+		home.append(slot)
+		var reached := minf(board, hours.y + _len(home) / M_PER_MIN / 60.0)
+		if h < reached:
+			return _walk_at(home, h, hours.y, reached)
+		if h < board:
+			return _stand(slot, stop if h >= float(TIMES.STAFF_ARRIVE[run]) else waiting_spot(stop, road, i ^ 1))
+		var aboard := minf(bye, board + maxf(1.0, slot.distance_to(stop) / M_PER_MIN) / 60.0)
+		if h < aboard:
+			return _walk_at(PackedVector3Array([slot, stop]), h, board, aboard)
+		return {}
+	if h >= hours.x:
+		return {}
+	var start := float(TIMES.STAFF_ARRIVE[0]) + step * 3.0 / 60.0
+	if h < start:
+		return {}
+	var target := at
+	var by := hours.x
+	if hours.x > STAFF.START_HOUR:
+		# Later starts: chat on the staffroom apron, or inside the gate in
+		# camps that don't have a staffroom yet. Leave time to reach the post.
+		var hub := door if door != Vector3.INF else road
+		target = waiting_spot(hub, road, i)
+		var last := _way(cache + "/post", staff, target, at)
+		by = maxf(start + 1.0 / 60.0, hours.x - maxf(1.0, _len(last) / M_PER_MIN) / 60.0)
+		if h >= by:
+			return _walk_at(last, h, by, hours.x)
+		if h >= STAFF.START_HOUR:
+			return _stand(target, waiting_spot(hub, road, i ^ 1))
+	var first := PackedVector3Array([stop])
+	first.append_array(_way(cache + "/in", staff, road, target))
+	var arrived := minf(minf(by, STAFF.START_HOUR), start + _len(first) / M_PER_MIN / 60.0)
+	if h < arrived:
+		return _walk_at(first, h, start, arrived)
+	return _stand(target, road)
 
 
 ## The game's hour since the camp began (day 1 at 0).
@@ -233,9 +263,21 @@ func _box_walks(out: Array, sr: Node, road: Vector3) -> void:
 				done.append(int(bx["id"]))
 		elif by == "" and not bx.has("at") and host and not busy.has(key):
 			var crew: Array = BUSINESS.crew_now(key)
-			if not crew.is_empty():
+			# Never send a hand out if they would miss the bus or overlap
+			# the next shift. Prefer a spare hand to the cashier.
+			for i in range(crew.size() - 1, -1, -1):
+				var hand: Dictionary = crew[i]
+				var post := _place_of(key, str(hand.get("role", "")))
+				if post.is_empty():
+					continue
+				var hours := RULES.shift_hours(BUSINESS.site(key), hand, INSTANCE.core(self).get_day())
+				var who := str(hand["slug"])
+				var go := _way("%s/%s/box/%d" % [key, who, int(bx["id"])], sr, post["at"], pal)
+				if _hour() + (maxf(0.5, _len(go) / M_PER_MIN) * 2.0 + 1.0) / 60.0 >= hours.y:
+					continue
 				busy[key] = true
-				INSTANCE.core(self).actions.biz_box_carry(int(bx["id"]), "s" + str((crew[0] as Dictionary).get("slug", "")), now)
+				INSTANCE.core(self).actions.biz_box_carry(int(bx["id"]), "s" + who, now)
+				break
 	for id2 in done:
 		INSTANCE.core(self).actions.biz_box_in(id2)
 	PALLET.fetching = fetching
@@ -284,12 +326,10 @@ func _draw(delta: float) -> void:
 		BUSINESS.arriving = {}
 		return
 	var walking := _now_walking(_hour())
-	# Who is still on the way in: not at work yet (business_runtime.crew_now).
+	# Only a physical box run takes a hand away from their post.
 	var arriving := {}
 	for w in walking:
-		if bool(w.get("in", false)):
-			arriving[str(w["id"])] = true
-		elif bool(w.get("away", false)):
+		if bool(w.get("away", false)):
 			# Gone to fetch a box: not at their place meanwhile.
 			arriving[str(w["id"]).trim_suffix("/box")] = true
 	BUSINESS.arriving = arriving
@@ -314,11 +354,17 @@ func _draw(delta: float) -> void:
 			# The step bob, twelve times a second.
 			var ph := floorf((_t + float(absi(hash(id)) % 100) * 0.01) * 12.0) / 12.0
 			at.y += absf(sin(ph * TAU * BOB_HZ * 0.5)) * 0.04
+		var stride := spr.position.distance_to(at)
 		spr.position = at
 		_carry_box(id, at, bool(w.get("box", false)), world, cam)
 		if spr.has_meta("doom"):
 			var d: DOOM = spr.get_meta("doom")
-			d.set_anim("stand")
+			var idle := bool(w.get("standing", false))
+			d.set_anim("stand" if idle else "walk")
+			if idle:
+				d.idle_at(_t + float(absi(hash(id)) % 10))
+			else:
+				d.advance(minf(stride, 0.45))
 			d.face(dir)
 			if view_now and cam != null:
 				d.show(cam.global_position)

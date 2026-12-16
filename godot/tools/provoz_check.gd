@@ -112,6 +112,36 @@ func staff() -> void:
 	if not crew.is_empty():
 		a.staff_set_job(str(crew[0]["slug"]), "desk", true)
 	print("PROVOZ staff ", crew.map(func(x): return x["slug"]))
+	if OS.get_cmdline_user_args().has("--part=boss"):
+		_check_bus(day)
+
+
+## Real staffroom, road, building doors, and a late replacement. No time skips
+## in the running simulation: sample the same path renderer used by both peers.
+func _check_bus(day: int) -> void:
+	var biz: Dictionary = CoreRoot.get_state().biz
+	var walk = _main.get("_interior_manager").get("_hands_commute")
+	var a = CoreRoot.actions
+	for k in biz["sites"]:
+		var shop: Dictionary = biz["sites"][k]
+		if shop.get("kind") != "pub" or shop.get("crew", []).size() < 2:
+			continue
+		var p: Dictionary = shop["crew"][1]
+		var role := str(p["role"])
+		var slug := str(p["slug"])
+		a.biz_set_late(k, true)
+		a.biz_set_job(k, slug, role, "late")
+		var n := STAFF.roster(biz, day).size()
+		for sample in [[6.76, n], [13.0, 1], [21.5, n - 1], [23.72, n], [23.96, 0]]:
+			var seen := {}
+			for f in walk._now_walking(float(sample[0])):
+				seen[f["slug"]] = true
+			print("WORKS BUS ", sample[0], " ", seen.size(), "/", sample[1], " ", seen.keys())
+			_boss_is(seen.size() == int(sample[1]), "staff outside at %.2f" % float(sample[0]))
+		a.biz_set_job(k, slug, role, "day")
+		a.biz_set_late(k, false)
+		return
+	_boss_is(false, "pub relief shift missing")
 
 
 func _person(kind: String, taken: Array) -> Dictionary:
@@ -510,6 +540,9 @@ func _boss_clicks(boss) -> void:
 	await _press(boss, "place:" + bowl)
 	_boss_is(str(boss.get("_nav")) == "place" and str(boss.get("_place")) == bowl, "the bowling alley's page")
 	await _press(boss, "sub:menu")
+	if not BRT.menu_on("bowl", biz["sites"][bowl], "kofola"):
+		_boss_is(a.biz_buy_menu(bowl, "kofola"), "buy the recipe before toggling it")
+		boss.queue_redraw()
 	var on_before: bool = BRT.menu_on("bowl", biz["sites"][bowl], "kofola")
 	await _press(boss, "menu:kofola")
 	_boss_is(BRT.menu_on("bowl", biz["sites"][bowl], "kofola") != on_before, "the menu")

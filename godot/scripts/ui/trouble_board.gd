@@ -214,9 +214,7 @@ func _people_rows() -> Array:
 	for p_any in people:
 		var p: Dictionary = p_any
 		var slug := str(p.get("slug", ""))
-		if int(p.get("absent", -1)) == main._day_index:
-			rows.append({"id": "a" + slug, "kind": "someone", "face": slug, "word": "Away", "cat": "people", "left": -1.0})
-		elif int(p.get("owed", 0)) > 0:
+		if int(p.get("owed", 0)) > 0:
 			rows.append({"id": "o" + slug, "kind": "wages", "face": slug, "word": "Owed", "cat": "people", "left": -1.0})
 	for g_any in biz.get("gone", []):
 		var g: Dictionary = g_any

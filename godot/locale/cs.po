@@ -34899,3 +34899,9 @@ msgstr "Žádost o nákup odeslána."
 
 msgid "Buy AutoRestock for $%d?\n\nOrders low stock for the whole camp every half hour. Goods and deliveries are paid separately."
 msgstr "Koupit AutoRestock za $%d?\n\nKaždou půlhodinu objedná docházející zásoby pro celý kemp. Zboží a dopravu platíš zvlášť."
+
+msgid "Waiting for shift"
+msgstr "Čeká na směnu"
+
+msgid "Bus stop"
+msgstr "Zastávka"

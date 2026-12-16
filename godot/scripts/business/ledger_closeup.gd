@@ -10,7 +10,7 @@ extends "res://scripts/closeup/closeup_view.gd"
 ##           stamp sends it, the van brings it in the morning
 ##   MENU    what is sold: a pencilled box ticked for each dish, drink or good on the
 ##           menu; untick it and the guests do not order it (the place's own is always on)
-##   STAFF   who works here (their job, their shift, away today, owed), a click on a name
+##   STAFF   who works here (their job, their shift, owed), a click on a name
 ##           their card on the right (their job, their shift, let go); with nobody picked
 ##           who is asking for work today (their ID photo, what they ask, their papers)
 ##   GEAR    better gear for the place (the only progression), bought here
@@ -740,17 +740,14 @@ func _paint_staff(c: Control, site: Dictionary, kind: String) -> void:
 			c.draw_rect(row, Color(1, 0.9, 0.5, 0.35))
 		elif hovered() == "crew:" + slug:
 			c.draw_rect(row, Color(1, 0.9, 0.5, 0.15))
-		var away = int(p.get("absent", -1)) == day
-		_text(c, Vector2(LEFT.position.x, y), _fit(hand_name(str(p.get("name", ""))), 52.0), RED if away else INK)
+		_text(c, Vector2(LEFT.position.x, y), _fit(hand_name(str(p.get("name", ""))), 52.0), INK)
 		var tag := _fit(tr(RULES.role_label(kind, str(p.get("role", "")))), 34.0)
 		tag += " L" if str(p.get("shift", "day")) == "late" else ""
-		if away:
-			tag = tr("AWAY")
-		elif int(p.get("owed", 0)) > 0:
+		if int(p.get("owed", 0)) > 0:
 			tag = tr("OWED")
 		elif int(p.get("since", 0)) > day:
 			tag = tr("TOMORROW")
-		_right(c, LEFT.end.x, y, tag, RED if away or int(p.get("owed", 0)) > 0 else PENCIL)
+		_right(c, LEFT.end.x, y, tag, RED if int(p.get("owed", 0)) > 0 else PENCIL)
 	if wages > 0:
 		_text(c, Vector2(LEFT.position.x, 154), LANG.f("Wages a day $%d", wages), INK)
 	var who := _crew_of(_picked)
@@ -793,13 +790,11 @@ func _paint_card(c: Control, who: Dictionary, kind: String, day: int) -> void:
 	_text(c, Vector2(tx, 64), _fit(hand_name(str(who.get("name", ""))), RIGHT.end.x - tx), INK)
 	_text(c, Vector2(tx, 74), LANG.f("$%d a late shift" if str(who.get("shift", "day")) == "late" else "$%d a day", RULES.shift_pay(who)), INK)
 	var status := "At work today"
-	if int(who.get("absent", -1)) == day:
-		status = "Away today"
-	elif int(who.get("since", 0)) > day:
+	if int(who.get("since", 0)) > day:
 		status = "From tomorrow"
 	elif int(who.get("owed", 0)) > 0:
 		status = "Owed"
-	_text(c, Vector2(tx, 84), _fit(tr(status), RIGHT.end.x - tx), RED if status in ["Away today", "Owed"] else PENCIL)
+	_text(c, Vector2(tx, 84), _fit(tr(status), RIGHT.end.x - tx), RED if status == "Owed" else PENCIL)
 	_text(c, Vector2(RIGHT.position.x, 107), _fit(tr(str(RULES.SPEED_WORD[clampi(int(who.get("speed", 1)), 0, 2)])), RIGHT.size.x - 10.0), PENCIL)
 	var roles: Array = RULES.ROLES.get(kind, [])
 	var mine := str(who.get("role", ""))

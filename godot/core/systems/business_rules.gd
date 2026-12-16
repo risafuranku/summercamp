@@ -215,7 +215,7 @@ static func today_money(site: Dictionary, day: int) -> Dictionary:
 	var d: Dictionary = (site.get("today", {}) as Dictionary).duplicate()
 	var w := 0
 	for p in site.get("crew", []):
-		if int(p.get("absent", -1)) == day or int(p.get("since", 0)) > day:
+		if shift_hours(site, p, day) == Vector2.ZERO:
 			continue
 		w += shift_pay(p) + int(p.get("owed", 0))
 	d["wages"] = w
@@ -253,7 +253,7 @@ static func camp_day(biz: Dictionary, back: int, day := -1) -> Dictionary:
 		var staff: Dictionary = biz.get("staff", {}) if biz.get("staff", {}) is Dictionary else {}
 		var due := 0
 		for p in staff.get("crew", []):
-			if int(p.get("absent", -1)) == day or int(p.get("since", 0)) > day:
+			if int(p.get("since", 0)) > day:
 				continue
 			due += int(p.get("wage", 25)) + int(p.get("owed", 0))
 		out["staff_wages"] = due
@@ -647,8 +647,25 @@ const TEMPER_MOOD := {"warm": 0.4, "flat": 0.0, "sour": -0.6}
 ## A late shift costs this much more than a day.
 const LATE_PAY := 1.5
 ## Opening: the day shift to 20:00, the late one to 23:00.
+const OPEN_HOUR := 7
 const DAY_CLOSE := 20
 const LATE_CLOSE := 23
+
+
+## The same half-open interval governs the counter, pay, diary and both bus rides.
+## A replacement starting tomorrow cannot relieve anyone tonight.
+static func shift_hours(site: Dictionary, p: Dictionary, day: int) -> Vector2:
+	if day >= 0 and int(p.get("since", 0)) > day:
+		return Vector2.ZERO
+	var late := bool(site.get("late", false))
+	if str(p.get("shift", "day")) == "late":
+		return Vector2(DAY_CLOSE, LATE_CLOSE) if late else Vector2.ZERO
+	if late:
+		for q in site.get("crew", []):
+			if str(q.get("shift", "day")) == "late" and (day < 0 or int(q.get("since", 0)) <= day):
+				return Vector2(OPEN_HOUR, DAY_CLOSE)
+	return Vector2(OPEN_HOUR, LATE_CLOSE if late else DAY_CLOSE)
+
 
 
 ## A person's ways, the same in a camp every time (seeded by the camp): {speed 0..2,
