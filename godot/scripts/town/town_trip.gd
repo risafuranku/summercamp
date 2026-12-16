@@ -1762,6 +1762,9 @@ func _line_keep(entries: Array, at: float) -> void:
 		var key := str(st2["key"])
 		var day := int(e["day"])
 		var r: Dictionary = e["r"]
+		# Running for the 380 must not hold the staff bus (or its unused alternative).
+		if bool(r.get("staff", false)):
+			continue
 		var stand := str(st2.get("stand", ""))
 		if stand != "":
 			if float(st2.get("left", 1.0)) > 3.0 / 60.0:

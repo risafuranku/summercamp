@@ -21,6 +21,7 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const TEX_DIR := "res://assets/textury/camp/"
 const TOWN_TEX := "res://assets/textury/town/"
 const GEO = preload("res://scripts/geo/geo_data.gd")
+const TIMES = preload("res://scripts/town/bus_timetable.gd")
 const ROAD_POST = preload("res://scripts/town/road_post.gd")
 const ONE_WORLD_ROOM = preload("res://scripts/one_world_room.gd")
 const SIGN_TEXT = preload("res://scripts/town/sign_text.gd")
@@ -584,9 +585,24 @@ func _process(delta: float) -> void:
 		_lamp_t = 1.0
 		var main := INSTANCE.main_of(self)
 		var h: float = main.call("season_hour") if main != null and main.has_method("season_hour") else 12.0
-		_night = h >= 19.0 or h < 6.5
-		# Now and then the old lamp gives up for a moment.
-		if _night and _rng.randf() < 0.06:
+		var clock := float(main.get("_time_of_day_hours")) if main != null and main.get("_time_of_day_hours") != null else h
+		# Keep the existing lamp warm across the first bus, then fade it
+		# out at dawn. The shelter is in deep shade behind a parked Karosa.
+		var end := float(TIMES.STAFF_LEAVE[0])
+		var dawn := 1.0 - smoothstep(end, end + 0.22, clock)
+		var dark := h >= 19.0 or h < 6.5
+		_night = dark or dawn > 0.0
+		if _lamp != null:
+			_lamp.light_energy = maxf(1.6 if dark else 0.0, 2.2 * dawn * smoothstep(5.75, 6.5, clock))
+		# The old lamp may flicker, except when the team is using the steps.
+		var boarding := false
+		for i in TIMES.STAFF_ARRIVE.size():
+			if clock >= float(TIMES.STAFF_ARRIVE[i]) - 0.05 and clock <= float(TIMES.STAFF_LEAVE[i]):
+				boarding = true
+				break
+		if boarding:
+			_lamp_flicker = 0.0
+		elif _night and _rng.randf() < 0.06:
 			_lamp_flicker = _rng.randf_range(0.4, 2.2)
 	_lamp_flicker = maxf(0.0, _lamp_flicker - delta)
 	var on := _night and (_lamp_flicker <= 0.0 or int(Time.get_ticks_msec() / 83) % 3 == 0)

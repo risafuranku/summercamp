@@ -112,7 +112,7 @@ func staff() -> void:
 	if not crew.is_empty():
 		a.staff_set_job(str(crew[0]["slug"]), "desk", true)
 	print("PROVOZ staff ", crew.map(func(x): return x["slug"]))
-	if OS.get_cmdline_user_args().has("--part=boss"):
+	if OS.get_cmdline_user_args().has("--part=boss") or OS.get_cmdline_user_args().has("--part=bus"):
 		_check_bus(day)
 
 
@@ -121,6 +121,8 @@ func staff() -> void:
 func _check_bus(day: int) -> void:
 	var biz: Dictionary = CoreRoot.get_state().biz
 	var walk = _main.get("_interior_manager").get("_hands_commute")
+	var street := get_tree().get_first_node_in_group("road_south")
+	_boss_is(street != null, "camp bus stop present")
 	var a = CoreRoot.actions
 	for k in biz["sites"]:
 		var shop: Dictionary = biz["sites"][k]
@@ -134,10 +136,20 @@ func _check_bus(day: int) -> void:
 		var n := STAFF.roster(biz, day).size()
 		for sample in [[6.76, n], [13.0, 1], [21.5, n - 1], [23.72, n], [23.96, 0]]:
 			var seen := {}
+			var slots := {}
 			for f in walk._now_walking(float(sample[0])):
 				seen[f["slug"]] = true
+				var pos: Vector3 = f["path"][0]
+				if street != null and sample[0] == 6.76:
+					_boss_is(pos.distance_to(street.at_stop(5, 2.55)) < 0.2, "off at the front door")
+				if street != null and sample[0] == 23.72:
+					_boss_is(f.get("standing", false) and pos.distance_to(street.at_stop(0, 3.5)) < 5, "waiting by the shelter")
+					_boss_is(not slots.has(pos), "own spot on the pavement")
+					slots[pos] = true
 			print("WORKS BUS ", sample[0], " ", seen.size(), "/", sample[1], " ", seen.keys())
 			_boss_is(seen.size() == int(sample[1]), "staff outside at %.2f" % float(sample[0]))
+		if OS.get_cmdline_user_args().has("--part=bus"):
+			return
 		a.biz_set_job(k, slug, role, "day")
 		a.biz_set_late(k, false)
 		return
@@ -789,6 +801,30 @@ func badges_state() -> void:
 		de.debug_start("raccoons")
 
 
+## Park the clock while the actual doors, people and camera settle.
+func bus_view(hour: float, along: float, across: float) -> void:
+	var street := get_tree().get_first_node_in_group("road_south")
+	var ts = _main.get("time_system")
+	ts.game_hours_per_real_second = 0.000001
+	ts.set_time_hours(hour)
+	_main.call("_sync_runtime_state_from_systems", true)
+	var player = _main.get("_player")
+	_main.set("debug_camera", null)
+	var eye: Vector3 = street.at_stop(along, across)
+	var focus: Vector3 = street.at_stop(2.4, 2.85)
+	player.global_position = eye + Vector3.UP * 0.2
+	var d := focus - eye
+	player.rotation.y = atan2(-d.x, -d.z)
+
+
+func bus_report() -> void:
+	var town = _main.get("_interior_manager").town_trip()
+	var bus = town.bus_at("camp")
+	var walkers = _main.get("_interior_manager").get("_hands_commute")
+	print("STAFF STOP ", _main._time_of_day_string(), " waiting/walking ", walkers._figs.size(),
+		" bus ", bus.destination if bus != null else "-", " open ", bus != null and bus.is_door_open())
+
+
 func badge_view(n: int) -> String:
 	var rt = get_tree().get_first_node_in_group("staff_runtime")
 	if rt == null:
@@ -818,6 +854,21 @@ func badge_view(n: int) -> String:
 
 func _ready() -> void:
 	super._ready()
+	if OS.get_cmdline_user_args().has("--part=bus"):
+		_steps = [
+			["wait_menu"], ["call", "_on_menu_new_camp", ["Provoz", 4242, false, true, {"threats": false, "weather": false, "events": false, "wear": false, "money": 100000}]], ["wait_gameplay"], ["wait", 2.0],
+			["auto_checkin", false], ["auto_accept", false],
+			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
+			["eval", C + ".camp()"], ["wait", 12.0],
+			["eval", C + ".bus_view(6.6, 9.0, 6.7)"], ["eval", C + ".staff()"], ["wait", 2.0],
+		]
+		for sample in [[6.743, 9.0, 6.7, "morning"], [6.756, -5.8, 3.85, "arrival"],
+				[20.84, 8.0, 6.2, "early"], [23.72, 7.5, 6.7, "queue"],
+				[23.78, 8.5, 6.7, "doors"], [23.84, 6.2, 5.95, "boarding"], [23.96, 7.5, 6.7, "gone"]]:
+			_steps.append_array([["eval", C + ".bus_view(%f, %f, %f)" % sample.slice(0, 3)], ["wait", 2.2],
+				["eval", C + ".bus_report()"], ["shot", "bus_" + sample[3]]])
+		_steps.append(["eval", "get_tree().quit()"])
+		return
 	if OS.get_cmdline_user_args().has("--part=badges"):
 		_steps = [
 			["wait_menu"], ["call", "_on_menu_new_camp", ["Provoz", 4242, false, true, {"threats": false, "weather": false, "events": false, "wear": false, "money": 100000}]], ["wait_gameplay"], ["wait", 2.0],

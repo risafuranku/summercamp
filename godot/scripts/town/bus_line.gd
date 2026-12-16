@@ -378,9 +378,15 @@ func plan(day: int, r: Dictionary) -> Array:
 	var segs: Array = []
 	var p_down := serves(day, r, "p_down")
 	var p_up := serves(day, r, "p_up")
-	var t := base + float(r["l_out"]) - TIMES.TOWN_STAND - hours("start", "l_down")
+	var depart := base + float(r["l_out"])
+	if bool(r.get("staff", false)):
+		# The staff step out by the camp clock. Work back from that stop
+		# using the driven leg, including braking for the turnaround.
+		var run := int(r["i"]) - 10
+		depart = base + float(TIMES.STAFF_ARRIVE[run]) - hours("l_down", "camp")
+	var t := depart - TIMES.TOWN_STAND - hours("start", "l_down")
 	t = _drive(segs, "start", "l_down", t)
-	t = _stand(segs, "l_down", t, base + float(r["l_out"]), holds)
+	t = _stand(segs, "l_down", t, depart, holds)
 	if p_down:
 		t = _drive(segs, "l_down", "p_down", t)
 		t = _stand(segs, "p_down", t, t + TIMES.HAMLET_STAND, holds)

@@ -27,7 +27,7 @@ const DOOR_ANIM := preload("res://scripts/attractions/door_anim.gd")
 const CREW := preload("res://scripts/business/crew_figures.gd")
 const STAND := preload("res://scripts/business/corn_stand_life.gd")
 const TIMES := preload("res://scripts/town/bus_timetable.gd")
-const GEO := preload("res://scripts/geo/geo_data.gd")
+const BUS := preload("res://scripts/town/bus_model.gd")
 const PALLET := preload("res://scripts/business/delivery_pallet.gd")
 const BOX_SIZE := Vector3(0.46, 0.32, 0.36)
 const STAFF := preload("res://core/systems/staff_rules.gd")
@@ -112,7 +112,8 @@ func _now_walking(h: float) -> Array:
 		var acts: Dictionary = staff._acts()
 		var run := STAFF.home_run(rows, acts, day, h)
 		if h < float(TIMES.STAFF_LEAVE[run]):
-			var stop := _camp_stop(road)
+			var street := get_tree().get_first_node_in_group("road_south")
+			var stop := _camp_stop(street, road)
 			var door: Vector3 = staff._door()
 			var count := rows.size()
 			for i in count:
@@ -136,7 +137,7 @@ func _now_walking(h: float) -> Array:
 					at = staff._v(act["from"])
 				var id := key + "/" + slug
 				var cache := "%s/%d/%d/%s" % [id, day, i, at]
-				var trip := _trip(staff, cache, hours, h, stop, road, door, at, i, count, run)
+				var trip := _trip(staff, cache, hours, h, stop, road, door, at, i, count, run, street)
 				if not trip.is_empty():
 					trip["id"] = id
 					trip["slug"] = slug
@@ -164,28 +165,36 @@ static func _walk_at(path: PackedVector3Array, h: float, start: float, end: floa
 	return {"path": path, "k": clampf((h - start) / maxf(0.0001, end - start), 0.0, 1.0)}
 
 
-func _trip(staff: Node, cache: String, hours: Vector2, h: float, stop: Vector3, road: Vector3, door: Vector3, at: Vector3, i: int, n: int, run: int) -> Dictionary:
+func _trip(staff: Node, cache: String, hours: Vector2, h: float, stop: Vector3, road: Vector3, door: Vector3, at: Vector3, i: int, n: int, run: int, street: Node = null) -> Dictionary:
 	var step := (i + 0.5) / maxf(1.0, n)
 	if h >= hours.y:
 		var bye := float(TIMES.STAFF_LEAVE[run])
-		var board := minf(bye - 1.0 / 60.0, maxf(float(TIMES.STAFF_ARRIVE[run]), hours.y)) + step * 6.0 / 60.0
-		if h >= bye:
+		# Allow the Karosa to open its folding doors and board in order.
+		# The last person disappears inside before the doors start closing.
+		var arrived_at := float(TIMES.STAFF_ARRIVE[run])
+		var aboard := lerpf(arrived_at + 2.6 / 60.0, bye - 1.7 / 60.0, step)
+		if h >= aboard:
 			return {}
-		var slot := waiting_spot(stop, road, i)
-		var home := _way(cache + "/out", staff, at, road)
-		home.append(slot)
-		var reached := minf(board, hours.y + _len(home) / M_PER_MIN / 60.0)
-		if h < reached:
-			return _walk_at(home, h, hours.y, reached)
+		var slot := _queue_slot(street, stop, road, i)
+		var board := maxf(arrived_at + 1.5 / 60.0, aboard - maxf(1.0, slot.distance_to(stop) / M_PER_MIN) / 60.0)
+		var latest := arrived_at - (2.0 + (1.0 - step) * 4.0) / 60.0
+		if h < latest:
+			var outbound := cache + "/out"
+			if not _ways.has(outbound):
+				var way: PackedVector3Array = staff.way(at, road).duplicate()
+				way.append_array(_approach(street, i))
+				way.append(slot)
+				_ways[outbound] = way
+			var home: PackedVector3Array = _ways[outbound]
+			var reached := minf(latest, hours.y + _len(home) / M_PER_MIN / 60.0)
+			if h < reached:
+				return _walk_at(home, h, hours.y, reached)
 		if h < board:
-			return _stand(slot, stop if h >= float(TIMES.STAFF_ARRIVE[run]) else waiting_spot(stop, road, i ^ 1))
-		var aboard := minf(bye, board + maxf(1.0, slot.distance_to(stop) / M_PER_MIN) / 60.0)
-		if h < aboard:
-			return _walk_at(PackedVector3Array([slot, stop]), h, board, aboard)
-		return {}
+			return _stand(slot, stop if h >= float(TIMES.STAFF_ARRIVE[run]) else _queue_slot(street, stop, road, i ^ 1))
+		return _walk_at(PackedVector3Array([slot, stop]), h, board, aboard)
 	if h >= hours.x:
 		return {}
-	var start := float(TIMES.STAFF_ARRIVE[0]) + step * 3.0 / 60.0
+	var start := float(TIMES.STAFF_ARRIVE[0]) + (1.5 + step * 2.0) / 60.0
 	if h < start:
 		return {}
 	var target := at
@@ -201,8 +210,14 @@ func _trip(staff: Node, cache: String, hours: Vector2, h: float, stop: Vector3, 
 			return _walk_at(last, h, by, hours.x)
 		if h >= STAFF.START_HOUR:
 			return _stand(target, waiting_spot(hub, road, i ^ 1))
-	var first := PackedVector3Array([stop])
-	first.append_array(_way(cache + "/in", staff, road, target))
+	var inbound := cache + "/in"
+	if not _ways.has(inbound):
+		var way := _approach(street, i)
+		way.reverse()
+		way.insert(0, stop)
+		way.append_array(staff.way(road, target))
+		_ways[inbound] = way
+	var first: PackedVector3Array = _ways[inbound]
 	var arrived := minf(minf(by, STAFF.START_HOUR), start + _len(first) / M_PER_MIN / 60.0)
 	if h < arrived:
 		return _walk_at(first, h, start, arrived)
@@ -283,15 +298,31 @@ func _box_walks(out: Array, sr: Node, road: Vector3) -> void:
 	PALLET.fetching = fetching
 
 
-## Where the hands wait for the bus: by the camp's stop, on the ground.
-func _camp_stop(fallback: Vector3) -> Vector3:
-	var s: Dictionary = GEO.stop_point("camp")
-	var p = s.get("p", s.get("pos", null))
-	if p is Vector2:
-		return Vector3((p as Vector2).x, fallback.y, (p as Vector2).y)
-	if p is Vector3:
-		return Vector3((p as Vector3).x, fallback.y, (p as Vector3).z)
-	return fallback
+## The camp is the start of the line, not a town stop in geo_data. Use the
+## Karosa's front door and the actual pavement, including on a rotated road.
+static func _camp_stop(street: Node, fallback: Vector3) -> Vector3:
+	if street == null:
+		return fallback
+	return street.bus_stop_pose() * Vector3(BUS.WIDTH * 0.5, 0.04, (BUS.DOOR_Z.x + BUS.DOOR_Z.y) * 0.5)
+
+
+static func _queue_slot(street: Node, stop: Vector3, road: Vector3, i: int) -> Vector3:
+	if street == null:
+		return waiting_spot(stop, road, i)
+	var row := i / 2
+	var side := 2.95 + (i % 2) * 1.18
+	var stagger := 0.13 if (i % 4) in [0, 3] else -0.13
+	return street.at_stop(3.1 - row * 0.87 + stagger, side) + Vector3.UP * (0.08 if row < 8 else 0.04)
+
+
+## From the camp gate along the verge to the path behind the bus shelter.
+static func _approach(street: Node, i: int) -> PackedVector3Array:
+	if street == null:
+		return PackedVector3Array()
+	var lane := 0.32 if i % 2 else -0.32
+	var edge: Vector3 = street.stop_east() * (1.8 + lane) + Vector3.UP * 0.04
+	return PackedVector3Array([street.point(1) + edge, street.point(2) + edge,
+		street.at_stop(-11.4, 3.3 + lane) + Vector3.UP * 0.04, street.at_stop(-4.2, 3.05 + lane) + Vector3.UP * 0.04])
 
 
 func _way(cache: String, sr: Node, a: Vector3, b: Vector3) -> PackedVector3Array:

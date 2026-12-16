@@ -33,7 +33,37 @@ class WalkGrid extends Node:
 		return PackedVector3Array([a, b])
 
 
+## Compare the bus as it actually rounds the bend (both axles) and the
+## people's starting point. Same route as the game, no meshes or textures.
+func _kerb_test() -> void:
+	var street := preload("res://scripts/town/road_south.gd").new()
+	street._gx = 6.0
+	street._fz = -55.0
+	var line := preload("res://scripts/town/bus_line.gd").new()
+	_expect(line.build(street), "camp road joins the route")
+	if line.is_built():
+		var bus := line.pose_at(float(line.stop_at["camp"]))
+		var door: Vector3 = bus * Vector3(1.25, 0.04, -4.51)
+		var dist := door.distance_to(COMMUTE._camp_stop(street, Vector3.ZERO))
+		print("STAFF bus door distance ", dist)
+		_expect(dist < 0.25, "first step by the front door on the actual route")
+		for r in line.rounds():
+			if not r["staff"]:
+				continue
+			var run := int(r["i"]) - 10
+			for leg in line.plan(1, r):
+				if leg.get("stop", "") != "camp":
+					continue
+				var arrival := float(leg["t0"]) - 24.0
+				var leave := float(leg["t1"]) - 24.0
+				print("STAFF bus ", run, " arrives ", arrival, " leaves ", leave)
+				_expect(absf(arrival - float(COMMUTE.TIMES.STAFF_ARRIVE[run])) < 0.001, "arrives on the staff timetable")
+				_expect(absf(leave - float(COMMUTE.TIMES.STAFF_LEAVE[run])) < 0.001, "leaves on the staff timetable")
+	street.free()
+
+
 func _bus_tests() -> void:
+	_kerb_test()
 	var early := {"slug": "franta"}
 	var late := {"slug": "anna", "shift": "late", "since": 3}
 	var shop := {"crew": [early, late], "late": true}
@@ -59,6 +89,8 @@ func _bus_tests() -> void:
 		_expect(not slots.has(slot), "separate places at the stop")
 		slots.append(slot)
 		var hours := Vector2(7, 20) if i % 2 == 0 else Vector2(20, 23)
+		for closed in [6.72, 23.89]:
+			_expect(walker._trip(grid, str(i), hours, closed, stop, road, door, post, i, 12, 2).is_empty(), "never through closed doors")
 		for h in [6.76, 6.99, 7.0, 11.0, 19.99, 20.0, 20.91, 22.99, 23.0, 23.72, 23.92]:
 			var w := walker._trip(grid, str(i), hours, h, stop, road, door, post, i, 12, 2)
 			var on := float(h) >= hours.x and float(h) < hours.y

@@ -15,7 +15,19 @@ Služební autobus přijede v 6.42. Kdo začíná později, čeká před služeb
 nebo u brány. `hands_commute` dopočítá cestu z času i po načtení hry. Při
 odchodu ze služebny se ukládá skutečný čas a místo konce práce. Všichni čekají
 na jediný večerní spoj. Odjíždí ve 20.55 nebo ve 23.55 podle poslední směny
-a přesčasu na recepci. Při změnách ověřit `staff_check` a `provoz_check --part=boss`.
+a přesčasu na recepci.
+
+U kempu není zastávka z mapy obcí. První bod je přímo u předních dveří
+Karosy podle `road_south.bus_stop_pose` a rozměrů z `bus_model`. Za bránou se
+chodí po kraji silnice, před nástupem se čeká ve dvojicích u přístřešku.
+Pro služební spoj počítá `bus_line.plan` odjezd z Liblic zpětně od příjezdu
+k bráně podle jízdní doby včetně zatáček. Lidé vystupují po otevření dveří
+a nastoupí před jejich zavřením. Dobíhající hráč může pozdržet běžný spoj.
+Služební jede podle rozpisu. Stávající lampa zůstane při ranním výstupu
+rozsvícená. Při nástupu a výstupu nebliká.
+Při změnách ověřit `staff_check` a `provoz_check --part=boss`, který v postaveném
+kempu hlídá dveře, rozestupy i časy před a po odjezdu. Skutečné pohledy
+ze zastávky pořídí `provoz_check --part=bus`.
 
 ## Traps
 
