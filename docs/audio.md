@@ -6,6 +6,11 @@ Buses, 3D sound, the mixer and the sounds' own rules.
 
 ## Traps
 
+- When a camp changes, the old lamps and other sources leave the tree before
+  Godot frees them. In `world_sounds.gd` use `_in_camp` on cached sources before
+  looking up their position or starting a sound. `radio_game_check` polls a lit
+  lamp between removal and deletion, when the old instance is still valid.
+
 - **Music and effects are two channels** (`scripts/audio/mixer.gd`, buses "Music" and "Sfx" into
   Master; UNDO.games' bar sets them apart). A bus the game makes is sent on by its name: the
   songs' buses are listed in `MIXER.MUSIC_BUSES`, every other bus is effects; a player left on

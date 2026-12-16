@@ -62,6 +62,7 @@ func _run() -> void:
 		_finish()
 		return
 	await _wait(1.0)
+	_check_lamp_change(main)
 	var ctx: Dictionary = bi.call("_radio_dread_context", 0.0)
 	_check(ctx.get("hours") is float and float(ctx["hours"]) > 0.0, "it reads Main's clock (%.1f h)" % float(ctx.get("hours", -1.0)))
 	_check(float(bi.call("get_radio_dread")) < 0.2, "a calm first day (%.2f)" % float(bi.call("get_radio_dread")))
@@ -89,6 +90,28 @@ func _run() -> void:
 	_check(float(dread.get_near()) > 0.55, "near (%.2f)" % float(dread.get_near()))
 	_check(float(dread.music_gain) < 0.2, "the song drops away (gain %.2f)" % float(dread.music_gain))
 	_finish()
+
+
+## Loading a save removes the old camp from the tree before the end of the
+## frame. Force the half-second ambience poll into that gap.
+func _check_lamp_change(main: Node) -> void:
+	var world = main.get("_world_3d")
+	var sounds = world.get_node_or_null("WorldSounds")
+	_check(sounds != null, "the camp soundscape is live")
+	if sounds == null:
+		return
+	var lamp := Node3D.new()
+	lamp.add_child(OmniLight3D.new())
+	world.add_child(lamp)
+	lamp.add_to_group("lamp_posts")
+	var id := lamp.get_instance_id()
+	var here := lamp.global_position
+	sounds._scan(here)
+	_check(sounds._lamps.has(id), "a nearby lamp has a source")
+	world.remove_child(lamp)
+	sounds._poll(here)
+	_check(not sounds._lamps.has(id), "a detached lamp is silent before it is freed")
+	lamp.free()
 
 
 func _wait(seconds: float) -> void:

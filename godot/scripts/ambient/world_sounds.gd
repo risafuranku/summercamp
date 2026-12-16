@@ -135,6 +135,13 @@ func _process(delta: float) -> void:
 	_trees(delta, here)
 
 
+## A map change detaches buildings a frame before freeing them. During
+## that frame the source is valid but has neither a world position nor audio.
+## Accept a Variant so a reference already freed can reach the validity check.
+static func _in_camp(source: Variant) -> bool:
+	return is_instance_valid(source) and source.is_inside_tree()
+
+
 ## New lamps, generators and the jetty within earshot get their sound.
 func _scan(here: Vector3) -> void:
 	for n in get_tree().get_nodes_in_group("lamp_posts"):
@@ -171,7 +178,7 @@ func _scan(here: Vector3) -> void:
 			elif (bt == "toilet_block" or bt == "shower_block") and not _washrooms.has(id):
 				_washrooms[id] = {"tube": _loop_player(c as Node3D, "tube_buzz.mp3", Vector3(0, 2.0, 0), 1.0, 10.0),
 					"drip": _loop_player(c as Node3D, "tap_drip.mp3", Vector3(0, 1.0, 0), 0.8, 8.0)}
-	if _lake == null or not is_instance_valid(_lake):
+	if not _in_camp(_lake):
 		# The jetty's body sits at the lake's origin: its deck is where the jetty is.
 		var jetty := root.find_child("Jetty", true, false) as Node3D
 		var deck: Node3D = jetty.get_node_or_null("Deck") as Node3D if jetty != null else null
@@ -192,7 +199,7 @@ func _poll(here: Vector3) -> void:
 	var lit: Array = []
 	for id in _lamps.keys():
 		var p = _lamps[id]
-		if not is_instance_valid(p):
+		if not _in_camp(p):
 			_lamps.erase(id)
 			continue
 		var lamp := p.get_parent() as Node3D
@@ -214,22 +221,22 @@ func _poll(here: Vector3) -> void:
 		# Untyped first: a generator taken down since is a freed instance, and assigning
 		# that to a typed variable is an error before is_instance_valid can look at it.
 		var g = _gens[id]
-		if not is_instance_valid(g):
+		if not _in_camp(g):
 			_gens.erase(id)
 			continue
 		_set_loop(g, powered, -10.0)
 	for id in _washrooms.keys():
 		var wr: Dictionary = _washrooms[id]
-		if not is_instance_valid(wr["tube"]):
+		if not _in_camp(wr["tube"]) or not _in_camp(wr["drip"]):
 			_washrooms.erase(id)
 			continue
 		_set_loop(wr["tube"], night and powered, -18.0)
 		_set_loop(wr["drip"], true, -22.0)
 	_rooms_leak(main)
 	_rain_by_surface(here, main)
-	if _lake != null and is_instance_valid(_lake):
+	if _in_camp(_lake):
 		_set_loop(_lake, true, -12.0)
-	if _frogs != null and is_instance_valid(_frogs):
+	if _in_camp(_frogs):
 		var day := int(main.get("_day_index")) if main != null and main.get("_day_index") != null else 1
 		# Gone quiet in the last cold nights.
 		_set_loop(_frogs, night and day < 24, -13.0)
@@ -244,7 +251,7 @@ func _rooms_leak(main: Node) -> void:
 	for id in _rooms.keys():
 		var r: Dictionary = _rooms[id]
 		var p = r["player"]
-		if not is_instance_valid(p):
+		if not _in_camp(p):
 			_rooms.erase(id)
 			continue
 		var key := str(r["key"])
@@ -327,7 +334,7 @@ func _rain_by_surface(here: Vector3, main: Node) -> void:
 		if st != null and not rp.playing:
 			rp.play(_rng.randf() * 4.0)
 		rp.volume_db = db
-	if _rain_lake != null and is_instance_valid(_rain_lake):
+	if _in_camp(_rain_lake):
 		_set_loop(_rain_lake, raining, db + 1.0)
 	# The trees: the nearest within twelve metres.
 	if _rain_trees == null:
@@ -456,7 +463,7 @@ func _flagpoles(delta: float, wind: float) -> void:
 		var f: Dictionary = _flags[id]
 		# A bulldozed pole's player is freed with it: check before the typed assignment
 		# (it raised a script error every frame from then on).
-		if not is_instance_valid(f["player"]):
+		if not _in_camp(f["player"]):
 			_flags.erase(id)
 			continue
 		var p: AudioStreamPlayer3D = f["player"]
