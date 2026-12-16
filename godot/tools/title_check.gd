@@ -30,6 +30,8 @@ func _process(delta: float) -> void:
 		var ground = world.get_node_or_null("Terrain/Ground")
 		if ground != null:
 			_boot_ground_id = ground.get_instance_id()
+			var view := ground.get_viewport() as SubViewport
+			_expect(view != null and view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "boot leaves the unfinished world off screen")
 
 
 func _run_step(step: Array) -> void:
@@ -252,6 +254,8 @@ func _check_resume() -> void:
 	await _shot("desk")
 	_main._leave_everything(true)
 	await get_tree().create_timer(1.0).timeout
+	var outside := _main._world_3d.get_viewport() as SubViewport
+	_expect(outside.render_target_update_mode != SubViewport.UPDATE_DISABLED, "leaving the desk restores the outdoor view")
 	var path: String = _main.request_manual_save("Title")
 	_expect(path != "", "manual save")
 	var camp := PROFILES.camp_id

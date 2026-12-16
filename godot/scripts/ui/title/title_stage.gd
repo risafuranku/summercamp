@@ -28,7 +28,7 @@ const SWAY_SEC := 9.0
 var main: Node
 var _bi
 var _open := false
-## Holding the clock and the weather at dusk (until a game is started: let_go).
+## Hold dusk while the title is visible. The arrival screen releases it in cover().
 var _hold := true
 var _t := 0.0
 var _snap := 0

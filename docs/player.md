@@ -23,7 +23,9 @@ The boot builds the actual showcase seed. Reset the state before generating its
 grid. On the first menu only, reuse that ground. On later returns rebuild it
 even if the player's seed matches. Save and new camp both use the same ordered
 terrain jobs from `world_generator.gd`, with pauses between jobs on startup
-and for new games.
+and for new games. While the boot card covers construction, pause only the
+outdoor viewport. Restore its original update mode before the office opens,
+so leaving the desk can give the player the outdoor view again.
 
 Clear the showcase camp’s patch once before construction in `title_camp.gd`.
 The previous per-building clearance removed neighbours that were still waiting for

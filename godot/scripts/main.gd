@@ -2367,7 +2367,13 @@ func _generate_grid_world_stepped() -> void:
 	# The texture pack first, a batch a frame (texture_style.gd, shared by everything).
 	if _texture_style != null and _texture_style.has_method("ensure_loaded_stepped"):
 		await _texture_style.ensure_loaded_stepped(_boot_step, 0.45, 0.62)
+	# Keep the boot card moving without drawing a half-built world behind it.
+	# Restore the outdoor view before the office jobs warm its shaders.
+	var view := _world_3d.get_viewport() as SubViewport
+	var previous := view.render_target_update_mode
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	await world_generator.generate_world_stepped(_boot_step)
+	view.render_target_update_mode = previous
 	if world_generator.get_node_or_null("Terrain") == null:
 		push_error("World generation failed: Terrain node was not created.")
 		world_generator.create_emergency_ground(_world_3d)
