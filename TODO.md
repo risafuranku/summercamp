@@ -44,6 +44,9 @@
 
 ## DONE
 
+- [x] Hlášení a deník na PDA, klepnutím na úkol se otevře plánek s cestou. Horní kompas vede k cíli, po vyřešení úkolu se značka zruší. Vlastní bod pro každého hráče, přiblížení plánku, okolí a linka 380 (1bd00289).
+- [x] Liblice a okolí mají směrovky. V motelu stačí vybrat cíl nebo předmět. V Jednotě lze vrátit konkrétní zboží a odpočítat peníze z peněženky. U pumpy jde vyměnit pistoli před tankováním a průtok před cílem zpomalí (1bd00289).
+
 - [x] Obsluha po jednom kroku, časovače u porcí, snadnější čepování, výdej a pokladna. Směna převezme rozdělaný gril. Test ve dvou má skutečnou objednávku polévky a kontroluje i rozčepovaný půllitr (74ed5f62).
 - [x] Služební Karosa zastaví podle jízdního řádu. Lidé vystupují předními dveřmi, jdou po kraji silnice a před odjezdem čekají ve dvojicích u přístřešku (9ecfab7c).
 - [x] Personál dorazí ráno společně, odslouží celou směnu a na cestu domů počká na posledního kolegu (672b587e).
