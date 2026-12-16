@@ -16,13 +16,30 @@ The visible book owns the enabled actions. `main_menu.gd` sends both the keys an
 office clicks through `title_book.gd`. A disabled or missing line has no shortcut.
 The pointer must rest briefly on a line before the view moves. When pointing into the
 room, pick from the title camera in its own viewport and hold the framing. The book,
-the pages over it and the loading card take precedence. `title_stage.gd` restores the
+the pages over it and the arrival screen take precedence. `title_stage.gd` restores the
 phone and removes the card, rack and highlight before handing the office back to play.
 
 Clear the showcase camp’s patch once before construction in `title_camp.gd`.
 The previous per-building clearance removed neighbours that were still waiting for
 their deferred setup. `tools/title_check.gd` checks the resulting buildings after
 the first boot and, with `--resume`, on the return to the menu.
+
+## From the counter to play
+
+`scripts/ui/title/arrival.gd` owns a separate, opaque layer. The booking form,
+phone and other pages have a higher layer than the book. A loading control inside
+the book’s layer leaves a working form in front of it. Keep the same arrival
+layer across a window resize. Hide the book and desk without dropping form data.
+
+The sign names the camp. The new camp uses the evening room and advances as the
+land and rooms are built. Reading a save uses the misty morning room. Waiting
+for a host uses the night room. During those waits the bar sweeps until the
+game can count work again. The last steps prepare the views the player will see.
+
+`title_stage.cover` stops the title camera and CRT, then restores both and
+the held dusk on a failed call or save. Success closes the title before the
+game takes the camera. The loader itself stops processing when hidden.
+`tools/title_check.gd` checks both returns and input while covered.
 
 ## Traps
 

@@ -635,6 +635,16 @@ func set_title_view(on: bool) -> void:
 	_apply_room_time_profile()
 
 
+## While the arrival screen is opaque, neither the title room nor the CRT
+## inside it needs to render. Title mode still owns the room until the handoff.
+func set_title_drawing(active: bool) -> void:
+	if not title_mode:
+		return
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+	_set_crt_viewport_live(active)
+
+
 ## The room's eye (the title places it), and the room's root (room space for it).
 func title_camera() -> Camera3D:
 	return _interior_camera

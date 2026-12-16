@@ -14,6 +14,8 @@ python tools/checks.py --only title_check                 # real title, isolated
 # Hidden desktop, empty APPDATA, Dummy audio, 1280x720 or 1920x1080
 #   res://tools/title_check.tscn -- --out=DIR --lang=cs --resume
 #   Also start a sandbox, save outside and resume seed 81723 from the photo in the guest book.
+#   Add --full-hd to assert a 1920x1080 canvas after startup on a small hidden desktop.
+#   The check exercises a covered form and a failed call locally. No network connection is made.
 godot --headless --path godot res://tools/hud_layout_check.tscn
 godot --headless --path godot res://tools/guest_sim_check.tscn
 godot --headless --path godot res://tools/upkeep_check.tscn

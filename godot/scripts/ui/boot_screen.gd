@@ -30,6 +30,10 @@ class StepBar:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	func restart() -> void:
+		_tick = 0.0
+		_step = 0
+
 	func set_value(v: float) -> void:
 		value = clampf(v, 0.0, 1.0)
 		queue_redraw()
@@ -37,8 +41,9 @@ class StepBar:
 	func _process(delta: float) -> void:
 		_tick += delta
 		if _tick >= 1.0 / FPS:
-			_tick = 0.0
-			_step += 1
+			var steps := int(_tick * FPS)
+			_tick -= steps / FPS
+			_step += steps
 			queue_redraw()
 
 	func _draw() -> void:
@@ -50,7 +55,7 @@ class StepBar:
 		var gap := s
 		var seg_w := floorf((w - 2 * s - gap * float(segments - 1)) / float(segments) / s) * s
 		var lit := int(round(value * float(segments)))
-		var head := _step % (segments + 4)
+		var head := 1 + _step % (segments + 3)
 		for i in segments:
 			var x := s + float(i) * (seg_w + gap)
 			var r := Rect2(Vector2(x, 2 * s), Vector2(seg_w, h - 4 * s))

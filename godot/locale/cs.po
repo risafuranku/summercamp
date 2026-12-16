@@ -34886,3 +34886,5 @@ msgstr "Vysílačka"
 msgid "Motel key"
 msgstr "Klíč od motelu"
 
+msgid "Opening the gate"
+msgstr "Otevírá se závora"

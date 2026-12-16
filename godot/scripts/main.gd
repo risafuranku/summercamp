@@ -2398,7 +2398,7 @@ func _generate_new_camp() -> void:
 	world_generator.setup(grid_manager, building_manager)
 	world_generator.world_seed = _pending_world_seed
 	_pending_world_seed = 0
-	await world_generator.generate_world_stepped(_menu_step)
+	await world_generator.generate_world_stepped(_menu_step, Vector2(0.05, 0.25))
 	if world_generator.get_node_or_null("Terrain") == null:
 		push_error("World generation failed: Terrain node was not created.")
 		world_generator.create_emergency_ground(_world_3d)
@@ -2411,17 +2411,15 @@ func _furnish_rooms_stepped() -> void:
 	_ensure_interior_manager()
 	if not _interior_manager.has_method("room_jobs"):
 		return
-	for job: Callable in _interior_manager.room_jobs():
-		await _menu_step("Furnishing the rooms", 0.0)
-		job.call()
+	var jobs: Array = _interior_manager.room_jobs()
+	for i in jobs.size():
+		await _menu_step("Furnishing the rooms", lerpf(0.35, 0.75, float(i) / jobs.size()))
+		jobs[i].call()
 
 
-func _menu_step(text: String, _progress: float) -> void:
-	if _title_stage != null:
-		_title_stage.let_go()
+func _menu_step(text: String, progress: float) -> void:
 	if _main_menu != null:
-		_main_menu.show_loading(text)
-	await get_tree().process_frame
+		_main_menu.advance_loading(text, progress)
 	await get_tree().process_frame
 
 
@@ -3170,14 +3168,13 @@ func _set_hud_shown(on: bool) -> void:
 	_hud_hidden.clear()
 
 
-func _show_menu_loading_for(label: String) -> void:
-	# A game is coming: the title lets go of its dusk (it set the hour back every frame).
-	if _title_stage != null:
-		_title_stage.let_go()
+func _show_menu_loading_for(label: String, camp := "", fresh := false) -> void:
 	if _main_menu != null:
-		_main_menu.show_loading(label)
+		var visit := MAIN_MENU_SCRIPT.ARRIVAL.Visit.NEW if fresh else MAIN_MENU_SCRIPT.ARRIVAL.Visit.RETURN
+		_main_menu.show_loading(label, camp, visit)
+	# Paint the counter before a blocking read, regardless of the frame rate.
 	await get_tree().process_frame
-	await get_tree().create_timer(0.08).timeout
+	await get_tree().process_frame
 
 
 func _hide_menu_loading_after(start_msec: int, minimum_visible_msec: int = 520, hide_after: bool = true) -> void:
@@ -3208,7 +3205,7 @@ func _ensure_main_menu() -> void:
 
 func _on_menu_load_requested(path: String) -> void:
 	var started := Time.get_ticks_msec()
-	await _show_menu_loading_for("Loading save file...")
+	await _show_menu_loading_for("Loading save file...", camp_name())
 	if not _start_loaded_game_from_path(path):
 		await _hide_menu_loading_after(started, 180)
 		return
@@ -3234,7 +3231,7 @@ func _start_loaded_game_from_path(path: String) -> bool:
 
 func _on_menu_continue_pressed() -> void:
 	var started := Time.get_ticks_msec()
-	await _show_menu_loading_for("Resuming your last save...")
+	await _show_menu_loading_for("Resuming your last save...", camp_name())
 	var latest := SaveManager.get_latest_save_path()
 	if latest.is_empty():
 		await _hide_menu_loading_after(started, 160)
@@ -3293,7 +3290,7 @@ func _build_test_camp(enemy_id: String) -> void:
 ## `test_enemy`: a test night's camp (`_on_menu_test_night`), not opened at the desk.
 func _start_new_camp(sandbox: bool, test_enemy: String = "", camp_name: String = "", seed: int = 0, coop: bool = false, rules: Dictionary = {}) -> void:
 	var started := Time.get_ticks_msec()
-	await _show_menu_loading_for("Generating a fresh camp...")
+	await _show_menu_loading_for("Generating a fresh camp...", camp_name, true)
 	_snapshot.reset_for_new_game()
 	_sandbox = sandbox
 	# A developer camp (the title's DEVELOPER MODE, the co-op application's tick): its rules over
@@ -3545,6 +3542,8 @@ func _play_start_dissolve() -> void:
 func _start_game_from_menu(open_desk := false) -> void:
 	# The office is the game's again (the title held it at dusk with the tube off).
 	_title_stage.close()
+	if _main_menu != null:
+		_main_menu.prepare_views(camp_name())
 	_stop_menu_music()
 	_revealing = true
 	_start_gameplay_runtime()
@@ -3570,6 +3569,9 @@ func _reveal_game(open_desk: bool) -> void:
 	if _player != null and is_instance_valid(_player) and _gameplay_started:
 		var keep: Transform3D = _player.global_transform
 		for k in 4:
+			if _main_menu != null:
+				var end := 0.96 if open_desk else 1.0
+				_main_menu.advance_loading("Opening the gate", lerpf(0.8, end, (k + 1) / 4.0))
 			_player.rotate_y(PI * 0.5)
 			await get_tree().process_frame
 			await get_tree().process_frame
@@ -3580,6 +3582,8 @@ func _reveal_game(open_desk: bool) -> void:
 	# start's dissolve opens on.
 	if open_desk and _interior_manager != null and _gameplay_started:
 		_interior_manager.open_startup_crt_view()
+		if _main_menu != null:
+			_main_menu.advance_loading("Opening the office", 1.0)
 		_first_stand_up_pending = true
 		for i in REVEAL_WARM_FRAMES:
 			await get_tree().process_frame

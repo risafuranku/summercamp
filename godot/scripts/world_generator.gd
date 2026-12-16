@@ -102,7 +102,7 @@ func generate_base_world(spawn_default_buildings: bool = true, spawn_trees: bool
 ## between them, so the boot screen's bar and line move. The first generation of a run
 ## loads the ground's and the reception's textures and shaders: seconds each (playtest
 ## 18. 10.: the title froze after the splash, the bar did not move).
-func generate_world_stepped(step: Callable) -> void:
+func generate_world_stepped(step: Callable, span := Vector2(0.64, 0.8)) -> void:
 	_corn_gate_z = INF
 	FAR_TREES.clear()
 	_ensure_roots()
@@ -118,14 +118,14 @@ func generate_world_stepped(step: Callable) -> void:
 	_grid_manager.reset_tiles(_grid_manager.TILE_GRASS)
 	_mark_north_lake_row()
 	var entrance_origin = _mark_south_entrance_reserved_area()
-	await step.call("Laying the ground", 0.64)
+	await step.call("Laying the ground", span.x)
 	_generate_terrain()
-	await step.call("Raising the office", 0.72)
+	await step.call("Raising the office", (span.x + span.y) * 0.5)
 	_building_manager.place_main_building(entrance_origin, Vector2i(2, 2))
 	place_starter_path()
 	_place_power_building_landmark()
 	place_sewer_landmark()
-	await step.call("Planting the spruces", 0.8)
+	await step.call("Planting the spruces", span.y)
 	_spawn_random_trees()
 	_grid_manager.rebuild_debug_mesh()
 

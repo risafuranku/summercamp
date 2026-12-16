@@ -14,7 +14,7 @@ extends CanvasLayer
 ##   options    the configuration's printouts               page_config.gd ("controls": its keys, "credits")
 ## and the secret test nights (L on the main page: a fresh test camp at 20:00 with the
 ## chosen thing already out, nothing saved) on a plate. A new player starts at a blank
-## ID card. A loading plate covers everything while main builds the world. Wardens and
+## ID card. The arrival screen covers everything while main builds the world. Wardens and
 ## camps are scripts/profiles.gd's; main.gd owns what the choices *do*, this script and
 ## its pages only report them (the signals).
 
@@ -37,7 +37,7 @@ const RETRO_MENU = preload("res://scripts/ui/retro_menu.gd")
 const PROFILES = preload("res://scripts/profiles.gd")
 const COOP = preload("res://scripts/coop/coop.gd")
 const LANG = preload("res://scripts/lang.gd")
-const BOOT_SCREEN = preload("res://scripts/ui/boot_screen.gd")
+const ARRIVAL = preload("res://scripts/ui/title/arrival.gd")
 const CAMP_TEXT = preload("res://scripts/ui/title/camp_text.gd")
 const TITLE_BOOK = preload("res://scripts/ui/title/title_book.gd")
 const TITLE_DESK = preload("res://scripts/ui/title/title_desk.gd")
@@ -91,10 +91,7 @@ var _continue_save: Dictionary = {}
 var _sub_shade
 var _test_page: Control
 var _test_list
-var _loading: Control
-var _loading_label: Label
-var _loading_tip: Label
-var _loading_bar
+var _loading := ARRIVAL.new()
 
 
 func _init() -> void:
@@ -122,6 +119,7 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.gui_input.connect(_office_input)
 	add_child(_root)
+	add_child(_loading)
 	_rebuild()
 
 
@@ -224,19 +222,39 @@ func coop_notice() -> String:
 	return str(_pages["coop"].notice)
 
 
-func show_loading(message: String) -> void:
-	if _loading == null:
-		return
-	_loading_label.text = tr(message).trim_suffix("...").to_upper()
-	# The camp it is about, under the bar.
-	_loading_tip.text = PROFILES.profile_name().to_upper() if PROFILES.has_profile() else ""
+## The loading screen has its own layer. Keep the form and the book intact
+## for a failed load or call, without letting them see a click or Escape.
+func show_loading(message: String, camp := "", visit := ARRIVAL.Visit.RETURN) -> void:
 	_leave_office()
-	_loading.visible = true
+	if stage != null:
+		stage.cover(true)
+	_root.hide()
+	_desk.hide()
+	_loading.begin(message, camp, visit)
+
+
+func show_call() -> void:
+	show_loading("Calling the camp...", "", ARRIVAL.Visit.CALL)
+
+
+func prepare_views(camp: String) -> void:
+	if _loading.visible:
+		_loading.set_camp(camp)
+		advance_loading("Opening the gate", 0.75)
+
+
+func advance_loading(message: String, progress: float) -> void:
+	_loading.advance(message, progress)
 
 
 func hide_loading() -> void:
-	if _loading != null:
-		_loading.visible = false
+	if not _loading.visible:
+		return
+	_loading.finish()
+	_root.show()
+	_desk.visible = visible and _desk.page != null
+	if stage != null:
+		stage.cover(false)
 
 
 ## Esc, the right button, a click off the counter's thing: the page before.
@@ -297,7 +315,6 @@ func _rebuild() -> void:
 	var test_hint := RETRO_UI.label("A FRESH CAMP. NOTHING IS SAVED.", RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_BONE_DIM, _scale)
 	test_hint.position = Vector2(_vp(8), plate_h - _vp(13))
 	_test_page.add_child(test_hint)
-	_build_loading(vp)
 	refresh_saves()
 	_book.visible = _page == "main"
 	_test_page.visible = _page == "test"
@@ -327,47 +344,6 @@ func _page_frame(title: String, plate_h: float) -> Control:
 	t.size = t.custom_minimum_size
 	page.add_child(t)
 	return page
-
-
-## Over the dimmed camp while a camp is made or opened: what is going on in the big
-## letters, the boot's stepped bar sweeping under it (no tips: clean).
-func _build_loading(vp: Vector2) -> void:
-	_loading = Control.new()
-	_loading.name = "Loading"
-	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading.mouse_filter = Control.MOUSE_FILTER_STOP
-	_loading.visible = false
-	_root.add_child(_loading)
-	var shade = RETRO_MENU.DitherShade.new()
-	shade.ui_scale = _scale
-	shade.mode = "full"
-	shade.color = Color(0.01, 0.008, 0.006, 0.86)
-	_loading.add_child(shade)
-	var frame = RETRO_MENU.DitherShade.new()
-	frame.ui_scale = _scale
-	frame.mode = "frame"
-	frame.band = 0.16
-	frame.color = Color(0, 0, 0, 1)
-	_loading.add_child(frame)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", int(_vp(5)))
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_loading.add_child(box)
-	_loading_label = RETRO_UI.label("", RETRO_UI.FONT_BIG, RETRO_UI.SIZE_BIG, RETRO_UI.C_AMBER_LIGHT, _scale)
-	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_loading_label)
-	_loading_bar = BOOT_SCREEN.StepBar.new()
-	_loading_bar.ui_scale = _scale
-	_loading_bar.segments = 20
-	_loading_bar.sweep = true
-	_loading_bar.custom_minimum_size = Vector2(_vp(130), _vp(7))
-	_loading_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(_loading_bar)
-	_loading_tip = RETRO_UI.label("", RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_BONE_DIM, _scale, false)
-	_loading_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_loading_tip)
 
 
 func _main_items() -> Array[Dictionary]:
@@ -403,13 +379,13 @@ func _book_entry() -> Dictionary:
 # ── input ─────────────────────────────────────────────────────────────────────
 
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or _loading.visible:
 		return
 	var vp := get_viewport().get_visible_rect().size
 	if vp != _built_for:
 		_leave_office()
 		_rebuild()
-	if not _loading.visible and (_pointed != "" or _book.pointing()):
+	if _pointed != "" or _book.pointing():
 		HandCursor.want(HandCursor.POINT, self)
 
 

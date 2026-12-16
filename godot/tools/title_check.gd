@@ -28,6 +28,16 @@ func _run_step(step: Array) -> void:
 	_stage = _main._title_stage
 	_menu = _main._main_menu
 	_cam = _stage._bi.title_camera()
+	# Window managers may clamp --resolution to the virtual desktop at startup.
+	if "--full-hd" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		var window := get_tree().root
+		window.mode = Window.MODE_WINDOWED
+		await get_tree().process_frame
+		window.borderless = true
+		window.size = Vector2i(1920, 1080)
+		for frame in 8:
+			await get_tree().process_frame
+		_expect(get_viewport().get_visible_rect().size == Vector2(1920, 1080), "Full HD canvas")
 	print("TITLE canvas ", get_viewport().get_visible_rect().size)
 	await _check()
 	if "--resume" in OS.get_cmdline_user_args() and _failures.is_empty():
@@ -133,6 +143,7 @@ func _check() -> void:
 	_key(KEY_ENTER)
 	_expect(_menu._page == "warden", "keyboard follows the selected telephone")
 	_key(KEY_ESCAPE)
+	await _check_arrival()
 	_check_motion()
 	var room: Node3D = _stage._bi.room_root()
 	var phone := room.get_node("OfficePhone") as Node3D
@@ -148,6 +159,50 @@ func _check() -> void:
 	var warmup: Node = _main._screen.get_node_or_null("LandWarmup")
 	if warmup != null:
 		await warmup.tree_exited
+
+
+## A full-screen close-up used to stay on top of the loading plate. Start
+## on a real form, including its LineEdit, and interrupt a call at the phone.
+func _check_arrival() -> void:
+	var card = _menu._loading
+	var office = _stage._bi
+	_menu.show_page("newcamp")
+	var form = _menu._desk.page
+	form._name.text = "Příliš žluťoučký kemp"
+	_menu.show_loading("Generating a fresh camp...", form._name.text, card.Visit.NEW)
+	_expect(card.visible and not _menu._desk.visible and not _menu._root.visible, "an opaque layer above both pages")
+	_expect(not _stage._hold and office._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the covered office rests")
+	_expect(office._crt_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the covered CRT rests")
+	_key(KEY_ESCAPE)
+	_key(KEY_ENTER)
+	_click(_pixel("coop"))
+	_expect(_menu._page == "newcamp" and card.visible, "a covered form ignores the keys and pointer")
+	_menu.advance_loading("Furnishing the rooms", 0.6)
+	var before: Vector2i = get_tree().root.size
+	if DisplayServer.get_name() == "headless":
+		get_tree().root.size = Vector2i(1920, 1080)
+		await get_tree().process_frame
+		_expect(card._canvas.size == Vector2(1920, 1080), "the counter covers a resized window")
+		get_tree().root.size = before
+		await get_tree().process_frame
+	_expect(card.visible and not card._bar.sweep and is_equal_approx(card._bar.value, 0.6), "loading progress survives layout")
+	_expect(card.destination == "PŘÍLIŠ ŽLUŤOUČKÝ KEMP", "the new camp has its own sign")
+	await _shot("arrival")
+	_menu.hide_loading()
+	_expect(_menu._desk.visible and form._name.text == "Příliš žluťoučký kemp", "the same application returns")
+	_menu.show_page("coop")
+	_menu._desk.page.address = "127.0.0.1"
+	_menu.show_call()
+	_expect(card._bar.sweep and card.destination.is_empty(), "a call has no local camp or fabricated progress")
+	await _shot("calling")
+	_main._coop_camp._on_join_failed("No answer.")
+	_expect(_menu._page == "coop" and _menu._desk.visible and _menu._desk.page.address == "127.0.0.1", "failed call keeps its number")
+	_expect(_stage._hold and office._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "failed call restores dusk and its camera")
+	_expect(office._crt_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "failed call restores the CRT")
+	_key(KEY_ESCAPE)
+	await _main._on_menu_load_requested("")
+	_expect(not card.visible and not card._bar.can_process() and _menu._root.visible, "failed save leaves no running loader")
+	_expect(_stage.pick(_pixel("coop") / _menu._root.size) == "coop", "the phone works after a failed save")
 
 
 ## Check the actual structures after all deferred setup and clearing. Successful

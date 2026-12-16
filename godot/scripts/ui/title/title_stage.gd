@@ -90,20 +90,27 @@ func close() -> void:
 		weather_system.set_auto_cycle_enabled(true)
 
 
-## A game is being made or loaded behind the loading card: the clock and the weather are the
+## A game is being made or loaded behind the arrival screen: the clock and the weather are the
 ## game's from now (held at dusk every frame, a new camp started at 19:41: found 15. 11. by
 ## the three days' run, tools/pruchod_check). The view stays till close().
-func let_go() -> void:
-	_hold = false
+func cover(covered: bool) -> void:
+	var drawing := not covered
+	if not _open or _hold == drawing:
+		return
+	_hold = drawing
+	_bi.set_title_drawing(_hold)
+	if _hold:
+		# A failed call or save returns to the office in the very same menu.
+		_hold_light()
 
 
 ## One frame of the title (main calls it in menu mode).
 func update(delta: float) -> void:
-	if not _open or _bi == null or not is_instance_valid(_bi):
+	if not _open or not _hold or _bi == null or not is_instance_valid(_bi):
 		return
 	_t += delta
 	var ts = main.get("time_system")
-	if _hold and ts != null and absf(float(ts.time_of_day_hours) - HOURS) > 0.02:
+	if ts != null and absf(float(ts.time_of_day_hours) - HOURS) > 0.02:
 		_hold_light()
 	if _snap > 0:
 		_snap -= 1

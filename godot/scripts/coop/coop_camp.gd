@@ -90,7 +90,7 @@ func on_menu_host_saved(path: String) -> void:
 			main._main_menu.show_coop_notice("Port %d is taken." % INSTANCE.coop(main).port)
 		return
 	var started := Time.get_ticks_msec()
-	await main._show_menu_loading_for("Opening the camp...")
+	await main._show_menu_loading_for("Opening the camp...", main.camp_name())
 	if not main._start_loaded_game_from_path(path):
 		INSTANCE.coop(main).leave()
 		await main._hide_menu_loading_after(started, 180)
@@ -103,10 +103,8 @@ func on_menu_host_saved(path: String) -> void:
 
 ## Join: call the camp at `address`; it comes back as world_arrived or join_failed.
 func on_menu_join(address: String) -> void:
-	if main._title_stage != null:
-		main._title_stage.let_go()
 	if main._main_menu != null:
-		main._main_menu.show_loading("Calling the camp...")
+		main._main_menu.show_call()
 	INSTANCE.coop(main).join(address)
 
 
