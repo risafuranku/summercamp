@@ -9,7 +9,7 @@ extends "res://scripts/bistro/bistro_station.gd"
 ##   a sausage    a click with the tongs turns it over; brown on both sides a click puts
 ##                it on the rack (for the pass: a sausage on a plate, mustard, bread);
 ##                black, a click bins it
-## The column over each is the side on the fire: brown in the green, black past it. The
+## A gauge beside each piece shows the current side and when to turn or lift it. The
 ## grill goes on without you (kitchen.gd): a sausage left on it burns.
 
 ## Where the Build picture (bistro/st_grill.png) has them: the steel box, the grate, the
@@ -22,7 +22,7 @@ const GRATE := Rect2(186, 92, 260, 230)
 
 var _tray: Array = []
 var _sausages: Array = []
-var _meters: Array = []
+var _ready_mask := 0
 var _rack: Array = []
 var _smoke: Array = []
 var _sizzle: AudioStreamPlayer
@@ -39,9 +39,6 @@ func _build() -> void:
 		var s := sprite(TEX + "sausage_raw.png", SAUSAGE_M, true)
 		put(s, SLOTS[i], 0.016)
 		_sausages.append(s)
-		var m := meter(5, 16)
-		m.position = local_at(SLOTS[i] + Vector2(30, -20), 0.03)
-		_meters.append(m)
 		var puff := sprite("res://assets/textury/camp/steam_puff.png", 0.08, false)
 		puff.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		puff.modulate = Color(0.35, 0.33, 0.32, 0.8)
@@ -82,12 +79,11 @@ func _show() -> void:
 		(_tray[i] as Sprite3D).visible = i < stock
 	var g: Array = kitchen.site(building_key)["grill"]
 	var any := false
+	var ready_mask := 0
 	for i in SLOTS.size():
 		var s: Sprite3D = _sausages[i]
-		var m: Sprite3D = _meters[i]
 		var slot: Dictionary = g[i] if i < g.size() else {}
 		s.visible = not slot.is_empty()
-		m.visible = s.visible and is_open()
 		(_smoke[i] as Sprite3D).visible = false
 		if slot.is_empty():
 			continue
@@ -96,13 +92,17 @@ func _show() -> void:
 		retex(s, TEX + look + ".png", SAUSAGE_M)
 		var down := float(slot["t"][int(slot["down"])])
 		var side := RULES.sausage_side(down)
-		set_meter(m, down / RULES.GRILL_BURNT, Vector2(RULES.GRILL_GOLD / RULES.GRILL_BURNT, 1.0), RETRO_UI.C_RED if side == 2 else RETRO_UI.C_AMBER, side == 2)
+		if side == 1:
+			ready_mask |= 1 << i
 		if look == "sausage_burnt":
 			# Black smoke off it, in steps.
 			var puff: Sprite3D = _smoke[i]
 			puff.visible = true
 			var k := fmod(_t * 1.5 + i * 0.3, 1.0)
 			put(puff, SLOTS[i] + Vector2(0, -10), 0.05 + floorf(k * 6.0) / 6.0 * 0.18)
+	if is_open() and ready_mask & ~_ready_mask:
+		sfx("tick", -13.0, 1.25)
+	_ready_mask = ready_mask
 	var ready := kitchen.prep(building_key, "sausage")
 	for i in _rack.size():
 		(_rack[i] as Sprite3D).visible = i < ready
@@ -111,6 +111,27 @@ func _show() -> void:
 		_sizzle.play()
 	elif not any and _sizzle.playing and _sizzle.volume_db <= -59.0:
 		_sizzle.stop()
+
+
+func portion_timers() -> Array:
+	var out: Array = []
+	if kitchen == null or building_key == "":
+		return out
+	var g: Array = kitchen.site(building_key)["grill"]
+	for i in mini(g.size(), SLOTS.size()):
+		var slot: Dictionary = g[i]
+		if slot.is_empty():
+			continue
+		var time := float(slot["t"][int(slot["down"])])
+		var other := RULES.sausage_side(float(slot["t"][1 - int(slot["down"])]))
+		var stage := 2 if other == 2 else RULES.sausage_side(time)
+		var word := "Side 1" if other == 0 else "Side 2"
+		if stage == 1:
+			word = "Lift" if other == 1 else "Turn"
+		elif stage == 2:
+			word = "Bin"
+		out.append({"point": view_point(SLOTS[i] + Vector2(0, 42), 0.026), "stage": stage, "word": word, "fill": time / RULES.GRILL_BURNT, "zone": RULES.GRILL_GOLD / RULES.GRILL_BURNT})
+	return out
 
 
 func _spots() -> Array:
@@ -130,7 +151,8 @@ func _spots() -> Array:
 			verb = "Black: into the bin"
 		elif look == "sausage_done":
 			verb = "Brown all over: onto the rack"
-		var spot := {"id": "slot:%d" % i, "node": _sausages[i], "verb": verb}
+		var spot := {"id": "slot:%d" % i, "node": _sausages[i], "verb": verb,
+			"rect": Rect2(SLOTS[i] - Vector2(40, 43), Vector2(80, 110))}
 		if look == "sausage_done":
 			spot["carry"] = {"copy": _sausages[i], "hide": _sausages[i], "to": RACK}
 		out.append(spot)
@@ -192,6 +214,9 @@ func _use(i: int) -> void:
 			kitchen.act(building_key, "prep", ["sausage", 1, [KITCHEN.sausage_quality(slot)]])
 			sfx("plate_down", -12.0, 1.2)
 		_:
+			# A double click must not flip a freshly turned sausage back.
+			if float(slot["t"][int(slot["down"])]) < 0.6:
+				return
 			var turned := slot.duplicate(true)
 			turned["down"] = 1 - int(slot["down"])
 			kitchen.act(building_key, "grill", [i, turned])
@@ -243,22 +268,23 @@ func next_hint() -> Dictionary:
 	if kitchen == null or building_key == "":
 		return {}
 	var g: Array = kitchen.site(building_key)["grill"]
-	var on := 0
-	for i in g.size():
-		var slot: Dictionary = g[i]
-		if slot.is_empty():
-			continue
-		on += 1
-		var d := RULES.sausage_side(float(slot["t"][int(slot["down"])]))
-		var u := RULES.sausage_side(float(slot["t"][1 - int(slot["down"])]))
-		if d >= 1 or u == 2:
-			return {"node": _sausages[i], "gesture": "click"}
-	if wanted("sausage") > on:
-		var h := spot_hint("tray")
-		if not h.is_empty():
-			return h
+	var on := g.size() - g.count({})
+	var urgent := RULES.grill_next(g)
+	if urgent >= 0:
+		return {"node": _sausages[urgent], "gesture": "click"}
+	var prep := kitchen.prep(building_key, "sausage")
+	if prep > 0 and not kitchen.crew_places(building_key).values().has("pass"):
+		for t in kitchen.tickets(building_key, "pass"):
+			if int(t["parts"].get("sausage", 0)) > 0:
+				return {"tab": "pass"}
+	if wanted("sausage") > on and on < g.size():
+		if BUSINESS.stock_of(building_key, "sausage") == 0:
+			return {"ui": "books", "verb": "Order sausages"}
+		return spot_hint("tray")
 	if not kitchen.tickets(building_key, "pass").is_empty() and wanted("sausage") == 0:
 		return {"tab": "pass"}
+	if on > 0:
+		return {"verb": "Wait for green", "gesture": "wait"}
 	return {}
 
 

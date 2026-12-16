@@ -333,6 +333,15 @@ func _spots() -> Array:
 	return out
 
 
+## Fit the right pair even when the player starts on the right of a group.
+## A close substitute still goes to the first guest waiting for shoes.
+static func pair_for(pairs: Array, sizes: Array, size: int) -> int:
+	for i in mini(pairs.size(), sizes.size()):
+		if int(pairs[i]) == -1 and int(sizes[i]) == size:
+			return i
+	return pairs.find(-1)
+
+
 func _press(id: String) -> void:
 	if id == "back":
 		_shelve_one()
@@ -343,7 +352,7 @@ func _press(id: String) -> void:
 	var g := given(t)
 	if id.begins_with("cubby:"):
 		var size := int(id.substr(6))
-		var k := g.find(-1)
+		var k := pair_for(g, t["sizes"], size)
 		if k < 0 or available(size) <= 0:
 			return
 		g[k] = size
@@ -478,7 +487,7 @@ func next_hint() -> Dictionary:
 			for d in [0, 1, -1]:
 				var j := SIZES.find(size + d)
 				if j >= 0 and available(size + d) > 0:
-					return {"rect": _cubby_rect(j), "gesture": "click"}
+					return {"rect": _cubby_rect(j), "gesture": "click", "verb": tr("Shoes, size %d") % (size + d)}
 			return {}
 	return {"ui": "serve"}
 

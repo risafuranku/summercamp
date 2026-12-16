@@ -454,20 +454,32 @@ func held_px(lift := CARRY_LIFT) -> Vector2:
 
 ## next_hint() as the hand would do it: a click on something that is carried is the carrying.
 func next_hint_by_hand() -> Dictionary:
-	var h: Dictionary = next_hint()
-	if str(h.get("gesture", "")) != "click":
+	var h := next_hint().duplicate()
+	if h.is_empty() or h.has("tab") or h.has("ui"):
 		return h
 	for s in _spots():
-		if s.has("carry") and ((h.has("node") and s.get("node", null) == h["node"]) or (h.has("rect") and s.get("rect", null) == h["rect"])):
+		if not ((h.has("node") and s.get("node") == h["node"]) or (h.has("rect") and s.get("rect") == h["rect"])):
+			continue
+		h["id"] = s["id"]
+		if not h.has("verb"):
+			h["verb"] = s.get("verb", "")
+		# A carried item takes a click too. Retain the trajectory for players
+		# who prefer dragging and for the idle demonstration.
+		if s.has("carry") and h.get("gesture") == "click":
 			var c: Dictionary = s["carry"]
-			var out := h.duplicate()
-			out["gesture"] = "drag"
+			h["gesture"] = "drag"
+			h["tap"] = true
 			if c.has("to"):
-				out["to"] = (c["to"] as Rect2).get_center()
+				h["to"] = (c["to"] as Rect2).get_center()
 			elif c.has("lit"):
-				out["to"] = (c["lit"] as Rect2).get_center()
-			return out
+				h["to"] = (c["lit"] as Rect2).get_center()
+		break
 	return h
+
+
+## Optional small timers projected onto a portion of the worktop.
+func portion_timers() -> Array:
+	return []
 
 
 func held_at(lift: float) -> Vector3:
@@ -560,7 +572,13 @@ static func room_tex(path: String, metres: float) -> Texture2D:
 		_room_tex[key] = null
 		return null
 	var src: Texture2D = load(path)
-	var img: Image = src.get_image().duplicate() as Image
+	if src == null or DisplayServer.get_name() == "headless":
+		_room_tex[key] = src
+		return src
+	var pixels := src.get_image()
+	if pixels == null or pixels.is_empty():
+		return src
+	var img := pixels.duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
@@ -746,13 +764,24 @@ func _find_hover() -> void:
 	if _held != "":
 		return
 	var spots := _spots()
-	# Sprites first (they stand nearer), the last made on top; then the surface's places.
+	var near := {}
+	var gap := 6.0
+	# Compute each projected box just once, keeping the nearest miss until
+	# after all the exact hits on sprites, boards and surfaces.
 	for i in range(spots.size() - 1, -1, -1):
 		var s: Dictionary = spots[i]
 		var n = s.get("node", null)
-		if n != null and is_instance_valid(n) and (n as Node3D).is_visible_in_tree() and _screen_rect(n as Node3D).grow(2.0).has_point(_vp_mouse):
+		if not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree():
+			continue
+		var rect := _screen_rect(n as Node3D)
+		if rect.grow(2.0).has_point(_vp_mouse):
 			_set_hover(str(s["id"]), str(s.get("verb", "")), n)
 			return
+		if _vp_mouse.x >= 0.0 and rect.has_area():
+			var d := _vp_mouse.distance_to(_vp_mouse.clamp(rect.position, rect.end))
+			if d < gap:
+				gap = d
+				near = s
 	# A place with things standing on it (the clean mugs on their board, the dirty pile):
 	# pointing at one of them is pointing at the place (playtest 1. 11.: "the mugs take no
 	# click, only below them": the place is on the surface, under their feet).
@@ -771,6 +800,9 @@ func _find_hover() -> void:
 			if s.has("rect") and (s["rect"] as Rect2).has_point(_mouse_free if bool(s.get("free", false)) else _mouse):
 				_set_hover(str(s["id"]), str(s.get("verb", "")), s["rect"])
 				return
+	if not near.is_empty():
+		_set_hover(near["id"], near.get("verb", ""), near["node"])
+		return
 	_set_hover("", "")
 
 
@@ -1436,6 +1468,19 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	RETRO_UI.draw_segments(c, bar, left if band < 2 or int(_t * 4.0) % 2 == 0 else 0.0, 8, [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)])
 	var lines := checklist(t)
 	if _pictured(lines):
+		# A compact stamp in the unused strip of paper. The order and
+		# picture stay readable when more than one item has the same icon.
+		var complete := 0
+		var fix := false
+		for row in lines:
+			complete += int(row.get("state") == "done")
+			fix = fix or row.get("state") == "bad"
+		var stamp_ink := Color8(148, 38, 19) if fix else (Color8(25, 100, 38) if complete == lines.size() else Color8(89, 61, 43))
+		var stamp := Rect2(r.position + Vector2(6, 28), Vector2(25, 11))
+		c.draw_rect(stamp, stamp_ink, false, 1)
+		c.draw_string(RETRO_UI.FONT_TEXT, stamp.position + Vector2(0, 9), "%d/%d" % [complete, lines.size()], HORIZONTAL_ALIGNMENT_CENTER, stamp.size.x, 8, stamp_ink)
+		for j in 7:
+			c.draw_rect(Rect2(stamp.end.x + 3 + j * 4, stamp.position.y + 5, 2, 1), stamp_ink)
 		_draw_checklist_pictures(c, Rect2(r.position.x + 4, r.position.y + CHECK_TOP, r.size.x - 8, r.end.y - r.position.y - CHECK_TOP - 2), lines)
 		return
 	var ink := Color(0.16, 0.12, 0.1)

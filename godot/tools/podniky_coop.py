@@ -81,6 +81,8 @@ def main():
             failures.append("%s: gave up waiting" % role)
     print("host:", h)
     print("client:", c)
+    if (h.get("auto"), c.get("auto"), h.get("paused")) != ("true", "true", "true"):
+        failures.append("AutoRestock purchase or site pause did not reach both tills")
     if num(h.get("corn_served")) < 1 or num(c.get("corn_served")) != num(h.get("corn_served")):
         failures.append("the host's drink is not served on both (host %s, client %s)" % (h.get("corn_served"), c.get("corn_served")))
     if num(h.get("corn_after")) != num(h.get("corn_served")) + 1:
@@ -97,6 +99,8 @@ def main():
         failures.append("the bufet ticket served on the joining machine is not served at the host's (%s, %s -> %s)" % (c.get("rest_served"), h.get("rest_bufet"), h.get("rest_bufet_after")))
     if c.get("shop_cut") != "true" or num(h.get("shop_deli_after")) != num(h.get("shop_deli")) - 1:
         failures.append("the deli parcel cut on the joining machine is not done at the host's (%s, %s -> %s)" % (c.get("shop_cut"), h.get("shop_deli"), h.get("shop_deli_after")))
+    if c.get("sees_pour") != "true":
+        failures.append("the joining warden cannot see the host's half-poured mug")
     if '"tap"' not in c.get("pub_taken", ""):
         failures.append("the joining machine does not see the host at the tap: %s" % c.get("pub_taken"))
     print("PODNIKY COOP: %s" % ("PASS" if not failures else "FAIL"))

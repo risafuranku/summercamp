@@ -73,6 +73,9 @@ func _build() -> void:
 ## The room's cutout of the cabinet (pub_layout "SlotMachine") gets a picture of its own,
 ## the reels and the lever drawn in.
 func _take_machine() -> void:
+	# No image readback on the dummy renderer. The spin still comes from the pub.
+	if DisplayServer.get_name() == "headless":
+		return
 	var mesh: MeshInstance3D = null
 	var n: Node = get_parent()
 	while n != null and not (n is Viewport):
@@ -115,7 +118,11 @@ func _take_machine() -> void:
 func _rgba(path: String) -> Image:
 	if not ResourceLoader.exists(path):
 		return null
-	var img: Image = (load(path) as Texture2D).get_image().duplicate() as Image
+	var tex := load(path) as Texture2D
+	var img := tex.get_image() if tex != null else null
+	if img == null:
+		return null
+	img = img.duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)

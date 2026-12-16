@@ -292,12 +292,14 @@ func next_hint() -> Dictionary:
 				if sp != null:
 					return {"node": sp, "gesture": "click"}
 	if not _board.is_empty():
-		if _butter_share() < 0.85:
-			return {"rect": BUTTER, "gesture": "drag", "to": BOARD_AT}
+		if bool(_board["napkin"]):
+			return {"ui": "serve"} if not t.is_empty() else {}
+		if _butter_share() < 0.85 and BUSINESS.stock_of(building_key, "butter") != 0:
+			return {"rect": BUTTER, "gesture": "drag", "tap": true, "verb": "Spread butter", "to": BOARD_AT}
 		if not t.is_empty() and int(_board["salt"]) < int(t.get("salt", 0)):
-			return {"rect": SALT, "gesture": "drag", "to": BOARD_AT}
+			return {"rect": SALT, "gesture": "drag", "tap": true, "verb": "Add salt", "to": BOARD_AT}
 		if not bool(_board["napkin"]):
-			return {"rect": NAPKINS, "gesture": "drag", "to": BOARD_AT}
+			return {"rect": NAPKINS, "gesture": "drag", "tap": true, "verb": "Wrap the cob", "to": BOARD_AT}
 		return {"ui": "serve"} if not t.is_empty() else {}
 	var wanted := cob_tickets().size()
 	var pot: Array = stand.pot(building_key)
@@ -305,10 +307,10 @@ func next_hint() -> Dictionary:
 		if CORN.stage(float(c["t"])) >= 1 and wanted > 0:
 			var s: Sprite3D = _cobs.get(str(c["id"]), null)
 			if s != null:
-				return {"node": s, "gesture": "drag", "to": BOARD_AT}
+				return {"node": s, "gesture": "drag", "tap": true, "verb": "Lift", "to": BOARD_AT}
 	if wanted > pot.size():
 		if int(stand.bowl(building_key)) > 0 and stand.free_slot(building_key) >= 0:
-			return {"rect": BOWL_HERE, "gesture": "drag", "to": POT.get_center()}
+			return {"rect": BOWL_HERE, "gesture": "drag", "tap": true, "verb": "Into the pot", "to": POT.get_center()}
 		if int(stand.bowl(building_key)) <= 0:
 			return {"tab": "husk"}
 	if wanted == 0 and not drink_tickets().is_empty() and drinks_on():
@@ -394,7 +396,7 @@ func _press(id: String) -> void:
 			sfx("brush_dab", -12.0, _rng.randf_range(0.95, 1.08))
 			_brushing = true
 			_last = _mouse_free
-			if BUSINESS.has_gear(building_key, "butter"):
+			if BUSINESS.has_gear(building_key, "butter") and BUSINESS.stock_of(building_key, "butter") != 0:
 				_butter_all()
 		"salt":
 			_shake_y = _mouse_free.y
@@ -444,6 +446,13 @@ func _wrap() -> void:
 
 
 func _release(id: String) -> void:
+	# Two short dabs or a sweep. The upgraded brush still covers it in one.
+	if _brushing and was_click() and not _board.is_empty() and _butter_share() < 0.85:
+		if BUSINESS.stock_of(building_key, "butter") != 0:
+			dab(_board["butter"])
+			sfx("butter", -13.0, 1.0 + _butter_share() * 0.2)
+		else:
+			say("", "No butter.")
 	_brushing = false
 	mark_target(Rect2())
 	var had := _hand
@@ -530,6 +539,16 @@ func _shaking(at: Vector2) -> void:
 	_shake_dir = dir
 
 
+static func dab(mask: PackedByteArray) -> void:
+	var left := (mask.size() + 1) / 2
+	for i in mask.size():
+		if mask[i] == 0:
+			mask[i] = 1
+			left -= 1
+			if left == 0:
+				return
+
+
 func _butter_all() -> void:
 	var mask: PackedByteArray = _board["butter"]
 	for j in mask.size():
@@ -549,6 +568,21 @@ func _put_in() -> void:
 	stand.act(building_key, "in", [stand.new_id(), slot])
 	sfx("cob_in", -8.0, _rng.randf_range(0.95, 1.05))
 	sfx("splash", -16.0, _rng.randf_range(1.1, 1.3))
+
+
+## One timer for the oldest cob. Multiple plates here would cover the pot.
+func portion_timers() -> Array:
+	if stand == null or building_key == "":
+		return []
+	var t := -1.0
+	for c in stand.pot(building_key):
+		t = maxf(t, float(c["t"]))
+	if t < 0.0:
+		return []
+	var stage := CORN.stage(t)
+	var limit := CORN.OVER_AT + CORN.MUSH_SPAN * 0.25
+	return [{"point": view_point(POT.get_center() + Vector2(0, 80), 0.02),
+		"stage": stage, "word": ["Boil", "Lift", "Soft"][stage], "fill": t / limit, "zone": CORN.DONE_AT / limit}]
 
 
 func _take_out(id: String) -> void:

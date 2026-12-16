@@ -310,7 +310,7 @@ func _press(id: String) -> void:
 			return
 		var i := int(id.substr(5))
 		var items: Array = t["items"]
-		if i >= items.size():
+		if i >= items.size() or (t["rung"] as Array).has(i):
 			return
 		var g := item_tex(str(items[i]))
 		shop.act(building_key, "ring", [visit, i])
@@ -336,10 +336,16 @@ func _press(id: String) -> void:
 	if not money_taken(t):
 		return
 	if id.begins_with("c:"):
+		if _repeat_visit != visit:
+			_repeat_t = 0.43
+			_repeat_visit = visit
 		var mat: Array = (t["mat"] as Array).duplicate()
 		if mat.size() >= _change.size():
 			return
 		var v := int(id.substr(2))
+		if v <= 0 or v > int(t["due"]) - sum_of(mat):
+			sfx("tick", -16.0, 0.7)
+			return
 		mat.append(v)
 		shop.act(building_key, "mat", [visit, mat])
 		sfx("coin" if v < 5 else "note", -10.0, 1.0 + 0.05 * float(mat.size() % 3))
@@ -391,11 +397,12 @@ func bar_buttons() -> Array:
 ## SERVE hands the change over (GIVE): lit once the money is in the drawer.
 func serve_ready() -> bool:
 	var t := first()
-	return not t.is_empty() and money_taken(t)
+	return not t.is_empty() and money_taken(t) and int(t["due"]) == sum_of(t["mat"])
 
 
 func serve_now() -> void:
-	_give(first())
+	if serve_ready():
+		_give(first())
 
 
 ## What is best to do at the till now: the next thing rung up (a pack of Start off the wall
@@ -478,7 +485,22 @@ func _opened() -> void:
 		shop.act(building_key, "till", [_me(), true])
 
 
+var _repeat_t := 0.0
+var _repeat_visit := ""
+
+
 func _tick(delta: float) -> void:
+	if _held.begins_with("c:") and _repeat_visit != "":
+		_repeat_t -= delta
+		if _repeat_t <= 0.0:
+			_repeat_t = 0.19
+			var t := first()
+			if t.is_empty() or str(t["visit"]) != _repeat_visit or int(_held.substr(2)) > int(t["due"]) - sum_of(t["mat"]):
+				_repeat_visit = ""
+			else:
+				_press(_held)
+	else:
+		_repeat_visit = ""
 	_hold_t += delta
 	if _hold_t >= 4.0 and shop != null:
 		_hold_t = 0.0
@@ -486,6 +508,7 @@ func _tick(delta: float) -> void:
 
 
 func _closing() -> void:
+	_repeat_visit = ""
 	if shop != null:
 		shop.act(building_key, "till", [_me(), false])
 

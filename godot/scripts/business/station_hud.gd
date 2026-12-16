@@ -50,7 +50,7 @@ const H := 360
 const BAR_H := 24
 const BIG := Vector2(92, 118)
 const CARD_SEC := 2.4
-const CARD := Vector2(112, 86)
+const CARD := Vector2(144, 92)
 const POP_SEC := 1.7
 ## How far a pop rises, and the bottom of the order rail over the view (the rail is the
 ## room's own: 52 of its 240 lines, ticket_rail.gd): a pop over a guest near the top rose
@@ -59,7 +59,7 @@ const POP_SEC := 1.7
 const POP_RISE := 26.0
 const RAIL_CLEAR := 82.0
 const POP_BLOCK := 12.0 + 14.0
-const IDLE_GHOST := 3.5
+const IDLE_GHOST := 2.4
 
 ## The station open now (station3d), set by the room.
 var station: Node
@@ -208,6 +208,7 @@ func clear_say() -> void:
 ## Something was clicked or pressed (the ghost hand goes, the idle starts again).
 func poke() -> void:
 	_idle = 0.0
+	_alert_t = 0.0
 
 
 const HOLD_BACK_SEC := 0.6
@@ -233,6 +234,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_space_hold(delta)
 	_t += delta
+	_hint_t += delta
 	_msg_t += delta
 	_card_t += delta
 	_banner_t += delta
@@ -260,7 +262,7 @@ func _process(delta: float) -> void:
 ## The next step, a few times a second: the station says what it is, the frame finds it.
 func _refresh_hint() -> void:
 	var h: Dictionary = station.call("next_hint_by_hand") if hints_on and station != null and is_instance_valid(station) and station.has_method("next_hint_by_hand") else {}
-	if str(h) != str(_hint):
+	if h.get("id") != _hint.get("id") or h.get("tab") != _hint.get("tab") or h.get("ui") != _hint.get("ui") or h.get("verb") != _hint.get("verb"):
 		_hint_t = 0.0
 	_hint = h
 	_hint_rect = Rect2()
@@ -347,7 +349,8 @@ func key_action(e: InputEventKey) -> String:
 		KEY_B:
 			return "books"
 		KEY_TAB:
-			return "next"
+			var next := _suggested()
+			return "tab:" + next if next != "" else "next"
 		# The station on the left, the station on the right (W A S D look now, the user
 		# 4. 11.; they were A and D, playtest 25. 10.): the one beside it in the room, a
 		# quick step; nothing past the last (not round from the fourth to the first, nor
@@ -417,7 +420,8 @@ func hit(screen: Vector2) -> String:
 	if m.y >= H - BAR_H:
 		return "#bar"
 	if station != null and station.has_method("serve_ready") and bool(station.call("has_rail")) and _serve_rect().has_point(m):
-		return "#serve"
+		var next := _suggested()
+		return "#tab:" + next if next != "" else "#serve"
 	if _big_rect().has_point(m) and station != null and not (station.call("big_ticket") as Dictionary).is_empty():
 		return "#ticket"
 	return ""
@@ -547,6 +551,7 @@ func _draw() -> void:
 	_draw_shift()
 	_draw_clock()
 	_button(_books_rect(), tr("BOOKS"), _hover == "#books", false, false, "B")
+	_draw_portions()
 	_draw_sentence()
 	_draw_big()
 	_draw_serve()
@@ -572,6 +577,8 @@ func _draw_tab(i: int, cur: String) -> void:
 		bg = Color(0.55, 0.12, 0.06)
 	_c.draw_rect(r, bg)
 	_bevel(r, down)
+	if not down and str(hands.get(id, "")) != "" and not busy:
+		_c.draw_rect(Rect2(r.position.x + 2, r.end.y - 3, r.size.x - 4, 2), Color8(104, 189, 113))
 	if lit == 1 and not down:
 		# Something waits there: a steady amber light in its corner, breathing a little.
 		var a := 0.75 + 0.25 * sin(_t * 3.0)
@@ -650,6 +657,12 @@ func _draw_serve() -> void:
 		return
 	var ready := bool(station.call("serve_ready"))
 	var r := _serve_rect()
+	var next := _suggested()
+	if next != "":
+		for i in tabs.size():
+			if str(tabs[i][0]) == next:
+				_button(r, tr(str(tabs[i][1])).to_upper(), _hover == "#tab:" + next, true, false, "Tab")
+				return
 	var bg := Color(0.18, 0.15, 0.12)
 	var col := RETRO_UI.C_BONE_DIM
 	if ready:
@@ -725,7 +738,17 @@ func _draw_hint() -> void:
 	# (No frame drawn round it: the thing itself breathes warm in its own shape in the
 	# room, station3d.show_hint, and a button or a tab glows as SERVE does; the corner
 	# brackets read as a web page's, playtest 25. 10.)
-	if _idle < IDLE_GHOST or _hint.has("tab") or _hint.has("ui"):
+	if _hint.has("tab") or _hint.has("ui") or str(station.call("holding")) != "":
+		return
+	if _hint.has("id") and _hover == "" and _idle < IDLE_GHOST:
+		var y := maxf(54.0, _hint_rect.position.y - 12) + floorf(sin(_hint_t * 5.0) * 1.5)
+		var x := floorf(_hint_rect.get_center().x)
+		if y < H - BAR_H - 32:
+			for i in 5:
+				_c.draw_rect(Rect2(x - 6 + i, y + i, 13 - i * 2, 3), Color8(40, 23, 12))
+			for i in 5:
+				_c.draw_rect(Rect2(x - 4 + i, y + i + 1, 9 - i * 2, 1), RETRO_UI.C_AMBER_LIGHT)
+	if _idle < IDLE_GHOST:
 		return
 	# The ghost glove: where to click, what to drag where, what to hold or rub.
 	var g := str(_hint.get("gesture", "click"))
@@ -785,16 +808,19 @@ func _draw_card() -> void:
 			ly += 12
 		return
 	_c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, r.position.y + 14), title if title != "" else tr("SERVED"), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 12, 8, Color(0.55, 0.1, 0.08))
-	var rows: Array = [["WAIT", float(_card.get("speed", -1.0))], ["MADE", float(_card.get("build", -1.0))], ["COOKING", float(_card.get("cook", -1.0))]]
+	var rows: Array = [["WAIT", float(_card.get("speed", -1.0))],
+		["MADE" if _card.has("build") else "ACCURACY", float(_card.get("build", _card.get("accuracy", -1.0)))],
+		["COOKING", float(_card.get("cook", -1.0))]]
 	var ry := r.position.y + 24
 	for row in rows:
 		if float(row[1]) < 0.0:
 			continue
 		var v := clampf(float(row[1]), 0.0, 1.0)
 		_c.draw_string(f, Vector2(x, ry + 7), tr(str(row[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-		var bar := Rect2(x + 44, ry + 1, CARD.x - 58, 5)
+		var bar := Rect2(x + 52, ry + 1, CARD.x - 91, 5)
 		var col: Color = RETRO_UI.C_GREEN if v >= 0.8 else (RETRO_UI.C_AMBER if v >= 0.5 else RETRO_UI.C_RED)
 		RETRO_UI.draw_segments(_c, bar, v, 10, col)
+		_c.draw_string(f, Vector2(bar.end.x + 1, ry + 7), "%d%%" % roundi(v * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 24, 8, ink)
 		ry += 11
 	var stars := int(_card.get("stars", 1))
 	var shown := clampi(int((_card_t - 0.2) * 7.0), 0, 3)
@@ -803,11 +829,15 @@ func _draw_card() -> void:
 		if tex == null:
 			continue
 		_c.draw_texture_rect(tex, Rect2(Vector2(x + i * 14, r.end.y - 30), Vector2(12, 12)), false)
-	_c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x + 46, r.end.y - 20), LANG.money("+$%d" % int(_card.get("amount", 0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.1, 0.4, 0.12))
+	# Keep Czech crowns and the complete tip on separate lines. Pub drinks
+	# go on a guest's tab and only become income when that bill is paid.
+	var amount := int(_card.get("amount", 0))
+	var paid := LANG.f("On tab $%d", amount) if bool(_card.get("tab", false)) else LANG.money("+$%d" % amount)
+	_c.draw_string(f, Vector2(x + 45, r.end.y - 20), paid, HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 59, 8, Color(0.1, 0.4, 0.12))
 	var tip := int(_card.get("tip", 0)) + int(_card.get("bonus", 0))
 	if tip > 0:
-		_c.draw_string(f, Vector2(x + 76, r.end.y - 20), LANG.f("TIP $%d", tip), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-	_c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, r.end.y - 6), _word(_card), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.55, 0.1, 0.08) if stars >= 3 else ink)
+		_c.draw_string(f, Vector2(x + 55, r.end.y - 6), LANG.f("TIP $%d", tip), HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 69, 8, ink)
+	_c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, r.end.y - 6), _word(_card), HORIZONTAL_ALIGNMENT_LEFT, 55, 8, Color(0.55, 0.1, 0.08) if stars >= 3 else ink)
 
 
 static func _word(v: Dictionary) -> String:
@@ -873,30 +903,91 @@ func _draw_banner() -> void:
 	_c.draw_string(f, Vector2(r.position.x + 10, r.position.y + 15), _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.82, 0.36, a))
 
 
+## A shortcut only to a reachable, unoccupied station. Space still rings the
+## bell and Q/E still move physically round the counter.
+func _suggested() -> String:
+	var id := str(_hint.get("tab", ""))
+	if id == "" or station == null or id == str(station.get("station")) or str(taken.get(id, "")) != "" or bool(station.call("serve_ready")):
+		return ""
+	for tab in tabs:
+		if str(tab[0]) == id:
+			return id
+	return ""
+
+
+## Thin stove gauges hug their actual dishes, even when looking round.
+## A filled tick and a word signal readiness as well as the change of colour.
+func _draw_portions() -> void:
+	if station == null or not station.has_method("portion_timers"):
+		return
+	for p in station.call("portion_timers"):
+		var center := to_ui(_view_to_screen(p["point"])).floor()
+		if center.y < 48 or center.y > H - BAR_H - 28 or center.x < 36 or center.x > W - 36:
+			continue
+		var stage := int(p["stage"])
+		var col: Color = [Color8(247, 177, 64), Color8(142, 223, 109), Color8(255, 91, 56)][stage]
+		var at := center + Vector2(-28, 0)
+		var bar := Rect2(at, Vector2(56, 16))
+		_c.draw_rect(bar.grow(1), Color8(31, 18, 12))
+		_c.draw_rect(bar, Color8(54, 43, 35))
+		_bevel(bar, false)
+		var text := tr(str(p["word"])).to_upper()
+		_c.draw_string(RETRO_UI.FONT_TEXT, at + Vector2(0, 9), text, HORIZONTAL_ALIGNMENT_CENTER, 56, 8, col)
+		var f := clampf(float(p["fill"]), 0.0, 1.0)
+		var mark := float(p["zone"])
+		for i in 13:
+			var k := (i + 0.5) / 13.0
+			var off := Color8(53, 91, 43) if k >= mark else Color8(22, 16, 11)
+			_c.draw_rect(Rect2(at.x + 2 + i * 4, at.y + 11, 3, 3), col if k <= f else off)
+		_c.draw_rect(Rect2(at.x + 2 + floorf(mark * 13.0) * 4, at.y + 10, 1, 5), RETRO_UI.C_BONE)
+
+
+## A short instruction on the brass-edged strip, drawn in the same pixels
+## as the ticket. Hover and feedback take priority over the suggested move.
 func _draw_sentence() -> void:
 	var line := str(station.call("hover_verb")) if station != null else ""
-	if line != "":
-		line = tr(line)
-	var who := ""
 	var col := RETRO_UI.C_AMBER_LIGHT
+	var gesture := ""
 	if _msg != "" and _msg_t < 4.5 and (line == "" or _msg_t < 1.6):
-		line = tr(_msg)
-		who = _msg_who
+		line = (_msg_who.to_upper() + "  " if _msg_who != "" else "") + tr(_msg)
 		col = RETRO_UI.C_QUOTE
+	elif not _hint.is_empty() and (line == "" or str(station.call("hovered")) == str(_hint.get("id", "-"))):
+		var next := _suggested()
+		if next != "":
+			gesture = "Tab"
+			for tab in tabs:
+				if str(tab[0]) == next:
+					line = tr(str(tab[1]))
+		elif _hint.get("ui") == "serve" and bool(station.call("serve_ready")):
+			gesture = tr("Space")
+			line = tr("SERVE")
+			col = Color8(154, 222, 113)
+		elif _hint.has("verb") and str(_hint["verb"]) != "":
+			line = tr(str(_hint["verb"]))
+			var action := "click" if bool(_hint.get("tap", false)) else str(_hint.get("gesture", "click"))
+			var key := str({"hold": "Hold", "click": "Click", "drag": "Drag", "rub": "Rub", "shake": "Shake"}.get(action, ""))
+			gesture = tr(key) if key != "" else ""
+			if _hint.get("ui") == "books":
+				gesture = "B"
+	else:
+		line = tr(line)
 	if line == "":
 		return
 	var f: Font = RETRO_UI.FONT_TEXT
-	var full := (who.to_upper() + "  " if who != "" else "") + line
-	var w := f.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var x := floorf((W - w) * 0.5)
-	var y := float(H - BAR_H - 6)
-	_c.draw_rect(Rect2(x - 5, y - 10, w + 10, 13), Color(0.03, 0.025, 0.02, 0.84))
-	if who != "":
-		_c.draw_string(f, Vector2(x, y), who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, RETRO_UI.C_AMBER)
-		x += f.get_string_size(who.to_upper() + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		full = line
-	_c.draw_string(f, Vector2(x + 1, y + 1), full, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, 0.9))
-	_c.draw_string(f, Vector2(x, y), full, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	var key_w := 0.0 if gesture == "" else f.get_string_size(gesture, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
+	var w := minf(480.0, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var r := Rect2(floorf((W - w - key_w - 18) * 0.5), H - BAR_H - 23, w + key_w + 18, 20)
+	_c.draw_rect(r.grow(1), Color8(26, 17, 12))
+	_c.draw_rect(r, Color8(57, 45, 37))
+	_bevel(r, false)
+	var at := r.position + Vector2(9, 13)
+	if key_w > 0.0:
+		var chip := Rect2(r.position + Vector2(4, 3), Vector2(key_w - 2, 14))
+		_c.draw_rect(chip, col)
+		_c.draw_string(f, chip.position + Vector2(0, 10), gesture, HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 8, Color8(35, 18, 12))
+		at.x += key_w
+	_c.draw_string(f, at + Vector2.ONE, line, HORIZONTAL_ALIGNMENT_LEFT, w, 8, Color.BLACK)
+	_c.draw_string(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, w, 8, col)
 
 
 func _draw_big() -> void:

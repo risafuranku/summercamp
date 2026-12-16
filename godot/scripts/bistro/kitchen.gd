@@ -812,7 +812,12 @@ func crew_places(key: String) -> Dictionary:
 	# be done. Each to their own alone, three hands at the pass, the floor and the stove stood
 	# looking at a rail of tickets with nobody cutting chips or dumplings: `provoz_check`,
 	# 8. 11., a guest sat in the bistro four hours going hungry.)
-	return CREW_PLACES.places(crew, ROLE_AT, CREW_STATIONS, _wardens_at(key), func(st: String) -> float: return station_need(key, st), true)
+	var urgent: Array = []
+	if bool(grill_state(key)["ready"]):
+		urgent.append("grill")
+	if bool(stove_state(key)["ready"]):
+		urgent.append("stove")
+	return CREW_PLACES.places(crew, ROLE_AT, CREW_STATIONS, _wardens_at(key), func(st: String) -> float: return station_need(key, st), true, urgent)
 
 
 func _wardens_at(key: String) -> Array:
@@ -849,7 +854,14 @@ func station_need(key: String, st: String) -> float:
 			for slot in s["grill"]:
 				if not (slot as Dictionary).is_empty():
 					on += 1
-			return 0.35 * float(on) + 0.3 * float(maxi(0, _wanted(key, "sausage") - prep(key, "sausage") - on))
+			var order := _wanted(key, "sausage")
+			var short := maxi(0, order - prep(key, "sausage") - on)
+			if BUSINESS.stock_of(key, "sausage") == 0:
+				short = 0
+			# There is time to serve a finished dish while a fresh side cooks.
+			if RULES.grill_next(s["grill"]) < 0 and (short == 0 or on >= 2):
+				return 0.0
+			return 0.35 * float(on) + 0.3 * float(short)
 		"stove":
 			var cooking := 0
 			for slot in s["pan"]:
@@ -866,9 +878,10 @@ func station_need(key: String, st: String) -> float:
 			return need
 		"potatoes":
 			var need2 := 0.0
-			if prep(key, "chips_raw") < 6 and BUSINESS.stock_of(key, "potatoes") > 0:
+			var menu := BUSINESS.site(key)
+			if BIZ_RULES.menu_on("rest", menu, "fries") and prep(key, "chips_raw") < 6 and BUSINESS.stock_of(key, "potatoes") > 0:
 				need2 += 0.1 + 0.05 * float(6 - prep(key, "chips_raw"))
-			if prep(key, "cheese_raw") + prep(key, "cheese_bad") < 4 and BUSINESS.stock_of(key, "cheese") > 0:
+			if BIZ_RULES.menu_on("rest", menu, "smazak") and prep(key, "cheese_raw") + prep(key, "cheese_bad") < 4 and BUSINESS.stock_of(key, "cheese") > 0:
 				need2 += 0.1 + 0.05 * float(4 - prep(key, "cheese_raw") - prep(key, "cheese_bad"))
 			# Somebody at a table waiting for what the trays have not got.
 			if need2 > 0.0 and (_wanted(key, "fries") > prep(key, "fries") or _wanted(key, "cheese") > prep(key, "cheese")):
@@ -928,13 +941,18 @@ func _crew_work(key: String, crew: Array) -> void:
 	for p in crew:
 		var id := key + "/" + str(p.get("slug", ""))
 		var left := float(_crew_t.get(id, 0.0)) - 1.0
+		# Do not finish a nine-second break while food is browning.
+		# Still allow only one piece of work per employee per simulation tick.
+		var at := str(places.get(str(p.get("slug", "")), ""))
+		if at == "grill" and bool(grill_state(key)["ready"]):
+			left = 0.0
 		if left > 0.0:
 			_crew_t[id] = left
 			continue
 		var speed := clampi(int(p.get("speed", 1)), 0, 2)
 		var slip := randf() < float(BIZ_RULES.SPEED_SLIP[speed]) + (0.05 if str(p.get("temper", "")) == "sour" else 0.0)
 		var did := false
-		match str(places.get(str(p.get("slug", "")), "")):
+		match at:
 			"potatoes":
 				did = _crew_cellar(key, slip)
 			"stove":
@@ -981,12 +999,10 @@ func _crew_floor(key: String, p: Dictionary, _slip: bool) -> bool:
 ## new one on while sausages are wanted.
 func _crew_grill(key: String, slip: bool) -> bool:
 	var g: Array = site(key)["grill"]
-	var on := 0
-	for i in g.size():
+	var on := g.size() - g.count({})
+	var i := RULES.grill_next(g)
+	if i >= 0:
 		var slot: Dictionary = g[i]
-		if slot.is_empty():
-			continue
-		on += 1
 		var d := RULES.sausage_side(float(slot["t"][int(slot["down"])]))
 		var u := RULES.sausage_side(float(slot["t"][1 - int(slot["down"])]))
 		if d == 2 or u == 2:
@@ -1002,13 +1018,11 @@ func _crew_grill(key: String, slip: bool) -> bool:
 			turned["down"] = 1 - int(slot["down"])
 			act(key, "grill", [i, turned])
 			return true
-	var wanted := 0
-	for t in tickets(key, "pass"):
-		wanted += int((t["parts"] as Dictionary).get("sausage", 0))
-	if prep(key, "sausage") + on < mini(3, wanted + 1) and BUSINESS.stock_of(key, "sausage") > 0:
-		for i in g.size():
-			if (g[i] as Dictionary).is_empty() and INSTANCE.core(self).actions.biz_take(key, {"sausage": 1}):
-				act(key, "grill", [i, {"down": 0, "t": [0.0, 0.0]}])
+	var wanted := _wanted(key, "sausage")
+	if i < 0 and on < 2 and prep(key, "sausage") + on < wanted and BUSINESS.stock_of(key, "sausage") > 0:
+		for j in g.size():
+			if (g[j] as Dictionary).is_empty() and INSTANCE.core(self).actions.biz_take(key, {"sausage": 1}):
+				act(key, "grill", [j, {"down": 0, "t": [0.0, 0.0]}])
 				return true
 	return false
 
@@ -1040,12 +1054,13 @@ func _crew_bufet(key: String, p: Dictionary, slip: bool, floor_hand := false) ->
 
 
 func _crew_cellar(key: String, slip: bool) -> bool:
-	if prep(key, "chips_raw") < 6 and room_for(key, "chips_raw") and BUSINESS.stock_of(key, "potatoes") > 0:
+	var menu := BUSINESS.site(key)
+	if BIZ_RULES.menu_on("rest", menu, "fries") and prep(key, "chips_raw") < 6 and room_for(key, "chips_raw") and BUSINESS.stock_of(key, "potatoes") > 0:
 		if INSTANCE.core(self).actions.biz_take(key, {"potatoes": 1}):
 			act(key, "prep", ["chips_raw", 1])
 			return true
 	var raw := prep(key, "cheese_raw") + prep(key, "cheese_bad")
-	if raw < 4 and room_for(key, "cheese_raw", 1 + prep(key, "cheese_bad")) and BUSINESS.stock_of(key, "cheese") > 0:
+	if BIZ_RULES.menu_on("rest", menu, "smazak") and raw < 4 and room_for(key, "cheese_raw", 1 + prep(key, "cheese_bad")) and BUSINESS.stock_of(key, "cheese") > 0:
 		if INSTANCE.core(self).actions.biz_take(key, {"cheese": 1}):
 			act(key, "prep", ["cheese_bad" if slip else "cheese_raw", 1])
 			return true

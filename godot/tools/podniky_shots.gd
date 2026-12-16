@@ -5,7 +5,7 @@ extends "res://tools/shot_driver.gd"
 ## pass, the bufet's soup and a bottle opened; the Jednota's deli counter and the till with
 ## a pack of cigarettes; each with your hand at it, frames at twelve a second where
 ## something moves. Debug tooling only.
-##   godot --path godot res://tools/podniky_shots.tscn -- --out=<dir> --part=pub|bistro|jednota [--size=1280x720]
+##   godot --path godot res://tools/podniky_shots.tscn -- --out=<dir> --part=pub|bistro|jednota|pour [--size=1280x720]
 
 const SI := "_interior_manager._service_interior"
 const TR := "get_tree().get_first_node_in_group('taprooms')"
@@ -47,6 +47,19 @@ func _ready() -> void:
 		elif arg.begins_with("--part="):
 			part = arg.get_slice("=", 1)
 	match part:
+		"pour":
+			# Actual screen pointing and press/release, no prefilled debug mug.
+			var tap := _st("tap")
+			_steps = _camp("pub", 6, 6) + [
+				["eval", SI + "._open_station('tap')"], ["wait", 1.2], ["shot", "p01_order"],
+				_to("tap", 134, 184, 0.02), ["wait", 0.3],
+				["eval", tap + ".hovered()"], ["eval", tap + ".press()"], ["wait", F], ["eval", tap + ".release()"],
+				_to("tap", 305, 184, 0.44), ["wait", 0.4], ["shot", "p02_lever"],
+				["eval", tap + ".hovered()"], ["eval", tap + ".press()"], ["wait", 1.4], ["shot", "p03_pour"],
+				["until", tap + "._beer + " + tap + "._foam >= 0.94", 6.0],
+				["eval", tap + ".release()"], ["wait", 0.3], ["eval", tap + ".serve_ready()"], ["shot", "p04_rim"],
+				["key", "Space"], ["wait", 0.6], ["shot", "p05_score"], ["eval", tap + ".close_station()"],
+			]
 		"pub":
 			_steps = _camp("pub", 6, 6) + [
 				["shot", "u01_bar"],

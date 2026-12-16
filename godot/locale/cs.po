@@ -34905,3 +34905,75 @@ msgstr "Čeká na směnu"
 
 msgid "Bus stop"
 msgstr "Zastávka"
+
+msgid "Order sausages"
+msgstr "Objednat klobásy"
+
+msgid "Wait for green"
+msgstr "Počkej na zelenou"
+
+msgid "Side 1"
+msgstr "Strana 1"
+
+msgid "Side 2"
+msgstr "Strana 2"
+
+msgid "Lift"
+msgstr "Sundat"
+
+msgid "Turn"
+msgstr "Otočit"
+
+msgid "Hold"
+msgstr "Podrž"
+
+msgid "Rub"
+msgstr "Přejeď"
+
+msgid "Click"
+msgstr "Klikni"
+
+msgid "Drag"
+msgstr "Táhni"
+
+msgid "Shake"
+msgstr "Zatřes"
+
+msgid "Shoes, size %d"
+msgstr "Boty, velikost %d"
+
+msgid "Take a mug"
+msgstr "Vezmi půllitr"
+
+msgid "Pour to the rim"
+msgstr "Načepuj po okraj"
+
+msgid "Let go!"
+msgstr "Pusť páku!"
+
+msgid "Spread butter"
+msgstr "Potři máslem"
+
+msgid "Add salt"
+msgstr "Osol"
+
+msgid "Wrap the cob"
+msgstr "Zabal do ubrousku"
+
+msgid "Into the pot"
+msgstr "Do hrnce"
+
+msgid "Boil"
+msgstr "Vaří se"
+
+msgid "Soft"
+msgstr "Měkká"
+
+msgid "Order bread"
+msgstr "Objednej chléb"
+
+msgid "On tab $%d"
+msgstr "Na účet $%d"
+
+msgid "ACCURACY"
+msgstr "PŘESNOST"

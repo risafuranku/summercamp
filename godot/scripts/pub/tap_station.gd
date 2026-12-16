@@ -64,6 +64,11 @@ var _spilled := 0.0
 var _puddle := 0.0
 var _lever := 0.0
 var _grab_y := -1.0
+# Holding still follows the chosen recipe, but the player judges the rim.
+# A deliberate lever movement always takes direct control.
+var _guided := false
+var _hold_time := 0.0
+var _lip_time := 0.0
 var _slide := -1.0
 var _knife_t := -1.0
 ## In the hand: "" nothing, "new" a clean mug off the board, "full" the mug from the tap.
@@ -110,7 +115,8 @@ func _build() -> void:
 	_knife = psprite("knife", 0.16, true)
 	put(_knife, KNIFE_AT, 0.006)
 	_level_meter = meter(7, 22)
-	_level_meter.position = local_at(MUG_FOOT + Vector2(-46, 0), 0.1)
+	_level_meter.pixel_size *= 0.62
+	_level_meter.position = local_at(MUG_FOOT + Vector2(-40, 0), 0.008)
 	_pour_loop = AudioStreamPlayer.new()
 	var path := "res://assets/sfx/pub/tap_pour.mp3"
 	if ResourceLoader.exists(path):
@@ -154,7 +160,7 @@ func serves_kind() -> String:
 
 
 func serve_ready() -> bool:
-	return _mug and _slide < 0.0 and _beer + _foam > 0.3 and absf(_lever) <= 0.5 and not orders_here("tap").is_empty()
+	return _mug and _held != "handle" and _slide < 0.0 and _beer + _foam >= 0.88 and absf(_lever) <= 0.5 and not orders_here("tap").is_empty()
 
 
 func serve_now() -> void:
@@ -189,21 +195,18 @@ func next_hint() -> Dictionary:
 		return {}
 	var orders := orders_here("tap")
 	if not orders.is_empty():
-		var t: Dictionary = orders[0]
 		var trouble: String = taproom.tap_trouble(building_key)
 		if trouble != "" and trouble != "flat":
 			return {"tab": "keg"}
 		if not _mug:
 			if int(taproom.mugs(building_key)["clean"]) <= 0:
 				return {"tab": "wash"}
-			return {"rect": BOARD, "gesture": "drag", "to": MUG_FOOT}
-		var want := float(PUB.DRINKS[str(t["drink"])]["beer"])
-		if _beer + _foam < 0.92:
-			var foam_first := str(t["drink"]) == "mliko" and _foam < 0.6
-			return {"node": _handle, "gesture": "drag", "to": HANDLE_AT + Vector2(0, -70 if foam_first else 70)}
-		if _beer < want - 0.065:
-			return {"node": _handle, "gesture": "drag", "to": HANDLE_AT + Vector2(0, 70)}
-		return {"node": _mug_spr, "gesture": "drag", "to": MUG_FOOT + Vector2(0, -130)}
+			return {"rect": BOARD, "gesture": "drag", "tap": true, "to": MUG_FOOT, "verb": "Take a mug"}
+		if _guided and _held == "handle" and _beer + _foam >= 0.94:
+			return {"node": _handle, "gesture": "release", "verb": "Let go!"}
+		if _beer + _foam < 0.92 or (_held == "handle" and _guided):
+			return {"node": _handle, "gesture": "hold", "verb": "Pour to the rim"}
+		return {"ui": "serve"}
 	if not current_bill().is_empty():
 		return {"rect": _bill.MAT, "gesture": "click"}
 	if not orders_here("bar").is_empty():
@@ -354,6 +357,9 @@ func _press(id: String) -> void:
 			# the tower, where the pointer's ray may not even meet the bar's top.
 			_grab_y = _vp_mouse.y
 			_put_mug()
+			_guided = _mug and not orders_here("tap").is_empty()
+			_hold_time = 0.0
+			_lip_time = 0.0
 		"mug":
 			_carry = "full"
 			mark_target(GUESTS)
@@ -381,7 +387,11 @@ func _drag(at: Vector2) -> void:
 	var full := 36.0
 	if camera != null and is_instance_valid(camera):
 		full = maxf(12.0, float(camera.get_viewport().size.y) * 0.1)
-	_lever = clampf((_vp_mouse.y - _grab_y) / full, -1.0, 1.0)
+	var travel := (_vp_mouse.y - _grab_y) / full
+	if _guided and absf(travel) < 0.32:
+		return
+	_guided = false
+	_lever = clampf(travel, -1.0, 1.0)
 	if absf(_lever) > 0.5 and absf(was) <= 0.5:
 		_start(_lever > 0.0)
 	elif absf(_lever) <= 0.5 and absf(was) > 0.5:
@@ -393,6 +403,9 @@ func _release(id: String) -> void:
 		if absf(_lever) > 0.5:
 			sfx("tap_close", -6.0)
 		_grab_y = -1.0
+		if _guided:
+			_lever = 0.0
+			_guided = false
 	if id == "knife" and was_click():
 		_cut_head()
 		_knife_t = 0.0
@@ -454,6 +467,15 @@ func _tick(delta: float) -> void:
 	if _held != "handle":
 		# Let go: it springs back up, in steps.
 		_lever = move_toward(_lever, 0.0, delta * 8.0)
+	elif _guided:
+		_hold_time += delta
+		if _hold_time >= 0.12:
+			var dir := guided_lever(_beer, _foam, _want_now(), _lip_time)
+			if _lever != dir and dir != 0.0:
+				_start(dir > 0.0)
+			_lever = dir
+			if _beer + _foam >= 0.94 or _lip_time > 0.0:
+				_lip_time += delta
 	var pouring := absf(_lever) > 0.5 and _mug and _slide < 0.0
 	var trouble: String = taproom.tap_trouble(building_key)
 	if trouble != "" and trouble != "flat":
@@ -477,6 +499,15 @@ func _tick(delta: float) -> void:
 			_spilled = 0.0
 	elif _mug:
 		_pour(delta, pouring, trouble == "flat")
+
+
+## Leave a little room for the beer in the head. Give the player a beat
+## to let go, then keep pouring normally (including spills and the score).
+static func guided_lever(beer: float, foam: float, want: float, at_rim: float) -> float:
+	if (beer + foam >= 0.94 or at_rim > 0.0) and at_rim < 0.32:
+		return 0.0
+	var head := maxf(0.0, 0.96 - want - foam)
+	return 1.0 if beer < want - head * 0.07 else -1.0
 
 
 func _pour(delta: float, pouring: bool, flat: bool) -> void:
@@ -524,8 +555,9 @@ func _pour_meter(s: Sprite3D, beer: float, foam: float, want: float) -> void:
 	var w := img.get_width()
 	var h := img.get_height()
 	var n := h - 2
-	var over := beer + foam > 1.0
-	var sig := "%d|%d|%d|%s" % [int(beer * n), int((beer + foam) * n), int(want * n), str(over)]
+	var over := beer + foam > 1.0 or _spilled > 0.05
+	var full := beer + foam >= 0.94
+	var sig := "%d|%d|%d|%s|%s" % [int(beer * n), int((beer + foam) * n), int(want * n), str(over), str(full)]
 	if sig == str(s.get_meta("meter_sig")):
 		return
 	s.set_meta("meter_sig", sig)
@@ -540,8 +572,8 @@ func _pour_meter(s: Sprite3D, beer: float, foam: float, want: float) -> void:
 		img.fill_rect(Rect2i(1, h - 2 - i, w - 2, 1), c)
 	# The notch: where the beer ends and its head begins, across the column's edges too.
 	img.fill_rect(Rect2i(0, h - 2 - int(round(want * float(n))), w, 1), GAUGE_NOTCH)
-	if over:
-		img.fill_rect(Rect2i(1, 1, w - 2, 2), RETRO_UI.C_RED)
+	if over or full:
+		img.fill_rect(Rect2i(0, 0, w, 2), RETRO_UI.C_RED if over else RETRO_UI.C_GREEN)
 	(s.texture as ImageTexture).update(img)
 
 
@@ -611,11 +643,22 @@ func bar_button(id: String) -> void:
 		sfx("res://assets/sfx/jednota/coin.mp3", -12.0, 0.8)
 
 
+## Only the hand working the tap measures the pour. Other wardens see the
+## lever, levels, spills and the mug on its way to the guest.
+func _coop_vars() -> Array:
+	return ["_mug", "_foot", "_beer", "_foam", "_lever", "_spilled", "_puddle", "_slide", "_carry", "_knife_t"]
+
+
+func _coop_sprites() -> Array:
+	return ["_hand_mug"]
+
+
 func _opened() -> void:
 	_lever = 0.0
 
 
 func _closing() -> void:
+	_guided = false
 	_lever = 0.0
 	_grab_y = -1.0
 	_carry = ""

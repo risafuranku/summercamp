@@ -17,7 +17,7 @@ extends RefCounted
 ## `idle_helps`: a hand with nothing to do at their own station goes where something is
 ## wanted, and back when nothing is (the corn stand: one hand husks while no cob can go in
 ## the pot and serves when one is done, the user 4. 11.: "one hand should cope easily").
-static func places(crew: Array, role_at: Dictionary, stations: Array, busy: Array, need: Callable, idle_helps := false) -> Dictionary:
+static func places(crew: Array, role_at: Dictionary, stations: Array, busy: Array, need: Callable, idle_helps := false, urgent := []) -> Dictionary:
 	var out := {}
 	var taken := {}
 	var wanting: Array = []
@@ -26,7 +26,30 @@ static func places(crew: Array, role_at: Dictionary, stations: Array, busy: Arra
 		if not needs.has(st):
 			needs[st] = float(need.call(st))
 		return float(needs[st])
+	# A pan coming off the heat gets first call. Its own cook takes it,
+	# otherwise the least busy colleague. A player always keeps their station.
+	for job in urgent:
+		if busy.has(job) or taken.has(job):
+			continue
+		var best_cost := INF
+		var slug := ""
+		for p in crew:
+			var who := str(p["slug"])
+			if out.has(who):
+				continue
+			var home := str(role_at.get(str(p.get("role", "")), ""))
+			var cost := 0.0 if home == "" or busy.has(home) else float(need_of.call(home))
+			if home == job:
+				cost = -1.0
+			if cost < best_cost:
+				slug = who
+				best_cost = cost
+		if slug != "":
+			out[slug] = job
+			taken[job] = true
 	for p in crew:
+		if out.has(str(p.get("slug", ""))):
+			continue
 		var own := str(role_at.get(str(p.get("role", "")), ""))
 		if own != "" and not busy.has(own) and not taken.has(own):
 			if idle_helps and float(need_of.call(own)) <= 0.0:

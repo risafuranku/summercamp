@@ -42,6 +42,18 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_needs()
+	var jobs = load("res://scripts/business/crew_places.gd")
+	var roster := [{"slug":"jana", "role":"pass"}, {"slug":"jana2", "role":"sink"}]
+	var need := func(id): return 2.0 if id == "pass" else 0.5
+	var owners := {"pass":"pass", "sink":"sink"}
+	var stations := ["pass", "grill", "sink"]
+	var map: Dictionary = jobs.places(roster, owners, stations, [], need, true, ["grill"])
+	_expect(map.get("jana") == "pass" and map.get("jana2") == "grill", "the free colleague rescues the grill")
+	map = jobs.places(roster, owners, stations, ["grill"], need, true, ["grill"])
+	_expect(not map.values().has("grill"), "never take the player's tongs")
+	var desk = load("res://scripts/bowling/desk_station.gd")
+	_expect(desk.pair_for([-1, -1, -1], [41, 38, 42], 42) == 2, "fit a group out of order")
+	_expect(desk.pair_for([41, -1, 42], [41, 38, 42], 39) == 1, "allow a close substitute")
 	var state = CoreRoot.get_state()
 	var a = CoreRoot.actions
 	state.grid.cells.clear()
@@ -210,10 +222,22 @@ func _bistro(state, a) -> void:
 	grill.call("debug_cook", BISTRO.GRILL_GOLD + 1.0)
 	grill.call("debug_click", "slot:0")
 	_expect(int(k.site(REST_KEY)["grill"][0]["down"]) == 1, "turned over")
+	grill.call("debug_click", "slot:0")
+	_expect(int(k.site(REST_KEY)["grill"][0]["down"]) == 1, "a double click never undoes the turn")
 	grill.call("debug_cook", BISTRO.GRILL_GOLD + 1.0)
 	grill.call("debug_click", "slot:0")
 	_expect(k.prep(REST_KEY, "sausage") == 1 and (k.site(REST_KEY)["grill"][0] as Dictionary).is_empty(), "brown both sides: onto the rack")
+	# Step away with one ready side. The employee finishes the actual portion,
+	# preserving the original stock debit and quality, without a second order.
+	var before_help := BUSINESS.stock_of(REST_KEY, "sausage")
+	grill.call("debug_click", "tray")
+	grill.call("debug_cook", BISTRO.GRILL_GOLD + 1.0)
 	grill.queue_free()
+	_expect(k._crew_grill(REST_KEY, false) and k.site(REST_KEY)["grill"][0]["down"] == 1, "cook takes over the same portion")
+	k.site(REST_KEY)["grill"][0]["t"][1] = BISTRO.GRILL_GOLD + 1.0
+	_expect(k._crew_grill(REST_KEY, false) and k.prep(REST_KEY, "sausage") == 2 and BUSINESS.stock_of(REST_KEY, "sausage") == before_help - 1, "cook finishes without a duplicate stock debit")
+	var test_slots := [{"t":[17.0, 0.0], "down":0}, {"t":[8.5, 0.0], "down":0}, {"t":[10.0, 0.0], "down":0}]
+	_expect(BISTRO.grill_next(test_slots) == 2, "hottest edible portion first")
 	# The pass: a sausage plate for a sausage ticket.
 	var sausage_t := {}
 	for t in pass_t:
@@ -221,9 +245,24 @@ func _bistro(state, a) -> void:
 			sausage_t = t
 			break
 	if not sausage_t.is_empty():
-		# Plated at the pass onto the hatch, served from the floor (the brief of 21. 10.).
-		var hv: Dictionary = k.to_hatch(REST_KEY, sausage_t, {"sausage": 1, "mustard": 1, "bread": 1}, 0.9)
-		_expect(bool(hv["ok"]) and k.hatch(REST_KEY).size() == 1, "a sausage plate on the hatch")
+		var counter := _station("pass", k)
+		await get_tree().process_frame
+		counter.set("picked", sausage_t["id"])
+		counter.call("_press", "stack")
+		counter.call("_press", "sausage")
+		counter.call("serve_now")
+		_expect(not counter.call("serve_ready") and k.hatch(REST_KEY).is_empty(), "cannot send a half plate by accident")
+		counter.call("_press", "mustard")
+		var bread_before := BUSINESS.stock_of(REST_KEY, "bread")
+		counter.call("_press", "bread")
+		counter.call("_press", "plate")
+		_expect(BUSINESS.stock_of(REST_KEY, "bread") == bread_before and not counter.call("serve_ready"), "undoing bread is free")
+		counter.call("_press", "bread")
+		_expect(counter.call("serve_ready"), "complete plate")
+		counter.call("serve_now")
+		counter.call("serve_now")
+		_expect(k.hatch(REST_KEY).size() == 1 and BUSINESS.stock_of(REST_KEY, "bread") == bread_before - 1, "one plate, one bread charge")
+		counter.queue_free()
 		_expect(not k.tickets(REST_KEY, "pass").any(func(x) -> bool: return str(x["id"]) == str(sausage_t["id"])), "off the pass's rail once on the hatch")
 		var fst: Node3D = _station("floor", k)
 		await get_tree().process_frame

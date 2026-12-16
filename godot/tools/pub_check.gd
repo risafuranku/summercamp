@@ -192,9 +192,20 @@ func _ready() -> void:
 			if PUB.kind(str(t["drink"])) == "tap":
 				td = str(t["drink"])
 				break
-		var wb := float(PUB.DRINKS[td]["beer"])
-		st["tap"].debug_pour(wb, 0.96 - wb)
-		st["tap"].debug_click("mug")
+		var tap = st["tap"]
+		tap.set("_held", "handle")
+		tap.call("_press", "handle")
+		for i in 300:
+			tap.call("_tick", 1.0 / 60.0)
+			if float(tap.get("_beer")) + float(tap.get("_foam")) >= 0.94:
+				break
+		_expect(float(tap.get("_spilled")) == 0.0, "holding follows the recipe without spilling")
+		tap.set("_held", "")
+		tap.call("_release", "handle")
+		_expect(bool(tap.call("serve_ready")), "let go at the rim")
+		var guided_score: Dictionary = PUB.judge_pour(td, float(tap.get("_beer")), float(tap.get("_foam")), float(tap.get("_spilled")), 0)
+		_expect(bool(guided_score.get("ok")) and float(guided_score.get("accuracy", 0.0)) > 0.65, "balanced pour %s %s" % [td, guided_score])
+		tap.debug_click("mug")
 		_expect(tr.tickets(KEY).size() == before - 1 and int(tr.mugs(KEY)["clean"]) == clean1 - 1, "the tap: a mug poured and served")
 	# The bottles: a shot to the line, over the bar.
 	var bar_drink := ""

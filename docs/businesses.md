@@ -29,6 +29,33 @@ Při změnách ověřit `staff_check` a `provoz_check --part=boss`, který v pos
 kempu hlídá dveře, rozestupy i časy před a po odjezdu. Skutečné pohledy
 ze zastávky pořídí `provoz_check --part=bus`.
 
+## Obsluha a předání směně (16. 12.)
+
+- Na lístku je počet hotových položek a zaškrtnuté suroviny. Spodní proužek
+  ukazuje jeden krok. Tab přednostně přejde na doporučenou volnou stanici
+  v téže místnosti. Čísla a Q/E dál fungují přímo. Zelená pod záložkou značí
+  zaměstnance. Mezerník nebo Enter vydá hotovou objednávku.
+- U výčepu stačí držet páku, poměr piva a pěny vychází z lístku. Svislým
+  pohybem přebírá hráč páku ručně. Po naplnění je krátká rezerva pro puštění.
+  Účtenka ukáže čekání, přesnost, hodnocení, částku a dýško.
+- Na grilu má každá porce vlastní časovač. `bistro_rules.grill_next` vybírá
+  nejdřív nejohroženější zachranitelnou porci pro nápovědu i obsluhu. Směna
+  nechá hráči obsazené místo. Když odejde, může kolega rovnou otočit nebo
+  sundat jeho klobásu bez druhého odběru ze skladu.
+- Výdej kontroluje přesnou skladbu. Klik na talíř vrátí poslední přísadu
+  i s kvalitou. Chléb se odečte až při zazvonění. Stav rozdělaného talíře
+  pro druhého hráče se přenáší zvlášť od stavu kuchyně.
+- Máslo na kukuřici lze rozetřít tahem nebo dvěma kliknutími. Pokladna při
+  podržení vrací drobné nejvýš do přesné částky. Boty v kuželně lze vybrat
+  v libovolném pořadí podle požadovaných velikostí.
+- Zásoby objednává správce nebo zakoupený AutoRestock (viz `pc.md`).
+  Zaměstnanci donesou dodávku od závory i při ručním objednávání.
+
+Testy `podniky_check`, `pub_check`, `stand_check`, `jednota_check` a
+`podniky_coop`. V kooperaci se pro test polévky musí najít návštěva se
+skutečným lístkem na polévku. Základní klobásu nelze skrýt pomocí `menu_off`.
+Snímky výčepu pořídí `podniky_shots --part=pour`.
+
 ## Traps
 
 - The pub's wall switch belongs to the building. `actions.biz_set_pub_light`

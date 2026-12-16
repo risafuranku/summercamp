@@ -255,8 +255,25 @@ func _ready() -> void:
 	_expect(q6 > 0, "a queue at the till")
 	if q6 > 0:
 		var money6: int = state.money
-		var vt: Dictionary = st["till"].debug_serve_right()
-		_expect(bool(vt.get("ok", false)) and j.tickets(KEY).size() == q6 - 1 and state.money > money6, "the till: rung up, the money taken, the right change given (%s)" % str(vt))
+		var till = st["till"]
+		var sale: Dictionary = till.first()
+		for i in sale["items"].size():
+			till._press("item:%d" % i)
+		till._press("paid")
+		if j.tickets(KEY).size() == q6:
+			var due := int(till.first()["due"])
+			till._press("c:%d" % (due + 1))
+			_expect(till.first()["mat"].is_empty(), "ignore oversized coin")
+			for coin in [10, 5, 2, 1]:
+				till.set("_held", "c:%d" % coin)
+				till._press("c:%d" % coin)
+				for repeat in 12:
+					till._tick(0.25)
+				till.set("_held", "")
+				till._tick(0.01)
+			_expect(till.serve_ready(), "holding coins stops at exact change")
+			till.serve_now()
+		_expect(j.tickets(KEY).size() == q6 - 1 and state.money > money6, "the till: rung up, money taken, exact change given")
 	var g1 := ""
 	for g in all:
 		if j.backroom(KEY, str(g)) >= JRULES.BOX and int(j.shelf(KEY)[g]) <= cap - 2:

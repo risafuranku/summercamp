@@ -247,6 +247,24 @@ static func sausage_side(t: float) -> int:
 	return 1 if t < GRILL_BURNT else 2
 
 
+## Both the cook and the player's marker pick the hottest recoverable
+## portion first. A burnt one can wait. Ties follow the order of the grate.
+static func grill_next(grill: Array) -> int:
+	var urgent := -1
+	var hottest := -1.0
+	for i in grill.size():
+		var slot: Dictionary = grill[i]
+		if slot.is_empty():
+			continue
+		var heat := float(slot["t"][int(slot["down"])])
+		var burnt := sausage_side(heat) == 2 or sausage_side(float(slot["t"][1 - int(slot["down"])])) == 2
+		var priority := 0.0 if burnt else heat
+		if (burnt or heat >= GRILL_GOLD) and priority > hottest:
+			urgent = i
+			hottest = priority
+	return urgent
+
+
 ## The peeler after `t` seconds: 0 still in their skins, 1 peeled, 2 worn to marbles.
 static func peel_state(t: float) -> int:
 	if t < PEEL_DONE:

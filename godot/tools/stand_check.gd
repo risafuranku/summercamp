@@ -166,7 +166,14 @@ func _ready() -> void:
 	stand.pot(KEY)[0]["t"] = CORN.DONE_AT + 1.0
 	counter.debug_take_first()
 	_expect(stand.pot(KEY).is_empty() and not (counter.get("_board") as Dictionary).is_empty(), "out onto the board")
-	counter.debug_dress_right()
+	counter.debug_click("butter")
+	_expect(float(counter.call("_butter_share")) >= 0.5, "a dab covers at least half the cob")
+	counter.debug_click("butter")
+	_expect(float(counter.call("_butter_share")) == 1.0, "two dabs cover the whole cob")
+	for i in int(counter.call("current_ticket").get("salt", 0)):
+		counter.debug_click("salt")
+	counter.debug_click("napkin")
+	_expect(bool(counter.call("serve_ready")), "wrapped by hand")
 	var before: int = stand.tickets(KEY).size()
 	counter.debug_click("hand")
 	_expect(stand.tickets(KEY).size() == before - 1 and (counter.get("_board") as Dictionary).is_empty(), "over the counter: served")

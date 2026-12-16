@@ -133,11 +133,15 @@ func big_ticket() -> Dictionary:
 
 
 func serve_ready() -> bool:
-	return _has_plate and not _plate.is_empty() and _out_t < 0.0 and not _picked_ticket().is_empty()
+	if not _has_plate or _plate.is_empty() or _out_t >= 0.0:
+		return false
+	var t := _picked_ticket()
+	return not t.is_empty() and _counts() == t["parts"]
 
 
 func serve_now() -> void:
-	_press("bell")
+	if serve_ready():
+		_press("bell")
 
 
 ## What is best to do at the pass now: a plate; each thing the ticket still wants, in
@@ -183,6 +187,8 @@ func next_hint() -> Dictionary:
 			"mustard":
 				return {"rect": MUSTARD, "gesture": "click"}
 			"bread":
+				if BUSINESS.stock_of(building_key, "bread") <= int(have.get("bread", 0)):
+					return {"ui": "books", "verb": "Order bread"}
 				return {"rect": BREAD, "gesture": "click"}
 	return {"ui": "serve"}
 
@@ -329,7 +335,7 @@ func _press(id: String) -> void:
 		return
 	match id:
 		"stack":
-			if int(kitchen.plates(building_key)["clean"]) <= 0:
+			if _has_plate or int(kitchen.plates(building_key)["clean"]) <= 0:
 				sfx("tick", -14.0, 0.7)
 				return
 			kitchen.act(building_key, "plates", [-1, 0])
@@ -341,15 +347,14 @@ func _press(id: String) -> void:
 			sfx("plate_down", -8.0)
 			hop(_plate_spr)
 		"bell":
-			sfx("bell_ding", -4.0)
-			if _has_plate and not _plate.is_empty():
+			if serve_ready():
+				sfx("bell_ding", -4.0)
 				_ring()
 		"plate":
 			if _plate.is_empty():
 				return
-			if not _plate_q.is_empty():
-				_plate_q.pop_back()
-			_give_back(str(_plate.pop_back()))
+			var q := float(_plate_q.pop_back()) if not _plate_q.is_empty() else -1.0
+			_give_back(str(_plate.pop_back()), q)
 			sfx("ladle_plate", -14.0, 1.3)
 		_:
 			_add(id)
@@ -385,8 +390,10 @@ func _add(part: String) -> void:
 		"bread":
 			if int(counts.get("bread", 0)) >= 2:
 				return
-			if CoreRoot != null and INSTANCE.core(self).actions != null and not INSTANCE.core(self).actions.biz_take(building_key, {"bread": 1}):
-				sfx("tick", -14.0, 0.7)
+			# Bread is still on the cutting board until the bell. Switching to
+			# another station or undoing a slice must not eat through the stock.
+			if BUSINESS.stock_of(building_key, "bread") <= int(counts.get("bread", 0)):
+				say("", "Order bread")
 				return
 			sfx("plate_down", -14.0, 1.4)
 		"tartar", "onion", "mustard":
@@ -401,14 +408,14 @@ func _add(part: String) -> void:
 
 
 ## Back where it came from (the shelf, the pot); tartar and onion are just wiped off.
-func _give_back(part: String) -> void:
+func _give_back(part: String, quality: float) -> void:
 	match part:
 		"goulash":
 			var pot: Dictionary = (kitchen.site(building_key)["pot"] as Dictionary).duplicate()
 			pot["level"] = int(pot["level"]) + 1
 			kitchen.act(building_key, "pot", [pot])
 		"cheese", "fries", "dumpling", "sausage":
-			kitchen.act(building_key, "prep", [part, 1])
+			kitchen.act(building_key, "prep", [part, 1, [quality if quality >= 0.0 else 1.0]])
 
 
 func _scrape() -> void:
@@ -426,7 +433,14 @@ func _ring() -> void:
 	if t.is_empty():
 		say("", "Nobody ordered that.")
 		return
-	var verdict: Dictionary = kitchen.to_hatch(building_key, t, _counts(), _cook_q())
+	var parts := _counts()
+	if parts != t["parts"] or _out_t >= 0.0:
+		return
+	var bread := int(parts.get("bread", 0))
+	if bread > 0 and not INSTANCE.core(self).actions.biz_take(building_key, {"bread": bread}):
+		say("", "Order bread")
+		return
+	var verdict: Dictionary = kitchen.to_hatch(building_key, t, parts, _cook_q())
 	var who := ORDERS_first(str(t["name"]))
 	if not bool(verdict.get("ok", false)):
 		say(who, ["That's not what I ordered.", "Whose is this?", "No. Look at the ticket."][randi() % 3])
@@ -469,11 +483,17 @@ func _tick(delta: float) -> void:
 		_auto_pick()
 
 
+## Prepared food belongs to the kitchen. What is currently on the plate
+## is shared separately, without taking any ingredients a second time.
+func _coop_vars() -> Array:
+	return ["_has_plate", "_plate", "_plate_q", "_drop", "_out_t", "_out_from"]
+
+
 func _closing() -> void:
 	# A plate half built goes back on the stack (its food back where it came from).
 	if _has_plate and _out_t < 0.0:
-		for p in _plate:
-			_give_back(str(p))
+		for i in _plate.size():
+			_give_back(str(_plate[i]), float(_plate_q[i]) if i < _plate_q.size() else -1.0)
 		kitchen.act(building_key, "plates", [1, 0])
 	_has_plate = false
 	_plate = []
