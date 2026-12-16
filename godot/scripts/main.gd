@@ -345,7 +345,7 @@ func _ready() -> void:
 	await _bootstrap_runtime()
 	_hide_startup_loading_screen()
 	_startup_bootstrap_complete = true
-	_enter_main_menu()
+	_enter_main_menu(true)
 	if local_client:
 		_coop_camp.on_menu_join("127.0.0.1")
 	else:
@@ -455,10 +455,12 @@ func _bootstrap_runtime() -> void:
 	await _boot_step("Furnishing the rooms", 0.87)
 	_ensure_interior_manager()
 	if _interior_manager.has_method("office_jobs"):
-		for job: Callable in _interior_manager.office_jobs():
-			job.call()
+		var jobs: Array = _interior_manager.office_jobs()
+		for i in jobs.size():
+			jobs[i].call()
+			_boot_screen.set_status("Furnishing the rooms", lerpf(0.87, 0.96, (i + 1.0) / jobs.size()))
 			await get_tree().process_frame
-	await _boot_step("Lighting the lamps", 0.9)
+	await _boot_step("Lighting the lamps", 0.98)
 
 	if _weather_visuals != null:
 		_weather_visuals.update_state(_time_state, _time_of_day_hours, _weather_state)
@@ -2352,13 +2354,16 @@ func _resolve_manager_node(node_name: String, script_ref: Script, required_metho
 ## _generate_grid_world for the boot: the generator's steps with the boot screen's bar
 ## between them (world_generator.generate_world_stepped).
 func _generate_grid_world_stepped() -> void:
+	# Reset before generation. Doing it after would erase the lake and
+	# entrance tiles along with the player state.
+	_snapshot.reset_for_new_game()
 	if grid_manager == null or building_manager == null or world_generator == null:
 		_generate_grid_world()
 		return
 	grid_manager.initialize_grid(Vector2i(28, 28), 4.0)
 	building_manager.setup(grid_manager)
 	world_generator.setup(grid_manager, building_manager)
-	world_generator.world_seed = 0
+	world_generator.world_seed = TITLE_CAMP.SEED
 	# The texture pack first, a batch a frame (texture_style.gd, shared by everything).
 	if _texture_style != null and _texture_style.has_method("ensure_loaded_stepped"):
 		await _texture_style.ensure_loaded_stepped(_boot_step, 0.45, 0.62)
@@ -3103,7 +3108,7 @@ func _emit_state_update() -> void:
 	})
 
 
-func _enter_main_menu() -> void:
+func _enter_main_menu(boot_camp := false) -> void:
 	_close_week_report()
 	# Leaving a co-op camp closes the line (the other warden goes back to their menu).
 	INSTANCE.coop(self).leave()
@@ -3142,7 +3147,7 @@ func _enter_main_menu() -> void:
 	_close_pause_menu(false)
 	_set_hud_shown(false)
 	_ensure_main_menu()
-	_load_preview_world_for_menu()
+	_load_preview_world_for_menu(boot_camp)
 	_main_menu.open()
 	_start_menu_music()
 	INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -3619,11 +3624,13 @@ func _write_startup_autosave() -> void:
 
 ## The title's world: always the showcase camp (scripts/ui/title/title_camp.gd, playtest
 ## 14. 11.), never the player's; the office at dusk over it (title_stage.gd).
-func _load_preview_world_for_menu() -> void:
-	_active_save_path = ""
-	_snapshot.reset_for_new_game()
-	_pending_world_seed = TITLE_CAMP.SEED
-	_generate_grid_world()
+func _load_preview_world_for_menu(boot_camp: bool) -> void:
+	# Only the boot already built this exact world. Always discard the
+	# player's map on a return, even if they happened to use the title seed.
+	if not boot_camp:
+		_snapshot.reset_for_new_game()
+		_pending_world_seed = TITLE_CAMP.SEED
+		_generate_grid_world()
 	_prune_preview_to_reception_only()
 	TITLE_CAMP.build(self)
 	_structures.rebuild_cells()

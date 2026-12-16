@@ -86,7 +86,8 @@ func generate_base_world(spawn_default_buildings: bool = true, spawn_trees: bool
 	_mark_north_lake_row()
 	var entrance_origin = _mark_south_entrance_reserved_area()
 
-	_generate_terrain()
+	for job in _terrain_jobs():
+		job.call()
 	if spawn_default_buildings:
 		_building_manager.place_main_building(entrance_origin, Vector2i(2, 2))
 		place_starter_path()
@@ -118,9 +119,12 @@ func generate_world_stepped(step: Callable, span := Vector2(0.64, 0.8)) -> void:
 	_grid_manager.reset_tiles(_grid_manager.TILE_GRASS)
 	_mark_north_lake_row()
 	var entrance_origin = _mark_south_entrance_reserved_area()
-	await step.call("Laying the ground", span.x)
-	_generate_terrain()
-	await step.call("Raising the office", (span.x + span.y) * 0.5)
+	var jobs := _terrain_jobs()
+	var office := (span.x + span.y) * 0.5
+	for i in jobs.size():
+		await step.call("Laying the ground", lerpf(span.x, office, float(i) / jobs.size()))
+		jobs[i].call()
+	await step.call("Raising the office", office)
 	_building_manager.place_main_building(entrance_origin, Vector2i(2, 2))
 	place_starter_path()
 	_place_power_building_landmark()
@@ -308,7 +312,9 @@ func _resolve_occupant_root(occupant: Variant) -> Node3D:
 	return null
 
 
-func _generate_terrain() -> void:
+## One ordered list for a save and the stepped generator. In particular
+## the lake must precede the horizon and the RNG must run in the same order.
+func _terrain_jobs() -> Array[Callable]:
 	var map_size = _grid_manager.get_map_size_world()
 	var map_center = _grid_manager.get_map_center_world()
 	# The meadow at the end of summer (Grok, world/grass_summer.png; the Redneck grass before
@@ -322,6 +328,19 @@ func _generate_terrain() -> void:
 	if batch2_grass_tex == null:
 		batch2_grass_tex = _load_force_texture("res://assets/textury/redneck/RRTX0296.png")
 
+	return [
+		_ground_and_shore.bind(map_size, map_center, batch2_grass_tex),
+		_build_lake.bind(map_size, map_center),
+		_spawn_perimeter_fence.bind(map_size, map_center),
+		_spawn_horizon.bind(map_size, map_center, batch2_grass_tex),
+		_spawn_cornfield.bind(map_size, map_center),
+		_spawn_camp_gate.bind(map_size, map_center),
+		_scatter_ground_litter,
+		_spawn_ground_cover,
+	]
+
+
+func _ground_and_shore(map_size: Vector2, map_center: Vector3, batch2_grass_tex: Texture2D) -> void:
 	var ground = StaticBody3D.new()
 	ground.name = "Ground"
 	_terrain_root.add_child(ground)
@@ -399,17 +418,6 @@ func _generate_terrain() -> void:
 	lake.add_child(lake_mesh)
 	# The camp's shore row is drawn by the lake beyond it (scripts/camp_lake.gd).
 	lake_mesh.visible = false
-	_build_lake(map_size, map_center)
-	_spawn_perimeter_fence(map_size, map_center)
-	_spawn_horizon(map_size, map_center, batch2_grass_tex)
-	_spawn_cornfield(map_size, map_center)
-	_spawn_camp_gate(map_size, map_center)
-
-	_scatter_ground_litter()
-	_spawn_ground_cover()
-
-	# Dense grass clumps looked like floating green squares; keep only textured terrain.
-	# _spawn_stylized_grass()
 
 
 func _spawn_perimeter_fence(map_size: Vector2, map_center: Vector3) -> void:

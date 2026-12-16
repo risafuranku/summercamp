@@ -8,6 +8,7 @@ var _failures: Array[String] = []
 var _stage
 var _menu
 var _cam: Camera3D
+var _boot_ground_id := 0
 
 
 func _ready() -> void:
@@ -18,6 +19,17 @@ func _ready() -> void:
 		get_tree().root.size = Vector2i(1280, 720)
 	super._ready()
 	_steps = [["wait_menu"], ["wait", 1.0], ["check"]]
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _boot_ground_id != 0 or not is_instance_valid(_main) or _main == self or _main.get("_startup_bootstrap_complete") != false:
+		return
+	var world = _main.get("world_generator")
+	if world != null:
+		var ground = world.get_node_or_null("Terrain/Ground")
+		if ground != null:
+			_boot_ground_id = ground.get_instance_id()
 
 
 func _run_step(step: Array) -> void:
@@ -92,6 +104,8 @@ func _check() -> void:
 		_expect(false, "title_check needs empty APPDATA")
 		return
 	_check_camp()
+	var ground = _main.world_generator.get_node_or_null("Terrain/Ground")
+	_expect(ground != null and ground.get_instance_id() == _boot_ground_id, "boot hands its original terrain to the title")
 	_expect(_menu._page == "warden", "first run shows the ID")
 	_menu.show_page("main")
 	_stage.update(1.0)
@@ -208,6 +222,10 @@ func _check_arrival() -> void:
 ## Check the actual structures after all deferred setup and clearing. Successful
 ## placement alone missed the next item demolishing its neighbours.
 func _check_camp() -> void:
+	_expect(_main.world_generator.world_seed == _main.TITLE_CAMP.SEED, "fixed title seed")
+	var grid = _main.grid_manager
+	_expect(grid.get_tile(Vector2i(0, grid.grid_height - 1)).tile_type == grid.TILE_LAKE, "showcase shore")
+	_expect(grid.get_tile(Vector2i(15, 0)).tile_type == grid.TILE_RESERVED, "showcase entrance")
 	var types: Array[String] = []
 	for n in _main.building_manager.get_node("Structures").get_children():
 		if not n.is_queued_for_deletion():

@@ -19,6 +19,12 @@ room, pick from the title camera in its own viewport and hold the framing. The b
 the pages over it and the arrival screen take precedence. `title_stage.gd` restores the
 phone and removes the card, rack and highlight before handing the office back to play.
 
+The boot builds the actual showcase seed. Reset the state before generating its
+grid. On the first menu only, reuse that ground. On later returns rebuild it
+even if the player's seed matches. Save and new camp both use the same ordered
+terrain jobs from `world_generator.gd`, with pauses between jobs on startup
+and for new games.
+
 Clear the showcase camp’s patch once before construction in `title_camp.gd`.
 The previous per-building clearance removed neighbours that were still waiting for
 their deferred setup. `tools/title_check.gd` checks the resulting buildings after
