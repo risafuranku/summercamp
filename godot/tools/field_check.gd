@@ -21,7 +21,9 @@ func _ready() -> void:
 		["eval", TRIP + "._put_player(" + TRIP + "._town.arrive_spot())"], ["wait", 4.5], ["shot", "street"],
 		["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
 		["eval", "_pda._os.open_app('map')"], ["wait", 0.6], ["shot", "region"],
-		["eval", SELF + "._area_test()"], ["wait", 0.6],
+		["eval", SELF + "._area_test()"], ["wait", 0.6], ["shot", "street_motel"],
+		["eval", "_pda._os.app_node('map').press('street')"], ["wait", 0.5], ["shot", "line"],
+		["eval", SELF + "._region_test()"], ["wait", 0.45],
 		["eval", "_pda.set('force_open', false)"], ["wait", 0.6], ["shot", "street_pin"],
 		["eval", TRIP + "._open_room('jednota')"], ["wait", 2.0], ["shot", "shop"],
 		["eval", ROOM + "._clicked('bread')"], ["eval", ROOM + "._clicked('candle')"],
@@ -69,6 +71,31 @@ func _ready() -> void:
 
 
 func _area_test() -> void:
+	var os = _main._pda._os
+	var trip = _main._interior_manager.town_trip()
+	var map = os.app_node("map")
+	if not map._area or not map._roads.street or trip.next_home() <= trip.abs_hour() or trip.TIMES.hm(trip.next_home()) != "10:22":
+		push_error("FIELD missing town detail or next public bus")
+	var labels := {}
+	for hit in os._hits:
+		if str(hit[0]).begins_with("area:") and not labels.has(hit[0]):
+			labels[hit[0]] = hit[1].get_center()
+	if labels.size() < 6 or not labels.has("area:4"):
+		push_error("FIELD missing stops or services")
+		return
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = labels["area:4"]
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		os._gui_input(e)
+	if os.guide.target.get("door", "") != "motel" or os.guide.route.size() < 3 or not os.guide._on_street:
+		push_error("FIELD motel pin or pavement missing")
+	else:
+		print("FIELD town ", labels.size(), " places, bus ", trip.next_home(), " walk ", os.guide.route.size())
+
+
+func _region_test() -> void:
 	var os = _main._pda._os
 	var map = os.app_node("map")
 	var frame: Rect2 = map._roads._frame

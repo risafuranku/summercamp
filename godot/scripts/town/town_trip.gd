@@ -266,23 +266,83 @@ func _worldgen() -> Node:
 	return main.get("world_generator") if main != null else null
 
 
-## Pins are available before the town loads. Once there, use the actual doors.
+## The same frame is used by the street drawing and the walking directions.
+func village_frame() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, TOWN.YAW), TOWN.ORIGIN)
+
+
+func in_village(pos: Vector3) -> bool:
+	var local := village_frame().affine_inverse() * pos
+	return local.x > -124 and local.x < 76 and absf(local.z) < 44
+
+
+## Travel along the near pavement to the front of the destination. The
+## next bend is also the bearing shown on the compass. Across the street
+## at the same address it is clearer to go straight to the door.
+func pavement(start: Vector3, finish: Vector3) -> PackedVector3Array:
+	var frame := village_frame()
+	var a := frame.affine_inverse() * start
+	var b := frame.affine_inverse() * finish
+	var path := PackedVector3Array([start])
+	if absf(b.x - a.x) > 5.0:
+		var side := signf(a.z) if absf(a.z) > 1.5 else signf(b.z)
+		var lane := side * 4.65
+		if absf(a.z - lane) > 2.0:
+			path.append(frame * Vector3(a.x, 0, lane))
+		path.append(frame * Vector3(b.x, 0, lane))
+	path.append(finish)
+	return path
+
+
 func landmarks() -> Array:
 	var out: Array = []
 	for station in GEO.data().get("fuel", []):
 		if station.get("k") == "benzina":
 			var loc := Vector3(float(station.p[0]), 0, float(station.p[1]))
-			if _geo != null and is_instance_valid(_geo) and _geo.pump_job != null:
+			if is_instance_valid(_geo) and is_instance_valid(_geo.pump_job):
 				loc = _geo.pump_job.global_position
-			out.append({"title": "Benzina", "pos": loc})
+			out.append({"title": tr("Benzina / work"), "pos": loc})
 	out.append({"title": GEO.HAMLET, "pos": GEO.stop_point("pristoupim").p})
-	out.append({"title": GEO.TOWN + " / 380", "pos": GEO.at(GEO.stop_s("liblice") - 3.0, -4.6).p})
+	out.append({"title": GEO.TOWN + " / 380", "pos": GEO.at(GEO.stop_s("liblice") - 3.0, -4.6).p, "stop": "l_down"})
 	var spots: Dictionary = _town.spots if is_instance_valid(_town) else {}
-	for d in [["motel", "Motel", -30.0, 8.0], ["jednota", "Jednota", -6.0, -8.8],
-			["pub", "Pub", 16.0, -9.3], ["chapel", "Chapel", -28.0, -15.0]]:
-		var fallback: Vector3 = TOWN.ORIGIN + Basis(Vector3.UP, TOWN.YAW) * Vector3(d[2], 0, d[3])
+	var motel := Vector3(-24, 0, 14) + MOTEL_PLAN.door_at(MOTEL_PLAN.LOBBY_DOOR_BAY, false)
+	for d in [["motel", "Motel", motel], ["jednota", "Jednota", Vector3(-6, 0, -8.8)],
+			["pub", "Pub", Vector3(16, 0, -9.3)], ["chapel", "Chapel", CHAPEL_VIEW.DOOR_STEP],
+			["kiosk", "Fuel kiosk", Vector3(48, 0, 17.8)]]:
+		var fallback: Vector3 = village_frame() * d[2]
 		out.append({"title": tr(str(d[1])), "pos": spots.get(str(d[0]) + "_door", fallback), "door": d[0]})
 	return out
+
+
+## The actual public round can be held by the driver. Look at its stand
+## segment in the line's existing plan, never list the private staff run.
+func next_home() -> float:
+	var now := abs_hour()
+	if line.is_built():
+		var today := floori(now / 24.0)
+		for day in [today, today + 1]:
+			for r in BUS_LINE.rounds():
+				if r.staff:
+					continue
+				for leg in line.plan(day, r):
+					if leg.get("stop", "") == "l_down" and float(leg.t1) > now:
+						return float(leg.t1)
+	return floorf(now / 24.0) * 24.0 + TIMES.next_after(TIMES.TOWN_LEAVE, hour())
+
+
+func map_hours(spot: Dictionary) -> String:
+	var key := str(spot.get("door", ""))
+	if spot.has("stop"):
+		var leave := next_home()
+		var label := tr("Tomorrow") if floori(leave / 24.0) > floori(abs_hour() / 24.0) else tr("To camp")
+		return label + "  " + TIMES.hm(leave)
+	if key == "motel":
+		return tr("Rooms from %s") % TIMES.hm(MOTEL_FROM) if hour() >= 6 and hour() < MOTEL_FROM else tr("Reception")
+	if HOURS.has(key):
+		var window: Array = HOURS[key]
+		var at: float = window[1] if _open(key) else window[0]
+		return tr("Until %s" if _open(key) else "Opens %s") % TIMES.hm(at)
+	return ""
 
 
 ## In Lesna (or anywhere far from the camp): the night leaves you alone there.

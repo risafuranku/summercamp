@@ -312,7 +312,10 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 
 - The default route opens a card, checks the pin and route, changes a live location,
   resolves it, drops a manual pin, resets the session and opens a busy camp plan.
-- Add `--town` for the 380, receipt correction and payment, nozzle selection, trigger,
+- Add `--town` for the 380. At the morning stop the local map has six targets and
+  the public bus leaves at 10:22. Pick the motel label, check the pavement route,
+  switch to the regional list and check the stop. The rest covers receipt correction
+  and payment, nozzle selection, trigger,
   a metered 10 l fill and a motel stay. The TV test deliberately leaves stale door
   hover in place before clicking the set. Confirm the bathroom and corridor shots.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock

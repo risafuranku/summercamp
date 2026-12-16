@@ -3,20 +3,25 @@ extends RefCounted
 ## The line 380 strip map, in the same world coordinates as the walking
 ## compass. The road and stop locations come from the playable land.
 const GEO = preload("res://scripts/geo/geo_data.gd")
-const PLAN = preload("res://scripts/ui/camp_plan.gd")
+const INSTANCE = preload("res://scripts/instance/instance.gd")
 const GUIDE = preload("res://scripts/pda/field_guide.gd")
 
 var os
 var _places: Array = []
 var _frame := Rect2()
+var street := false
+var _plan = preload("res://scripts/town/liblice_plan.gd").new()
 
 
 func open() -> void:
 	var trip = os.main._interior_manager.town_trip()
-	var gate: Vector3 = os.main.grid_manager.grid_to_world(PLAN.collect(os.main).gate)
+	var gate: Vector3 = os.main.grid_manager.grid_to_world(INSTANCE.guests(os.main).get_gate_coord())
 	_places = [{"title": os.tr("Camp gate"), "pos": gate}]
+	street = false
 	if trip != null:
 		_places.append_array(trip.landmarks())
+		var target: Dictionary = os.guide.target
+		street = trip.in_village(os.main._player.global_position) and (target.is_empty() or trip.in_village(target.pos))
 	for p in _places:
 		p["id"] = ""
 		p["area"] = true
@@ -28,7 +33,20 @@ func _at(p: Vector2) -> Vector2:
 	return (_frame.position + uv * _frame.size).round()
 
 
-func draw(r: Rect2, eye: Vector3) -> void:
+func draw(r: Rect2, eye: Vector3, map) -> void:
+	var trip = os.main._interior_manager.town_trip()
+	if trip != null:
+		os.button(Rect2(18, r.position.y + 1, r.size.x - 69, 13), "380" if street else GEO.TOWN, "street")
+	if street and trip != null:
+		_plan.draw(os, map, _places, trip, r, eye)
+	else:
+		_region(r, eye)
+	var w := floorf(r.size.x * 0.49)
+	os.button(Rect2(1, r.end.y - 15, w, 14), os.tr("Alerts"), "app:inbox")
+	os.button(Rect2(w + 2, r.end.y - 15, w, 14), os.tr("Clear pin"), "clear", not os.guide.target.is_empty())
+
+
+func _region(r: Rect2, eye: Vector3) -> void:
 	var guide = os.guide
 	var row := minf(18, floorf((r.size.y - 88) / maxf(1, _places.size())))
 	var area := Rect2(2, r.position.y + 17, r.size.x - 4, r.size.y - 36 - row * _places.size())
@@ -77,11 +95,10 @@ func draw(r: Rect2, eye: Vector3) -> void:
 	var here := _at(me)
 	for j in range(-2, 3):
 		os.fill(Rect2(here.x - 2 + absi(j), here.y + j, 5 - 2 * absi(j), 1), os.ink() if os.blink() else os.mid())
-	var w := floorf(r.size.x * 0.49)
-	os.button(Rect2(1, r.end.y - 15, w, 14), os.tr("Alerts"), "app:inbox")
-	os.button(Rect2(w + 2, r.end.y - 15, w, 14), os.tr("Clear pin"), "clear", current.is_finite())
 
 
 func select(i: int) -> void:
 	if i >= 0 and i < _places.size():
 		os.guide.pin(_places[i])
+		if _places[i].has("door") or _places[i].has("stop"):
+			street = true

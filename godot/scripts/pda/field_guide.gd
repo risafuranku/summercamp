@@ -12,6 +12,7 @@ var route := PackedVector3Array()
 var _last_cell := Vector2i(-999, -999)
 var _last_goal := Vector2i(-999, -999)
 var _again := 0
+var _on_street := false
 var _office_node: Node3D
 var _main: Node
 
@@ -188,7 +189,13 @@ func _trace() -> void:
 	_last_cell = from
 	_last_goal = to
 	route.clear()
+	_on_street = false
 	if maxf(flat(start).length(), flat(finish).length()) > 120:
+		var town = _main._interior_manager.town_trip()
+		if town != null and town.in_village(start) and town.in_village(finish):
+			route = town.pavement(start, finish)
+			_on_street = true
+			return
 		_road(start, finish)
 		return
 	route = _footpath(start, finish)
@@ -225,7 +232,7 @@ func _road(start: Vector3, finish: Vector3) -> void:
 func aim(eye: Vector3) -> Vector3:
 	var end: Vector3 = target.pos
 	if flat(eye).distance_to(flat(end)) > 5.0:
-		var radius := 8.0 if flat(eye).length() > 120 else 3.2
+		var radius := 8.0 if not _on_street and flat(eye).length() > 120 else 3.2
 		for i in range(1, route.size() - 1):
 			if flat(eye).distance_to(flat(route[i])) > radius:
 				return route[i]

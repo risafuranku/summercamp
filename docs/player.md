@@ -214,6 +214,13 @@ Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdále
 Sever je −Z. Cesta v kempu využívá průchozí políčka personálu bez ukládání tras
 hráče do jeho mezipaměti. Mimo kemp se orientuje podle silnice a brány.
 
+Po příjezdu do Liblic otevře PDA plán ulic. Tlačítko 380 nebo kolečko přepne
+na celou linku. Klepnutím na název nebo vchod vybereš cíl. Tečkovaná trasa
+vede po bližším chodníku, kompas ukazuje k odbočení. Kiosek na návsi slouží
+k samoobslužnému tankování, práci u stojanu nabízí Benzina u odbočky na kemp.
+Dole je otevírací doba vybraného podniku. U zastávky najdeš čas nejbližšího
+veřejného spoje do kempu včetně zdržení řidiče. Služební spoje se tu neukazují.
+
 Každý správce má vlastní přečtená hlášení a jeden vlastní cíl pro rozehranou hru.
 Cíl svázaný s událostí se aktualizuje spolu s ní a po vyřešení zmizí i v případě,
 že práci dokončí kolega. Ručně zvolené místo zůstane do změny nebo zrušení.

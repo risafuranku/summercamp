@@ -35205,3 +35205,18 @@ msgstr "Doplatit"
 
 msgid "Change"
 msgstr "Vrátit"
+
+msgid "Benzina / work"
+msgstr "Benzina / práce"
+
+msgid "Fuel kiosk"
+msgstr "Pumpa / kiosek"
+
+msgid "To camp"
+msgstr "Do kempu"
+
+msgid "Rooms from %s"
+msgstr "Pokoje od %s"
+
+msgid "Return stop"
+msgstr "Zpáteční spoj"

@@ -180,7 +180,7 @@ func draw(r: Rect2) -> void:
 	os.fill(Rect2(12, r.position.y + 8, 1, 3))
 	os.button(Rect2(r.end.x - 49, r.position.y + 1, 47, 13), os.tr("Camp plan") if _area else os.tr("Area map"), "region")
 	if _area:
-		_roads.draw(r, me)
+		_roads.draw(r, me, self)
 		return
 	# Keep both the ruler and its legend clear of the zoom key on a 104 px LCD.
 	var ruler := Rect2(17, r.position.y + 1, r.end.x - 86, 13)
@@ -371,7 +371,10 @@ func tap(p: Vector2) -> void:
 
 
 func wheel(direction: int, p: Vector2) -> void:
-	if not _area and _view.has_point(p) and _zoom == (direction > 0):
+	if _area:
+		_roads.street = direction < 0
+		return
+	if _view.has_point(p) and _zoom == (direction > 0):
 		_zoom = not _zoom
 		if _zoom:
 			_focus = (p - _plan.position) / _plan.size
@@ -395,6 +398,8 @@ func press(id: String) -> void:
 		_area = not _area
 		if _area:
 			_roads.open()
+	elif id == "street":
+		_roads.street = not _roads.street
 	elif id.begins_with("area:"):
 		_roads.select(int(id.substr(5)))
 	elif id == "paper" and not _dragged:
