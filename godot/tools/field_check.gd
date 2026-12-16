@@ -4,6 +4,7 @@ const TRIP := "_interior_manager.town_trip()"
 const ROOM := TRIP + "._room"
 const SELF := "get_tree().root.get_node('FieldCheck')"
 var pump
+var _key_rect := Rect2()
 
 
 func _pump() -> void:
@@ -40,12 +41,13 @@ func _ready() -> void:
 		["eval", SELF + "._pump_click(Vector2(250, 208))"], ["wait", 2.3],
 		["eval", "debug_jump_to(1, 19.25)"], ["wait", 0.5],
 		["eval", TRIP + "._open_room('motel')"], ["wait", 2.0], ["shot", "desk"],
-		["eval", SELF + "._hit('desk')"], ["wait", 2.8],
+		["eval", SELF + "._hit('desk')"], ["wait", 2.8], ["shot", "keys"],
 		["eval", SELF + "._hit('key4')"], ["wait", 1.4], ["shot", "key"],
 		["eval", SELF + "._hit('key4')"], ["wait", 1.2], ["shot", "rent"],
 		["eval", SELF + "._hit('stay')"], ["wait", 4.8], ["shot", "hall"],
 		["until", ROOM + ".place == 'motel_room'", 14], ["wait", 3.2], ["shot", "room"],
-		["eval", SELF + "._room_test()"], ["wait", 3.0], ["shot", "tv"], ["eval", SELF + "._check_tv()"],
+		["eval", SELF + "._walk_checks()"], ["eval", SELF + "._room_test()"],
+		["wait", 3.0], ["shot", "tv"], ["eval", SELF + "._check_tv()"],
 		["eval", SELF + "._hit('bathdoor')"], ["wait", 5.2], ["shot", "bath"],
 		["eval", SELF + "._hit('bathdoor')"], ["wait", 1.9],
 		["eval", SELF + "._hit('door')"], ["wait", 5.5], ["shot", "back"],
@@ -169,6 +171,10 @@ func _hit(id: String) -> void:
 	var room = _room()
 	for link in room._controls._links:
 		if link[1] == id:
+			if id == "key4":
+				if _key_rect.has_area() and link[0] != _key_rect:
+					push_error("FIELD confirmation moved under the cursor")
+				_key_rect = link[0]
 			var click := InputEventMouseButton.new()
 			click.button_index = MOUSE_BUTTON_LEFT
 			click.pressed = true
@@ -194,6 +200,8 @@ func _room_test() -> void:
 	click.position = room._cam.unproject_position(tv.global_position) * get_viewport().get_visible_rect().size / Vector2(room._vp.size)
 	if room._hover_at(click.position) != "tv":
 		push_error("FIELD hover missed TV")
+	if room._controls._hint("tv") != tr("Turn TV on"):
+		push_error("FIELD wrong TV action")
 	room._hover = "door"
 	room._input(click)
 
@@ -203,6 +211,8 @@ func _check_tv() -> void:
 	if room.place != "motel_room" or not room._view.tv_on:
 		push_error("FIELD click missed TV")
 	else:
+		if room._controls._hint("tv") != tr("Next channel"):
+			push_error("FIELD TV action after switch")
 		print("FIELD TV targeted directly")
 
 
@@ -263,3 +273,54 @@ func _return_one() -> void:
 	shop.bill_hit(shop._bill_rows[1][0].get_center())
 	if shop._on.size() != 2 or shop._on[1].id != "matches":
 		push_error("FIELD wrong return")
+
+
+## Sample the real room's routes at a fixed timestep, even on a busy machine.
+class WalkProbe extends Node:
+	var _look = preload("res://scripts/interior_look.gd").new()
+	var _cam := Node3D.new()
+	var walker
+	var _base_rot := Vector3.ZERO
+	var place := "motel_room"
+
+
+func _walk_checks() -> void:
+	var real = _room().walker
+	var probe := WalkProbe.new()
+	add_child(probe)
+	probe.add_child(probe._cam)
+	var walk = preload("res://scripts/town/room_walk.gd").new(probe, real.spots, real.ways, "room", "")
+	for fps in [30, 60, 120]:
+		var routes := 0
+		var worst := 0.0
+		var who := ""
+		var worst_pitch := 0.0
+		var seconds := 0.0
+		var travel := 0.0
+		for a in ["entry", "room", "door", "bath", "bedfoot", "window", "tv"]:
+			for b in ["room", "door", "bedfoot", "window", "tv"]:
+				if a == b or not walk.spots.has(a) or not walk.spots.has(b):
+					continue
+				walk.put(a)
+				walk.go(b)
+				var tw: Tween = walk._tw
+				tw.pause()
+				routes += 1
+				var frames := 0
+				while walk.busy and frames < fps * 12:
+					var was := probe._base_rot
+					tw.custom_step(1.0 / fps)
+					var angle := absf(rad_to_deg(angle_difference(was.y, probe._base_rot.y)))
+					travel += angle
+					if angle * fps > worst:
+						worst = angle * fps
+						who = a + "-" + b
+					worst_pitch = maxf(worst_pitch, absf(rad_to_deg(was.x - probe._base_rot.x)) * fps)
+					frames += 1
+				seconds += float(frames) / fps
+				if walk.busy or probe._cam.position.distance_to(walk.at_pos(b)) > 0.01 or absf(angle_difference(probe._base_rot.y, walk.at_rot(b).y)) > 0.001:
+					push_error("FIELD walk ended off target " + a + "/" + b)
+		if routes != 30 or worst > 290.0 or worst_pitch > 290.0:
+			push_error("FIELD sudden camera turn or missing bedroom routes")
+		print("FIELD CAMERA fps=%d paths=%d yaw=%.1f pitch=%.1f max=%s turns=%.1f seconds=%.2f" % [fps, routes, worst, worst_pitch, who, travel, seconds])
+	probe.free()

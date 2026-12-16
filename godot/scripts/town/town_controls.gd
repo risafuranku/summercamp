@@ -26,6 +26,10 @@ var _cursor := Vector2.ZERO
 var _s := 2.0
 var _options: Array = []
 var _last_size := Vector2.ZERO
+var _here := ""
+var _going := ""
+var _next := ""
+var _step := 0
 
 
 func _ready() -> void:
@@ -71,10 +75,8 @@ func _destinations() -> Array:
 			list.append(["stay", tr("Room %d") % n])
 		elif here == "desk" and trip._party_room == 0:
 			for n in PLAN.LETS:
-				var name := "%d  %s" % [int(n), LANG.money("$%d" % int(PLAN.LETS[n]))]
-				if view._picked == n:
-					name = tr("Rent") + " " + name
-				list.append(["key%d" % int(n), name])
+				var price := LANG.money("$%d" % int(PLAN.LETS[n]))
+				list.append(["key%d" % int(n), price, view._picked == n])
 		else:
 			list.append(["desk", tr("Room keys") if trip._party_room == 0 else tr("Spare key")])
 		list.append(["hall", tr("Corridor")])
@@ -97,7 +99,7 @@ func _destinations() -> Array:
 			if room.walker.spots.has("window"):
 				list.append(["stand:window", tr("Window")])
 			list.append(["bathdoor", tr("Bathroom")])
-			list.append(["stand:door", tr("Door")])
+			list.append(["stand:door", tr("By the door")])
 		list.append(["door", tr("Corridor")])
 	return list
 
@@ -118,17 +120,35 @@ func _hint(id: String) -> String:
 			return label + "   " + LANG.money("$%d" % int(PLAN.LETS.get(n, 0)))
 		if id.begins_with("door") and id != "door":
 			return tr("Room %d") % int(id.substr(4))
-		if id.begins_with("curtain"):
-			return tr("Curtains")
+		var view = room._view
 		if room.place == "motel_room":
-			if room._view._peeping or room._view._looking != "":
+			if view._peeping or view._looking != "":
 				return tr("Back")
+			if id.begins_with("curtain"):
+				var window := int(id.substr(7))
+				if window >= 0 and window < view.windows.size():
+					return tr("Open curtains") if view.windows[window].curtain_open() < 0.5 else tr("Close curtains")
+			match id:
+				"tv":
+					return view.tv_action()
+				"tap":
+					return tr("Turn tap off") if view.tap_on else tr("Turn tap on")
+				"chain":
+					return tr("Remove chain") if view.chain_on else tr("Put chain on")
+				"lock":
+					return tr("Unlock") if view.turns >= 2 else tr("Lock twice") if view.turns == 1 else tr("Lock")
+				"switch":
+					return tr("Lights off") if view.ceiling_on else tr("Lights on")
+				"lamps":
+					return tr("Lamp off") if view.lamps_on else tr("Lamp on")
+				"wardrobe":
+					return tr("Close wardrobe") if view.wardrobe_open else tr("Open wardrobe")
 			if id == "door":
 				return tr("Corridor")
 			if id == "bathdoor" and room.walker.here in ["bath", "bathin"]:
 				return tr("Back to room")
-			if id == "bed" and room._view.lying:
-				return tr("Sleep")
+			if id == "bed" and view.lying:
+				return tr("Sleep") if view._night(view._now()) else tr("Get up")
 	else:
 		return ""
 	return tr(HINTS[id]) if HINTS.has(id) else ""
@@ -137,9 +157,18 @@ func _hint(id: String) -> String:
 func update_hint(mouse: Vector2, id: String) -> void:
 	var choices := _destinations()
 	var over := hit(mouse)
-	var caption := _hint(id) if over == "" else ""
-	if choices == _options and _last_size == size and over == _over and caption == _caption and (caption == "" or mouse == _cursor):
+	var caption := _hint(over) if over.begins_with("key") else _hint(id) if over == "" else ""
+	var walking: bool = not choices.is_empty() and room.walker.busy
+	var here := str(room.walker.here) if not choices.is_empty() else ""
+	var going := str(room._walking_to) if walking else ""
+	var step := roundi(room.walker._t * 64.0) if walking else 0
+	var same: bool = step == _step and here == _here and going == _going and _next == room._queued
+	if same and choices == _options and _last_size == size and over == _over and caption == _caption and (caption == "" or mouse == _cursor):
 		return
+	_here = here
+	_step = step
+	_going = going
+	_next = room._queued
 	_options = choices
 	_over = over
 	_caption = caption
@@ -149,12 +178,40 @@ func update_hint(mouse: Vector2, id: String) -> void:
 	queue_redraw()
 
 
-func _plate(r: Rect2, label: String, selected: bool) -> void:
-	var fg: Color = WOOD if selected else UI.C_BONE
+func _plate(r: Rect2, label: String) -> void:
 	draw_rect(Rect2(r.position + Vector2.ONE, r.size), Color(0, 0, 0, 0.6))
-	draw_rect(r, UI.C_AMBER if selected else WOOD)
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), UI.C_BONE if selected else BRASS)
-	draw_string(UI.FONT_TEXT, r.position + Vector2(0, 11), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 8, fg)
+	draw_rect(r, WOOD)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), BRASS)
+	draw_string(UI.FONT_TEXT, r.position + Vector2(0, 11), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 8, UI.C_BONE)
+
+
+## Fixed-width key tags: the second click must land on the same key even
+## when the confirmation word is longer than the price.
+func _tag(box: Rect2, choice: Array) -> void:
+	var id := str(choice[0])
+	var key := choice.size() == 3
+	var picked: bool = key and choice[2]
+	var current := id == "stand:" + _here or id == "walk:" + _here
+	var active := picked or _over == id
+	var fg := WOOD if active else UI.C_BONE
+	var face := UI.C_AMBER if picked else Color("f6dfad") if active else Color("472821") if current else WOOD
+	draw_rect(Rect2(box.position + Vector2(1, 2), box.size), Color(0, 0, 0, 0.62))
+	draw_rect(box, face)
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 1)), UI.C_BONE if active else BRASS)
+	draw_rect(Rect2(box.position + Vector2(0, 1), Vector2(1, 16)), Color(0.94, 0.79, 0.48, 0.32))
+	var start := box.position
+	var width := box.size.x
+	if key:
+		draw_rect(Rect2(start + Vector2(2, 2), Vector2(17, 14)), Color("832d1f"))
+		draw_rect(Rect2(start + Vector2(3, 3), Vector2(15, 12)), BRASS, false)
+		draw_string(UI.FONT_TEXT, start + Vector2(3, 12), id.substr(3), HORIZONTAL_ALIGNMENT_CENTER, 15, 8, UI.C_BONE)
+		start.x += 19
+		width -= 19
+	var label := tr("Rent") if picked else str(choice[1])
+	draw_string(UI.FONT_TEXT, start + Vector2(0, 12), label.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width, 8, fg)
+	if id == _going or current or id == _next:
+		var len_px := floorf(box.size.x * _step / 64.0) if id == _going else box.size.x
+		draw_rect(Rect2(box.position + Vector2(0, 17), Vector2(len_px, 2)), UI.C_BONE if id == _next else UI.C_AMBER)
 
 
 func _draw() -> void:
@@ -166,12 +223,14 @@ func _draw() -> void:
 	var widths: Array = []
 	for choice in _options:
 		var w := UI.FONT_TEXT.get_string_size(str(choice[1]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 16
+		if choice.size() == 3:
+			w = maxf(w, UI.FONT_TEXT.get_string_size(tr("Rent").to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12) + 19
 		widths.append(w)
 		total += w + 2
 	var x := floorf((screen.x - total) * 0.5)
 	for i in _options.size():
-		var box := Rect2(x, 6, widths[i], 16)
-		_plate(box, str(_options[i][1]).to_upper(), _over == _options[i][0])
+		var box := Rect2(x, 6, widths[i], 19)
+		_tag(box, _options[i])
 		_links.append([Rect2(box.position * _s, box.size * _s), _options[i][0]])
 		x += widths[i] + 2
 	if _caption != "":
@@ -180,4 +239,4 @@ func _draw() -> void:
 		if p.x + w > screen.x - 3:
 			p.x -= w + 16
 		p.y = minf(p.y, screen.y - 22)
-		_plate(Rect2(p, Vector2(w, 16)), _caption, false)
+		_plate(Rect2(p, Vector2(w, 16)), _caption)

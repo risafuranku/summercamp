@@ -31,6 +31,11 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _way_yaw := 0.0
 var _lead := 0.0
+var _direct := false
+var _face_at := 0.0
+var _face_from := Vector3.ZERO
+var _facing := false
+const FACE_RATE := 285.0
 var _from_rot := Vector3.ZERO
 var _end_rot := Vector3.ZERO
 var _then: Callable
@@ -158,23 +163,38 @@ func go(to: String, then := Callable(), look = null) -> void:
 	if _steps.stream != null:
 		_steps.play()
 	_dur = clampf(_total / speed, 0.4, 9.0) + _lead
+	# Inside a bedroom you can take two steps sideways. Looking along each
+	# of them first would make even a nearby switch cost two half turns.
+	_direct = room.place in ["motel_room", "motel"]
+	if _direct:
+		_lead = 0.0
 	if str(room.place).begins_with("motel"):
-		_dur = clampf(_total / speed, 0.48, 6.4) + _lead
+		_dur = maxf(_turn_time(_from_rot, _end_rot), clampf(_total / speed, 0.48, 6.4) + _lead)
+	_facing = false
+	_face_at = 0.0 if _direct else maxf(0.0, _dur - maxf(270.0 / FACE_RATE, SETTLE_M / speed))
 	_tw = room.create_tween()
 	_tw.tween_method(_walk, 0.0, 1.0, _dur)
 	_tw.tween_callback(_arrive)
+
+
+## Smoothstep has a peak speed of 1.5 times its mean.
+static func _turn_time(a: Vector3, b: Vector3) -> float:
+	var degrees := rad_to_deg(maxf(absf(a.x - b.x), absf(angle_difference(a.y, b.y))))
+	return maxf(0.14, 1.5 * degrees / FACE_RATE)
 
 
 ## Just turned where you stand (to what you clicked), the short way round.
 func _turn(rot: Vector3, then: Callable) -> void:
 	busy = true
 	room._look.hold = true
+	_t = 0.0
 	var from: Vector3 = room._base_rot
 	var seconds := 0.45
 	if str(room.place).begins_with("motel"):
-		seconds = clampf(absf(angle_difference(from.y, rot.y)) / 5.0, 0.1, 0.56)
+		seconds = _turn_time(from, rot)
 	_tw = room.create_tween()
 	_tw.tween_method(func(k: float):
+		_t = k
 		var e := k * k * (3.0 - 2.0 * k)
 		room._base_rot = Vector3(lerpf(from.x, rot.x, e), lerp_angle(from.y, rot.y, e), 0.0), 0.0, 1.0, seconds)
 	_tw.tween_callback(func():
@@ -307,8 +327,16 @@ func _walk(k: float) -> void:
 	# A step's bob, gone as you stop.
 	at.y += sin(f * _total / speed * TAU * 1.8) * 0.016 * sin(f * PI)
 	room._cam.position = at
-	# The head follows the way a little ahead of the feet, at a head's pace, so a corner is
-	# a turn and never a jump; over the last of the way it comes round to what you came for.
+	# Choose the arc just once. Recomputing the shortest path against a
+	# moving starting angle flips it by a half turn at the antipode.
+	if k * _dur >= _face_at:
+		if not _facing:
+			_facing = true
+			_face_from = Vector3(_pitch, _yaw, 0.0)
+		var ease := smoothstep(_face_at, _dur, k * _dur)
+		room._base_rot = Vector3(lerpf(_face_from.x, _end_rot.x, ease), lerp_angle(_face_from.y, _end_rot.y, ease), 0.0)
+		return
+	# Follow bends and stairs at walking pace until the final turn.
 	_way_yaw = _ahead_yaw(dist, _way_yaw)
 	var rate := 1.0 - exp(-TURN_RATE * dt)
 	var limit := deg_to_rad(TURN_DEG) * dt
@@ -316,9 +344,7 @@ func _walk(k: float) -> void:
 	var ahead := _point(minf(dist + LOOK_AHEAD, _total)) - at
 	var slope := atan2(ahead.y, maxf(0.05, Vector2(ahead.x, ahead.z).length())) * 0.45
 	_pitch += (deg_to_rad(-5.0) + slope - _pitch) * rate
-	var settle := 1.0 - clampf((_total - dist) / maxf(0.05, minf(SETTLE_M, _total * 0.6)), 0.0, 1.0)
-	settle = settle * settle * (3.0 - 2.0 * settle)
-	room._base_rot = Vector3(lerpf(_pitch, _end_rot.x, settle), lerp_angle(_yaw, _end_rot.y, settle), 0.0)
+	room._base_rot = Vector3(_pitch, _yaw, 0.0)
 
 
 ## Smooth start and stop (the first and last fifth), even between.

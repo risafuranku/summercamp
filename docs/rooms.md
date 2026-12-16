@@ -276,7 +276,15 @@ Interiors, the one-world rooms, doorways and windows.
   `town_controls.gd`. The free floor targets in other interiors keep their old behaviour.
 - At the desk choose a key, then confirm the rental with a second click. With a key
   the room number takes you there via the real corridor. The shared door and key checks
-  still apply. In the room, Door brings the lock into reach and Corridor takes you out.
+  still apply. The selected key keeps its rectangle for confirmation. In the room,
+  By the door brings the lock into reach and Corridor takes you out. The amber line
+  tracks the walk. A pale line marks the next action.
+- Short indoor walks in rooms and reception use a single turn towards the destination.
+  The corridor keeps its bends. Capture the start of the final turn once. Repeating
+  the shortest-angle calculation against a moving start could flip the camera by
+  almost 180 degrees in one frame. Leave the cursor still at the end of a walk to
+  stop edge turning. The keys still work. In the motel and shops a real object
+  under the pointer takes priority over the bottom exit strip.
 - In Jednota the receipt lists each item. Click a line to put that item back.
   Count money lays out actual notes and coins. The usual settlement handles change
   and the purchase. Manual payment still works.

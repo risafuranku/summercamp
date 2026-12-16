@@ -112,6 +112,8 @@ var walker
 var _controls
 var _queued := ""
 var _walking_to := ""
+var _arrived_cursor := Vector2.INF
+var _hit_cursor := Vector2.INF
 var _through := false
 var _open := false
 var _vpc: SubViewportContainer
@@ -292,6 +294,8 @@ func _make_up(p_place: String, p_hour: float) -> void:
 	_controls.reset()
 	_queued = ""
 	_walking_to = ""
+	_arrived_cursor = Vector2.INF
+	_hit_cursor = Vector2.INF
 	walker = null
 	_tubes.clear()
 	_regulars.clear()
@@ -851,7 +855,14 @@ func _process(delta: float) -> void:
 				_clicked(action)
 				return
 		# Keep the edge turn from pulling the shelf out from under the pointer.
-		if link != "" or bill or walking:
+		# A click near the screen edge is not a request to start turning
+		# the instant the walk ends. Keys still work with the mouse parked.
+		if walking and place.begins_with("motel"):
+			_arrived_cursor = mouse
+			_hit_cursor = Vector2.INF
+		elif mouse.distance_squared_to(_arrived_cursor) > 16.0:
+			_arrived_cursor = Vector2.INF
+		if link != "" or bill or walking or _arrived_cursor.is_finite():
 			cursor = Vector2(-1, -1)
 		elif (place.begins_with("motel") or place in ["jednota", "kiosk"]) and _hover != "" and cursor.x > 0.035 and cursor.x < 0.965:
 			cursor.x = clampf(cursor.x, 0.125, 0.875)
@@ -942,20 +953,26 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_counter.bill_hit(mb.position)
 			return
-	if INTERIOR_LOOK.is_exit_event(event, get_viewport()):
+		# Use the button's own position, even if motion and button arrived
+		# between frames. Real objects take priority over the bottom exit.
 		get_viewport().set_input_as_handled()
-		# The motel's room: off the bed first, the key turned back before you go.
-		leave()
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		get_viewport().set_input_as_handled()
-		# Motion and the button may arrive together, before the next drawn frame.
-		_hover = _hover_at(event.position)
+		_hover = _hover_at(mb.position)
+		if _hover == "" and _at_exit(mb.position):
+			leave()
+			return
 		if _shown >= 0 and _shown < _text.length() and _hover == "":
 			_shown = -1
 			return
 		if _hover != "":
 			_clicked(_hover)
+		return
+	if INTERIOR_LOOK.is_exit_event(event, get_viewport()):
+		get_viewport().set_input_as_handled()
+		leave()
+
+
+func _at_exit(mouse: Vector2) -> bool:
+	return mouse.y >= get_viewport().get_visible_rect().size.y * (1.0 - INTERIOR_LOOK.EXIT_BAND)
 
 
 ## The eye for what you only look at, the hand for what you use, the feet for where you go
@@ -973,7 +990,25 @@ func _over_bill(mouse: Vector2) -> bool:
 
 
 func _hover_at(mouse: Vector2) -> String:
+	var detail := place.begins_with("motel") or place in ["jednota", "kiosk"]
+	var edge := _at_exit(mouse)
+	if edge and not detail:
+		return ""
 	var id := _hover_hit(mouse)
+	# If the tiny breathing sway takes a handle out from under a stationary
+	# cursor, recheck just inside its last real hit. Never override a new hit.
+	if detail and (walker == null or not walker.busy):
+		if id != "":
+			_hit_cursor = mouse
+		elif _hover != "" and not _hover.begins_with("walk:") and mouse.distance_squared_to(_hit_cursor) <= 16.0:
+			var body = _hot.get(_hover, {}).get("body")
+			if is_instance_valid(body) and not _cam.is_position_behind(body.global_position):
+				var scale := get_viewport().get_visible_rect().size / Vector2(_vp.size)
+				var center := _cam.unproject_position(body.global_position) * scale
+				if _hover_hit(_hit_cursor.move_toward(center, 3.0)) == _hover:
+					id = _hover
+	if edge and id.begins_with("walk:"):
+		return ""
 	if id == "" or not _hot.has(id):
 		return ""
 	# Not through a floor or a ceiling: the patch on another floor is not yours to click,
@@ -992,8 +1027,6 @@ func _hover_at(mouse: Vector2) -> String:
 
 
 func _hover_hit(mouse: Vector2) -> String:
-	if INTERIOR_LOOK.in_exit_zone(get_viewport()):
-		return ""
 	var screen := get_viewport().get_visible_rect().size
 	if screen.x <= 0.0:
 		return ""

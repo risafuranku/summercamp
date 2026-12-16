@@ -35220,3 +35220,63 @@ msgstr "Pokoje od %s"
 
 msgid "Return stop"
 msgstr "Zpáteční spoj"
+
+msgid "Open wardrobe"
+msgstr "Otevřít skříň"
+
+msgid "Close wardrobe"
+msgstr "Zavřít skříň"
+
+msgid "By the door"
+msgstr "Ke dveřím"
+
+msgid "Lock"
+msgstr "Zamknout"
+
+msgid "Unlock"
+msgstr "Odemknout"
+
+msgid "Lock twice"
+msgstr "Zamknout podruhé"
+
+msgid "Close curtains"
+msgstr "Zatáhnout závěsy"
+
+msgid "Open curtains"
+msgstr "Roztáhnout závěsy"
+
+msgid "Turn tap off"
+msgstr "Zavřít kohoutek"
+
+msgid "Turn tap on"
+msgstr "Pustit vodu"
+
+msgid "Put chain on"
+msgstr "Nasadit řetízek"
+
+msgid "Remove chain"
+msgstr "Sundat řetízek"
+
+msgid "Lamp on"
+msgstr "Rozsvítit lampu"
+
+msgid "Lamp off"
+msgstr "Zhasnout lampu"
+
+msgid "Lights off"
+msgstr "Zhasnout"
+
+msgid "Lights on"
+msgstr "Rozsvítit"
+
+msgid "Eject tape"
+msgstr "Vysunout kazetu"
+
+msgid "Turn TV on"
+msgstr "Zapnout televizi"
+
+msgid "Next channel"
+msgstr "Další kanál"
+
+msgid "Turn TV off"
+msgstr "Vypnout televizi"

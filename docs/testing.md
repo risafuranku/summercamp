@@ -318,6 +318,9 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   and payment, nozzle selection, trigger,
   a metered 10 l fill and a motel stay. The TV test deliberately leaves stale door
   hover in place before clicking the set. Confirm the bathroom and corridor shots.
+  Both presses on key 4 must use the same rectangle. FIELD CAMERA takes the real
+  room's waypoints and steps 30 walks at each of 30, 60 and 120 Hz. Yaw and pitch
+  are peak angular velocities in degrees per second, independent of render FPS.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
   in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
   `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.

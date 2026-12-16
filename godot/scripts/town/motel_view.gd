@@ -1453,6 +1453,19 @@ func _curtain(i: int) -> void:
 		_tv_fig = null
 
 
+func _last_channel(hour: float) -> bool:
+	var chans: Array = TV_NIGHT if _night(hour) else TV_DAY
+	return tv_channel + 1 >= chans.size() or event == "tv"
+
+
+func tv_action() -> String:
+	if _taped and quirk != null:
+		return tr("Eject tape")
+	if not tv_on:
+		return tr("Turn TV on")
+	return tr("Turn TV off") if _last_channel(_now()) else tr("Next channel")
+
+
 func _toggle_tv(hour: float) -> void:
 	if _taped and quirk != null:
 		# The set shows the tape: its button stops the tape.
@@ -1460,9 +1473,7 @@ func _toggle_tv(hour: float) -> void:
 		return
 	if n != 0 and tv_on:
 		# On: the next channel, after the last one off.
-		var chans: Array = TV_NIGHT if _night(hour) else TV_DAY
-		tv_channel += 1
-		if tv_channel >= chans.size() or event == "tv":
+		if _last_channel(hour):
 			tv_on = false
 			if event == "tv":
 				event = ""
@@ -1470,6 +1481,7 @@ func _toggle_tv(hour: float) -> void:
 			_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
 			_apply_switches()
 			return
+		tv_channel += 1
 		_play("bistro/switch.mp3", -12.0)
 		_set_channel()
 		return
