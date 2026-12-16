@@ -315,8 +315,10 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 - Add `--town` for the 380. At the morning stop the local map has six targets and
   the public bus leaves at 10:22. Pick the motel label, check the pavement route,
   switch to the regional list and check the stop. The rest covers receipt correction
-  and payment, nozzle selection, trigger,
-  a metered 10 l fill and a motel stay. The TV test deliberately leaves stale door
+  and payment with one fast coin click followed by automatic counting. The pocket
+  shot has one slot for three items. Restore the bag before returning the middle
+  item, then check both delivered items and the exact debit. Next come nozzle
+  selection, trigger, a metered 10 l fill and a motel stay. The TV test deliberately leaves stale door
   hover in place before clicking the set. Confirm the bathroom and corridor shots.
   Both presses on key 4 must use the same rectangle. FIELD CAMERA takes the real
   room's waypoints and steps 30 walks at each of 30, 60 and 120 Hz. Yaw and pitch

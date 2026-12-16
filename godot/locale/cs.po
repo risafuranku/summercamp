@@ -35280,3 +35280,21 @@ msgstr "Další kanál"
 
 msgid "Turn TV off"
 msgstr "Vypnout televizi"
+
+msgid "No space"
+msgstr "Nevejde se"
+
+msgid "Bag full"
+msgstr "Plný batoh"
+
+msgid "On counter x%d"
+msgstr "Na pultě %d ks"
+
+msgid "Exact"
+msgstr "Přesně"
+
+msgid "On mat"
+msgstr "Položeno"
+
+msgid "Click or drag cash"
+msgstr "Klikni nebo přetáhni peníze"

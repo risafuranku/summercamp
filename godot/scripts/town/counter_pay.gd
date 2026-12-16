@@ -143,6 +143,20 @@ func _hotspots() -> Array:
 	return out
 
 
+## A press and a release can land between two 12 Hz animation steps.
+## Use the event coordinates for both ends, including a fast drag.
+func _input(event: InputEvent) -> void:
+	if visible and not get_tree().paused and _closing_t < 0 and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_mouse = (event.position - _view.position) / float(_k)
+		if not Rect2(0, 0, W, H).has_point(_mouse):
+			_mouse = Vector2(-1, -1)
+		_hover = _hotspot_at(_mouse)
+		if not event.pressed and not _drag.is_empty():
+			_drag.at = (_mouse - _grab).floor()
+			_drop()
+	super._input(event)
+
+
 func _clicked(id: String) -> void:
 	if id == "count":
 		_count_out()
@@ -386,16 +400,27 @@ func _paint(c: Control) -> void:
 	_paint_goods(c)
 	if _state == "pay":
 		var owed := _total - _sum()
-		var title := tr("Still to pay") if owed > 0 else tr("Change")
+		var title := tr("Still to pay") if owed > 0 else tr("Exact") if owed == 0 else tr("Change")
 		c.draw_rect(Rect2(7, 56, 107, 17), Color("211913"))
 		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(11, 67), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, RETRO_UI.C_BONE)
-		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(8, 67), LANG.money("$%d" % absi(owed)), HORIZONTAL_ALIGNMENT_RIGHT, 102, 8, RETRO_UI.C_AMBER)
+		var amount := absi(owed) if owed != 0 else _total
+		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(8, 67), LANG.money("$%d" % amount), HORIZONTAL_ALIGNMENT_RIGHT, 102, 8, RETRO_UI.C_AMBER)
 		if owed > 0 and _drag.is_empty() and not _moving():
 			c.draw_rect(COUNT, RETRO_UI.C_AMBER if hovered() == "count" else Color("ebdebd"))
 			c.draw_string(RETRO_UI.FONT_TEXT, COUNT.position + Vector2(0, 11), tr("Count out cash"), HORIZONTAL_ALIGNMENT_CENTER, COUNT.size.x, 8, Color("211913"))
 	var mat := _t("pay_mat")
 	if mat != null:
 		c.draw_texture(mat, MAT_AT)
+	if _state == "pay":
+		var paid_in := _sum()
+		var color := Color("acd98c") if paid_in >= _total else RETRO_UI.C_AMBER
+		var text := tr("On mat") + "   " + LANG.money("$%d" % paid_in)
+		c.draw_rect(Rect2(TRAY.position.x, 19, TRAY.size.x, 13), Color("211913"))
+		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(TRAY.position.x, 28), text, HORIZONTAL_ALIGNMENT_CENTER, TRAY.size.x, 8, color)
+		if not _drag.is_empty():
+			c.draw_rect(TRAY, color, false, 1)
+		elif paid_in == 0:
+			c.draw_string(RETRO_UI.FONT_TEXT, Vector2(TRAY.position.x, 76), tr("Click or drag cash"), HORIZONTAL_ALIGNMENT_CENTER, TRAY.size.x, 8, RETRO_UI.C_BONE)
 	var till := _t("pay_till")
 	if till != null:
 		c.draw_texture(till, TILL_AT)

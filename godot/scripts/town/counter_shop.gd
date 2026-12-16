@@ -37,6 +37,9 @@ var _bill: Control
 var _bill_pay := Rect2()
 var _paper := Rect2()
 var _bill_rows: Array = []
+var _fit_slots: Dictionary = {}
+var _fit_bag := -1
+var _fit_total := 0
 const ITEM_NAMES := {"bread": "Bread", "candle": "Candle", "newspaper": "Newspaper",
 	"beer": "Beer", "matches": "Matches", "card": "Scratch card", "cigs": "Cigarettes",
 	"batteries": "Batteries", "kofola": "Kofola"}
@@ -124,6 +127,7 @@ func begin(p_place: String, cfg: Dictionary) -> void:
 	_mate_slots = cfg.get("mate_slots", [])
 	_yaw = float(cfg.get("yaw", 0.0))
 	_billboard = bool(cfg.get("billboard", false))
+	_fit_bag = -1
 	_on.clear()
 	_falling.clear()
 	_mate_on.clear()
@@ -235,6 +239,7 @@ func _put(id: String) -> void:
 	var node := GOODS.good(room._root, id, rest + Vector3(0, DROP_M, 0), _yaw, _billboard)
 	var g := {"id": id, "slot": slot, "node": node, "rest": rest}
 	_on.append(g)
+	_fit_bag = -1
 	_falling.append({"node": node, "y": rest.y})
 	var look: Dictionary = GOODS.LOOK.get(id, {})
 	var h := float(look.get("h", 0.2))
@@ -266,6 +271,7 @@ func _take_back(slot: int) -> void:
 
 func _remove(g: Dictionary) -> void:
 	_on.erase(g)
+	_fit_bag = -1
 	var node = g["node"]
 	if is_instance_valid(node):
 		node.queue_free()
@@ -279,29 +285,42 @@ func _remove(g: Dictionary) -> void:
 
 # ── ringing it up ────────────────────────────────────────────────────────────
 
+## The slip and till have to charge for exactly the same pieces, in order.
+## Each warden has a separate bag even when sharing one SceneTree.
+func _quote() -> void:
+	var trip = room.get_parent()
+	var bag = trip.get("inventory") if trip != null else null
+	var fingerprint: int = bag.items.hash() if bag != null else 0
+	if _fit_bag == fingerprint:
+		return
+	_fit_bag = fingerprint
+	_fit_slots.clear()
+	_fit_total = 0
+	var ids: Array = []
+	for g in _on:
+		ids.append(str(g.id))
+	var left: Array = bag.fitting(ids) if bag != null else ids
+	for g in _on:
+		if left.has(g.id):
+			left.erase(g.id)
+			_fit_slots[g.slot] = true
+			_fit_total += int(GOODS.STOCK[place][g.id].price)
+
+
 func _ring() -> void:
 	room._npc_nod = 0.5
 	if _on.is_empty():
 		_say("none")
 		return
-	var ids: Array = []
-	for g in _on:
-		ids.append(str(g["id"]))
-	var fits := ids
-	var bag = INVENTORY.find(get_tree())
-	if bag != null:
-		fits = bag.fitting(ids)
-	if fits.is_empty():
+	_quote()
+	if _fit_slots.is_empty():
 		_say("bag")
 		return
 	_to_pay = []
-	_total = 0
-	var left := fits.duplicate()
+	_total = _fit_total
 	for g in _on:
-		if left.has(g["id"]):
-			left.erase(g["id"])
+		if _fit_slots.has(g.slot):
 			_to_pay.append(g)
-			_total += int(GOODS.STOCK[place][g["id"]]["price"])
 	_ringing = true
 	_ring_i = 0
 	_ring_t = 0.32
@@ -439,7 +458,11 @@ func hint(id: String) -> String:
 	if stock.is_empty():
 		return ""
 	var price := int(stock.price)
-	return tr(ITEM_NAMES.get(id, id.capitalize())) + "   " + (LANG.money("$%d" % price) if price > 0 else tr("Sold out"))
+	var label := tr(ITEM_NAMES.get(id, id.capitalize())) + "   " + (LANG.money("$%d" % price) if price > 0 else tr("Sold out"))
+	var count := _count(id)
+	if count > 0:
+		label += "   " + (tr("On counter x%d") % count)
+	return label
 
 
 func bill_contains(pos: Vector2) -> bool:
@@ -497,7 +520,7 @@ func _draw_bill() -> void:
 	var s := maxf(1.0, floorf(vp.y / 300.0))
 	var font: Font = RETRO_UI.FONT_LABEL
 	var fs := int(8.0 * s)
-	var w := 135.0 * s
+	var w := 145.0 * s
 	var row := 16.0 * s
 	var paid := _bill_done > 0.0 and _on.is_empty()
 	var lines := 1 if paid else _on.size()
@@ -514,20 +537,28 @@ func _draw_bill() -> void:
 		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("-$%d" % _bill_spent), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, Color(0.62, 0.12, 0.08))
 		yy += row
 	else:
+		_quote()
 		var title := tr("Jednota" if place == "jednota" else "Kiosk").to_upper()
-		_bill.draw_string(font, Vector2(x + 6*s, yy + 8*s), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_INK)
-		_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 5*s, yy + 8*s), tr("x  Put back"), HORIZONTAL_ALIGNMENT_RIGHT, w - 10*s, fs, BILL_INK)
+		_bill.draw_rect(Rect2(x, y, w, 18*s), Color("7c2d20"))
+		_bill.draw_rect(Rect2(x, y, w, s), Color("ca8252"))
+		_bill.draw_string(font, Vector2(x + 6*s, yy + 8*s), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_PAPER)
+		_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 5*s, yy + 8*s), tr("x  Put back"), HORIZONTAL_ALIGNMENT_RIGHT, w - 10*s, fs, BILL_PAPER)
 		yy += row
-		var total := 0
+		var total := _fit_total
+		var idx := 0
 		var shown := 0
 		for g in _on:
 			var id := str(g["id"])
 			var price := int(GOODS.STOCK.get(place, {}).get(id, {}).get("price", 0))
-			total += price
+			var fits := _fit_slots.has(g.slot)
+			var scanned: bool = _ringing and _ring_i > 0 and _ring_i <= _to_pay.size() and _to_pay[_ring_i - 1].slot == g.slot
 			var line := Rect2(x + 3*s, yy - 2*s, w - 6*s, row)
 			_bill_rows.append([line, "ctr%d" % int(g.slot)])
-			if line.has_point(mouse) and not busy():
-				_bill.draw_rect(line, Color("d8b990"))
+			var over := line.has_point(mouse) and not busy()
+			if over or scanned or not fits or idx % 2:
+				var paper := Color("e4b47d") if over else Color("b4c39f") if scanned else Color("dcb6a0") if not fits else Color("d6cfb7")
+				_bill.draw_rect(line, paper)
+			idx += 1
 			var label := tr(ITEM_NAMES.get(id, id.capitalize()))
 			_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 27*s, yy + 9*s), label, HORIZONTAL_ALIGNMENT_LEFT, 59*s, fs, BILL_INK)
 			_bill.draw_string(font, Vector2(x + w - 12*s, yy + 9*s), "x", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("8c3d25"))
@@ -540,17 +571,20 @@ func _draw_bill() -> void:
 				var k := floorf(maxf(1.0, 13.0 * s / float(icon.get_height())))
 				_bill_icon(shown, icon, Rect2(x + 6.0 * s, yy - 1.0 * s, float(icon.get_width()) * k, float(icon.get_height()) * k))
 				shown += 1
-			_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("$%d" % price), HORIZONTAL_ALIGNMENT_RIGHT, w - 22*s, fs, BILL_INK)
+			var amount := LANG.money("$%d" % price) if fits else tr("No space")
+			_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 6*s, yy + 9*s), amount, HORIZONTAL_ALIGNMENT_RIGHT, w - 22*s, fs, BILL_INK if fits else Color("7c2d20"))
 			yy += row
 		_bill.draw_line(Vector2(x + 5.0 * s, yy), Vector2(x + w - 5.0 * s, yy), BILL_INK, s)
 		yy += 4.0 * s
-		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("= $%d" % total), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
+		var tally := "%s  %d/%d" % [tr("Total"), _fit_slots.size(), _on.size()]
+		_bill.draw_string(font, Vector2(x + 6*s, yy + 9*s), tally, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_INK)
+		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("$%d" % total), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
 		yy += row
 		var short = INSTANCE.core(self).get_money() < total
 		_bill_pay = Rect2(x + 6.0 * s, yy, w - 12.0 * s, 16.0 * s)
-		var button_color := Color(0.55, 0.2, 0.15) if short else BILL_PAY
+		var button_color := Color(0.55, 0.2, 0.15) if short or total == 0 else BILL_PAY
 		_bill.draw_rect(_bill_pay, button_color.lightened(0.12) if _bill_pay.has_point(mouse) else button_color)
-		_bill.draw_string(font, Vector2(_bill_pay.position.x, yy + 11.5 * s), tr("Ringing up" if _ringing else ("Not enough cash" if short else "Pay")), HORIZONTAL_ALIGNMENT_CENTER, _bill_pay.size.x, fs, BILL_PAPER)
+		_bill.draw_string(font, Vector2(_bill_pay.position.x, yy + 11.5 * s), tr("Ringing up" if _ringing else "Bag full" if total == 0 else "Not enough cash" if short else "Pay"), HORIZONTAL_ALIGNMENT_CENTER, _bill_pay.size.x, fs, BILL_PAPER)
 		yy += 18*s
 	_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 6*s, yy + 9*s), tr("Wallet"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_INK)
 	_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("$%d" % INSTANCE.core(self).get_money()), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)

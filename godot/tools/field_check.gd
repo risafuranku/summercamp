@@ -5,6 +5,8 @@ const ROOM := TRIP + "._room"
 const SELF := "get_tree().root.get_node('FieldCheck')"
 var pump
 var _key_rect := Rect2()
+var _wallet := 0
+var _items: Array = []
 
 
 func _pump() -> void:
@@ -29,9 +31,12 @@ func _ready() -> void:
 		["eval", TRIP + "._open_room('jednota')"], ["wait", 2.0], ["shot", "shop"],
 		["eval", ROOM + "._clicked('bread')"], ["eval", ROOM + "._clicked('candle')"],
 		["eval", ROOM + "._clicked('matches')"], ["wait", 1.8], ["shot", "bread"],
+		["eval", SELF + "._last_pocket()"], ["wait", 0.5], ["shot", "pocket"],
 		["eval", SELF + "._return_one()"], ["wait", 0.6],
 		["eval", ROOM + "._counter.bill_hit(" + ROOM + "._counter._bill_pay.get_center())"],
-		["wait", 2.7], ["shot", "pay"], ["eval", ROOM + "._counter._pay._clicked('count')"],
+		["wait", 2.7], ["shot", "pay"],
+		["eval", SELF + "._coin()"], ["wait", 0.65], ["shot", "coin"],
+		["eval", SELF + "._count_cash()"],
 		["until", ROOM + "._counter._on.is_empty()", 12], ["wait", 0.6], ["shot", "paid"],
 		["eval", SELF + "._check_paid()"],
 		["eval", ROOM + ".close()"], ["wait", 0.8],
@@ -216,9 +221,39 @@ func _check_tv() -> void:
 		print("FIELD TV targeted directly")
 
 
+func _money_click(pay, point: Vector2) -> void:
+	pay._hover = "count"
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = pay._view.position + point * pay._k
+		pay._input(click)
+
+
+func _coin() -> void:
+	var pay = _room()._counter._pay
+	for p in pay._pieces:
+		var point: Vector2 = p.at + p.size * 0.5
+		if p.v == 1 and pay._hotspot_at(point) == "p%d" % pay._pieces.find(p):
+			_money_click(pay, point)
+			return
+	push_error("FIELD missing small coin")
+
+
+func _count_cash() -> void:
+	var pay = _room()._counter._pay
+	if pay._sum() != 1:
+		push_error("FIELD fast click did not move exactly one coin")
+	_money_click(pay, pay.COUNT.get_center())
+	if pay._sum() != 2:
+		push_error("FIELD wrong balance after counting")
+
+
 func _check_paid() -> void:
 	var shop = _room()._counter
-	if not shop._on.is_empty() or shop._bill_spent != 2:
+	var bag = _room().get_parent().inventory
+	if not shop._on.is_empty() or shop._bill_spent != 2 or CoreRoot.get_money() != _wallet - 2 or not bag.has("bread") or not bag.has("matches"):
 		push_error("FIELD incorrect payment")
 	else:
 		print("FIELD paid exactly two")
@@ -265,8 +300,22 @@ func _pump_test() -> void:
 			print("FIELD precise fill ", result))
 
 
+func _last_pocket() -> void:
+	var bag = _room().get_parent().inventory
+	_items = bag.items
+	bag.items = []
+	for i in range(bag.COLS * bag.ROWS - 1):
+		bag.items.append({"id": "candle", "x": i % bag.COLS, "y": floori(float(i) / bag.COLS), "r": false, "n": 1})
+
+
 func _return_one() -> void:
 	var shop = _room()._counter
+	var one: bool = shop._fit_total == 1 and shop._fit_slots.size() == 1 and shop._fit_slots.has(shop._on[0].slot)
+	_room().get_parent().inventory.items = _items
+	shop._quote()
+	if not one or shop._fit_total != 3:
+		push_error("FIELD receipt ignored free bag space")
+	_wallet = CoreRoot.get_money()
 	if shop._bill_rows.size() != 3:
 		push_error("FIELD receipt rows")
 		return

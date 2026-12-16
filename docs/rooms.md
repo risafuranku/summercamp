@@ -285,9 +285,11 @@ Interiors, the one-world rooms, doorways and windows.
   almost 180 degrees in one frame. Leave the cursor still at the end of a walk to
   stop edge turning. The keys still work. In the motel and shops a real object
   under the pointer takes priority over the bottom exit strip.
-- In Jednota the receipt lists each item. Click a line to put that item back.
-  Count money lays out actual notes and coins. The usual settlement handles change
-  and the purchase. Manual payment still works.
+- Jednota and the kiosk use the buying warden’s own inventory. The receipt and
+  till share the list of items that will fit, even with repeated goods. A shaded
+  line marked No space will stay on the counter. Click any line to put it back.
+  Click or drag cash to the mat. Count out cash covers the remaining balance
+  with real pieces. The cashier makes change and the ordinary payment debits once.
 - At the pumps, pick a nozzle, hold on the car or the fill button, then release.
   Switch grades freely before dispensing. Flow eases near the requested quantity.
   A full tank cuts off, other orders can still overflow the request. Return the
