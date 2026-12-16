@@ -44,6 +44,10 @@
 
 ## DONE
 
+- [x] Stojan má stupnici s přesným pásmem, čitelné bubny a rozpis výplaty. Pět typů zakázek ověřeno až po změnu peněz (9527f897).
+- [x] Účtenka v Jednotě a kiosku počítá jen zboží, které se vejde do vlastního batohu. Platba přijme i rychlé kliknutí a dopočítá zbytek (2a11ef56).
+- [x] V motelu se kamera plynule otáčí k cíli, malé předměty drží výběr a klíče na recepci zůstávají na místě. Zkouška třiceti tras ve čtyřce při třech časových krocích (e0bd25c3).
+- [x] Plán Liblic v PDA ukazuje šest míst, cestu po chodníku, otevírací dobu a nejbližší veřejný spoj do kempu (5461e421).
 - [x] Hlášení a deník na PDA, klepnutím na úkol se otevře plánek s cestou. Horní kompas vede k cíli, po vyřešení úkolu se značka zruší. Vlastní bod pro každého hráče, přiblížení plánku, okolí a linka 380 (1bd00289).
 - [x] Liblice a okolí mají směrovky. V motelu stačí vybrat cíl nebo předmět. V Jednotě lze vrátit konkrétní zboží a odpočítat peníze z peněženky. U pumpy jde vyměnit pistoli před tankováním a průtok před cílem zpomalí (1bd00289).
 
