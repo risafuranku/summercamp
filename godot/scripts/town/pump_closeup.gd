@@ -36,6 +36,7 @@ var _litres := 0.0
 var _pumping := false
 var _trigger := false
 var _settled_fuel := ""
+var _result: Dictionary = {}
 var _pump_t := 0.0
 var _hand: Texture2D
 var _loop: AudioStreamPlayer
@@ -57,6 +58,7 @@ func start(o: Dictionary) -> void:
 	order = o
 	_trigger = false
 	_settled_fuel = ""
+	_result = {}
 	_held = ""
 	_litres = 0.0
 	_pumping = false
@@ -75,6 +77,12 @@ func _order_text() -> String:
 	return "Fill her up. %s." % fuel.capitalize()
 
 
+## While held the trigger can still run past the order. Once released
+## there is no reason to prompt for more on an overfill or a wrong grade.
+func _done_filling() -> bool:
+	return _full or (_litres >= 0.05 and (_held != order.fuel or _litres >= _target() - _margin()))
+
+
 func _hotspots() -> Array:
 	var out: Array = []
 	if order.is_empty():
@@ -85,9 +93,9 @@ func _hotspots() -> Array:
 			out.append({"id": "hang" if _held == k else "take:" + str(k), "rect": Rect2(r.get_center().x - 16, 94, 32, 63)})
 	if _held != "":
 		out.append({"id": "hang", "rect": DONE})
-		if _full or (not _pumping and absf(_litres - _target()) <= _margin()):
+		if _done_filling() and not _trigger:
 			out.append({"id": "hang", "rect": FILL})
-		if not _full:
+		else:
 			out.append({"id": "car", "rect": Rect2(214, 20, 106, 201)})
 	return out
 
@@ -99,6 +107,8 @@ func _input(event: InputEvent) -> void:
 			_mouse = Vector2(-1, -1)
 		_hover = _hotspot_at(_mouse)
 		_trigger = false
+		if not event.pressed and _pumping:
+			_stop_flow()
 	super._input(event)
 
 
@@ -130,12 +140,16 @@ func _tick(delta: float) -> void:
 		_loop.stream = st
 		_loop.play()
 	elif not want and _pumping:
-		_pumping = false
-		_loop.stop()
-		play(SFX + "pump_click.mp3", -6.0)
+		_stop_flow()
 	if _pumping:
 		_pump_t += delta
 		_dispense(delta)
+
+
+func _stop_flow() -> void:
+	_pumping = false
+	_loop.stop()
+	play(SFX + "pump_click.mp3", -6.0)
 
 
 func _dispense(delta: float) -> void:
@@ -144,12 +158,13 @@ func _dispense(delta: float) -> void:
 	# stalled frame cannot cost the player a whole litre in one tick.
 	var left := _target() - _litres
 	if order.kind != "full":
-		flow = minf(flow, clampf(left * 3.0, 0.25, FLOW))
+		flow = minf(flow, clampf(left * 3.0, 0.18, FLOW))
 	_litres += flow * minf(delta, 0.1)
 	# A full tank clicks the nozzle off by itself.
 	if _litres >= float(order.get("tank", 40.0)):
 		_litres = float(order.get("tank", 40.0))
 		_full = true
+		_trigger = false
 		_pumping = false
 		_loop.stop()
 		play(SFX + "pump_click.mp3", -2.0)
@@ -219,10 +234,11 @@ func _finish() -> void:
 	if int(result["fee"]) + int(result["tip"]) > 0:
 		play(SFX_COINS, -4.0)
 	say(str(order.get("who", "Driver")), str(result["line"]))
-	served.emit(result)
+	_result = result
 	order = {}
+	served.emit(result)
 	get_tree().create_timer(1.6).timeout.connect(func():
-		if visible and order.is_empty():
+		if visible and is_same(_result, result) and order.is_empty():
 			close_view()
 	)
 
@@ -241,9 +257,10 @@ func _paint(c: Control) -> void:
 		c.draw_rect(DRUMS, Color(0.9, 0.9, 0.86))
 	# The counter: litres on top, dollars below, each drum rolling to the next digit.
 	var money := _money()
-	_drums(c, ROW_Y[0], _litres * 10.0, 1)
 	var display_money := money * LANG.CROWNS_PER_DOLLAR if LANG.current == "cs" else money
-	_drums(c, ROW_Y[1], display_money * 100.0, 2)
+	# Stopped drums settle on whole digits. Keep the unrounded bill for scoring.
+	_drums(c, ROW_Y[0], _litres * 10.0 if _pumping else roundf(_litres * 10.0), 1)
+	_drums(c, ROW_Y[1], display_money * 100.0 if _pumping else roundf(display_money * 100.0), 2)
 	# The nozzles: the one in your hand is gone from its holster.
 	if _held != "":
 		var r: Rect2 = NOZZLES[_held]
@@ -260,8 +277,12 @@ func _paint(c: Control) -> void:
 			var size := Vector2(_hand.get_width(), _hand.get_height()) * k
 			var shake := Vector2(0, 1 if _pumping and int(floorf(_pump_t * 12.0)) % 2 == 0 else 0)
 			c.draw_texture_rect(_hand, Rect2((CAP + Vector2(-8, -18) + shake).floor(), size), false)
+	_tag(c, Rect2(202, 35, 18, 12), "l", Color("201b16"), Color("ede3be"))
+	_tag(c, Rect2(202, 60, 18, 12), "Kč" if LANG.current == "cs" else "$", Color("201b16"), Color("ede3be"))
 	if not order.is_empty():
 		_docket(c)
+	elif not _result.is_empty():
+		_settlement(c)
 
 
 ## A fuel order's white docket stays up until the nozzle goes back. Labels
@@ -292,8 +313,11 @@ func _docket(c: Control) -> void:
 	_tag(c, Rect2(7, 9, 64, 13), tr("FUEL ORDER"), red, bone, true)
 	_tag(c, Rect2(7, 22, 64, 15), grade, bone, black, true)
 	_tag(c, Rect2(7, 37, 64, 15), amount, bone, black, true)
-	_tag(c, Rect2(202, 35, 18, 12), "l", black, bone)
-	_tag(c, Rect2(202, 60, 18, 12), "Kč" if LANG.current == "cs" else "$", black, bone)
+	var rate := float(PRICE[order.fuel])
+	var price := "$%.2f/l" % rate
+	if LANG.current == "cs":
+		price = ("%.2f Kč/l" % (rate * LANG.CROWNS_PER_DOLLAR)).replace(".", ",")
+	_tag(c, Rect2(7, 52, 64, 13), price, Color("cdbf9d"), black)
 	for key in NOZZLES:
 		var r: Rect2 = NOZZLES[key]
 		var marked: bool = _held == key or hovered() == "take:" + str(key)
@@ -307,12 +331,18 @@ func _docket(c: Control) -> void:
 	var remaining := "%0.2f l" % absf(over)
 	if order.kind == "money":
 		remaining = "%.1f Kč" % (absf(_money() - float(order.amount)) * LANG.CROWNS_PER_DOLLAR) if LANG.current == "cs" else "$%.2f" % absf(_money() - float(order.amount))
+	if LANG.current == "cs":
+		remaining = remaining.replace(".", ",")
 	var state := tr("Choose a nozzle")
 	if _held != "":
 		if not good:
 			state = tr("Wrong fuel")
 		elif close:
-			state = tr("On target")
+			var matched := roundi(_litres * 10) == roundi(goal * 10)
+			if order.kind == "money":
+				var units := 100.0 * (LANG.CROWNS_PER_DOLLAR if LANG.current == "cs" else 1)
+				matched = roundi(_money() * units) == roundi(float(order.amount) * units)
+			state = tr("On target") if matched else tr("Within tolerance")
 		elif over > tol:
 			state = tr("Over") + "  " + remaining
 		elif full:
@@ -321,21 +351,57 @@ func _docket(c: Control) -> void:
 			state = tr("Left to fill") + "  " + remaining
 	var paint := red if not good or over > tol else green if close else black
 	_tag(c, Rect2(82, 171, 120, 15), state, paint, bone)
-	var bar := Rect2(82, 187, 120, 6)
-	c.draw_rect(bar, black)
-	var f := clampf(_litres / goal, 0.0, 1.0)
-	c.draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(floorf(118 * f), 4)), hot if good and over <= tol else red)
-	c.draw_rect(Rect2(bar.end.x - 3, bar.position.y, 2, 6), bone)
+	_gauge(c, goal, tol, full, good)
 	if _held == "":
 		return
 	var prompt := tr("Hold to fill") if not _pumping else tr("Let go to stop")
-	if _full or (close and not _pumping):
-		prompt = tr("Return nozzle")
-	elif _pumping and (not good or over >= -tol):
+	if _pumping and (not good or over >= -tol):
 		prompt = tr("Stop!")
-	_tag(c, FILL, prompt, hot if hovered() == "car" or _pumping else bone, black)
+	elif _done_filling():
+		prompt = tr("Return nozzle")
+	elif not good:
+		prompt = tr("Wrong fuel")
+	var highlight := hovered() == "car" or _pumping or (_done_filling() and hovered() == "hang")
+	_tag(c, FILL, prompt, hot if highlight else bone, black)
 	var button := tr("Finish") if _litres >= 0.05 else tr("Put back")
-	_tag(c, DONE, button, hot if hovered() == "hang" else green if close else black, black if hovered() == "hang" else bone, true)
+	_tag(c, DONE, button, hot if hovered() == "hang" else paint, black if hovered() == "hang" else bone, true)
+
+
+## Keep the needle continuous. The last few drops have their own stretch
+## of the scale. Its green strip is exactly the same interval as the tip.
+func _gauge(c: Control, goal: float, tolerance: float, full: bool, good: bool) -> void:
+	var start := Vector2(83, 188)
+	var band := 8.0 * tolerance
+	var x := 118.0 * _litres / goal
+	if not full:
+		if _litres < goal - band:
+			x = 72.0 * _litres / (goal - band)
+		else:
+			x = 104.0 + 4.0 * (_litres - goal) / tolerance
+	x = clampf(roundf(x), 0.0, 118.0)
+	c.draw_rect(Rect2(start - Vector2.ONE, Vector2(120, 7)), Color("201b16"))
+	c.draw_rect(Rect2(start, Vector2(x, 5)), RETRO_UI.C_AMBER if good else Color("ad3b23"))
+	for tick in range(0, 118 if full else 72, 12):
+		c.draw_rect(Rect2(start + Vector2(tick, 0), Vector2(1, 2)), Color("a28965"))
+	if not full:
+		c.draw_rect(Rect2(start + Vector2(100, 0), Vector2(9, 5)), Color("569559"))
+		c.draw_rect(Rect2(start + Vector2(109, 0), Vector2(9, 5)), Color("ad3b23"))
+		for tick in range(72, 100, 4):
+			c.draw_rect(Rect2(start + Vector2(tick, 0), Vector2(1, 2)), Color("c9ac75"))
+	c.draw_rect(Rect2(start + Vector2(x - 1, -2), Vector2(3, 9)), Color("201b16"))
+	c.draw_rect(Rect2(start + Vector2(x, -2), Vector2(1, 9)), Color("fff3cd"))
+
+
+func _settlement(c: Control) -> void:
+	var bone := Color("ede3be")
+	var ink_color := Color("201b16")
+	var fine := int(_result.fine)
+	var label := tr("Fine") if fine > 0 else tr("Service fee")
+	_tag(c, Rect2(82, 171, 120, 15), label + "   " + LANG.money("$%d" % (fine if fine > 0 else _result.fee)), bone, ink_color)
+	if fine == 0:
+		_tag(c, Rect2(82, 186, 120, 15), tr("Tip") + "   " + LANG.money("$%d" % int(_result.tip)), bone, ink_color)
+	var amount := LANG.money("-$%d" % fine) if fine > 0 else "+" + LANG.money("$%d" % int(_result.fee + _result.tip))
+	_tag(c, Rect2(82, 201 if fine == 0 else 186, 120, 17), amount, Color("ad3b23") if fine > 0 else Color("316540"), bone, true)
 
 
 ## Six drums across the window; `value` in the last digit's units, `decimals` after the
@@ -360,7 +426,8 @@ func _drums(c: Control, y: float, value: float, decimals: int) -> void:
 		var frac: float = fracs[i]
 		var x := DRUMS.position.x + float(i) * w
 		var cell := Rect2(x + 1, y, w - 2, DRUM_H)
-		c.draw_rect(cell, Color(0.93, 0.92, 0.86))
+		var decimal := i >= 6 - decimals
+		c.draw_rect(cell, Color("f0dac3") if decimal else Color(0.93, 0.92, 0.86))
 		var dy := frac * DRUM_H
 		ink(c, f, Vector2(x + w * 0.5 - 3.0, y + DRUM_H - 3.0 - dy), str(digit), Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0), 10)
 		if frac > 0.0:
@@ -370,4 +437,4 @@ func _drums(c: Control, y: float, value: float, decimals: int) -> void:
 		c.draw_rect(Rect2(x, y - 6, w, 6), Color(0.55, 0.56, 0.55))
 		c.draw_rect(Rect2(cell.position.x, cell.position.y, cell.size.x, 2), Color(0, 0, 0, 0.25))
 		if i == 5 - decimals:
-			c.draw_rect(Rect2(x + w - 2, y + DRUM_H - 4, 2, 2), Color(0.1, 0.1, 0.12))
+			c.draw_rect(Rect2(x + w - 2, y + DRUM_H - 4, 3, 3), Color("832d1f"))

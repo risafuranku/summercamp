@@ -4,6 +4,8 @@ const TRIP := "_interior_manager.town_trip()"
 const ROOM := TRIP + "._room"
 const SELF := "get_tree().root.get_node('FieldCheck')"
 var pump
+var _pump_wallet := 0
+var _settlements := 0
 var _key_rect := Rect2()
 var _wallet := 0
 var _items: Array = []
@@ -12,6 +14,16 @@ var _items: Array = []
 func _pump() -> void:
 	pump = load("res://scripts/town/pump_closeup.gd").new()
 	_main._screen.add_child(pump)
+	var job = load("res://scripts/town/pump_job.gd").new()
+	pump.add_child(job)
+	job.set_process(false)
+	_pump_wallet = CoreRoot.get_money()
+	job.paid.connect(func(amount: int, _line: String):
+		_settlements += 1
+		_pump_wallet += amount
+		if CoreRoot.get_money() != _pump_wallet:
+			push_error("FIELD pump settlement did not match wallet"))
+	pump.served.connect(job._on_served)
 	pump.start({"fuel": "natural", "kind": "litres", "amount": 10, "tank": 28, "who": "Karel"})
 
 
@@ -43,6 +55,8 @@ func _ready() -> void:
 		["eval", SELF + "._pump()"], ["wait", 1.0], ["shot", "pump"],
 		["eval", SELF + "._pump_click(Vector2(106, 115))"], ["wait", 0.7], ["shot", "nozzle"],
 		["eval", SELF + "._pump_test()"], ["wait", 0.7], ["shot", "fill"],
+		["eval", SELF + "._pump_click(Vector2(250, 208))"], ["wait", 0.45], ["shot", "tip"],
+		["eval", SELF + "._pump_variants()"], ["wait", 0.55], ["shot", "money_order"],
 		["eval", SELF + "._pump_click(Vector2(250, 208))"], ["wait", 2.3],
 		["eval", "debug_jump_to(1, 19.25)"], ["wait", 0.5],
 		["eval", TRIP + "._open_room('motel')"], ["wait", 2.0], ["shot", "desk"],
@@ -297,7 +311,57 @@ func _pump_test() -> void:
 		if result.tip < 3 or result.fee != 2:
 			push_error("FIELD pump settlement")
 		else:
-			print("FIELD precise fill ", result))
+			print("FIELD precise fill ", result), CONNECT_ONE_SHOT)
+
+
+func _pump_variants() -> void:
+	var results: Array = []
+	pump.served.connect(func(result: Dictionary): results.append(result))
+	for kind in ["full", "wrong", "over", "money"]:
+		var goal: String = kind if kind in ["full", "money"] else "litres"
+		pump.start({"fuel": "special", "kind": goal, "amount": 5, "tank": 18, "who": "Karel"})
+		_pump_click(Vector2(175 if kind == "wrong" else 140, 115))
+		var fill: Vector2 = pump.FILL.get_center()
+		_pump_button(fill, true)
+		pump._pump_t = 1.0
+		if not pump._trigger:
+			push_error("FIELD trigger " + kind)
+		for i in 600:
+			pump._dispense(1.0 / 30)
+			if pump._full or (kind == "wrong" and pump._litres > 0.3):
+				break
+			if kind == "over" and pump._litres - pump._target() > 0.25:
+				break
+			if kind == "money" and absf(pump._money() - 5.0) < 0.01:
+				break
+		if kind == "full" and (not pump._full or pump._litres != 18.0):
+			push_error("FIELD tank cutoff")
+		if kind != "full" and pump._hotspot_at(fill) != "car":
+			push_error("FIELD trigger changed before release " + kind)
+		_pump_button(fill, false)
+		var litres: float = pump._litres
+		pump._tick(0.1)
+		if pump._litres != litres or pump._trigger or pump._hotspot_at(fill) != "hang":
+			push_error("FIELD did not stop on release " + kind)
+		if kind == "money":
+			if absf(pump._money() - 5.0) > 0.01:
+				push_error("FIELD currency conversion")
+			pump.served.connect(func(result: Dictionary):
+				if result.fee != 2 or result.tip < 3 or result.fine != 0 or _settlements != 5:
+					push_error("FIELD money settlement")
+				else:
+					print("FIELD money settlement ", result, " wallet verified x", _settlements), CONNECT_ONE_SHOT)
+			break
+		var before := results.size()
+		_pump_click(fill)
+		pump._clicked("hang")
+		if results.size() != before + 1:
+			push_error("FIELD duplicate or missing settlement " + kind)
+			return
+		var bill: Dictionary = results.back()
+		if (kind == "wrong" and (bill.fine != 10 or bill.fee != 0)) or (kind == "over" and (bill.fee != 1 or bill.tip != 0)) or (kind == "full" and (bill.fee != 2 or bill.tip < 3)):
+			push_error("FIELD wrong pump payout " + kind)
+		print("FIELD pump ", kind, " ", bill)
 
 
 func _last_pocket() -> void:

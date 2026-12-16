@@ -292,5 +292,9 @@ Interiors, the one-world rooms, doorways and windows.
   with real pieces. The cashier makes change and the ordinary payment debits once.
 - At the pumps, pick a nozzle, hold on the car or the fill button, then release.
   Switch grades freely before dispensing. Flow eases near the requested quantity.
-  A full tank cuts off, other orders can still overflow the request. Return the
-  nozzle to settle. The close-up emits one result through the existing job.
+  A full tank cuts off. On other orders holding past the green band can still
+  overfill. The scale expands near the end. Use the same tolerance as the tip,
+  in the units the customer requested. Stopped drums round for display only.
+  After release a completed or overfilled order offers to return the nozzle.
+  Returning it emits one result through the existing job and shows the fee
+  and tip or the fine. The next customer owns a new close timer.

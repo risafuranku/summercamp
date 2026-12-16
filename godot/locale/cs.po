@@ -35298,3 +35298,15 @@ msgstr "Položeno"
 
 msgid "Click or drag cash"
 msgstr "Klikni nebo přetáhni peníze"
+
+msgid "Service fee"
+msgstr "Za obsluhu"
+
+msgid "Tip"
+msgstr "Spropitné"
+
+msgid "Fine"
+msgstr "Pokuta"
+
+msgid "Within tolerance"
+msgstr "V toleranci"
