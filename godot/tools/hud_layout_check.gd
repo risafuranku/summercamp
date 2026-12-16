@@ -16,7 +16,7 @@ extends Node
 const HUD_MANAGER_SCRIPT = preload("res://scripts/hud_manager.gd")
 
 ## (640 x 720 and 960 x 1080: a half of the split screen, its bar in two rows.)
-const TEST_SIZES := [Vector2i(1280, 720), Vector2i(1024, 576), Vector2i(1280, 960), Vector2i(1280, 800), Vector2i(1680, 720), Vector2i(640, 720), Vector2i(960, 1080)]
+const TEST_SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(1024, 576), Vector2i(1280, 960), Vector2i(1280, 800), Vector2i(1680, 720), Vector2i(640, 720), Vector2i(960, 1080)]
 const EXPECTED_CAPTIONS := ["HEALTH", "STAMINA", "LIGHT", "CASH", "21 SEP", "EVENING", "GUESTS", "MAIL", "NIGHT RISK"]
 const EXPECTED_READOUTS := ["62", "$1,234", "18:42", "RAIN", "DRUNK 27%"]
 
@@ -178,8 +178,44 @@ func _check_rest(hud: Node, root: Control, size: Vector2i, failures: Array[Strin
 			failures.append("%s: message feed runs under the tracker" % size)
 	if banner == null or not banner.visible:
 		failures.append("%s: banner not shown" % size)
+	_check_cash(hud, size, failures)
 	hud.free()
 	return failures
+
+
+func _check_cash(hud: Node, size: Vector2i, failures: Array[String]) -> void:
+	var lang := load("res://scripts/lang.gd")
+	for locale in ["cs", "en"]:
+		lang.apply(locale)
+		var previous := 1234
+		for amount in [59332, 40000, -1234567, 1250, 1234]:
+			hud.call("on_money_changed", amount)
+			for pass_i in 2:
+				# The second pass has no measured cell yet (join or a resize mid-purchase).
+				if pass_i == 1:
+					hud.call("_rebuild_layout")
+				var scale := int(hud.get("_scale"))
+				var value := hud.get("_cash_value") as Label
+				var caption := value.get_parent().get_child(0) as Label
+				var unit := "Kč" if locale == "cs" else "$"
+				for field in [value, hud.get("_cash_delta") as Label]:
+					var l := field as Label
+					var showing := l.tr(l.text)
+					var is_delta := l != value
+					var expected := int(amount) - previous if is_delta else int(amount)
+					if locale == "cs":
+						expected *= 10
+					var digits := showing.replace(unit, "").replace(" ", "").replace(",", "")
+					var font := l.get_theme_font("font")
+					var width := font.get_string_size(showing, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+					if not digits.is_valid_int() or int(digits) != expected or (is_delta and expected > 0 and not digits.begins_with("+")):
+						failures.append("%s %s: got '%s', wanted %d" % [size, locale, showing, expected])
+					if not is_delta and not (showing + caption.tr(caption.text)).contains(unit):
+						failures.append("%s %s: no unit for '%s'" % [size, locale, showing])
+					if width > (HUD_MANAGER_SCRIPT.CELL_WIDTHS["cash"] - 6) * scale:
+						failures.append("%s %s: '%s' touches cash bezel" % [size, locale, showing])
+			previous = amount
+	lang.apply("en")
 
 
 func _collect_labels(node: Node, out: Array[String] = []) -> Array[String]:

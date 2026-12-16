@@ -35310,3 +35310,6 @@ msgstr "Pokuta"
 
 msgid "Within tolerance"
 msgstr "V toleranci"
+
+msgid "CASH ($)"
+msgstr "PENÍZE Kč"

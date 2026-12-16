@@ -115,6 +115,7 @@ var _health_value: Label
 var _health_bar: Control
 var _stamina_bar: Control
 var _light_bar: Control
+var _cash_caption: Label
 var _cash_value: Label
 var _cash_delta: Label
 var _clock_caption: Label
@@ -163,6 +164,7 @@ var _banner_sub: Label
 # Cached state
 var _money: int = 0
 var _money_known: bool = false
+var _last_change := 0
 var _money_flash: float = 0.0
 var _day: int = 1
 var _time_str: String = "09:00"
@@ -734,6 +736,7 @@ func _build_status_bar() -> void:
 	_light_bar = _put_bar(stam, torch, 25, 4)
 
 	var cash := _cell(_line_of("cash"), "cash", "CASH")
+	_cash_caption = cash.get_child(0) as Label
 	_cash_value = _put(cash, _big("$0", RETRO_UI.C_AMBER), ROW_VALUE)
 	_cash_delta = _put(cash, _caption(""), ROW_FOOTER)
 
@@ -1104,8 +1107,7 @@ func _refresh_all() -> void:
 		_stamina_bar.set_value(_stamina)
 	if _light_bar != null:
 		_light_bar.set_value(_light)
-	if _cash_value != null and _money_known:
-		_cash_value.text = _cash_text(_money)
+	_refresh_cash()
 	_refresh_clock()
 	_refresh_guests()
 	_refresh_mail()
@@ -1406,7 +1408,7 @@ func _apply_banner() -> void:
 	_banner_sub.text = _banner_sub_text.to_upper()
 	_banner_sub.visible = not _banner_sub_text.is_empty()
 	_banner_band.visible = _banner_timer > 0.0
-	_banner_band.size = Vector2(_banner_band.size.x, 0)
+	_banner_band.offset_bottom = _banner_band.offset_top
 	_update_banner(0.0)
 
 
@@ -1433,28 +1435,50 @@ func _update_banner(delta: float) -> void:
 func _apply_money(amount: int) -> void:
 	if _money_known and amount == _money:
 		return
-	var delta := amount - _money if _money_known else 0
+	_last_change = amount - _money if _money_known else 0
 	_money = amount
 	_money_known = true
-	if _cash_value != null:
-		_cash_value.text = _cash_text(amount)
-		_cash_value.add_theme_color_override("font_color", RETRO_UI.C_RED_LIGHT if amount < 0 else RETRO_UI.C_AMBER)
-	if delta != 0 and _cash_delta != null:
-		_cash_delta.text = "%s$%s" % ["+" if delta > 0 else "-", _format_money(absi(delta))]
-		_cash_delta.add_theme_color_override("font_color", RETRO_UI.C_GREEN if delta > 0 else RETRO_UI.C_RED_LIGHT)
+	if _last_change != 0:
 		_money_flash = 2.0
+	_refresh_cash()
 
 
-## The cash as its cell can hold it: in crowns "100 000 Kč" is wider than the cell (it was
-## cut at "593 320 K"), so a sum too long for it drops its unit; the caption says what it is.
-func _cash_text(amount: int) -> String:
-	var text := LANG.money("$%s" % _format_money(amount))
-	if _cash_value == null or _cash_value.size.x <= 0.0:
-		return text
-	var font := _cash_value.get_theme_font("font")
-	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _cash_value.get_theme_font_size("font_size")).x <= _cash_value.size.x:
-		return text
-	return text.replace(" Kč", "").replace("$", "")
+func _refresh_cash() -> void:
+	if _cash_value == null or not _money_known:
+		return
+	_fit_cash(_cash_value, _money, false)
+	_cash_value.add_theme_color_override("font_color", RETRO_UI.C_RED_LIGHT if _money < 0 else RETRO_UI.C_AMBER)
+	if _money_flash > 0.0:
+		_fit_cash(_cash_delta, _last_change, true)
+		_cash_delta.add_theme_color_override("font_color", RETRO_UI.C_GREEN if _last_change > 0 else RETRO_UI.C_RED_LIGHT)
+		_cash_delta.modulate.a = minf(_money_flash, 1.0)
+
+
+## The cell has a fixed width even before the first container sort on a joining peer.
+## Give the numerals priority. Move the unit upstairs before trying the small face.
+func _fit_cash(field: Label, amount: int, change: bool) -> void:
+	var prefix := "-" if amount < 0 else ("+" if change else "")
+	var text := LANG.money("%s$%s" % [prefix, _format_money(absi(amount))])
+	var room := _vp(CELL_WIDTHS["cash"] - 6)
+	var font := RETRO_UI.FONT_LABEL if change else RETRO_UI.FONT_BIG
+	var size := RETRO_UI.SIZE_LABEL if change else RETRO_UI.SIZE_BIG
+	var baseline := ROW_FOOTER if change else ROW_VALUE
+	var too_wide := RETRO_UI.text_width(text, font, size, _scale) > room
+	if not change:
+		_cash_caption.text = "CASH ($)" if too_wide else "CASH"
+		if too_wide:
+			text = text.replace(" Kč", "").replace("$", "")
+			too_wide = RETRO_UI.text_width(text, font, size, _scale) > room
+	if too_wide:
+		font = RETRO_UI.FONT_TEXT
+		size = RETRO_UI.SIZE_TEXT
+		if not change:
+			baseline -= 2
+		if RETRO_UI.text_width(text, font, size, _scale) > room:
+			text = text.replace(" Kč", "").replace("$", "").replace(",", "").replace(" ", "")
+	RETRO_UI.style_label(field, font, size, RETRO_UI.C_AMBER, _scale, not change)
+	RETRO_UI.place_on_baseline(field, baseline, _scale)
+	field.text = text
 
 
 func _update_money_flash(delta: float) -> void:
@@ -1694,8 +1718,7 @@ func _worst_risk_entry(payload: Dictionary) -> Dictionary:
 
 
 func _format_money(amount: int) -> String:
-	var negative := amount < 0
-	var digits := str(absi(amount))
+	var digits := str(amount)
 	var out := ""
 	var counter := 0
 	for i in range(digits.length() - 1, -1, -1):
@@ -1703,7 +1726,7 @@ func _format_money(amount: int) -> String:
 		counter += 1
 		if counter % 3 == 0 and i > 0:
 			out = "," + out
-	return ("-" + out) if negative else out
+	return out
 
 
 func _parse_time_to_minutes(time_str: String) -> int:
