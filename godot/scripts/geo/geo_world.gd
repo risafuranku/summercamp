@@ -909,6 +909,10 @@ func _picture(parent: Node3D, path: String, pos: Vector3, size: Vector2, facing:
 ## The village's white name plate where the 380 comes in: Liblice at the top of
 ## Pristoupimska (at the Pristoupim stop there is no village: only its poles).
 func _village_signs() -> void:
+	# Facing the turn from the lake, and beside the request stop in the fields.
+	var post = preload("res://scripts/town/fingerpost.gd")
+	post.put(self, GEO.mark_s("main_from") + 16, 5.3, [["LIBLICE", 0], ["BENZINA", -1]])
+	post.put(self, GEO.stop_s("pristoupim") + 16, 4.9, [["LIBLICE", 0], ["BUS 380", 2]])
 	for s in [[GEO.mark_s("sign_liblice"), "obec"]]:
 		var a := GEO.at(float(s[0]), 5.2)
 		var p: Vector3 = a["p"]

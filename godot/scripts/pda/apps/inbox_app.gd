@@ -1,101 +1,151 @@
 extends "res://scripts/pda/apps/pda_app.gd"
 
-## Messages (Richard 24. 11.: the pager goes, its messages come to the PDA): whatever happens
-## away from you (hud_manager.push_pager: a breakdown, the post, the mains, the hands' news),
-## newest first, a page at a time (no scrolling: the arrows turn the page). The ones not read
-## yet are marked; opening the app reads the page you see. A message of the same group as the
-## newest unread one takes its place (the post's "new mail" once, however many letters came).
-
+## Two views of the same shift. The live board shrinks when work is done.
+## Radio messages keep their timestamp and a link only while the job exists.
 const KEEP := 40
-## hud_manager's STATUS_* that light the warning.
-const WARN := 2
-
-## {text, kind, group, at ("21:07"), read}
 var messages: Array = []
+var _serial := 0
 var _page := 0
+var _history := false
+var _count := 1
+var _seek_unread := false
 
 
-func add(text: String, kind: int, group: String, at: String) -> void:
-	if group != "" and not messages.is_empty() and str(messages[0].get("group", "")) == group and not bool(messages[0].get("read", false)):
-		messages[0] = {"text": text, "kind": kind, "group": group, "at": at, "read": false}
-		return
-	messages.push_front({"text": text, "kind": kind, "group": group, "at": at, "read": false})
-	while messages.size() > KEEP:
+func add(text: String, kind: int, group: String, at: String, link := "") -> void:
+	_serial += 1
+	var m := {"text": text, "kind": kind, "group": group, "at": at, "read": false, "link": link, "id": "log%d" % _serial}
+	if group != "" and not messages.is_empty() and messages[0].group == group and messages[0].link == link and not messages[0].read:
+		messages.pop_front()
+	messages.push_front(m)
+	if messages.size() > KEEP:
 		messages.pop_back()
 
 
 func unread() -> int:
 	var n := 0
+	for m in os.guide.live.values():
+		if not m.read:
+			n += 1
 	for m in messages:
-		if not bool(m.get("read", false)):
+		if not m.read and not os.guide.live.has(m.link):
 			n += 1
 	return n
 
 
 func opened() -> void:
+	_seek_unread = true
 	_page = 0
+	_history = os.guide.live.is_empty()
+	if not _history:
+		for m in os.guide.live.values():
+			if not m.read:
+				return
+		_history = messages.any(func(m): return not m.read)
+
+
+func _tab(box: Rect2, label: String, chosen: bool, key: String, items: Array) -> void:
+	var n := items.filter(func(m): return not m.read).size()
+	if n > 0:
+		label += " %d" % n
+	if chosen:
+		os.fill(box)
+		os.text_c(box, os.clip(label, box.size.x - 3), os.glass())
+	else:
+		os.button(box, os.clip(label, box.size.x - 3), key)
 
 
 func draw(r: Rect2) -> void:
-	if messages.is_empty():
-		os.text_c(Rect2(r.position.x, r.position.y + 20, r.size.x, 10), os.tr("No messages."), os.mid())
-		return
-	var pages := _pages(r)
-	_page = clampi(_page, 0, pages.size() - 1)
-	var y := r.position.y + 2
-	for i in pages[_page]:
-		var m: Dictionary = messages[i]
-		var unread := not bool(m.get("read", false))
-		var lines: Array = os.wrap(str(m["text"]), r.size.x - 10)
-		# The time and a mark: unread filled, a warning with "!".
-		var mark := Rect2(r.position.x + 2, y + 2, 4, 4)
-		if unread:
-			os.fill(mark)
+	var live: Array = os.guide.live.values()
+	var half := floorf(r.size.x * 0.5)
+	_tab(Rect2(1, r.position.y + 2, half - 2, 13), os.tr("Active"), not _history, "live", live)
+	_tab(Rect2(half, r.position.y + 2, half - 1, 13), os.tr("Journal"), _history, "log", messages)
+	var pages: Array = [[]]
+	var budget := r.size.y - 36.0
+	var left := budget
+	for item in (messages if _history else live):
+		var entry: Dictionary = os.guide.resolve(item.link) if _history else item
+		var label := ">" if not entry.is_empty() and entry.pos.is_finite() else ""
+		if label != "" and entry.id != "" and entry.id == os.guide.target.get("id", ""):
+			label = os.tr("Tracked")
+		var title: String = item.text if _history else item.title
+		var lines: Array = os.wrap(title, r.size.x - 10)
+		var note: Array = [] if _history or item.detail == "" else os.wrap(str(item.detail), r.size.x - 10)
+		var h := 16 + 9 * (lines.size() + note.size())
+		if h > left and not pages[-1].is_empty():
+			pages.append([])
+			left = budget
+		if _seek_unread and not item.read:
+			_page = pages.size() - 1
+			_seek_unread = false
+		pages[-1].append([item, lines, note, h, label])
+		left -= h
+	_seek_unread = false
+	_count = pages.size()
+	_page = clampi(_page, 0, _count - 1)
+	var y := r.position.y + 18
+	if pages[_page].is_empty():
+		os.text_c(Rect2(0, y + 22, r.size.x, 10), os.tr("No messages." if _history else "All clear."), os.mid())
+	for data in pages[_page]:
+		var item: Dictionary = data[0]
+		var box := Rect2(1, y, r.size.x - 2, data[3] - 1)
+		var shown := str(data[4])
+		var id := "show:" + str(item.id)
+		var hovered: bool = shown != "" and os._hover == id
+		if shown != "":
+			os.hit(id, box)
+		if hovered:
+			os.frame(box)
+		var mark := Rect2(4, y + 3, 4, 4)
+		if item.read:
+			os.frame(mark, os.mid())
 		else:
-			os.frame(mark)
-		if int(m.get("kind", 0)) == WARN:
-			os.text_r(r.end.x - 2, y, "!")
-		os.text(r.position.x + 8, y, str(m.get("at", "")), os.mid())
-		y += 9
-		for l in lines:
-			os.text(r.position.x + 8, y, str(l))
-			y += 9
-		y += 3
-		os.hline(r.position.x + 2, r.end.x - 2, y - 2, os.mid())
-		# What is on the screen has been read.
-		m["read"] = true
-	if pages.size() > 1:
-		_arrows(r, pages.size())
+			os.fill(mark)
+		os.text(11, y + 1, str(item.at), os.mid())
+		if item.get("kind", 0) == 2:
+			os.text(36, y + 1, "!")
+		if shown != "":
+			os.text_r(r.end.x - 4, y + 1, os.tr("Map") + " >" if shown == ">" else shown)
+		var line_y := y + 10
+		for line in data[1]:
+			os.text(4, line_y, line)
+			line_y += 9
+		for line in data[2]:
+			os.text(4, line_y, line, os.mid())
+			line_y += 9
+		y += float(data[3])
+		os.hline(3, r.end.x - 3, y - 3, os.mid())
+		if item.get("left", -1.0) >= 0.0:
+			os.fill(Rect2(3, y - 4, roundf((r.size.x - 6) * item.left), 2))
+		item.read = true
+		if not _history:
+			for m in messages:
+				if m.link == item.id:
+					m.read = true
+	y = r.end.y - 15
+	os.button(Rect2(1, y, 22, 14), "<", "prev", _page > 0)
+	os.button(Rect2(r.end.x - 23, y, 22, 14), ">", "next", _page < _count - 1)
+	os.text_c(Rect2(24, y, r.size.x - 48, 14), "%d / %d" % [_page + 1, _count], os.mid())
 
 
-## The messages that fit on each page: [[index...], ...].
-func _pages(r: Rect2) -> Array:
-	var out: Array = []
-	var cur: Array = []
-	var room := r.size.y - 16.0
-	var used := 0.0
-	for i in messages.size():
-		var hgt := 9.0 * float(1 + os.wrap(str(messages[i]["text"]), r.size.x - 10).size()) + 3.0
-		if not cur.is_empty() and used + hgt > room:
-			out.append(cur)
-			cur = []
-			used = 0.0
-		cur.append(i)
-		used += hgt
-	if not cur.is_empty():
-		out.append(cur)
-	return out
-
-
-func _arrows(r: Rect2, n: int) -> void:
-	var y := r.end.y - 13
-	os.button(Rect2(r.position.x + 2, y, 18, 11), "<", "prev", _page > 0)
-	os.button(Rect2(r.end.x - 20, y, 18, 11), ">", "next", _page < n - 1)
-	os.text_c(Rect2(r.position.x + 20, y + 1, r.size.x - 40, 10), "%d/%d" % [_page + 1, n], os.mid())
+func wheel(direction: int, _at: Vector2) -> void:
+	_page = clampi(_page + direction, 0, _count - 1)
 
 
 func press(id: String) -> void:
-	if id == "prev":
-		_page -= 1
-	elif id == "next":
-		_page += 1
+	if id in ["log", "live"]:
+		_history = id == "log"
+		_seek_unread = true
+		_page = 0
+	elif id in ["prev", "next"]:
+		wheel(1 if id == "next" else -1, Vector2.ZERO)
+	elif id.begins_with("show:"):
+		var key := id.substr(5)
+		if _history:
+			for item in messages:
+				if item.id == key:
+					key = item.link
+					break
+		var entry: Dictionary = os.guide.resolve(key)
+		if not entry.is_empty() and entry.pos.is_finite():
+			os.guide.pin(entry)
+			os.open_app("map")

@@ -31,7 +31,7 @@ const BLINK_SEC := 0.5
 ## The apps in the order of their icons on the sheet.
 const APPS := [
 	["map", "Site plan", "res://scripts/pda/apps/map_app.gd"],
-	["inbox", "Messages", "res://scripts/pda/apps/inbox_app.gd"],
+	["inbox", "Notifications", "res://scripts/pda/apps/inbox_app.gd"],
 	["tasks", "Tasks", "res://scripts/pda/apps/tasks_app.gd"],
 	["clock", "Clock", "res://scripts/pda/apps/clock_app.gd"],
 	["snake", "Snake", "res://scripts/pda/apps/snake_app.gd"],
@@ -39,6 +39,7 @@ const APPS := [
 
 var main: Node
 ## The screen's size in its own pixels.
+var guide := preload("res://scripts/pda/field_guide.gd").new()
 var lcd := Vector2i(104, 240)
 ## 0 the glass as it is, 1 the backlight full on.
 var lit := 0.0
@@ -51,6 +52,7 @@ var _hits: Array = []
 var _down := ""
 var _hover := ""
 var _blink_t := 0.0
+var _map_t := 0.0
 var _blink_on := true
 var _sounds: Callable = Callable()
 
@@ -104,6 +106,11 @@ func tick(delta: float) -> void:
 		_blink_t = 0.0
 		_blink_on = not _blink_on
 		queue_redraw()
+	if app == "map":
+		_map_t += delta
+		if _map_t >= 2.0:
+			_map_t = 0.0
+			_apps[app]._survey()
 	if app != "" and _apps[app].wants_tick():
 		_apps[app].tick(delta)
 		queue_redraw()
@@ -255,10 +262,10 @@ func _draw_taskbar() -> void:
 	# The messages not read yet, as the office's tray shows the post.
 	var unread: int = _apps["inbox"].unread()
 	var right := lcd.x - 2.0
-	if unread > 0:
-		var s := "%d" % unread
+	if unread > 0 or app != "inbox":
+		var s := "%d" % unread if unread > 0 else ""
 		var r := Rect2(right - text_w(s) - 13, y + 2, text_w(s) + 13, TASK_H - 3)
-		if blink():
+		if unread > 0 and blink():
 			fill(r)
 			_envelope(Vector2(r.position.x + 2, y + 4), glass())
 			text(r.position.x + 11, y + 2, s, glass())
@@ -339,11 +346,18 @@ func _gui_input(event: InputEvent) -> void:
 	if mb == null:
 		return
 	accept_event()
+	if mb.pressed and app != "" and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if _apps[app].has_method("wheel"):
+			_apps[app].wheel(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, mb.position)
+			queue_redraw()
+		return
 	if mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if mb.pressed:
 		_down = _hit_at(mb.position)
 		_hover = _down
+		if _down == "paper" and app == "map":
+			_apps[app].start_drag(mb.position)
 		play("tap")
 		if _down == "" and app != "":
 			_apps[app].tap(mb.position)

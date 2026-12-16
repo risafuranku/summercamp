@@ -127,3 +127,10 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   6:15, the night overlay with it), and the evening's and the blue hour's ambient are higher
   (0.86, 0.52): the meadow under the red sky after sunset is dim, not black. At full night the haze separates the far trees while
   the foreground still needs the torch.
+
+## Finding the way from line 380
+
+`scripts/town/fingerpost.gd` places enamel directions at the junction, Přistoupim
+and both approaches to Liblice. The boards use the route tangent in `geo_data.gd`.
+Their small lettering viewports render once. `town_trip.landmarks()` supplies the
+PDA with the door locations, including a fallback before the village is loaded.

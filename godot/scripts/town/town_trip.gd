@@ -266,6 +266,25 @@ func _worldgen() -> Node:
 	return main.get("world_generator") if main != null else null
 
 
+## Pins are available before the town loads. Once there, use the actual doors.
+func landmarks() -> Array:
+	var out: Array = []
+	for station in GEO.data().get("fuel", []):
+		if station.get("k") == "benzina":
+			var loc := Vector3(float(station.p[0]), 0, float(station.p[1]))
+			if _geo != null and is_instance_valid(_geo) and _geo.pump_job != null:
+				loc = _geo.pump_job.global_position
+			out.append({"title": "Benzina", "pos": loc})
+	out.append({"title": GEO.HAMLET, "pos": GEO.stop_point("pristoupim").p})
+	out.append({"title": GEO.TOWN + " / 380", "pos": GEO.at(GEO.stop_s("liblice") - 3.0, -4.6).p})
+	var spots: Dictionary = _town.spots if is_instance_valid(_town) else {}
+	for d in [["motel", "Motel", -30.0, 8.0], ["jednota", "Jednota", -6.0, -8.8],
+			["pub", "Pub", 16.0, -9.3], ["chapel", "Chapel", -28.0, -15.0]]:
+		var fallback: Vector3 = TOWN.ORIGIN + Basis(Vector3.UP, TOWN.YAW) * Vector3(d[2], 0, d[3])
+		out.append({"title": tr(str(d[1])), "pos": spots.get(str(d[0]) + "_door", fallback), "door": d[0]})
+	return out
+
+
 ## In Lesna (or anywhere far from the camp): the night leaves you alone there.
 func away() -> bool:
 	var p := _player()
@@ -675,6 +694,7 @@ func _open_room(which: String) -> void:
 ## The room shut: out of its doorway on foot when you came in by it (the walk out's last eye,
 ## interior_manager._step_out_of), else the room breaking up into the village.
 func _room_closed() -> void:
+	walk_to_room = 0
 	drop_next()
 	var building = _room.walked_from
 	_room.walked_from = null
@@ -773,6 +793,8 @@ func _has_motel_key() -> bool:
 ## door opens for whoever is with them, the desk has a spare). 0 none.
 var motel_room_n := 0
 var _party_room := 0
+## Only an explicit "Room N" at reception continues through the corridor.
+var walk_to_room := 0
 ## Where each warden last went in the corridor (Coop "walk"), id -> spot.
 var _mate_spots: Dictionary = {}
 

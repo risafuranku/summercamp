@@ -180,9 +180,9 @@ func _open_cell(c: Vector2i) -> Vector2i:
 	return c
 
 
-func _path(a: Vector3, b: Vector3) -> PackedVector3Array:
+func _path(a: Vector3, b: Vector3, cache := true) -> PackedVector3Array:
 	var key := "%.1f:%.1f|%.1f:%.1f" % [a.x, a.z, b.x, b.z]
-	if _paths.has(key):
+	if cache and _paths.has(key):
 		return _paths[key]
 	var out := PackedVector3Array([a])
 	var g = _grid()
@@ -206,22 +206,25 @@ func _path(a: Vector3, b: Vector3) -> PackedVector3Array:
 		for p in pre:
 			out.append(Vector3(p.x, _ground_y(p), p.z))
 		if _astar.is_in_boundsv(ca) and _astar.is_in_boundsv(cb):
-			var ids := _astar.get_id_path(_open_cell(ca), _open_cell(cb))
-			for i in range(1, ids.size() - 1):
+			# A pin can be inside an occupied footprint. Follow the reachable
+			# approach, including its last cell, before pointing at the door.
+			var ids := _astar.get_id_path(_open_cell(ca), _open_cell(cb), not cache)
+			for i in range(1, ids.size() - 1 if cache else ids.size()):
 				out.append(g.grid_to_world(ids[i]))
 		for p in post:
 			out.append(Vector3(p.x, _ground_y(p), p.z))
 	out.append(b)
-	_paths[key] = out
+	if cache:
+		_paths[key] = out
 	return out
 
 
 ## The way between two places in the camp, for others who walk it as the hands do (the
 ## businesses' hands to and from the bus: scripts/business/hands_commute.gd).
-func way(a: Vector3, b: Vector3) -> PackedVector3Array:
+func way(a: Vector3, b: Vector3, cache := true) -> PackedVector3Array:
 	if not _nav_ok:
 		_rebuild_nav()
-	return _path(a, b)
+	return _path(a, b, cache)
 
 
 ## The road outside the barrier, where the hands come in from (world, on the ground).

@@ -347,8 +347,6 @@ func _lobby_things(hour: float) -> void:
 		_door_behind = hd as Node3D
 		if _door_behind != null:
 			_door_behind.visible = false
-	# The counter lit on the floor; the doors take you through by their own click.
-	_walker.floor_spots(["desk"], Vector2(0.8, 0.8))
 	_crew = MATES.new(room, sp, WAYS_LOBBY, "door")
 	room._look.yaw_limit_deg = 180.0
 	if parts.get("zapper") != null:
@@ -471,9 +469,6 @@ func _room_things(hour: float) -> void:
 	# Through the door you face the room: the door spot's own look is for going back to it, and
 	# you stood with your back to the room and spun round (the user 7. 11.).
 	room._base_rot = _walker.at_rot("entry")
-	# Two places lit on the floor, the room and the view from its window; everything else takes
-	# you to it by its own click (the user 7. 11.: "far too many places to stand").
-	_walker.floor_spots(["room", "window"], Vector2(0.8, 0.8))
 	_crew = MATES.new(room, sp, _ways(), "door")
 	if quirk != null:
 		quirk.things(hour)
@@ -1176,6 +1171,12 @@ func click(id: String, hour: float) -> bool:
 func _lobby_click(id: String, hour: float) -> bool:
 	if _walker != null and _walker.busy:
 		return true
+	if id == "stay":
+		var trip = room.get_parent()
+		if trip == null or not trip._has_motel_key():
+			return true
+		trip.walk_to_room = trip._key_room()
+		id = "hall"
 	match id:
 		"him":
 			_walker.go("desk", func():
@@ -1249,6 +1250,15 @@ func _room_click(id: String, _hour: float) -> bool:
 		return true
 	if _looking != "":
 		_unlook()
+		return true
+	if id == "rise":
+		if lying:
+			get_up()
+		return true
+	if id.begins_with("stand:"):
+		var spot := id.substr(6)
+		if _walker.spots.has(spot) and not lying:
+			_walker.go(spot)
 		return true
 	if _alarm_t > 0.0 and id == "clock":
 		_alarm_t = -1.0

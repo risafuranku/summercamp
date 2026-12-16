@@ -685,7 +685,7 @@ func _tell_started(ev: Dictionary) -> void:
 		return
 	var hud = _hud()
 	if hud != null and hud.has_method("push_pager"):
-		hud.push_pager(tr("Pager: %s") % tr(_start_line(ev)), 2, "day_events")
+		hud.push_pager(tr("Pager: %s") % tr(_start_line(ev)), 2, "day_events", "van" if str(ev.kind) == "delivery" else "d%s" % str(ev.id))
 	_page()
 
 

@@ -118,11 +118,8 @@ func order() -> bool:
 	return true
 
 
-## The plate down the right edge of the screen (the user 21. 10.: "the postman shows as a
-## notification with an icon on the right edge when you order the monitor";
-## ui/arrival_strip.gd): {} when there is nothing coming. {stage, icon ("van" on the way,
-## "parcel" waiting at the desk), left (0..1: on the way it fills as he comes nearer, at
-## the desk his patience running down)}.
+## A delivery for the PDA. Empty if none is due. Progress fills on the road
+## and runs down while the courier waits at the desk.
 func hud_row() -> Dictionary:
 	var d := state()
 	var st := str(d.get("stage", ""))

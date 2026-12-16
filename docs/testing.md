@@ -303,3 +303,20 @@ a small animated `<movie>.webp`. The business shot drivers (`jednota_shots`, `pr
 - **Frame times on the dev PC**: it has 16 GB and Unity, Grok Bot and other sessions' Godots
   run beside you. Look at the free RAM and the other processes first: at 3 GB free one run
   had an 81 s frame (paging). A frame-time failure only counts when it repeats on a quiet PC.
+
+## Field calls and Liblice
+
+Run `res://tools/field_check.tscn` on the hidden desktop with an isolated APPDATA,
+a rendering device and `-- --out=DIR --lang=cs`. Check the log for `FIELD` errors
+and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
+
+- The default route opens a card, checks the pin and route, changes a live location,
+  resolves it, drops a manual pin, resets the session and opens a busy camp plan.
+- Add `--town` for the 380, receipt correction and payment, nozzle selection, trigger,
+  a metered 10 l fill and a motel stay. The TV test deliberately leaves stale door
+  hover in place before clicking the set. Confirm the bathroom and corridor shots.
+- Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
+  in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
+  `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.
+- For two rendered instances use `godot/tools/motel_coop.py`. The player’s PDA and
+  waypoint stay local. Purchases, keys and doors use the existing shared simulation.

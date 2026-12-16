@@ -24,13 +24,18 @@ const CAP := Vector2(262, 100)
 const PRICE := {"natural": 0.8, "special": 0.75, "diesel": 0.7}
 const NAMES := {"natural": "Natural", "special": "Special", "diesel": "diesel"}
 ## Litres a second at full flow, and how long it takes to get there.
-const FLOW := 2.2
+const LANG = preload("res://scripts/lang.gd")
+const FILL := Rect2(218, 198, 95, 20)
+const DONE := Rect2(82, 198, 120, 20)
+const FLOW := 3.2
 const RAMP := 0.7
 
 var order: Dictionary = {}       # {fuel, kind: "money"|"litres"|"full", amount, tank, who}
 var _held := ""                  # the nozzle in hand, or ""
 var _litres := 0.0
 var _pumping := false
+var _trigger := false
+var _settled_fuel := ""
 var _pump_t := 0.0
 var _hand: Texture2D
 var _loop: AudioStreamPlayer
@@ -50,6 +55,8 @@ func _ready() -> void:
 
 func start(o: Dictionary) -> void:
 	order = o
+	_trigger = false
+	_settled_fuel = ""
 	_held = ""
 	_litres = 0.0
 	_pumping = false
@@ -70,17 +77,39 @@ func _order_text() -> String:
 
 func _hotspots() -> Array:
 	var out: Array = []
-	if _held == "":
-		for k in NOZZLES.keys():
-			out.append({"id": "take:" + str(k), "rect": NOZZLES[k]})
-	else:
-		out.append({"id": "hang", "rect": NOZZLES[_held].grow(4)})
-		out.append({"id": "car", "rect": Rect2(214, 20, 106, 170)})
+	if order.is_empty():
+		return out
+	for k in NOZZLES:
+		var r: Rect2 = NOZZLES[k]
+		if _held == k or _litres < 0.05:
+			out.append({"id": "hang" if _held == k else "take:" + str(k), "rect": Rect2(r.get_center().x - 16, 94, 32, 63)})
+	if _held != "":
+		out.append({"id": "hang", "rect": DONE})
+		if _full or (not _pumping and absf(_litres - _target()) <= _margin()):
+			out.append({"id": "hang", "rect": FILL})
+		if not _full:
+			out.append({"id": "car", "rect": Rect2(214, 20, 106, 201)})
 	return out
 
 
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_mouse = (event.position - _view.position) / float(_k)
+		if not Rect2(0, 0, W, H).has_point(_mouse):
+			_mouse = Vector2(-1, -1)
+		_hover = _hotspot_at(_mouse)
+		_trigger = false
+	super._input(event)
+
+
 func _clicked(id: String) -> void:
-	if id.begins_with("take:"):
+	if order.is_empty():
+		return
+	if id == "car":
+		_trigger = true
+		return
+	if id.begins_with("take:") and _litres < 0.05:
+		_litres = 0.0
 		_held = id.trim_prefix("take:")
 		play(SFX + "nozzle_out.mp3", -6.0)
 		return
@@ -89,8 +118,9 @@ func _clicked(id: String) -> void:
 
 
 func _tick(delta: float) -> void:
-	# Hold the button over the car (or anywhere but the holsters) to pump.
-	var want = _held != "" and not _full and INSTANCE.input(self).is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _mouse.x >= 0.0 and hovered() != "hang"
+	# Picking a nozzle, even by a long press, cannot dispense a drop.
+	_trigger = _trigger and hovered() == "car" and INSTANCE.input(self).is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var want := _trigger and _held != "" and not _full and not order.is_empty()
 	if want and not _pumping:
 		_pumping = true
 		_pump_t = 0.0
@@ -105,19 +135,43 @@ func _tick(delta: float) -> void:
 		play(SFX + "pump_click.mp3", -6.0)
 	if _pumping:
 		_pump_t += delta
-		var flow := FLOW * clampf(_pump_t / RAMP, 0.08, 1.0)
-		_litres += flow * delta
-		# A full tank clicks the nozzle off by itself.
-		if _litres >= float(order.get("tank", 40.0)):
-			_litres = float(order.get("tank", 40.0))
-			_full = true
-			_pumping = false
-			_loop.stop()
-			play(SFX + "pump_click.mp3", -2.0)
+		_dispense(delta)
+
+
+func _dispense(delta: float) -> void:
+	var flow := FLOW * clampf(_pump_t / RAMP, 0.08, 1.0)
+	# Ease down through the last litre. Still possible to overfill. A
+	# stalled frame cannot cost the player a whole litre in one tick.
+	var left := _target() - _litres
+	if order.kind != "full":
+		flow = minf(flow, clampf(left * 3.0, 0.25, FLOW))
+	_litres += flow * minf(delta, 0.1)
+	# A full tank clicks the nozzle off by itself.
+	if _litres >= float(order.get("tank", 40.0)):
+		_litres = float(order.get("tank", 40.0))
+		_full = true
+		_pumping = false
+		_loop.stop()
+		play(SFX + "pump_click.mp3", -2.0)
 
 
 func _money() -> float:
-	return _litres * float(PRICE.get(_held if _held != "" else str(order.get("fuel", "natural")), 0.8))
+	var kind := _held if _held != "" else _settled_fuel
+	return _litres * float(PRICE.get(kind, 0.8))
+
+
+func _target() -> float:
+	if order.kind == "money":
+		return float(order.amount) / float(PRICE[order.fuel])
+	if order.kind == "litres":
+		return float(order.amount)
+	return float(order.tank)
+
+
+func _margin() -> float:
+	if order.kind == "money":
+		return 0.05 / float(PRICE[order.fuel])
+	return 0.01 if order.kind == "full" else 0.05
 
 
 func _finish() -> void:
@@ -125,7 +179,9 @@ func _finish() -> void:
 	_loop.stop()
 	_pumping = false
 	var result := {"fee": 0, "tip": 0, "fine": 0, "line": ""}
+	_trigger = false
 	if _litres < 0.05:
+		_litres = 0.0
 		_held = ""
 		return
 	if _held != str(order["fuel"]):
@@ -158,6 +214,7 @@ func _finish() -> void:
 		else:
 			result["fee"] = 1
 			result["line"] = "I said %s. I'm not paying for your extra." % (("%d dollars" % int(order["amount"])) if str(order["kind"]) == "money" else ("%d litres" % int(order["amount"])))
+	_settled_fuel = _held
 	_held = ""
 	if int(result["fee"]) + int(result["tip"]) > 0:
 		play(SFX_COINS, -4.0)
@@ -185,20 +242,100 @@ func _paint(c: Control) -> void:
 	# The counter: litres on top, dollars below, each drum rolling to the next digit.
 	var money := _money()
 	_drums(c, ROW_Y[0], _litres * 10.0, 1)
-	_drums(c, ROW_Y[1], money * 100.0, 2)
+	var display_money := money * LANG.CROWNS_PER_DOLLAR if LANG.current == "cs" else money
+	_drums(c, ROW_Y[1], display_money * 100.0, 2)
 	# The nozzles: the one in your hand is gone from its holster.
 	if _held != "":
 		var r: Rect2 = NOZZLES[_held]
-		c.draw_rect(Rect2(r.position + Vector2(4, 2), Vector2(r.size.x - 8, 22)), Color(0.12, 0.12, 0.12))
+		# The hose stays attached below a recessed, empty metal cradle.
+		var socket := Rect2(r.position + Vector2(-1, -1), r.size + Vector2(2, 6))
+		c.draw_rect(socket, Color("783927"))
+		c.draw_rect(socket.grow(-1), Color("432b22"))
+		c.draw_rect(socket.grow(-2), Color("696056"), false, 1)
+		c.draw_rect(socket.grow(-3), Color("161411"))
+		c.draw_rect(socket.grow(-5), Color("211f1a"))
+		c.draw_rect(Rect2(socket.position + Vector2(5, 6), Vector2(socket.size.x - 10, 3)), Color("12100e"))
 		if _hand != null:
 			var k := 0.55
 			var size := Vector2(_hand.get_width(), _hand.get_height()) * k
 			var shake := Vector2(0, 1 if _pumping and int(floorf(_pump_t * 12.0)) % 2 == 0 else 0)
 			c.draw_texture_rect(_hand, Rect2((CAP + Vector2(-8, -18) + shake).floor(), size), false)
-	if hovered() != "":
-		for h in _hotspots():
-			if str(h["id"]) == hovered() and str(h["id"]) != "car":
-				c.draw_rect(h["rect"], Color(1.0, 0.92, 0.6, 0.18))
+	if not order.is_empty():
+		_docket(c)
+
+
+## A fuel order's white docket stays up until the nozzle goes back. Labels
+## and the two readouts use the same units as the hand-written amount.
+func _tag(c: Control, r: Rect2, s: String, paper: Color, ink: Color, bold := false) -> void:
+	c.draw_rect(Rect2(r.position + Vector2(1, 1), r.size), Color(0.06, 0.045, 0.025, 0.8))
+	c.draw_rect(r, paper)
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), paper.lightened(0.18))
+	c.draw_string(RETRO_UI.FONT_LABEL if bold else RETRO_UI.FONT_TEXT, r.position + Vector2(0, floorf(r.size.y / 2) + 3), s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 8, ink)
+
+
+func _docket(c: Control) -> void:
+	var black := Color("201b16")
+	var bone := Color("ede3be")
+	var red := Color("ad3b23")
+	var green := Color("316540")
+	var hot := RETRO_UI.C_AMBER
+	var amount: String = tr("Full tank")
+	var goal := _target()
+	var over := _litres - goal
+	var tol := _margin()
+	var close := absf(over) <= tol
+	var full := str(order.kind) == "full"
+	var good: bool = _held == "" or _held == order.fuel
+	var grade := tr(str(NAMES[order.fuel])).to_upper()
+	if not full:
+		amount = LANG.money("$%d" % int(order.amount)) if order.kind == "money" else "%d l" % int(order.amount)
+	_tag(c, Rect2(7, 9, 64, 13), tr("FUEL ORDER"), red, bone, true)
+	_tag(c, Rect2(7, 22, 64, 15), grade, bone, black, true)
+	_tag(c, Rect2(7, 37, 64, 15), amount, bone, black, true)
+	_tag(c, Rect2(202, 35, 18, 12), "l", black, bone)
+	_tag(c, Rect2(202, 60, 18, 12), "Kč" if LANG.current == "cs" else "$", black, bone)
+	for key in NOZZLES:
+		var r: Rect2 = NOZZLES[key]
+		var marked: bool = _held == key or hovered() == "take:" + str(key)
+		var color := hot if marked else bone
+		if _held == key and not good:
+			color = Color("ff9470")
+		var box := Rect2(r.get_center().x - 16, 144, 32, 12)
+		_tag(c, box, tr(str(NAMES[key])).capitalize(), color, black)
+		if marked or (_held == "" and key == order.fuel):
+			c.draw_rect(r.grow(2), hot if marked else bone, false, 1)
+	var remaining := "%0.2f l" % absf(over)
+	if order.kind == "money":
+		remaining = "%.1f Kč" % (absf(_money() - float(order.amount)) * LANG.CROWNS_PER_DOLLAR) if LANG.current == "cs" else "$%.2f" % absf(_money() - float(order.amount))
+	var state := tr("Choose a nozzle")
+	if _held != "":
+		if not good:
+			state = tr("Wrong fuel")
+		elif close:
+			state = tr("On target")
+		elif over > tol:
+			state = tr("Over") + "  " + remaining
+		elif full:
+			state = tr("Full tank")
+		else:
+			state = tr("Left to fill") + "  " + remaining
+	var paint := red if not good or over > tol else green if close else black
+	_tag(c, Rect2(82, 171, 120, 15), state, paint, bone)
+	var bar := Rect2(82, 187, 120, 6)
+	c.draw_rect(bar, black)
+	var f := clampf(_litres / goal, 0.0, 1.0)
+	c.draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(floorf(118 * f), 4)), hot if good and over <= tol else red)
+	c.draw_rect(Rect2(bar.end.x - 3, bar.position.y, 2, 6), bone)
+	if _held == "":
+		return
+	var prompt := tr("Hold to fill") if not _pumping else tr("Let go to stop")
+	if _full or (close and not _pumping):
+		prompt = tr("Return nozzle")
+	elif _pumping and (not good or over >= -tol):
+		prompt = tr("Stop!")
+	_tag(c, FILL, prompt, hot if hovered() == "car" or _pumping else bone, black)
+	var button := tr("Finish") if _litres >= 0.05 else tr("Put back")
+	_tag(c, DONE, button, hot if hovered() == "hang" else green if close else black, black if hovered() == "hang" else bone, true)
 
 
 ## Six drums across the window; `value` in the last digit's units, `decimals` after the

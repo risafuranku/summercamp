@@ -128,6 +128,10 @@ func _spawn() -> void:
 	elif kind == "litres":
 		amount = [5, 10, 15, 20, 25][_rng.randi() % 5]
 	var order := {"fuel": fuel, "kind": kind, "amount": amount, "tank": _rng.randf_range(18.0, 34.0), "who": DRIVERS[_rng.randi() % DRIVERS.size()]}
+	# No driver asks for more than fits in their car.
+	if kind != "full":
+		var litres := float(amount) / float(PUMP_CLOSEUP.PRICE[fuel]) if kind == "money" else float(amount)
+		order.tank = maxf(float(order.tank), litres + 0.5)
 	_cars.append({"node": car, "pump": pump, "state": "in", "path": path, "i": 1, "order": order,
 		"self": not on, "t": _rng.randf_range(14.0, 26.0)})
 	_sound(SFX + "car_in.mp3", car.global_position)

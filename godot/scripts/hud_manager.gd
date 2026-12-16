@@ -1,9 +1,8 @@
 extends Node
 ## Build-engine style HUD.
 ##
-##   ┌ message feed (Duke3D quotes)                      objective tracker ┐
-##   │                                                     arrivals       │
-##   │                                                     guest card     │
+##   ┌ message feed (Duke3D quotes)     compass                         ┐
+##   │                             selected waypoint                   │
 ##   │ ════════════════ centre banner band (NIGHT 1) ══════════════════  │
 ##   │                              +   ▼ 24M (objective marker)          │
 ##   │                       [E] ENTER RECEPTION                          │
@@ -15,7 +14,7 @@ extends Node
 ##
 ## Layout rules (asserted by tools/hud_layout_check.tscn):
 ## - every status-bar label sits on a fixed baseline inside its cell and fits its width;
-## - the right column stacks tracker -> arrivals -> guest card, never overlapping;
+## - the inspection card clears the optional story tracker in tools;
 ## - the banner is a full-width band drawn above both, so it reads as a deliberate
 ##   title card rather than text spilling over a panel;
 ## - the objective marker is screen-space and constant-size; it hides close to the
@@ -31,8 +30,7 @@ const LANG = preload("res://scripts/lang.gd")
 
 const HUD_LAYER_INDEX := 65
 const HINT_LAYER_INDEX := 70
-## The right column (checklist, arrivals, night jobs): above the interiors (80-85). Since
-## 24. 11. its lines are the PDA's Tasks (scripts/pda/): only tools show it (`force_side`).
+## The optional story checklist is for tools. Live issues belong to the PDA.
 const SIDE_LAYER_INDEX := 97
 
 # Message kinds (push_status).
@@ -57,8 +55,6 @@ const FEED_FADE_SEC := 0.8
 const CARD_HOLD_SEC := 7.0
 const TRACKER_WIDTH_VP := 150
 const CARD_WIDTH_VP := 132
-## Arrivals panel: parties on the road / at the barrier and whether their room is ready.
-const ARRIVALS_MAX_ROWS := 4
 const WAYPOINT_HIDE_DISTANCE := 4.5
 const WAYPOINT_EDGE_VP := 14.0
 
@@ -138,19 +134,10 @@ var _feed_box: VBoxContainer
 ## the messages and I miss them"). Hidden with the rest for the week report, game over.
 var _feed_layer: CanvasLayer
 var _objective_panel: Control
-var _arrivals_panel: Control
-## The plates at the right edge: parties on the way or at the desk (scripts/ui/arrival_strip.gd).
-var _arrival_rings: Control
-## The camp's troubles as plates under the arrivals' (scripts/ui/trouble_strip.gd).
-var _trouble_strip: Control
-var _troubles: Array = []
 var _side_layer: CanvasLayer
 var _side_root: Control
-var _arrivals_box: VBoxContainer
-var _arrivals: Array = []
-var _jobs_panel: Control
+## Read by the PDA checklist, including the story camp.
 var _jobs_heading := "TONIGHT"
-var _jobs_box: VBoxContainer
 var _jobs: Array = []
 var _objective_title: Label
 var _objective_text: Label
@@ -268,14 +255,7 @@ func on_money_changed(new_amount: int) -> void:
 func set_world_hud_visible(visible: bool, side := visible) -> void:
 	_world_visible = visible
 	if _feed_layer != null:
-		# `side` is main's "a room, not a menu": the feed stays, over at the right (a
-		# room's own list of jobs is at the top left).
-		_feed_layer.visible = visible or side
-		if _feed_box != null:
-			var room := not visible and side
-			var w := _feed_box.size.x
-			var screen_w := get_viewport().get_visible_rect().size.x
-			_feed_box.position.x = (screen_w - w - _vp(4)) if room else _vp(4)
+		_feed_layer.visible = visible
 	if _side_layer != null:
 		_side_layer.visible = side and force_side
 	if _layer != null:
@@ -365,6 +345,11 @@ func push_status(text: String, kind: int = STATUS_INFO, group: String = "") -> v
 	if text.strip_edges().is_empty():
 		return
 	_ensure_world_hud()
+	# While indoors there is no second feed stacked over the room. Keep
+	# immediate dialogue at its source, send status lines to the PDA.
+	if not _world_visible and kind != STATUS_QUOTE and _pda() != null:
+		push_pager(text, kind, group)
+		return
 	var color := RETRO_UI.C_BONE
 	match kind:
 		STATUS_GOOD:
@@ -393,7 +378,7 @@ func push_status(text: String, kind: int = STATUS_INFO, group: String = "") -> v
 ## hands' news): to the PDA's messages (since 24. 11., instead of the belt pager: it buzzes in
 ## your pocket, scripts/pda/pda.gd), in CampStat's log too. The lines keep their "Pager: "
 ## (their Czech has it); the screen does not show it.
-func push_pager(text: String, kind: int = STATUS_INFO, group: String = "") -> void:
+func push_pager(text: String, kind: int = STATUS_INFO, group: String = "", link := "") -> void:
 	if text.strip_edges().is_empty():
 		return
 	_ensure_world_hud()
@@ -412,7 +397,7 @@ func push_pager(text: String, kind: int = STATUS_INFO, group: String = "") -> vo
 	shown = shown.substr(0, 1).to_upper() + shown.substr(1)
 	var pda = _pda()
 	if pda != null:
-		pda.notify(shown, kind, group)
+		pda.notify(shown, kind, group, link)
 
 
 ## The warden's PDA (main's).
@@ -665,8 +650,6 @@ func _rebuild_layout() -> void:
 	_build_status_bar()
 	_build_feed()
 	_build_objective()
-	_build_arrivals()
-	_build_jobs()
 	_build_card()
 	_build_banner()
 	_build_crosshair_and_hint()
@@ -926,56 +909,6 @@ func _build_objective() -> void:
 	box.add_child(_objective_progress)
 
 
-func _build_arrivals() -> void:
-	_arrival_rings = load("res://scripts/ui/arrival_strip.gd").new()
-	_arrival_rings.name = "ArrivalStrip"
-	_arrival_rings.set("font", RETRO_UI.FONT_LABEL)
-	_arrival_rings.set("ui_scale", _scale)
-	# On the feed's layer: it stays up in rooms too (who is coming matters at the desk).
-	_feed_layer.add_child(_arrival_rings)
-	if not _arrivals.is_empty():
-		_arrival_rings.set_rows(_arrivals)
-	_trouble_strip = load("res://scripts/ui/trouble_strip.gd").new()
-	_trouble_strip.name = "TroubleStrip"
-	_trouble_strip.set("font", RETRO_UI.FONT_TEXT)
-	_trouble_strip.set("ui_scale", _scale)
-	_feed_layer.add_child(_trouble_strip)
-	_trouble_strip.set_rows(_troubles)
-	var panel := _plate()
-	panel.name = "Arrivals"
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	panel.offset_right = -_vp(4)
-	panel.offset_left = -_vp(4 + TRACKER_WIDTH_VP)
-	panel.offset_top = _vp(4)
-	panel.visible = false
-	_side_root.add_child(panel)
-	_arrivals_panel = panel
-	_arrivals_box = VBoxContainer.new()
-	_arrivals_box.add_theme_constant_override("separation", int(_vp(2)))
-	_arrivals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(_arrivals_box)
-
-
-func _build_jobs() -> void:
-	var panel := _plate()
-	panel.name = "NightJobs"
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	panel.offset_right = -_vp(4)
-	panel.offset_left = -_vp(4 + TRACKER_WIDTH_VP)
-	panel.offset_top = _vp(4)
-	panel.visible = false
-	_side_root.add_child(panel)
-	_jobs_panel = panel
-	_jobs_box = VBoxContainer.new()
-	_jobs_box.add_theme_constant_override("separation", int(_vp(2)))
-	_jobs_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(_jobs_box)
-
-
 ## Rows from NightJobs.hud_rows(): what is broken tonight and where.
 ## `heading`: TONIGHT for the night's jobs, TODAY for the day's events.
 func set_jobs(rows: Array, heading: String = "TONIGHT") -> void:
@@ -983,36 +916,6 @@ func set_jobs(rows: Array, heading: String = "TONIGHT") -> void:
 		return
 	_jobs = rows.duplicate(true)
 	_jobs_heading = heading
-	_refresh_jobs()
-
-
-func _refresh_jobs() -> void:
-	if _jobs_panel == null:
-		return
-	for c in _jobs_box.get_children():
-		_jobs_box.remove_child(c)
-		c.queue_free()
-	_jobs_panel.visible = not _jobs.is_empty()
-	if _jobs.is_empty():
-		return
-	_jobs_box.add_child(RETRO_UI.label(_jobs_heading, RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_RED_LIGHT if _jobs_heading == "TONIGHT" else RETRO_UI.C_AMBER, _scale))
-	for row_any in _jobs:
-		var row: Dictionary = row_any
-		_jobs_box.add_child(_body(str(row.get("title", "")), RETRO_UI.C_BONE))
-		var where := _caption("  " + str(row.get("where", "")).to_upper(), RETRO_UI.C_AMBER)
-		_jobs_box.add_child(where)
-	_jobs_panel.size = Vector2(_vp(TRACKER_WIDTH_VP), 0)
-
-
-## The camp's troubles as plates (scripts/ui/trouble_board.gd: the day's events, the night's jobs,
-## the businesses' queues).
-func set_troubles(rows: Array) -> void:
-	if rows == _troubles:
-		return
-	_troubles = rows.duplicate(true)
-	if _trouble_strip != null and is_instance_valid(_trouble_strip):
-		_trouble_strip.set_rows(_troubles)
-	_stack_plates()
 
 
 const SHIFT_LINE := preload("res://scripts/ui/shift_line.gd")
@@ -1028,101 +931,6 @@ func set_shift_bands(bands: Array) -> void:
 func _time_of_day_now() -> float:
 	var at := _time_str.split(":")
 	return float(at[0]) + float(at[1]) / 60.0 if at.size() == 2 else 12.0
-
-
-## The post's plate on the right edge (post_delivery.hud_row(); {} none).
-func set_post(row: Dictionary) -> void:
-	if _arrival_rings != null and is_instance_valid(_arrival_rings) and _arrival_rings.has_method("set_post"):
-		_arrival_rings.set_post(row)
-	_stack_plates()
-
-
-## The wholesaler's van's plate under the post's (day_events.van_hud_row(); {} none).
-func set_van(row: Dictionary) -> void:
-	if _arrival_rings != null and is_instance_valid(_arrival_rings) and _arrival_rings.has_method("set_van"):
-		_arrival_rings.set_van(row)
-	_stack_plates()
-
-
-## The troubles' plates go on under the arrivals', the post's and the van's.
-func _stack_plates() -> void:
-	if _trouble_strip == null or not is_instance_valid(_trouble_strip) or _arrival_rings == null or not is_instance_valid(_arrival_rings):
-		return
-	var extra := (0 if (_arrival_rings.get("post") as Dictionary).is_empty() else 1) + (0 if (_arrival_rings.get("van") as Dictionary).is_empty() else 1)
-	var above := mini(_arrivals.size() + extra, 6)
-	_trouble_strip.set("arrivals", above)
-	# The whole column up as far as it takes to stay off the status bar, and no further than
-	# the top of the screen (a long list went up over the arrivals' plates: "1" through them).
-	var u := float(maxi(1, int(_trouble_strip.get("ui_scale"))))
-	var step := 17.0 * u
-	var rows: int = mini(_troubles.size(), 7) + (1 if _troubles.size() > 7 else 0)
-	var h: float = float(_trouble_strip.size.y)
-	var bottom: float = h - get_bar_height_px() - 3.0 * u
-	var first := h * 0.42 - step * float(above) * 0.5 if above > 0 else h * 0.3
-	var low := (h * 0.42 + step * float(above) * 0.5 + 6.0 * u if above > 0 else h * 0.3) + step * float(rows)
-	var shift := clampf(low - bottom, 0.0, maxf(0.0, first - 4.0 * u))
-	_trouble_strip.set("shift_up", shift)
-	_arrival_rings.set("shift_up", shift)
-
-
-## Rows from GuestManager.get_arrivals(): who is coming, when, to which room, ready?
-func set_arrivals(rows: Array) -> void:
-	if rows == _arrivals:
-		return
-	_arrivals = rows.duplicate(true)
-	if _arrival_rings != null and is_instance_valid(_arrival_rings):
-		_arrival_rings.set_rows(_arrivals)
-	if _trouble_strip != null and is_instance_valid(_trouble_strip):
-		_trouble_strip.set("arrivals", mini(_arrivals.size(), 6))
-	_stack_plates()
-	_refresh_arrivals()
-
-
-func _refresh_arrivals() -> void:
-	if _arrivals_panel == null:
-		return
-	for c in _arrivals_box.get_children():
-		_arrivals_box.remove_child(c)
-		c.queue_free()
-	if _arrivals.is_empty():
-		_arrivals_panel.visible = false
-		return
-	_arrivals_panel.visible = true
-	_arrivals_box.add_child(RETRO_UI.label("ARRIVALS", RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_AMBER, _scale))
-	var shown := 0
-	for row_any in _arrivals:
-		if shown >= ARRIVALS_MAX_ROWS:
-			break
-		shown += 1
-		var row: Dictionary = row_any
-		var at_gate := bool(row.get("at_gate", false))
-		var minutes := int(row.get("minutes", 0))
-		var head := "%s x%d" % [str(row.get("name", "Guest")), int(row.get("party_size", 1))]
-		# The format looked up before it is filled: "IN 0:40" whole found nothing (S6).
-		var when := (tr("DESK %d:%02d") % [minutes / 60, minutes % 60]) if at_gate else (tr("IN %d:%02d") % [minutes / 60, minutes % 60])
-		var line := HBoxContainer.new()
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var name_l := _body(head, RETRO_UI.C_BONE)
-		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_l.clip_text = true
-		line.add_child(name_l)
-		var when_col := RETRO_UI.C_RED_LIGHT if at_gate and int(row.get("patience_left", 999)) < 40 else (RETRO_UI.C_AMBER if at_gate else RETRO_UI.C_BONE_DIM)
-		line.add_child(_body(when, when_col))
-		_arrivals_box.add_child(line)
-		var rooms: Array = row.get("rooms", [])
-		var room_parts: Array[String] = []
-		var all_ready := not rooms.is_empty()
-		for r in rooms:
-			room_parts.append(tr(str((r as Dictionary).get("label", ""))).to_upper())
-			if not bool((r as Dictionary).get("ready", false)):
-				all_ready = false
-		var ready_word := tr("READY") if all_ready else tr("NOT READY")
-		var room_text := "%s  %s" % [", ".join(room_parts), ready_word]
-		var room_l := _caption("  " + room_text, RETRO_UI.C_GREEN if all_ready else RETRO_UI.C_RED_LIGHT)
-		_arrivals_box.add_child(room_l)
-	if _arrivals.size() > shown:
-		_arrivals_box.add_child(_caption("+%d MORE" % (_arrivals.size() - shown)))
-	_arrivals_panel.size = Vector2(_vp(TRACKER_WIDTH_VP), 0)
 
 
 func _build_card() -> void:
@@ -1278,6 +1086,10 @@ func _build_waypoint_marker() -> void:
 	_waypoint_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_waypoint_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_waypoint_marker.draw.connect(_draw_waypoint)
+	var compass = preload("res://scripts/ui/bearing_strip.gd").new()
+	compass.name = "Compass"
+	compass.hud = self
+	_hint_root.add_child(compass)
 	_hint_root.add_child(_waypoint_marker)
 	_hint_root.move_child(_waypoint_marker, 0)
 
@@ -1306,8 +1118,6 @@ func _refresh_all() -> void:
 		_refresh_card()
 	if _banner_timer > 0.0:
 		_apply_banner()
-	_refresh_arrivals()
-	_refresh_jobs()
 
 
 func _refresh_work() -> void:
@@ -1523,17 +1333,12 @@ func _center_plate(plate: Control) -> void:
 	plate.offset_right = x + w
 
 
-## Tracker, then arrivals, then the guest card; all self-sizing, so this runs every
+## Tracker, then the guest card; all self-sizing, so this runs every
 ## frame.
 func _stack_right_column() -> void:
 	var top := _vp(4)
 	if _objective_panel != null and _objective_panel.visible:
 		top = _objective_panel.position.y + _objective_panel.size.y + _vp(3)
-	for panel in [_arrivals_panel, _jobs_panel]:
-		if panel != null and panel.visible:
-			panel.offset_top = top
-			panel.offset_bottom = top + panel.get_combined_minimum_size().y
-			top += panel.get_combined_minimum_size().y + _vp(3)
 	if _card_panel == null or not _card_panel.visible:
 		return
 	_card_panel.offset_top = top
@@ -1703,6 +1508,9 @@ func _active_camera() -> Camera3D:
 func _draw_waypoint() -> void:
 	if _waypoint_pos == Vector3.INF or _objective.is_empty():
 		return
+	var pda := _pda()
+	if pda != null and not pda._os.guide.target.is_empty():
+		return
 	var cam := _active_camera()
 	if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree():
 		return
@@ -1740,26 +1548,6 @@ func _draw_waypoint() -> void:
 	var font := RETRO_UI.FONT_LABEL
 	var fsize := RETRO_UI.SIZE_LABEL * _scale
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
-	# The troubles' plates down the right edge: the mark keeps off them (on the edge it sat
-	# on them, "BRANCH" over "CABIN 15M" in the shots of 30. 10.): along the edge to just
-	# below or above them, whichever is nearer and fits.
-	var plates := Rect2()
-	if _trouble_strip != null and is_instance_valid(_trouble_strip):
-		plates = (_trouble_strip.occupied() as Rect2).grow(_vp(3))
-	if plates.has_area() and not on_screen and dir.x > 0.0:
-		var up := _vp(6)
-		var down := _vp(14)
-		var wide := maxf(w, _vp(20)) + s * 2.0
-		if Rect2(screen.x - wide, at.y - up, wide, up + down).intersects(plates):
-			var below := plates.end.y + up
-			var above := plates.position.y - down
-			var fits_below := below + down <= world_h - margin
-			var fits_above := above - up >= margin
-			if fits_below and (not fits_above or absf(below - at.y) <= absf(above - at.y)):
-				at.y = below
-			elif fits_above:
-				at.y = above
-			at = (at / s).floor() * s
 	var bob := floorf(sin(_blink_t * 4.0) * 1.5 + 0.5) * s
 	var c := RETRO_UI.C_AMBER
 	var dark := RETRO_UI.C_OUTLINE
@@ -1773,9 +1561,6 @@ func _draw_waypoint() -> void:
 		ty = at.y + _vp(14)
 	elif not on_screen and dir.y > 0.0:
 		ty = at.y - _vp(8)
-	# A mark in view by the plates: its line goes to their left.
-	if plates.has_area() and Rect2(tx, ty - fsize, w, fsize + s).intersects(plates):
-		tx = floorf(maxf(s * 2.0, minf(tx, plates.position.x - w - s * 2.0)) / s) * s
 	# (On the feed's plate: amber over the sky's bright clouds could not be read.)
 	var asc := font.get_ascent(fsize)
 	_waypoint_marker.draw_rect(Rect2(tx - s * 2.0, ty - asc - s, w + s * 4.0, asc + font.get_descent(fsize) + s * 2.0), Color(0.03, 0.026, 0.02, 0.6))
@@ -1847,11 +1632,10 @@ func quiet_pager(seconds: float) -> void:
 	_pager_quiet_frame = Engine.get_process_frames() + 90
 
 
-## The belt pager: when a mail lands while you are out in the camp, two beeps and a
-## line in the feed. It does not say what the mail is; you have to go and read it.
+## The PDA links to the desk. Read the actual mail there.
 func _page_new_mail() -> void:
 	page()
-	push_pager("Pager: new mail at the office", STATUS_INFO, "mail")
+	push_pager("Pager: new mail at the office", STATUS_INFO, "mail", "desk")
 
 
 ## The PDA buzzing in your pocket (mail, night jobs): once for a message and its page.

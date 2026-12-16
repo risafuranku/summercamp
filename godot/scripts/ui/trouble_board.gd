@@ -1,6 +1,6 @@
 extends RefCounted
 
-## What the HUD's plates on the right list (hud_manager.set_troubles; out of main.gd
+## The PDA's live notices (out of main.gd
 ## 15. 11.): the camp's troubles in one list. A lodging somebody is on the way to first,
 ## the day's open events with their time running out, the night's open jobs, the
 ## businesses with guests waiting, the office's letters and bills, the people only to know
@@ -88,7 +88,7 @@ func mark_taken(rows: Array) -> Array:
 	return free + told + coming + seen_to
 
 
-## The camp's troubles for the HUD's plates (scripts/ui/trouble_strip.gd): the day's open
+## The camp's troubles for the PDA: the day's open
 ## events with their time running out, the night's open jobs, the businesses with guests
 ## waiting and how many. The same on every co-op machine (all three are the host's).
 
@@ -103,7 +103,7 @@ func rows(biz) -> Array:
 			rows.append(r)
 	if main._day_events != null and main.camp_rule("events"):
 		for ev in main._day_events.open_events():
-			# (The van has its own plate over these: set_van.)
+			# (The delivery has its own live entry in the PDA.)
 			if str(ev.get("kind", "")) == "delivery":
 				continue
 			var span := float(int(ev.get("deadline", 0)) - int(ev.get("at", 0)))
@@ -111,6 +111,9 @@ func rows(biz) -> Array:
 			var day_row := {"id": "d%s" % str(ev.get("id", "")), "kind": str(ev.get("kind", "")), "word": str(ev.get("short", "")), "cat": "day", "left": left}
 			if not STAFF_RULES_M.LATE_KINDS.has(str(ev.get("kind", ""))):
 				day_row["job"] = str(ev.get("kind", ""))
+			day_row["pos"] = main._day_events._event_pos(ev)
+			day_row["title"] = ev.get("title", day_row.word)
+			day_row["detail"] = ev.get("where", "")
 			rows.append(day_row)
 	if main._night_jobs != null:
 		for job in main._night_jobs.open_jobs():
@@ -127,11 +130,14 @@ func rows(biz) -> Array:
 			elif str(job.get("kind", "")) == "breaker":
 				night_row["job"] = "repairs"
 				night_row["fix"] = "breaker"
+			night_row["pos"] = main._night_jobs._world_pos(job)
+			night_row["title"] = job.get("title", night_row.word)
+			night_row["detail"] = job.get("where", "")
 			rows.append(night_row)
 	if biz != null and biz.has_method("waiting_sites"):
 		for site in biz.waiting_sites():
 			var kind := str(biz.site(str(site["key"])).get("kind", ""))
-			rows.append({"id": "b%s" % str(site["key"]), "kind": str(TROUBLE_KIND.get(kind, "pub")), "word": str(TROUBLE_WORD.get(kind, "Guests")), "cat": "biz", "left": -1.0, "n": int(site["n"])})
+			rows.append({"id": "b%s" % str(site["key"]), "kind": str(TROUBLE_KIND.get(kind, "pub")), "word": str(site.get("title", TROUBLE_WORD.get(kind, "Guests"))), "cat": "biz", "left": -1.0, "n": int(site["n"])})
 	rows.append_array(_office_rows())
 	rows.append_array(_people_rows())
 	for r in work:
@@ -258,7 +264,7 @@ func _stock_rows(biz) -> Array:
 				worst_k = k
 				worst = g
 		if worst != "":
-			rows.append({"id": "s%s" % str(key), "kind": str(TROUBLE_KIND.get(kind, "pub")), "word": str((gd[worst] as Dictionary).get("label", "")), "cat": "stock", "left": clampf(worst_k, 0.0, 1.0)})
+			rows.append({"id": "s%s" % str(key), "kind": str(TROUBLE_KIND.get(kind, "pub")), "word": str((gd[worst] as Dictionary).get("label", "")), "cat": "stock", "site": str(TROUBLE_WORD.get(kind, "Bowling")), "left": clampf(worst_k, 0.0, 1.0)})
 	return rows
 
 

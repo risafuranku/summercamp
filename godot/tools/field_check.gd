@@ -1,0 +1,238 @@
+extends "res://tools/shot_driver.gd"
+
+const TRIP := "_interior_manager.town_trip()"
+const ROOM := TRIP + "._room"
+const SELF := "get_tree().root.get_node('FieldCheck')"
+var pump
+
+
+func _pump() -> void:
+	pump = load("res://scripts/town/pump_closeup.gd").new()
+	_main._screen.add_child(pump)
+	pump.start({"fuel": "natural", "kind": "litres", "amount": 10, "tank": 28, "who": "Karel"})
+
+
+func _ready() -> void:
+	super._ready()
+	_steps = [
+		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 1.0],
+		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.6],
+		["eval", "debug_jump_to(1, 10.0)"], ["eval", TRIP + "._ensure_town()"],
+		["eval", TRIP + "._put_player(" + TRIP + "._town.arrive_spot())"], ["wait", 4.5], ["shot", "street"],
+		["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
+		["eval", "_pda._os.open_app('map')"], ["wait", 0.6], ["shot", "region"],
+		["eval", SELF + "._area_test()"], ["wait", 0.6],
+		["eval", "_pda.set('force_open', false)"], ["wait", 0.6], ["shot", "street_pin"],
+		["eval", TRIP + "._open_room('jednota')"], ["wait", 2.0], ["shot", "shop"],
+		["eval", ROOM + "._clicked('bread')"], ["eval", ROOM + "._clicked('candle')"],
+		["eval", ROOM + "._clicked('matches')"], ["wait", 1.8], ["shot", "bread"],
+		["eval", SELF + "._return_one()"], ["wait", 0.6],
+		["eval", ROOM + "._counter.bill_hit(" + ROOM + "._counter._bill_pay.get_center())"],
+		["wait", 2.7], ["shot", "pay"], ["eval", ROOM + "._counter._pay._clicked('count')"],
+		["until", ROOM + "._counter._on.is_empty()", 12], ["wait", 0.6], ["shot", "paid"],
+		["eval", SELF + "._check_paid()"],
+		["eval", ROOM + ".close()"], ["wait", 0.8],
+		["eval", SELF + "._pump()"], ["wait", 1.0], ["shot", "pump"],
+		["eval", SELF + "._pump_click(Vector2(106, 115))"], ["wait", 0.7], ["shot", "nozzle"],
+		["eval", SELF + "._pump_test()"], ["wait", 0.7], ["shot", "fill"],
+		["eval", SELF + "._pump_click(Vector2(250, 208))"], ["wait", 2.3],
+		["eval", "debug_jump_to(1, 19.25)"], ["wait", 0.5],
+		["eval", TRIP + "._open_room('motel')"], ["wait", 2.0], ["shot", "desk"],
+		["eval", SELF + "._hit('desk')"], ["wait", 2.8],
+		["eval", SELF + "._hit('key4')"], ["wait", 1.4], ["shot", "key"],
+		["eval", SELF + "._hit('key4')"], ["wait", 1.2], ["shot", "rent"],
+		["eval", SELF + "._hit('stay')"], ["wait", 4.8], ["shot", "hall"],
+		["until", ROOM + ".place == 'motel_room'", 14], ["wait", 3.2], ["shot", "room"],
+		["eval", SELF + "._room_test()"], ["wait", 3.0], ["shot", "tv"], ["eval", SELF + "._check_tv()"],
+		["eval", SELF + "._hit('bathdoor')"], ["wait", 5.2], ["shot", "bath"],
+		["eval", SELF + "._hit('bathdoor')"], ["wait", 1.9],
+		["eval", SELF + "._hit('door')"], ["wait", 5.5], ["shot", "back"],
+		["eval", ROOM + ".close()"], ["wait", 1.0],
+	]
+	if "--town" not in OS.get_cmdline_user_args():
+		_steps.resize(6)
+		_steps.append_array([
+			["player", 14, 8, 0.0], ["wait", 3.2], ["shot", "edge"],
+			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
+			["eval", "_pda._os.open_app('inbox')"], ["wait", 0.5], ["shot", "inbox"],
+			["eval", SELF + "._follow()"], ["wait", 0.6], ["shot", "map"],
+			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.65], ["shot", "detail"],
+			["eval", "_pda.set('force_open', false)"], ["wait", 0.8], ["shot", "compass"],
+			["eval", SELF + "._guide_checks()"], ["wait", 0.8],
+			["eval", SELF + "._build()"], ["wait", 4.5],
+			["eval", "_pda.set('force_open', true)"], ["wait", 0.7],
+			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('live')"], ["wait", 0.6], ["shot", "work"],
+			["eval", SELF + "._follow()"], ["wait", 0.6], ["shot", "busy"],
+			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.6], ["shot", "close"],
+			["eval", "_pda.set('force_open', false)"], ["wait", 0.6],
+		])
+
+
+func _area_test() -> void:
+	var os = _main._pda._os
+	var map = os.app_node("map")
+	var frame: Rect2 = map._roads._frame
+	if not map._area or os._hit_at(frame.position + Vector2(1, 1)) == "paper":
+		push_error("FIELD missing area map")
+	var point: Vector2 = map._roads._at(Vector2(os.main._player.global_position.x, os.main._player.global_position.z))
+	if os._hit_at(point) != "area:3":
+		push_error("FIELD bus stop cannot be picked")
+	map.press("area:4")
+	map.tap(map._view.get_center())
+	if os.guide.target.get("door", "") != "motel":
+		push_error("FIELD empty road replaced the selected door")
+	else:
+		print("FIELD area pin and bus stop")
+
+
+func _build() -> void:
+	CoreRoot.apply_changes({"money": 200000})
+	var fixture = load("res://tools/provoz_check.gd").new()
+	fixture._main = _main
+	fixture.camp()
+	fixture.free()
+
+
+func _follow() -> void:
+	var os = _main._pda._os
+	for hit in os._hits:
+		if str(hit[0]).begins_with("show:"):
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.position = hit[1].get_center()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = down
+				os._gui_input(e)
+			print("FIELD tap ", hit[0], " -> ", os.app, " ", os.guide.target, " route ", os.guide.route.size())
+			return
+	push_error("FIELD missing live card")
+
+
+func _guide_checks() -> void:
+	var os = _main._pda._os
+	var guide = os.guide
+	if guide.target.is_empty() or os.app != "map" or guide.route.size() < 2:
+		push_error("FIELD no pin after live card")
+	var fixture = load("res://scripts/pda/field_guide.gd").new()
+	var ev := {"id": "d44", "kind": "noise", "cat": "day", "word": "Noise", "pos": Vector3.ZERO, "left": 0.7}
+	var fresh: bool = fixture.sync(_main, [ev], [], {}, {}, "10:00")
+	fixture.pin(fixture.live.d44)
+	ev.left = 0.2
+	ev.pos = Vector3(3, 0, 0)
+	if not fresh or fixture.sync(_main, [ev], [], {}, {}, "10:10") or fixture.target.pos != ev.pos:
+		push_error("FIELD duplicate buzz / stale position")
+	fixture.sync(_main, [], [], {}, {}, "10:20")
+	if not fixture.target.is_empty() or not fixture.route.is_empty():
+		push_error("FIELD resolved pin")
+	os.app_node("map").press("clear")
+	os.app_node("map").tap(os.app_node("map")._view.get_center())
+	if guide.target.is_empty():
+		push_error("FIELD map pin")
+	_main._pda.reset_notices()
+	if not guide.target.is_empty() or not guide.live.is_empty() or os.app_node("inbox").unread() != 0:
+		push_error("FIELD notifications survived reset")
+	print("FIELD checked live, moving, resolved, manual pins and reset")
+
+
+func _room():
+	return _main._interior_manager.town_trip()._room
+
+
+func _hit(id: String) -> void:
+	var room = _room()
+	for link in room._controls._links:
+		if link[1] == id:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			click.position = link[0].get_center()
+			room._input(click)
+			print("FIELD click ", room.place, " ", id)
+			return
+	push_error("FIELD missing shortcut " + id + " in " + room.place)
+
+
+func _room_test() -> void:
+	var room = _room()
+	if room.place != "motel_room" or int(room._view.n) != 4:
+		push_error("FIELD wrong room")
+		return
+	for k in room._hot:
+		if str(k).begins_with("walk:"):
+			push_error("FIELD floor spot")
+	var tv = room._hot.tv.body
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = room._cam.unproject_position(tv.global_position) * get_viewport().get_visible_rect().size / Vector2(room._vp.size)
+	if room._hover_at(click.position) != "tv":
+		push_error("FIELD hover missed TV")
+	room._hover = "door"
+	room._input(click)
+
+
+func _check_tv() -> void:
+	var room = _room()
+	if room.place != "motel_room" or not room._view.tv_on:
+		push_error("FIELD click missed TV")
+	else:
+		print("FIELD TV targeted directly")
+
+
+func _check_paid() -> void:
+	var shop = _room()._counter
+	if not shop._on.is_empty() or shop._bill_spent != 2:
+		push_error("FIELD incorrect payment")
+	else:
+		print("FIELD paid exactly two")
+
+
+func _pump_button(point: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.position = pump._view.position + point * pump._k
+	pump._input(event)
+
+
+func _pump_click(point: Vector2) -> void:
+	_pump_button(point, true)
+	_pump_button(point, false)
+
+
+func _pump_test() -> void:
+	if pump._litres != 0 or pump._held != "natural" or pump._trigger:
+		push_error("FIELD picking a nozzle")
+	_pump_click(Vector2(175, 115))
+	if pump._held != "diesel":
+		push_error("FIELD switching grade before fill")
+	_pump_click(Vector2(175, 115))
+	if pump._held != "" or pump.order.is_empty():
+		push_error("FIELD returning unused nozzle")
+	_pump_click(Vector2(106, 115))
+	_pump_button(Vector2(250, 208), true)
+	if not pump._trigger:
+		push_error("FIELD missing trigger")
+	pump._pump_t = 1.0
+	for i in 300:
+		pump._dispense(1.0 / 30.0)
+		if absf(pump._litres - pump._target()) < 0.03:
+			break
+	_pump_button(Vector2(250, 208), false)
+	if pump._trigger or pump.order.is_empty():
+		push_error("FIELD releasing trigger")
+	pump.served.connect(func(result: Dictionary):
+		if result.tip < 3 or result.fee != 2:
+			push_error("FIELD pump settlement")
+		else:
+			print("FIELD precise fill ", result))
+
+
+func _return_one() -> void:
+	var shop = _room()._counter
+	if shop._bill_rows.size() != 3:
+		push_error("FIELD receipt rows")
+		return
+	shop.bill_hit(shop._bill_rows[1][0].get_center())
+	if shop._on.size() != 2 or shop._on[1].id != "matches":
+		push_error("FIELD wrong return")

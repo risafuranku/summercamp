@@ -676,7 +676,7 @@ func _tick_week_ledger() -> void:
 	if _week_ledger == null or _game_over_active or _week_report_screen != null or _sandbox:
 		return
 	if _week_ledger.should_page(_day_index, _time_of_day_hours) and _hud_manager != null:
-		_hud_manager.push_pager("Pager: Vera came in on the first bus. The district at eight. Books on the desk.", 2)
+		_hud_manager.push_pager("Pager: Vera came in on the first bus. The district at eight. Books on the desk.", 2, "vera", "desk")
 	if _week_ledger.is_due(_day_index, _time_of_day_hours):
 		_show_week_report()
 
@@ -1753,19 +1753,13 @@ func _poll_arrivals(delta: float) -> void:
 		for r in arrivals:
 			if bool((r as Dictionary).get("at_gate", false)):
 				(r as Dictionary)["who"] = at_desk
-	_hud_manager.set_arrivals(arrivals)
-	# The post on its way with what you ordered (reception/post_delivery.gd).
 	var bi_p = _interior_manager.get("_building_interior") if _interior_manager != null else null
 	var post_p = bi_p.get("_post") if bi_p != null else null
-	if _hud_manager.has_method("set_post"):
-		_hud_manager.set_post(post_p.hud_row() if post_p != null and post_p.has_method("hud_row") else {})
-	# The wholesaler's van on its way with the businesses' orders, likewise.
-	if _hud_manager.has_method("set_van"):
-		var abs_now := (maxi(1, _day_index) - 1) * 1440 + _clock_minutes_from_hours(_time_of_day_hours)
-		var van_row: Dictionary = _day_events.van_hud_row(abs_now) if _day_events != null and camp_rule("events") else {}
-		if van_row.has("ev"):
-			van_row["who"] = str(_troubles.taken().get("ev:%d" % int(van_row["ev"]), ""))
-		_hud_manager.set_van(van_row)
+	var post: Dictionary = post_p.hud_row() if post_p != null and post_p.has_method("hud_row") else {}
+	var abs_now := (maxi(1, _day_index) - 1) * 1440 + _clock_minutes_from_hours(_time_of_day_hours)
+	var van: Dictionary = _day_events.van_hud_row(abs_now) if _day_events != null and camp_rule("events") else {}
+	if van.has("ev"):
+		van["who"] = str(_troubles.taken().get("ev:%d" % int(van["ev"]), ""))
 	var state_now = INSTANCE.core(self).get_state()
 	if _hud_manager.has_method("set_shift_bands") and state_now != null and state_now.biz is Dictionary:
 		_hud_manager.set_shift_bands(STAFF_RULES_M.day_bands(state_now.biz, _day_index, float(BIZ_RULES_M.LATE_CLOSE)))
@@ -1781,13 +1775,13 @@ func _poll_arrivals(delta: float) -> void:
 		_hud_manager.set_jobs(day_rows + serve_rows, "TODAY")
 	elif _night_jobs != null:
 		_hud_manager.set_jobs(serve_rows + _night_jobs.hud_rows())
-	if _hud_manager.has_method("set_troubles"):
-		_hud_manager.set_troubles(_troubles.mark_taken(_troubles.rows(biz)))
+	if _pda != null:
+		_pda.sync_notices(_troubles.mark_taken(_troubles.rows(biz)), arrivals, post, van)
 
 
 const STAFF_RULES_M = preload("res://core/systems/staff_rules.gd")
 const BIZ_RULES_M = preload("res://core/systems/business_rules.gd")
-## What the HUD's plates on the right list (scripts/ui/trouble_board.gd).
+## Shared events, personal read state and navigation on each warden's PDA.
 const TROUBLE_BOARD = preload("res://scripts/ui/trouble_board.gd")
 var _troubles: RefCounted = TROUBLE_BOARD.new(self)
 
@@ -1813,7 +1807,7 @@ func _on_guest_at_desk(guest_id: int) -> void:
 	var line := "%s is at reception." % str(row.get("name", "A guest"))
 	if not not_ready.is_empty():
 		line += " %s not ready." % ", ".join(not_ready)
-	_hud_manager.push_pager(line, 2 if not not_ready.is_empty() else 0, "arrivals")
+	_hud_manager.push_pager(line, 2 if not not_ready.is_empty() else 0, "arrivals", "guest:%d" % guest_id)
 
 
 func _on_guest_checked_in(guest: Dictionary) -> void:
@@ -2520,7 +2514,7 @@ func _bind_billing() -> void:
 	_billing.power_cut_changed.connect(func(_cut: bool) -> void:
 		# Out in the camp the lamps go and that is all you know: the clock has started.
 		if _cut and _gameplay_started and _hud_manager != null:
-			_hud_manager.push_pager("Pager: CampGrid cut the mains, the bill is overdue. The UPS holds six minutes.", 2)
+			_hud_manager.push_pager("Pager: CampGrid cut the mains, the bill is overdue. The UPS holds six minutes.", 2, "bill", "desk")
 		_note_grid_power(_is_grid_powered())
 		if GuestManager != null and INSTANCE.guests(self).has_method("set_camp_power_available"):
 			INSTANCE.guests(self).set_camp_power_available(_is_grid_powered())
@@ -3142,6 +3136,8 @@ func _enter_main_menu(boot_camp := false) -> void:
 		_hud_manager.set_liminal_forecast_count(0)
 	_menu_mode = true
 	_gameplay_started = false
+	if is_instance_valid(_pda):
+		_pda.reset_notices()
 	_hub_playing(false)
 	if _player != null and is_instance_valid(_player) and _player.has_method("set_torch_night"):
 		_player.set_torch_night(false)

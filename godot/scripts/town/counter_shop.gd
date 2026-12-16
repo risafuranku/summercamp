@@ -25,7 +25,7 @@ const INVENTORY = preload("res://scripts/ui/inventory.gd")
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
 ## The bill (the user 6. 11.: "a confirmation that now you really are buying a thing, it
 ## costs so much, so much money goes; I felt I was just clicking about and bought nothing"):
-## while you have things on the counter, a bill at the right with each thing's picture and
+## while you have things on the counter, a paper bill with each thing's picture and
 ## price, the sum, the money you have and Pay (she rings them up: the till, then the money
 ## close-up as before). Paid: the money going and what is left, a moment; the things go into
 ## the bag. Left on the counter when you go, she puts them back.
@@ -35,6 +35,11 @@ const BILL_PAY := Color(0.24, 0.52, 0.28)
 const BILL_PAID_SEC := 2.8
 var _bill: Control
 var _bill_pay := Rect2()
+var _paper := Rect2()
+var _bill_rows: Array = []
+const ITEM_NAMES := {"bread": "Bread", "candle": "Candle", "newspaper": "Newspaper",
+	"beer": "Beer", "matches": "Matches", "card": "Scratch card", "cigs": "Cigarettes",
+	"batteries": "Batteries", "kofola": "Kofola"}
 var _bill_done := 0.0
 var _bill_spent := 0
 const SFX_TILL := "res://assets/sfx/bistro/till.mp3"
@@ -425,11 +430,39 @@ func _process(delta: float) -> void:
 
 
 ## The bill's Pay clicked (town_room asks before anything in the room): she rings it up.
+func hint(id: String) -> String:
+	if id.begins_with("ctr"):
+		for g in _on:
+			if int(g.slot) == int(id.substr(3)):
+				return tr("Put back") + "   " + tr(ITEM_NAMES[g.id])
+	var stock: Dictionary = GOODS.STOCK.get(place, {}).get(id, {})
+	if stock.is_empty():
+		return ""
+	var price := int(stock.price)
+	return tr(ITEM_NAMES.get(id, id.capitalize())) + "   " + (LANG.money("$%d" % price) if price > 0 else tr("Sold out"))
+
+
+func bill_contains(pos: Vector2) -> bool:
+	return place != "" and _bill != null and _bill.visible and _paper.has_point(pos)
+
+
+func bill_action(pos: Vector2) -> String:
+	if busy() or _on.is_empty() or not bill_contains(pos):
+		return ""
+	if _bill_pay.has_point(pos):
+		return "till"
+	for row in _bill_rows:
+		if row[0].has_point(pos):
+			return row[1]
+	return ""
+
+
 func bill_hit(pos: Vector2) -> bool:
-	if place == "" or _on.is_empty() or busy() or not _bill_pay.has_point(pos):
-		return false
-	_ring()
-	return true
+	var action := bill_action(pos)
+	if action != "":
+		_bill_rows.clear()
+		return click(action)
+	return bill_contains(pos)
 
 
 ## The things' pictures on the bill (TextureRects: drawn by hand they came out white).
@@ -454,6 +487,8 @@ func _bill_icon(i: int, tex: Texture2D, r: Rect2) -> void:
 
 func _draw_bill() -> void:
 	_bill_pay = Rect2()
+	_paper = Rect2()
+	_bill_rows.clear()
 	for t in _bill_icons:
 		(t as TextureRect).visible = false
 	if place == "" or (_on.is_empty() and _bill_done <= 0.0):
@@ -462,29 +497,40 @@ func _draw_bill() -> void:
 	var s := maxf(1.0, floorf(vp.y / 300.0))
 	var font: Font = RETRO_UI.FONT_LABEL
 	var fs := int(8.0 * s)
-	var w := 112.0 * s
+	var w := 135.0 * s
 	var row := 16.0 * s
 	var paid := _bill_done > 0.0 and _on.is_empty()
 	var lines := 1 if paid else _on.size()
-	var h := 14.0 * s + row * float(lines) + 44.0 * s
-	# On the left: the camp's plates come down the right edge over everything in a room (the
-	# user 7. 11.: "the bill can't be seen for the notifications").
-	var x := 14.0 * s
-	var y := vp.y * 0.42
+	var h := row * float(lines) + (36.0 if paid else 74.0) * s
+	var x := 7.0 * s
+	var y := minf(floorf(vp.y * 0.31 / s) * s, vp.y - h - 46.0 * s)
+	_paper = Rect2(x, y, w, h)
+	var mouse := _bill.get_local_mouse_position()
 	_bill.draw_rect(Rect2(x + 2.0 * s, y + 2.0 * s, w, h), Color(0, 0, 0, 0.45))
 	_bill.draw_rect(Rect2(x, y, w, h), BILL_PAPER)
 	var yy := y + 6.0 * s
 	if paid:
 		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), tr("PAID"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_PAY)
-		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), "-$%d" % _bill_spent, HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, Color(0.62, 0.12, 0.08))
+		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("-$%d" % _bill_spent), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, Color(0.62, 0.12, 0.08))
 		yy += row
 	else:
+		var title := tr("Jednota" if place == "jednota" else "Kiosk").to_upper()
+		_bill.draw_string(font, Vector2(x + 6*s, yy + 8*s), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_INK)
+		_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 5*s, yy + 8*s), tr("x  Put back"), HORIZONTAL_ALIGNMENT_RIGHT, w - 10*s, fs, BILL_INK)
+		yy += row
 		var total := 0
 		var shown := 0
 		for g in _on:
 			var id := str(g["id"])
 			var price := int(GOODS.STOCK.get(place, {}).get(id, {}).get("price", 0))
 			total += price
+			var line := Rect2(x + 3*s, yy - 2*s, w - 6*s, row)
+			_bill_rows.append([line, "ctr%d" % int(g.slot)])
+			if line.has_point(mouse) and not busy():
+				_bill.draw_rect(line, Color("d8b990"))
+			var label := tr(ITEM_NAMES.get(id, id.capitalize()))
+			_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 27*s, yy + 9*s), label, HORIZONTAL_ALIGNMENT_LEFT, 59*s, fs, BILL_INK)
+			_bill.draw_string(font, Vector2(x + w - 12*s, yy + 9*s), "x", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("8c3d25"))
 			var kind: Dictionary = INVENTORY.KINDS.get(id, {})
 			var icon: Texture2D = null
 			if kind.has("tex") and ResourceLoader.exists(INVENTORY.TEX + str(kind["tex"])):
@@ -494,18 +540,20 @@ func _draw_bill() -> void:
 				var k := floorf(maxf(1.0, 13.0 * s / float(icon.get_height())))
 				_bill_icon(shown, icon, Rect2(x + 6.0 * s, yy - 1.0 * s, float(icon.get_width()) * k, float(icon.get_height()) * k))
 				shown += 1
-			_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), "$%d" % price, HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
+			_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("$%d" % price), HORIZONTAL_ALIGNMENT_RIGHT, w - 22*s, fs, BILL_INK)
 			yy += row
 		_bill.draw_line(Vector2(x + 5.0 * s, yy), Vector2(x + w - 5.0 * s, yy), BILL_INK, s)
 		yy += 4.0 * s
-		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), "= $%d" % total, HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
+		_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("= $%d" % total), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
 		yy += row
 		var short = INSTANCE.core(self).get_money() < total
 		_bill_pay = Rect2(x + 6.0 * s, yy, w - 12.0 * s, 16.0 * s)
-		_bill.draw_rect(_bill_pay, Color(0.55, 0.2, 0.15) if short else BILL_PAY)
-		_bill.draw_string(font, Vector2(_bill_pay.position.x, yy + 11.5 * s), tr("Pay"), HORIZONTAL_ALIGNMENT_CENTER, _bill_pay.size.x, fs, BILL_PAPER)
-		return
-	_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), "$%d" % INSTANCE.core(self).get_money(), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
+		var button_color := Color(0.55, 0.2, 0.15) if short else BILL_PAY
+		_bill.draw_rect(_bill_pay, button_color.lightened(0.12) if _bill_pay.has_point(mouse) else button_color)
+		_bill.draw_string(font, Vector2(_bill_pay.position.x, yy + 11.5 * s), tr("Ringing up" if _ringing else ("Not enough cash" if short else "Pay")), HORIZONTAL_ALIGNMENT_CENTER, _bill_pay.size.x, fs, BILL_PAPER)
+		yy += 18*s
+	_bill.draw_string(RETRO_UI.FONT_TEXT, Vector2(x + 6*s, yy + 9*s), tr("Wallet"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, BILL_INK)
+	_bill.draw_string(font, Vector2(x + 6.0 * s, yy + 9.0 * s), LANG.money("$%d" % INSTANCE.core(self).get_money()), HORIZONTAL_ALIGNMENT_RIGHT, w - 12.0 * s, fs, BILL_INK)
 
 
 ## She goes to `x`; back to her place when it has been quiet for `stay` seconds.

@@ -173,11 +173,7 @@ func build(hour: float, arrive: String) -> void:
 		behind.visible = false
 	if _darks.has(_room_of(at)):
 		(_darks[_room_of(at)] as Node3D).visible = false
-	# The corridor's ends and the stairs lit on the floor under the pointer; the stair's foot takes
-	# you up, its top down (the user 6. 11.: "I could only get about by knocking on doors, upstairs
-	# only by clicking a door through the ceiling"); a room's door walks you to it by its own click
-	# (7. 11.: "far too many places to stand").
-	_walker.floor_spots(["junction", "west", "s0", "s1", "top", "up_east", "up_west"], Vector2(0.8, 0.8), {"s0": "top", "s1": "junction"})
+	# The stairs are destinations on the brass strip. Door leaves stay clickable.
 	INSTANCE.coop(room).send_place("town", "motel", "walk", [at])
 	room._look.yaw_limit_deg = 180.0
 	room._look.pitch_up_deg = 34.0
@@ -213,6 +209,13 @@ func arrive() -> void:
 					(_darks[_room_of(at)] as Node3D).visible = true
 				_fx_play("backroom/room_door_close.mp3", -11.0))
 	if at == "lobby":
+		var trip = room.get_parent()
+		if trip != null and trip.has_method("may_enter") and trip.walk_to_room > 0:
+			var n: int = trip.walk_to_room
+			trip.walk_to_room = 0
+			if trip.may_enter(n):
+				click("door%d" % n, room.hour)
+				return
 		room.get_tree().create_timer(0.3).timeout.connect(func():
 			if _walker != null and room.is_open() and str(_walker.here) == "lobby":
 				_walker.go("junction"))

@@ -131,11 +131,34 @@ func _bell() -> Texture2D:
 
 ## A message for the warden (hud_manager.push_pager): into the inbox; with the PDA away it
 ## buzzes and its picture blinks in the corner.
-func notify(text: String, kind: int, group := "") -> void:
+func notify(text: String, kind: int, group := "", link := "") -> void:
 	var inbox = _os.app_node("inbox")
 	if inbox == null:
 		return
-	inbox.add(text, kind, group, _os.clock_text())
+	if group in ["mail", "arrivals"]:
+		link = "desk"
+	inbox.add(text, kind, group, _os.clock_text(), link)
+	_signal_notice()
+
+
+func reset_notices() -> void:
+	_os.go_home()
+	_os.guide.live.clear()
+	_os.guide.clear()
+	_os.app_node("inbox").messages.clear()
+	_blink_left = 0.0
+	_blink.visible = false
+	_blink_shadow.visible = false
+
+
+func sync_notices(rows: Array, arrivals: Array, post: Dictionary, van: Dictionary) -> void:
+	if _os.guide.sync(main, rows, arrivals, post, van, _os.clock_text()):
+		_signal_notice()
+	elif _root.visible:
+		_os.queue_redraw()
+
+
+func _signal_notice() -> void:
 	if _root.visible and _k > 0.5:
 		_os.queue_redraw()
 		play("beep")
@@ -176,6 +199,8 @@ func _process(delta: float) -> void:
 	_root.visible = _k > 0.0
 	if want and not _was_up:
 		play("up")
+		if _blink_left > 0.0 and _os.app_node("inbox").unread() > 0:
+			_os.open_app("inbox")
 	_was_up = want
 	_tick_blink(delta)
 	_walk_slow()

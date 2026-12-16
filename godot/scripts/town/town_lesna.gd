@@ -1212,6 +1212,11 @@ func _stop_north() -> void:
 		root.rotation.y = atan2(to_road.x, to_road.z)
 	add_child(root)
 	_pole(root, Vector3(0, 0, 0), "LIBLICE", "town_through")
+	if GEO_MODE:
+		var post = preload("res://scripts/town/fingerpost.gd")
+		post.put(self, GEO.stop_s("liblice") + 10.4, 6.05, [["NÁVES", 0], ["MOTEL", 0], ["JEDNOTA", 0]])
+		# The 380 home is on the other side of the road.
+		post.put(self, GEO.stop_s("liblice") + 62.0, -5.2, [["BUS 380", 0], ["KEMP", 0]], true)
 
 
 ## A stop pole: the bus sign, the name, a timetable case (clickable).

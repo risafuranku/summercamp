@@ -127,7 +127,7 @@ game takes the camera. The loader itself stops processing when hidden.
   (`_moved_outside`, checked at the top of `_physics_process`) is drawn where it is (14. 11.:
   every walk out of a door shook, the head a part of a frame behind after each step).
 
-- **TAB is the PDA since 24. 11.** (the paper site plan `paper_map.gd` and the belt pager `ui/pager.gd` are gone): a new building needs a name in `scripts/pda/apps/map_app.gd` `NAMES` (small ones in `DOTS`).
+- **TAB opens the PDA.** Building names come from `scripts/ui/camp_plan.gd` and the room register. Choose a map symbol in `scripts/pda/apps/map_app.gd`. Keep small props in `DOTS`.
 
 - **`player.torch_fade`** dims the beam during the walk through a door so nearby walls don't burn white.
   The beam comes back when the room calls `hold_torch`, even though movement stays locked. Waiting
@@ -199,3 +199,22 @@ Had (`snake_app`, stylus nebo šipky). Zpráva s PDA v kapse: zavrní (`hud_mana
 dohromady jednou) a vlevo dole bliká jantarový zvonek 14 s. S PDA nahoře chodíš na 60 %
 (`player_controller.pda_speed_mult`). V noci 20-6 h podsvícení zezelená. Zvuky ElevenLabs
 (`tools/audiogen/prompts_pda.tsv`). Snímky `shot_driver --scenario=pda`.
+
+## Hlášení a navigace od 16. 12. 2026
+
+Po zabzučení otevře TAB první stránku s nepřečteným hlášením, dokud bliká zvonek.
+Na kartě aktivních hlášení jsou příjezdy, obsluha, zásoby, pošta i práce v kempu.
+Deník uchová posledních 40 zpráv. Změna odpočtu nebo počtu čekajících znovu nezvoní.
+Příjezd hosta na recepci je nová událost. Přečtení hlášení úkol nevyřeší.
+
+Kliknutí na hlášení s místem otevře plánek a označí cíl. Vlastní cíl lze položit
+i kliknutím do plánku. Kolečko nebo + a − mění měřítko, přiblíženou mapu posuneš
+tažením. Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
+Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdálenost k cíli.
+Sever je −Z. Cesta v kempu využívá průchozí políčka personálu bez ukládání tras
+hráče do jeho mezipaměti. Mimo kemp se orientuje podle silnice a brány.
+
+Každý správce má vlastní přečtená hlášení a jeden vlastní cíl pro rozehranou hru.
+Cíl svázaný s událostí se aktualizuje spolu s ní a po vyřešení zmizí i v případě,
+že práci dokončí kolega. Ručně zvolené místo zůstane do změny nebo zrušení.
+Návrat do menu vyčistí deník i navigaci. Uložené pozice mají stejný formát jako dřív.

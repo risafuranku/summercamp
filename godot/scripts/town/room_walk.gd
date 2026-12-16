@@ -73,6 +73,8 @@ func _init(p_room, p_spots: Dictionary, p_ways: Array, start: String, steps_path
 		_steps.stream = s
 	room.add_child(_steps)
 	room.walker = self
+	if str(room.place).begins_with("motel"):
+		speed = 2.45 if room.place == "motel_hall" else 1.95
 	# All the way round (the user 6. 11.: "I cannot turn to the side for ever, I run into a
 	# stop"): Liblice's rooms you walk about in are not a desk.
 	room._look.yaw_limit_deg = 180.0
@@ -156,6 +158,8 @@ func go(to: String, then := Callable(), look = null) -> void:
 	if _steps.stream != null:
 		_steps.play()
 	_dur = clampf(_total / speed, 0.4, 9.0) + _lead
+	if str(room.place).begins_with("motel"):
+		_dur = clampf(_total / speed, 0.48, 6.4) + _lead
 	_tw = room.create_tween()
 	_tw.tween_method(_walk, 0.0, 1.0, _dur)
 	_tw.tween_callback(_arrive)
@@ -166,10 +170,13 @@ func _turn(rot: Vector3, then: Callable) -> void:
 	busy = true
 	room._look.hold = true
 	var from: Vector3 = room._base_rot
+	var seconds := 0.45
+	if str(room.place).begins_with("motel"):
+		seconds = clampf(absf(angle_difference(from.y, rot.y)) / 5.0, 0.1, 0.56)
 	_tw = room.create_tween()
 	_tw.tween_method(func(k: float):
 		var e := k * k * (3.0 - 2.0 * k)
-		room._base_rot = Vector3(lerpf(from.x, rot.x, e), lerp_angle(from.y, rot.y, e), 0.0), 0.0, 1.0, 0.45)
+		room._base_rot = Vector3(lerpf(from.x, rot.x, e), lerp_angle(from.y, rot.y, e), 0.0), 0.0, 1.0, seconds)
 	_tw.tween_callback(func():
 		busy = false
 		room._look.hold = false
@@ -183,6 +190,8 @@ func _take_look() -> void:
 	room._base_rot = Vector3(clampf(room._base_rot.x + deg_to_rad(lk.pitch_deg), deg_to_rad(-60.0), deg_to_rad(60.0)), wrapf(room._base_rot.y + deg_to_rad(lk.yaw_deg), -PI, PI), 0.0)
 	lk.yaw_deg = 0.0
 	lk.pitch_deg = 0.0
+	if str(room.place).begins_with("motel"):
+		lk.reset()
 
 
 ## The places on the floor you walk to by clicking them (the user 6. 11.: "click hover-lit
@@ -336,6 +345,7 @@ func _arrive() -> void:
 
 
 func stop() -> void:
+	_then = Callable()
 	busy = false
 	if room != null and room.get("_look") != null:
 		room._look.hold = false

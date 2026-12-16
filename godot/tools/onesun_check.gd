@@ -876,8 +876,13 @@ func switch_where() -> void:
 
 
 func hover_read(tag: String, glint) -> void:
+	var cursor := -1
+	for child in _main._screen.get_children():
+		if child is HandCursor:
+			cursor = child._shown
+			break
 	var it = _main.get("_interior_manager").get("_cabin_interior")
-	print("HOVER %s: cursor %d (arrow 0), glint on %d; cabin open %s room %s walking %s busy %s, at %s, %s" % [tag, HandCursor._shown, (glint.get("_meshes") as Array).size(),
+	print("HOVER %s: cursor %d (arrow 0), glint on %d; cabin open %s room %s walking %s busy %s, at %s, %s" % [tag, cursor, (glint.get("_meshes") as Array).size(),
 		str(it.get("_is_open")), str(it.get("_active_room")), str(it.call("_walking")), str(it.get("_prep").is_busy()), str(load("res://scripts/interior_look.gd").cursor_of(get_viewport())), str(get_viewport().get_mouse_position())])
 
 

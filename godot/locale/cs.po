@@ -5578,7 +5578,7 @@ msgstr "Bucket"
 #: scripts/building_models.gd:195 scripts/building_models.gd:533 scripts/building_models.gd:1061 scripts/building_models.gd:1397 (+15)
 #. uses 19
 msgid "Door"
-msgstr "Door"
+msgstr "Dveře"
 
 #: scripts/building_models.gd:198 scripts/building_models.gd:291 scripts/building_models.gd:1087 scripts/building_models.gd:1933 (+6)
 #. uses 10
@@ -5946,7 +5946,7 @@ msgstr "End"
 #: scripts/building_models.gd:1406 scripts/building_models.gd:2105 scripts/bistro/bistro_layout.gd:305 scripts/jednota/jednota_layout.gd:257 (+2)
 #. uses 6
 msgid "Window"
-msgstr "Window"
+msgstr "Okno"
 
 #: scripts/building_models.gd:1455
 msgid "Hub"
@@ -28622,7 +28622,7 @@ msgstr ""
 
 #: scripts/town/motel_furnish.gd:290
 msgid "Map"
-msgstr ""
+msgstr "Mapa"
 
 #: scripts/town/motel_furnish.gd:303
 msgid "Plates"
@@ -30010,19 +30010,19 @@ msgstr "Sto padesát korun. Lavička u rybníka je zadarmo."
 
 #: scripts/town/town_trip.gd:817
 msgid "Two. The hunters' room. The stove works. Twelve dollars."
-msgstr "Dvojka. Myslivecký pokoj. Kamna fungují. Dvanáct dolarů."
+msgstr "Dvojka. Myslivecký pokoj. Kamna fungují. Sto dvacet korun."
 
 #: scripts/town/town_trip.gd:818
 msgid "Four. Best mattress we have. Fifteen dollars."
-msgstr "Čtyřka. Nejlepší matrace, co máme. Patnáct dolarů."
+msgstr "Čtyřka. Nejlepší matrace, co máme. Sto padesát korun."
 
 #: scripts/town/town_trip.gd:819
 msgid "Nine. The apartment. Twenty-five dollars. There is a fridge."
-msgstr "Devítka. Apartmá. Dvacet pět dolarů. Je tam lednička."
+msgstr "Devítka. Apartmá. Dvě stě padesát korun. Je tam lednička."
 
 #: scripts/town/town_trip.gd:820
 msgid "Eleven. Ten dollars. Mr Hora has not been back for his things."
-msgstr "Jedenáctka. Deset dolarů. Pan Hora se pro své věci nevrátil."
+msgstr "Jedenáctka. Sto korun. Pan Hora se pro své věci nevrátil."
 
 #: scripts/town/town_trip.gd:823
 msgid "Number two. Lock it twice."
@@ -34977,3 +34977,231 @@ msgstr "Na účet $%d"
 
 msgid "ACCURACY"
 msgstr "PŘESNOST"
+
+msgid "Notifications"
+msgstr "Hlášení"
+
+msgid "Journal"
+msgstr "Zprávy"
+
+msgid "All clear."
+msgstr "Vše vyřešeno."
+
+msgid "N NE E SE S SW W NW"
+msgstr "S SV V JV J JZ Z SZ"
+
+msgid "HERE"
+msgstr "TADY"
+
+msgid "Your position"
+msgstr "Vaše poloha"
+
+msgid "Needs attention"
+msgstr "K vyřešení"
+
+msgid "Tap to set a pin."
+msgstr "Ťuknutím zvolíte cíl."
+
+msgid "Map pin"
+msgstr "Vlastní cíl"
+
+msgid "Clear pin"
+msgstr "Zrušit cíl"
+
+msgid "Alerts"
+msgstr "Hlášení"
+
+msgid "Tracked"
+msgstr "Sleduji"
+
+msgid "Waiting for service"
+msgstr "Čekají na obsluhu"
+
+msgid "On shift"
+msgstr "Na směně"
+
+msgid "Low stock"
+msgstr "Dochází"
+
+msgid "Booked"
+msgstr "Rezervace"
+
+msgid "Barrier"
+msgstr "Závora"
+
+msgid "The toilets are blocked again"
+msgstr "Záchody jsou zase ucpané"
+
+msgid "Heading"
+msgstr "Směr"
+
+msgid "Room keys"
+msgstr "Klíče od pokojů"
+
+msgid "Spare key"
+msgstr "Náhradní klíč"
+
+msgid "Rent"
+msgstr "Pronajmout"
+
+msgid "Upstairs"
+msgstr "Do patra"
+
+msgid "Downstairs"
+msgstr "Do přízemí"
+
+msgid "End of corridor"
+msgstr "Konec chodby"
+
+msgid "Get up"
+msgstr "Vstát"
+
+msgid "Back to room"
+msgstr "Zpět do pokoje"
+
+msgid "Corridor"
+msgstr "Chodba"
+
+msgid "Outside"
+msgstr "Ven"
+
+msgid "Talk to Mr Simek"
+msgstr "Promluvit s panem Šimkem"
+
+msgid "Ring the bell"
+msgstr "Zazvonit"
+
+msgid "Telephone"
+msgstr "Telefon"
+
+msgid "Leave"
+msgstr "Odejít"
+
+msgid "Lie down"
+msgstr "Lehnout si"
+
+msgid "Television"
+msgstr "Televize"
+
+msgid "Bathroom"
+msgstr "Koupelna"
+
+msgid "Ceiling light"
+msgstr "Stropní světlo"
+
+msgid "Bedside lamp"
+msgstr "Lampička"
+
+msgid "Bathroom light"
+msgstr "Světlo v koupelně"
+
+msgid "Shower curtain"
+msgstr "Sprchový závěs"
+
+msgid "Alarm clock"
+msgstr "Budík"
+
+msgid "Turn key"
+msgstr "Otočit klíčem"
+
+msgid "Door chain"
+msgstr "Řetízek"
+
+msgid "Look through"
+msgstr "Podívat se kukátkem"
+
+msgid "Look closer"
+msgstr "Prohlédnout"
+
+msgid "Curtains"
+msgstr "Závěsy"
+
+msgid "Talk"
+msgstr "Promluvit"
+
+msgid "Put back"
+msgstr "Vrátit"
+
+msgid "Sold out"
+msgstr "Vyprodáno"
+
+msgid "x  Put back"
+msgstr "x  Vrátit"
+
+msgid "Wallet"
+msgstr "Peněženka"
+
+msgid "Not enough cash"
+msgstr "Chybí peníze"
+
+msgid "Ringing up"
+msgstr "Markování"
+
+msgid "Batteries"
+msgstr "Baterie"
+
+msgid "Kiosk"
+msgstr "Kiosek"
+
+msgid "Full tank"
+msgstr "Plná nádrž"
+
+msgid "Choose a nozzle"
+msgstr "Vyberte pistoli"
+
+msgid "Wrong fuel"
+msgstr "Jiné palivo"
+
+msgid "On target"
+msgstr "Přesně"
+
+msgid "Over"
+msgstr "Navíc"
+
+msgid "Left to fill"
+msgstr "Zbývá"
+
+msgid "Hold to fill"
+msgstr "Držet a čerpat"
+
+msgid "Let go to stop"
+msgstr "Pustit a zastavit"
+
+msgid "Stop!"
+msgstr "Pustit!"
+
+msgid "Return nozzle"
+msgstr "Zavěste pistoli"
+
+msgid "Finish"
+msgstr "Dokončit"
+
+msgid "diesel"
+msgstr "nafta"
+
+msgid "FUEL ORDER"
+msgstr "ZAKÁZKA"
+
+msgid "Camp gate"
+msgstr "Brána kempu"
+
+msgid "Camp plan"
+msgstr "Kemp"
+
+msgid "Area map"
+msgstr "Okolí"
+
+msgid "Chapel"
+msgstr "Kaple"
+
+msgid "Motel"
+msgstr "Motel"
+
+msgid "Count out cash"
+msgstr "Odpočítat peníze"
+
+msgid "Still to pay"
+msgstr "Doplatit"
+
+msgid "Change"
+msgstr "Vrátit"

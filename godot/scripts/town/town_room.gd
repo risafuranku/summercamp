@@ -109,6 +109,9 @@ var motel_n := MOTEL_VIEW.PLAN.YOURS
 var arrive_spot := ""
 ## The room's walker (room_walk.gd sets it): the floor's lit places are walked to through it.
 var walker
+var _controls
+var _queued := ""
+var _walking_to := ""
 var _through := false
 var _open := false
 var _vpc: SubViewportContainer
@@ -201,6 +204,9 @@ func _ready() -> void:
 	_amb = AudioStreamPlayer.new()
 	add_child(_amb)
 	_build_strip()
+	_controls = preload("res://scripts/town/town_controls.gd").new()
+	_controls.room = self
+	add_child(_controls)
 
 
 ## `modal` says when a close-up is up over the room (its input is its own then).
@@ -283,6 +289,9 @@ func _make_up(p_place: String, p_hour: float) -> void:
 	_root = Node3D.new()
 	_space.add_child(_root)
 	_hot.clear()
+	_controls.reset()
+	_queued = ""
+	_walking_to = ""
 	walker = null
 	_tubes.clear()
 	_regulars.clear()
@@ -817,6 +826,7 @@ func _process(delta: float) -> void:
 			walked_from = null
 		return
 	if door_walking:
+		_controls.reset()
 		_tick_world(delta)
 		# The place behind the door you walk through has its eye with yours (drawn already: the
 		# first frame it is on the screen is ready).
@@ -829,9 +839,28 @@ func _process(delta: float) -> void:
 	_t += delta
 	var modal: bool = _is_modal()
 	if not modal:
-		var offset: Vector3 = _look.update(delta, INTERIOR_LOOK.cursor_of(get_viewport()), INTERIOR_LOOK.turn_axis(self), self)
+		var mouse := get_viewport().get_mouse_position()
+		var cursor: Vector2 = INTERIOR_LOOK.cursor_of(get_viewport())
+		var link: String = _controls.hit(mouse)
+		var bill: bool = _over_bill(mouse)
+		var walking: bool = walker != null and walker.busy
+		if not walking and _queued != "":
+			var action := _queued
+			_queued = ""
+			if _hot.has(action) or _controls.offers(action):
+				_clicked(action)
+				return
+		# Keep the edge turn from pulling the shelf out from under the pointer.
+		if link != "" or bill or walking:
+			cursor = Vector2(-1, -1)
+		elif (place.begins_with("motel") or place in ["jednota", "kiosk"]) and _hover != "" and cursor.x > 0.035 and cursor.x < 0.965:
+			cursor.x = clampf(cursor.x, 0.125, 0.875)
+		var offset: Vector3 = _look.update(delta, cursor, INTERIOR_LOOK.turn_axis(self), self)
 		_cam.rotation = _base_rot + offset
-		_hover = _hover_at(get_viewport().get_mouse_position())
+		_hover = _hover_at(mouse) if link == "" and not bill else ""
+		_controls.update_hint(mouse, _hover)
+		if link != "" or (bill and _counter.bill_action(mouse) != ""):
+			HandCursor.want(HandCursor.POINT, self)
 		if not _hot.has(_hover):
 			_hover = ""
 		if _hover != "":
@@ -842,6 +871,7 @@ func _process(delta: float) -> void:
 			if INTERIOR_LOOK.in_exit_zone(get_viewport()):
 				HandCursor.want(HandCursor.WALK, self)
 	else:
+		_controls.reset()
 		_glint.clear()
 		_hover = ""
 	_animate_npc(delta)
@@ -901,6 +931,17 @@ func _animate_tubes() -> void:
 func _input(event: InputEvent) -> void:
 	if not _open or _is_modal() or door_walking:
 		return
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		var link: String = _controls.hit(mb.position)
+		if link != "":
+			get_viewport().set_input_as_handled()
+			_clicked(link)
+			return
+		if _over_bill(mb.position):
+			get_viewport().set_input_as_handled()
+			_counter.bill_hit(mb.position)
+			return
 	if INTERIOR_LOOK.is_exit_event(event, get_viewport()):
 		get_viewport().set_input_as_handled()
 		# The motel's room: off the bed first, the key turned back before you go.
@@ -908,9 +949,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
-		# The shop's bill: its Pay before anything in the room.
-		if _counter != null and (place == "jednota" or place == "kiosk") and _counter.bill_hit((event as InputEventMouseButton).position):
-			return
+		# Motion and the button may arrive together, before the next drawn frame.
+		_hover = _hover_at(event.position)
 		if _shown >= 0 and _shown < _text.length() and _hover == "":
 			_shown = -1
 			return
@@ -928,9 +968,13 @@ func _cursor_for(id: String) -> int:
 	return HandCursor.POINT
 
 
+func _over_bill(mouse: Vector2) -> bool:
+	return place in ["jednota", "kiosk"] and _counter != null and _counter.bill_contains(mouse)
+
+
 func _hover_at(mouse: Vector2) -> String:
 	var id := _hover_hit(mouse)
-	if id == "":
+	if id == "" or not _hot.has(id):
 		return ""
 	# Not through a floor or a ceiling: the patch on another floor is not yours to click,
 	# nor what stands up there (the user 6. 11.: "I could click the upper doors through the
@@ -961,12 +1005,29 @@ func _hover_hit(mouse: Vector2) -> String:
 	var n = hit.get("collider", null) as Node
 	while n != null:
 		if n.has_meta("room_hot"):
-			return str(n.get_meta("room_hot"))
+			# The next room may already exist behind this door in the same world.
+			var id := str(n.get_meta("room_hot"))
+			if _hot.get(id, {}).get("body") != n:
+				return ""
+			if id.begins_with("key") and not _hot[id].meshes[0].visible:
+				return ""
+			return id
 		n = n.get_parent()
 	return ""
 
 
 func _clicked(id: String) -> void:
+	if place.begins_with("motel") and walker != null:
+		if _view != null and _view._busy_door:
+			return
+		if walker.busy:
+			# Never buffer a second purchase, a change of room, or a duplicate
+			# toggle. Retain the latest other visible interaction along the way.
+			if id != _walking_to and not _walking_to in ["door", "hall", "stay", "lobby"] and not _walking_to.begins_with("door") and not id.begins_with("key") and id != "machine":
+				_queued = id
+			return
+		_walking_to = id
+		_queued = ""
 	if id.begins_with("walk:"):
 		if walker != null and not walker.busy:
 			walker.go_floor(id.substr(5))

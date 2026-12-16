@@ -10,11 +10,13 @@ extends "res://scripts/closeup/closeup_view.gd"
 ## change goes into your wallet.
 ##
 ## Esc, a right click or a click outside the plate leave it unpaid.
-## Nothing is said about any of this on the screen: a wallet, a mat, a sum on a till.
+## The sum still owing above the mat. Count out uses the actual contents of the wallet.
 
 ## She has taken the money: spend it now (counter_shop.gd).
 signal paid
 
+const COUNT := Rect2(7, 74, 107, 17)
+const LANG = preload("res://scripts/lang.gd")
 const GOODS = preload("res://scripts/town/counter_goods.gd")
 const SEVEN = preload("res://scripts/ui/seven_seg.gd")
 const SHOP := "res://assets/textury/shop/"
@@ -132,6 +134,8 @@ func _hotspots() -> Array:
 	var out: Array = []
 	if _state != "pay":
 		return out
+	if _drag.is_empty() and _sum() < _total and not _moving():
+		out.append({"id": "count", "rect": COUNT})
 	for i in range(_pieces.size() - 1, -1, -1):
 		var p: Dictionary = _pieces[i]
 		if str(p["on"]) in ["wallet", "mat"]:
@@ -140,6 +144,9 @@ func _hotspots() -> Array:
 
 
 func _clicked(id: String) -> void:
+	if id == "count":
+		_count_out()
+		return
 	var i := int(id.substr(1))
 	if i < 0 or i >= _pieces.size():
 		return
@@ -194,6 +201,34 @@ func _mat_spot(p: Dictionary) -> Vector2:
 	if bool(p["coin"]):
 		return TRAY.position + Vector2(TRAY.size.x - size.x - 4.0 - float(n % 3) * 24.0, 4.0 + float((n / 3) % 3) * 24.0)
 	return TRAY.position + Vector2(4.0 + float(n % 4) * 7.0, 4.0 + float(n % 4) * 9.0)
+
+
+## One pass per physical note. Least change first, then the fewest pieces.
+## Use _lay so the ordinary animation, change and single debit still apply.
+func _count_out() -> void:
+	var need := _total - _sum()
+	if need <= 0 or _state != "pay" or not _drag.is_empty() or _moving():
+		return
+	var choices := {0: []}
+	var best := 1 << 20
+	for p in _pieces:
+		if p.on != "wallet":
+			continue
+		var amounts := choices.keys()
+		amounts.sort()
+		amounts.reverse()
+		for value in amounts:
+			var money := int(value) + int(p.v)
+			if money > best or int(value) >= need:
+				continue
+			var way: Array = choices[value]
+			if choices.has(money) and choices[money].size() <= way.size() + 1:
+				continue
+			choices[money] = way + [p]
+			if money >= need:
+				best = money
+	for p in choices.get(best, []):
+		_lay(p, _mat_spot(p))
 
 
 func _sum() -> int:
@@ -349,6 +384,15 @@ func _paint(c: Control) -> void:
 	if picture == null:
 		c.draw_rect(Rect2(0, 0, W, PIC_H), Color(0.3, 0.27, 0.22))
 	_paint_goods(c)
+	if _state == "pay":
+		var owed := _total - _sum()
+		var title := tr("Still to pay") if owed > 0 else tr("Change")
+		c.draw_rect(Rect2(7, 56, 107, 17), Color("211913"))
+		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(11, 67), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, RETRO_UI.C_BONE)
+		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(8, 67), LANG.money("$%d" % absi(owed)), HORIZONTAL_ALIGNMENT_RIGHT, 102, 8, RETRO_UI.C_AMBER)
+		if owed > 0 and _drag.is_empty() and not _moving():
+			c.draw_rect(COUNT, RETRO_UI.C_AMBER if hovered() == "count" else Color("ebdebd"))
+			c.draw_string(RETRO_UI.FONT_TEXT, COUNT.position + Vector2(0, 11), tr("Count out cash"), HORIZONTAL_ALIGNMENT_CENTER, COUNT.size.x, 8, Color("211913"))
 	var mat := _t("pay_mat")
 	if mat != null:
 		c.draw_texture(mat, MAT_AT)
@@ -420,6 +464,8 @@ func _paint_piece(c: Control, p: Dictionary) -> void:
 
 
 func _hovered_piece() -> Dictionary:
+	if not hovered().begins_with("p"):
+		return {}
 	var i := int(hovered().substr(1))
 	return _pieces[i] if i >= 0 and i < _pieces.size() else {}
 

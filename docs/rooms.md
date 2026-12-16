@@ -268,3 +268,19 @@ Interiors, the one-world rooms, doorways and windows.
   the room show the camp beyond it through the shared view, put back at the camp's eye).
 
 - **A tent's doorway draws a cube of the room** (`tent_interior._show_cubes`) unless the one room stands in it; `_prism_flap` is wound clockwise from outside for that.
+
+## Liblice controls, 16 December 2026
+
+- `town_room.gd` checks the hit at press time. The body must belong to this room.
+  Edge turning pauses over a target. The motel uses objects and the short list in
+  `town_controls.gd`. The free floor targets in other interiors keep their old behaviour.
+- At the desk choose a key, then confirm the rental with a second click. With a key
+  the room number takes you there via the real corridor. The shared door and key checks
+  still apply. In the room, Door brings the lock into reach and Corridor takes you out.
+- In Jednota the receipt lists each item. Click a line to put that item back.
+  Count money lays out actual notes and coins. The usual settlement handles change
+  and the purchase. Manual payment still works.
+- At the pumps, pick a nozzle, hold on the car or the fill button, then release.
+  Switch grades freely before dispensing. Flow eases near the requested quantity.
+  A full tank cuts off, other orders can still overflow the request. Return the
+  nozzle to settle. The close-up emits one result through the existing job.
