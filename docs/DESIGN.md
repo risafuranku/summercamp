@@ -1832,7 +1832,7 @@ disagree, this wins (the older lines say so).*
 Richard: „polishnout UX managementu podniků, UI knih, správa zamstnanců zboží objednávek, nějaký staty profitu a nákladů a tak.. pokračuj prostě v polishmentu management stránky hry"
 
 - **The book on the counter** is as big as the screen allows. The line of pencil under it now goes over the foot of the picture (`closeup_view.strip_over`), so the page is scaled to the whole height: ×3 at 1366×768 where it was ×2. The staffroom's book the same. Five tabs: Goods, Menu, Staff, Gear, Accounts.
-- **Goods and orders are one page**: what is on the shelf, how many days that lasts at what the place goes through (or what is on the van), the packs written in with − and +, what a pack costs, the total and the cash. FILL writes in enough for a few days (`business_rules.fill_order`: `COVER_DAYS` of `use_per_day`, never more than the shelf holds, nothing off the menu). The tick Hands order, SEND ORDER and the van's fee stand on the same page. The line of pencil says a row in full when you are over it.
+- **Goods and orders are one page**: what is on the shelf, how many days that lasts at what the place goes through (or what is on the van), the packs written in with − and +, what a pack costs, the total and the cash. FILL writes in enough for a few days (`business_rules.fill_order`: `COVER_DAYS` of `use_per_day`, never more than the shelf holds, nothing off the menu). SEND ORDER and the van's fee stand on the same page. Automatic ordering belongs to Boss 98. The line of pencil says a row in full when you are over it.
 - **A hand's card**: the ID photo, the wage, at work or away, how fast, the posts as ticks (one at a time), day or late shift, let go, and back to who is asking.
 - **Accounts**: Today and Yesterday: takings, goods (what was used, at what it cost), wages, the van, short, PROFIT; what sold, went away, the average. The last seven days' profit as a chart, the seven days added up and the place's whole run, the last shift's mark, the hours, OPEN LATE, Z REPORT.
 - **What a place costs** is written where it happens: `today.used` good by good, `today.van`, `today.short_money`; the day's close writes the wages and adds the day to `site.total`. `business_rules.day_money`, `sum_money`, `last_days`. The hands' own orders go by the same use (`restock` with the site).
@@ -1964,9 +1964,9 @@ see the others sitting at the laptop".
   morning (the fault in its circuit stays), at what it costs you; not the sewer.
   **Guests** (job): the lost boy and the noise are yours till the half of their time, then a
   hand goes. **Goods** (`business_rules.orders_itself/restock`, `business_runtime._watch_goods`,
-  every half hour of the clock): anybody on a place's books sees to its shelves, one order,
-  one van, never the last of the till; the tick Hands order on the place's ORDER page and
-  in SoftSklad. Up to three jobs in a row before going back for a sit-down; past eight
+  every half hour of the clock). Order supplies yourself until you buy AutoRestock
+  in Boss 98. It covers the whole camp, except paused sites. One order and one van,
+  keeping a cash reserve. Up to three jobs in a row before going back for a sit-down; past eight
   with somebody still at the desk the one there and the one at their lodging carry on (an
   hour and a quarter at most). Hands do it without a sound at your ear
   (`actions.quiet_service`).

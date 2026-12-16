@@ -648,14 +648,18 @@ func waypoint(from: Vector3, grid_manager) -> Dictionary:
 	return best
 
 
-## Every half hour of the clock: what is running low at the places with somebody on their
-## books goes on the next van, one order, one van. Never the last of the till (RESERVE:
+## Boss 98 checks the shelves every half hour. All active sites share one
+## order on the next van. Never the last of the till (RESERVE:
 ## tonight's wages come first): short of that the plate stays up and it is yours.
 const RESERVE := 150
 var _goods_tick := -1
 
 
 func _watch_goods(sites: Dictionary) -> void:
+	var biz: Dictionary = INSTANCE.core(self).get_state().biz
+	if not bool(biz.get("autorestock", false)):
+		_goods_tick = -1
+		return
 	var half := _abs_now() / 30
 	if half == _goods_tick:
 		return
@@ -664,7 +668,7 @@ func _watch_goods(sites: Dictionary) -> void:
 	var total := 0
 	for key in sites:
 		var s := site(key)
-		if s.is_empty() or not RULES.orders_itself(s):
+		if s.is_empty() or not RULES.orders_itself(biz, s):
 			continue
 		var kind := str(s.get("kind", ""))
 		var coming := {}

@@ -409,7 +409,7 @@ static func packs_to_fill(kind: String, good: String, site: Dictionary, coming: 
 static func fill_order(kind: String, site: Dictionary, coming: Dictionary) -> Dictionary:
 	var out := {}
 	for g in goods(kind):
-		if not kept(kind, g) or not menu_on(kind, site, g):
+		if not kept(kind, g) or not used_on_menu(kind, site, g):
 			continue
 		var n := packs_to_fill(kind, str(g), site, int(coming.get(g, 0)))
 		if n > 0:
@@ -417,10 +417,24 @@ static func fill_order(kind: String, site: Dictionary, coming: Dictionary) -> Di
 	return out
 
 
-## The hands see to their own shelves (Richard 8. 11.: "the whole camp should run by
-## itself"): anybody on a place's books, the box on its ORDER page left ticked.
-static func orders_itself(site: Dictionary) -> bool:
-	return bool(site.get("auto_order", true)) and not (site.get("crew", []) as Array).is_empty()
+## AutoRestock is a camp-wide Boss 98 extension. The retired "auto_order"
+## field in older saves never constitutes a purchase.
+const AUTORESTOCK_PRICE := 300
+
+
+static func orders_itself(biz: Dictionary, site: Dictionary) -> bool:
+	return bool(biz.get("autorestock", false)) and not bool(site.get("restock_paused", false))
+
+
+## Shared inputs are needed if any active recipe still consumes them.
+static func used_on_menu(kind: String, site: Dictionary, good: String) -> bool:
+	var ingredient := false
+	for dish in RECIPES.get(kind, {}):
+		if RECIPES[kind][dish].has(good):
+			ingredient = true
+			if menu_on(kind, site, dish):
+				return true
+	return not ingredient and menu_on(kind, site, good)
 
 
 ## What goes on the next van then: every good kept here running low and not on its way
@@ -430,14 +444,17 @@ static func restock(kind: String, stock: Dictionary, coming: Dictionary, site :=
 	var out := {}
 	var gd := goods(kind)
 	for g in gd:
-		if not kept(kind, g) or int(coming.get(g, 0)) > 0:
+		if not kept(kind, g) or int(coming.get(g, 0)) > 0 or not used_on_menu(kind, site, g):
 			continue
 		var n := int(stock.get(g, 0))
 		if not is_low(kind, g, n):
 			continue
 		var d: Dictionary = gd[g]
 		var pack := maxi(1, int(d.get("pack", 1)))
-		out[g] = mini(2 if n <= 0 else 1, maxi(1, (int(d.get("cap", pack * 3)) - n) / pack))
+		var room := (cap_of(kind, str(g), site) - n) / pack
+		if room <= 0:
+			continue
+		out[g] = mini(2 if n <= 0 else 1, room)
 		# As much as a few days go through here, when the books know.
 		if not site.is_empty() and use_per_day(site, str(g)) > 0.0:
 			out[g] = maxi(1, packs_to_fill(kind, str(g), site, 0))

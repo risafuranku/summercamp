@@ -170,10 +170,10 @@ static func rows(main: Node, snap: Dictionary, upkeep: Dictionary, forecast: Dic
 		var s: Dictionary = sites.get(key, {})
 		var kind := str(s.get("kind", ""))
 		for g in BIZ.goods(kind):
-			if BIZ.kept(kind, g) and BIZ.is_low(kind, g, int((s.get("stock", {}) as Dictionary).get(g, 0))) and BUSINESS.on_order(str(key), g) <= 0:
+			if BIZ.kept(kind, g) and BIZ.used_on_menu(kind, s, g) and BIZ.is_low(kind, g, int((s.get("stock", {}) as Dictionary).get(g, 0))) and BUSINESS.on_order(str(key), g) <= 0:
 				if low == "":
 					low = LANG.f(str((BIZ.goods(kind)[g] as Dictionary).get("label", "")))
-				low_auto = low_auto and BIZ.orders_itself(s)
+				low_auto = low_auto and BIZ.orders_itself(biz, s)
 	var orders: Array = biz.get("orders", [])
 	var carriers := _hands(crew, "delivery")
 	if not site_keys.is_empty():

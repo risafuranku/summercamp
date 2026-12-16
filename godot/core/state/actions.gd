@@ -1034,14 +1034,36 @@ func biz_set_pub_light(key: String, on: bool) -> void:
 	_biz_tell("pub_light", [key, on])
 
 
-## The books' ORDER page: whether the hands order what runs low by themselves.
-func biz_set_auto(key: String, on: bool) -> void:
-	var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
-	if site.is_empty():
+## Only the host charges for this camp-wide extension. Simultaneous requests
+## see the same purchase and cannot charge a second till.
+func biz_buy_autorestock() -> bool:
+	var b := _biz()
+	if bool(b.get("autorestock", false)):
+		return true
+	if not biz_has_licence("boss") or _state.money < BIZ_RULES.AUTORESTOCK_PRICE:
+		return false
+	if biz_remote.is_valid():
+		_biz_tell("restock_buy", [true])
+		return true
+	if not spend_money(BIZ_RULES.AUTORESTOCK_PRICE):
+		return false
+	b["autorestock"] = true
+	note_camp("invest", BIZ_RULES.AUTORESTOCK_PRICE)
+	INSTANCE.bus(owner_node).state_changed.emit({"biz": "autorestock"})
+	return true
+
+
+func biz_set_restock(key: String, on: bool) -> void:
+	var b := _biz()
+	var site: Dictionary = b["sites"].get(key, {})
+	if site.is_empty() or not bool(b.get("autorestock", false)):
 		return
-	site["auto_order"] = on
-	INSTANCE.bus(owner_node).state_changed.emit({"biz": "auto"})
-	_biz_tell("auto", [key, on])
+	if on:
+		site.erase("restock_paused")
+	else:
+		site["restock_paused"] = true
+	INSTANCE.bus(owner_node).state_changed.emit({"biz": "autorestock"})
+	_biz_tell("restock_set", [key, on])
 
 
 ## A line put on the menu for good (business_rules.MENU's price; 24. 11. "od základu"): the

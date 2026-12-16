@@ -14200,10 +14200,9 @@ msgstr "Celkem $%d"
 msgid "FILL"
 msgstr "DOPLNIT"
 
-#: scripts/business/ledger_closeup.gd:685 scripts/os98/apps/boss_app.gd:1675
-#. uses 2
-msgid "Hands order"
-msgstr "Obsluha objednává"
+#: scripts/os98/apps/boss_app.gd
+msgid "AutoRestock"
+msgstr "AutoRestock"
 
 #: scripts/business/ledger_closeup.gd:686
 msgid "SEND ORDER"
@@ -34888,3 +34887,15 @@ msgstr "Klíč od motelu"
 
 msgid "Opening the gate"
 msgstr "Otevírá se závora"
+
+msgid "AutoRestock  $%d"
+msgstr "AutoRestock  $%d"
+
+msgid "AutoRestock installed"
+msgstr "AutoRestock nainstalován"
+
+msgid "Purchase requested."
+msgstr "Žádost o nákup odeslána."
+
+msgid "Buy AutoRestock for $%d?\n\nOrders low stock for the whole camp every half hour. Goods and deliveries are paid separately."
+msgstr "Koupit AutoRestock za $%d?\n\nKaždou půlhodinu objedná docházející zásoby pro celý kemp. Zboží a dopravu platíš zvlášť."

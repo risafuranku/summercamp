@@ -184,7 +184,6 @@ func _hotspots() -> Array:
 				out.append({"id": "row:" + str(keys[i]), "rect": Rect2(LEFT.position.x - 1, _row_y(i) - 8, RIGHT.end.x - LEFT.position.x + 2, _pitch())})
 			out.append({"id": "send", "rect": _rbutton(0)})
 			out.append({"id": "stamp", "rect": STAMP})
-			out.append({"id": "auto", "rect": _auto_rect()})
 			out.append({"id": "fill", "rect": _fill_rect()})
 		"staff":
 			var crew: Array = site.get("crew", [])
@@ -231,11 +230,6 @@ func _plus_rect(y: float) -> Rect2:
 
 
 ## A pencilled button at the bottom of the right page (0 the lowest), clear of the stamp.
-## The tick on the ORDER page: the hands see to the shelves themselves.
-func _auto_rect() -> Rect2:
-	return Rect2(LEFT.position.x + 34, 163, 76, 12)
-
-
 ## FILL, beside the till's count at the head of the right page.
 func _fill_rect() -> Rect2:
 	return Rect2(RIGHT.end.x - 52, 53, 52, 12)
@@ -366,9 +360,6 @@ func _clicked(id: String) -> void:
 			_order = {}
 			_stamp("ORDERED")
 			say("", "It goes on today's van." if van_day <= INSTANCE.core(self).get_day() else "The van comes tomorrow.")
-		"auto":
-			INSTANCE.core(self).actions.biz_set_auto(building_key, not bool(_site().get("auto_order", true)))
-			play(SFX_PAGE, -14.0)
 		"next":
 			_candidate += 1
 			play(SFX_PAGE, -12.0)
@@ -695,15 +686,8 @@ func _paint_goods(c: Control, site: Dictionary, kind: String) -> void:
 	_text(c, RIGHT.position + Vector2(0, 10), LANG.f("Total $%d", cost), INK, 10, RETRO_UI.FONT_BIG)
 	_text(c, RIGHT.position + Vector2(0, 22), _cash(INSTANCE.core(self).get_money()), RED if cost > INSTANCE.core(self).get_money() else PENCIL)
 	_pencil_button(c, _fill_rect(), "FILL", INK, "fill")
-	var auto := _auto_rect()
-	if hovered() == "auto":
-		c.draw_rect(auto, Color(1, 0.9, 0.5, 0.18))
-	var tick := Rect2(auto.position + Vector2(0, 2), Vector2(9, 9))
-	_pencil_box(c, tick, PENCIL)
-	var hands_order := bool(site.get("auto_order", true))
-	if hands_order:
-		_tick_mark(c, tick, Color(0.1, 0.42, 0.1))
-	_text(c, Vector2(auto.position.x + 12, auto.position.y + 9), _fit(tr("Hands order"), auto.size.x - 12.0), INK if hands_order else PENCIL)
+	if RULES.orders_itself(INSTANCE.core(self).get_state().biz, site):
+		_text(c, Vector2(LEFT.position.x, 172), tr("AutoRestock"), GREEN)
 	_pencil_button(c, _rbutton(0), "SEND ORDER", RED, "send")
 	if goods_cost > 0:
 		_text(c, Vector2(RIGHT.position.x, 183), LANG.f("van $%d", van_fee), PENCIL)

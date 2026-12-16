@@ -376,7 +376,7 @@ func _wants() -> Array:
 		if wait > 0 and BUSINESS.crew_now(key).is_empty():
 			out.append([LANG.f("%s: %d waiting, nobody there", [name, wait]), 2, "place:" + key])
 		var w := _worst(key)
-		if not w.is_empty() and not RULES.orders_itself(s):
+		if not w.is_empty() and not RULES.orders_itself(_biz(), s):
 			if int(w["n"]) <= 0:
 				out.append([LANG.f("%s: %s, none left", [name, str(w["label"])]), 2, "nav:order"])
 			else:
@@ -678,8 +678,10 @@ func _click(id: String) -> void:
 			_people_page = maxi(0, _people_page - 1)
 		"people_on":
 			_people_page += 1
-		"auto":
-			INSTANCE.core(self).actions.biz_set_auto(_place, not bool(BUSINESS.site(_place).get("auto_order", true)))
+		"restock_buy":
+			_buy_restock()
+		"restock_set":
+			INSTANCE.core(self).actions.biz_set_restock(_place, not RULES.orders_itself(_biz(), BUSINESS.site(_place)))
 			_shell.play("click", -12.0)
 		"late":
 			INSTANCE.core(self).actions.biz_set_late(_place, not bool(BUSINESS.site(_place).get("late", false)))
@@ -712,6 +714,32 @@ func _fire() -> void:
 
 ## A line put on a place's menu for good (24. 11.: the businesses step by step), as the
 ## books on its counter do it.
+func _buy_restock() -> void:
+	var price := RULES.AUTORESTOCK_PRICE
+	_shell.message_box(tr("Boss 98"), LANG.f("Buy AutoRestock for $%d?\n\nOrders low stock for the whole camp every half hour. Goods and deliveries are paid separately.", price), "question", [tr("Yes"), tr("No")], func(b: String):
+		if b != tr("Yes"):
+			return
+		if INSTANCE.core(self).actions.biz_buy_autorestock():
+			if INSTANCE.coop(self).is_client():
+				_say(tr("Purchase requested."), GREEN)
+			else:
+				_say(LANG.f("%s bought.", tr("AutoRestock")), GREEN)
+				_shell.play("ding", -10.0)
+		else:
+			_shell.message_box(tr("Boss 98"), LANG.f("The purchase of $%d could not be made.\n\nThe camp has $%d.", [price, INSTANCE.core(self).get_money()]), "error")
+		queue_redraw())
+
+
+func _restock_control(at: Vector2, key := "") -> void:
+	var biz := _biz()
+	if not bool(biz.get("autorestock", false)):
+		_button(Rect2(at, Vector2(168, 20)), LANG.f("AutoRestock  $%d", RULES.AUTORESTOCK_PRICE), "restock_buy")
+	elif key != "":
+		_check(at, tr("AutoRestock"), RULES.orders_itself(biz, BUSINESS.site(key)), "restock_set")
+	else:
+		_t(at + Vector2(2, 14), tr("AutoRestock installed"), GREEN, true)
+
+
 func _buy_menu(item: String) -> void:
 	var kind := _kind_of(_place)
 	var key := _place
@@ -1263,7 +1291,7 @@ func _draw_order(m: Rect2) -> void:
 	if _sheet.is_empty():
 		_sheet = _sheet_rows()
 	var cols := [["Place", 84], ["Item", 128], ["Shelf", 40, true], ["Days", 32, true], ["Coming", 38, true], ["Packs", 66], ["Price", 46, true], ["Total", 56, true]]
-	var foot_h := 56.0
+	var foot_h := 80.0
 	var lm := Rect2(m.position + Vector2(6, 6), Vector2(m.size.x - 12, m.size.y - 12 - foot_h - 8))
 	_list(lm, cols)
 	var per := maxi(1, int((lm.size.y - 44.0) / SHEET_ROW))
@@ -1322,6 +1350,9 @@ func _pager(right_top: Vector2, page: int, pages: int, what: String) -> void:
 
 ## What is written in, one van, what it comes to, and the buttons.
 func _order_foot(foot: Rect2) -> void:
+	_restock_control(foot.position + Vector2(2, 0))
+	foot.position.y += 24
+	foot.size.y -= 24
 	_group(foot, tr("Order for the camp"))
 	var parts: Array = []
 	for key in _order:
@@ -1708,7 +1739,7 @@ func _draw_goods(r: Rect2, s: Dictionary, kind: String) -> void:
 		_tr(_col_x(lm, cols, 6) - 5, base, _amount(int(d["pack_cost"])), T.SHADOW)
 		i += 1
 	var fy := lm.end.y + 4
-	_check(Vector2(r.position.x + 2, fy + 1), tr("Hands order"), bool(s.get("auto_order", true)), "auto")
+	_restock_control(Vector2(r.position.x + 2, fy), _place)
 	var cost := _order_total()
 	var fee := _van_fee() if cost > 0 else 0
 	_t(Vector2(r.position.x + 2, fy + 34), _clip(LANG.f("Total $%d", cost), r.size.x - 172.0, true), RED if cost > INSTANCE.core(self).get_money() else T.TEXT, true)

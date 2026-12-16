@@ -367,8 +367,11 @@ func _biz_change(kind: String, a: Array) -> void:
 				_refresh_pub_light()
 		"late":
 			act.biz_set_late(str(a[0]), bool(a[1]))
-		"auto":
-			act.biz_set_auto(str(a[0]), bool(a[1]))
+		"restock_buy":
+			act.biz_buy_autorestock()
+		"restock_set":
+			if a.size() == 2 and a[0] is String and a[1] is bool:
+				act.biz_set_restock(a[0], a[1])
 		"menu":
 			act.biz_set_menu(str(a[0]), str(a[1]), bool(a[2]))
 		"menu_buy":

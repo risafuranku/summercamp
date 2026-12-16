@@ -160,6 +160,38 @@ func _ready() -> void:
 	state.biz["licences"] = ["corn"]
 	_expect(a.biz_has_licence("boss"), "a licence for one of the old programs counts")
 	state.biz["licences"] = []
+	_expect(not a.biz_buy_autorestock(), "no extension without Boss 98")
+	a.biz_grant_licence("boss")
+	state.money = RULES.AUTORESTOCK_PRICE - 1
+	_expect(not a.biz_buy_autorestock() and not state.biz.has("autorestock"), "cannot afford extension")
+	state.money = 1000
+	_expect(a.biz_buy_autorestock() and a.biz_buy_autorestock() and state.money == 1000 - RULES.AUTORESTOCK_PRICE, "one camp purchase")
+	site = a.biz_site(key, "pub")
+	other = a.biz_site("15:15", "pub")
+	a.biz_set_restock(key, false)
+	_expect(not RULES.orders_itself(state.biz, site) and RULES.orders_itself(state.biz, other), "only one site paused")
+	a.biz_set_restock(key, true)
+	_expect(RULES.orders_itself(state.biz, site), "resumed")
+	var runtime := BUSINESS.new()
+	add_child(runtime)
+	state.biz["orders"] = []
+	site["stock"] = {}
+	other["stock"] = {}
+	a.biz_set_restock("15:15", false)
+	state.money = 5000
+	state.biz["autorestock"] = false
+	site["auto_order"] = true
+	runtime._watch_goods(state.biz["sites"])
+	_expect(state.money == 5000 and state.biz["orders"].is_empty(), "old staff checkbox cannot spend")
+	state.biz["autorestock"] = true
+	runtime._watch_goods(state.biz["sites"])
+	var paid := 5000 - int(state.money)
+	_expect(paid > 0 and state.biz["orders"].size() == 1 and state.biz["orders"][0]["key"] == key, "only active shelves get a paid order")
+	runtime._goods_tick = -1
+	runtime._watch_goods(state.biz["sites"])
+	_expect(state.money == 5000 - paid and state.biz["orders"].size() == 1, "no repeat bill with stock in transit")
+	runtime.queue_free()
+	state.biz["licences"] = []
 
 	# The money (8. 11.): what a place's day made and cost, the wages before the close, what a
 	# good goes through in a day, the shelves filled up, the camp's own book.

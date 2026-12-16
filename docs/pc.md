@@ -171,3 +171,12 @@ postupu, najetí myší řekne co a kolik práce zbývá; dokončená budova se 
 krátké animace). GuestRack: šrafované, zkratka toho, co z něj bude. RequestBuild (nástroje, testy,
 oprava zbořené chatky) dál staví hned. Test `site_check`, ve hře `--scenario=site`, pro dva
 `python godot/tools/site_coop.py`.
+
+## AutoRestock
+
+In Boss 98 the order sheet and each site's Goods page sell one camp extension.
+The host charges once and records the investment in the books. Old saves and
+hiring leave orders manual. A site can pause the extension on its Goods page.
+Every half hour active sites share one order for enabled recipes, counting
+packs already on the way and boxes at the gate. The van fee and reserve still
+apply. Employees can carry deliveries and serve customers without a licence.

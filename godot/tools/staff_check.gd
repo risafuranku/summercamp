@@ -168,9 +168,15 @@ func _ready() -> void:
 		rstock[g2] = 0
 	var rw: Dictionary = RULES.restock("rest", rstock, {})
 	_expect(not rw.has("chips_cut") and not rw.has("cheese_breaded"), "the ready-made extras are nobody's to keep")
-	_expect(not RULES.orders_itself({"crew": []}), "nobody on the books: yours to order")
-	_expect(RULES.orders_itself({"crew": [{}]}), "somebody on the books: they order")
-	_expect(not RULES.orders_itself({"crew": [{}], "auto_order": false}), "the tick off: yours to order")
+	_expect(not RULES.orders_itself({}, {"crew": [{}], "auto_order": true}), "hiring no longer buys stock")
+	_expect(RULES.orders_itself({"autorestock": true}, {"crew": []}), "the extension works without hands")
+	_expect(not RULES.orders_itself({"autorestock": true}, {"restock_paused": true}), "a paused place")
+	var basic := RULES.new_site("rest")
+	var low := RULES.restock("rest", rstock, {}, basic)
+	_expect(low.has("sausage") and low.has("bread") and not low.has("dumplings") and not low.has("potatoes") and not low.has("cheese"), "ingredients for today's menu")
+	basic["menu_bought"] = ["fries", "smazak"]
+	basic["menu_off"] = ["fries"]
+	_expect(RULES.restock("rest", rstock, {}, basic).has("potatoes"), "the cheese still needs chips")
 
 	# Who will get to what.
 	var SR = load("res://core/systems/staff_rules.gd")
