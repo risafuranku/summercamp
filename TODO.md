@@ -25,7 +25,6 @@
 - [ ] Co-op: v Lesné se správci občas nevidí (viděno jednou).
 - [ ] Co-op: boží kurzor na dvou kopiích v noci a v mlze, tempo podle pocitu.
 - [ ] Co-op: okna zvenku ukazují na PC poslední vlastní snímek; okna chatek, karavanů a podniků jen interior mapping, ne skutečnou místnost.
-- [ ] Co-op: test `podniky_coop` čeká na polévku, kterou nikdo neobjednal (chyba testu).
 - [ ] Co-op playtest dvou lidí na dvou PC, poznámky sem.
 - [ ] Příběhový kemp a demo: Verina polaroidka, tři dny dema, Steam stránka, cíle plné hry (odloženo)
 - [ ] Ovladač a Steam Deck (odloženo)
@@ -41,9 +40,14 @@
 - [ ] Ve starším testu oken `y_check --y=curtains2` opravit odkaz na chybějící `HandCursor._shown` v `onesun_check.gd:880` (odloženo).
 - [ ] Prověřit, proč někdy zůstane při vypnutí grafického testu PC `os98_check --lang=cs` osm zvukových zdrojů včetně `pc_hum.ogg` (odloženo).
 - [ ] Prověřit občasné dvojí vytvoření RID textury v rendereru Dummy při headless testu `enemy_check` v Godotu 4.7.1 (odloženo).
+- [ ] Při testu podniků ve dvou bez obrazu prověřit čtení textur v rendereru Dummy (webkamera a sdílený pohled oknem).
 
 ## DONE
 
+- [x] Obsluha po jednom kroku, časovače u porcí, snadnější čepování, výdej a pokladna. Směna převezme rozdělaný gril. Test ve dvou má skutečnou objednávku polévky a kontroluje i rozčepovaný půllitr (74ed5f62).
+- [x] Služební Karosa zastaví podle jízdního řádu. Lidé vystupují předními dveřmi, jdou po kraji silnice a před odjezdem čekají ve dvojicích u přístřešku (9ecfab7c).
+- [x] Personál dorazí ráno společně, odslouží celou směnu a na cestu domů počká na posledního kolegu (672b587e).
+- [x] Zboží objednává správce nebo placený AutoRestock v Šéf98. Nábor ponechá objednávky na hráči (847df5f0).
 - [x] Během úvodní stavby terénu venkovní kamera nekreslí skrytý svět. Po odchodu od pultu se výhled ven vrátí (483f558f).
 - [x] Hotové pokoje se při zařizování dalších nevykreslují dokola. Před vstupem do hry se všechny čtyři pohledy na chvíli zapnou a pak usnou (2c67c331).
 - [x] Úvodní recepce použije terén připravený při startu. Břeh, les a okolí vznikají po menších krocích (25ab2bf2).
