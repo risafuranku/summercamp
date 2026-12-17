@@ -768,6 +768,8 @@ func _find_hover() -> void:
 	var spots := _spots()
 	var near := {}
 	var gap := 6.0
+	var central := {}
+	var centre_distance := INF
 	# Compute each projected box just once, keeping the nearest miss until
 	# after all the exact hits on sprites, boards and surfaces.
 	for i in range(spots.size() - 1, -1, -1):
@@ -781,6 +783,16 @@ func _find_hover() -> void:
 		if not rect.has_area():
 			continue
 		if rect.grow(2.0).has_point(_vp_mouse):
+			# Equal priority goods can overlap in projection. Only the
+			# stations opting in use proximity instead of stack order.
+			if s.get("by_centre", false):
+				var distance := rect.get_center().distance_squared_to(_vp_mouse)
+				if distance < centre_distance:
+					centre_distance = distance
+					central = s
+				continue
+			if not central.is_empty():
+				break
 			_set_hover(str(s["id"]), str(s.get("verb", "")), n)
 			return
 		if _vp_mouse.x >= 0.0:
@@ -788,6 +800,9 @@ func _find_hover() -> void:
 			if d < gap:
 				gap = d
 				near = s
+	if not central.is_empty():
+		_set_hover(central["id"], central.get("verb", ""), central["node"])
+		return
 	# A place with things standing on it (the clean mugs on their board, the dirty pile):
 	# pointing at one of them is pointing at the place (playtest 1. 11.: "the mugs take no
 	# click, only below them": the place is on the surface, under their feet).

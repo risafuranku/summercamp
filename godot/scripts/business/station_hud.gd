@@ -530,6 +530,8 @@ func _draw() -> void:
 	_k = maxi(1, int(floor(minf(s.x / float(W), s.y / float(H)))))
 	var off := ((s - Vector2(W, H) * float(_k)) * 0.5).floor()
 	_c.draw_set_transform(off, 0.0, Vector2(_k, _k))
+	if station != null and station.has_method("draw_counter") and view_size.x > 0 and view_size.y > 0:
+		station.call("draw_counter", _c, s / view_size / float(_k), off / float(_k))
 	# The bar runs the whole width of the screen, whatever is left over the 16:9.
 	var full_w := s.x / float(_k)
 	var x0 := -off.x / float(_k)

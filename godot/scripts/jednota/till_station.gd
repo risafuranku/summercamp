@@ -17,7 +17,7 @@ extends "res://scripts/jednota/jednota_station.gd"
 
 ## Design pixels on the counter (640 x 360 over st_till).
 ## The basket's goods lie in it (the basket is in the picture), a little askew.
-const ITEM_SPOTS := [Vector2(74, 62), Vector2(120, 70), Vector2(76, 132), Vector2(122, 140), Vector2(72, 205), Vector2(120, 212)]
+const ITEM_SPOTS := [Vector2(61, 58), Vector2(130, 64), Vector2(60, 140), Vector2(131, 146), Vector2(60, 222), Vector2(131, 226)]
 const ITEM_TURN := [-14.0, 18.0, 8.0, -20.0, 22.0, -6.0]
 const SCALE_AT := Vector2(207, 104)
 const MAT_AT := Vector2(320, 161)
@@ -27,7 +27,7 @@ const DISPLAY_AT := Vector2(523, 70)
 const DRAWER := [[1, Rect2(422, 247, 30, 83)], [2, Rect2(455, 247, 30, 83)], [5, Rect2(487, 247, 30, 83)], [10, Rect2(520, 247, 47, 83)]]
 const PIECE_TEX := {1: "coin1", 2: "coin2", 5: "note5", 10: "note10", 20: "note20", 50: "note50"}
 ## The money a little bigger than life, so a coin is more than a speck on the mat.
-const PIECE_M := {1: 0.04, 2: 0.046, 5: 0.085, 10: 0.085, 20: 0.085, 50: 0.085}
+const PIECE_M := {1: 0.048, 2: 0.051, 5: 0.096, 10: 0.096, 20: 0.11, 50: 0.11}
 ## The goods' size in the basket (the longer side, metres).
 const GOOD_M := {"bread": 0.19, "roll": 0.16, "salami": 0.2, "milk": 0.17, "pickles": 0.12, "beer": 0.19,
 	"icecream": 0.12, "sweets": 0.12, "veg": 0.16, "soap": 0.09, "cards": 0.09, "magazine": 0.2, "rum": 0.22, "cigs": 0.08, "parcel": 0.16}
@@ -81,17 +81,17 @@ func _build() -> void:
 			var s := jsprite(str(PIECE_TEX[v]), float(PIECE_M[v]), true)
 			if v >= 5:
 				s.rotation_degrees.y = 90.0
-			put(s, r.get_center() + Vector2(0, -22 + k * 22), 0.002 + 0.002 * k)
+			put(s, r.get_center() + Vector2(0, -22 + k * 22), 0.014 + 0.002 * k)
 	# The till's display: green figures in a black box standing on it, to the cashier.
 	_display_box = MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.17, 0.075)
+	q.size = Vector2(0.21, 0.093)
 	_display_box.mesh = q
 	var dm := StandardMaterial3D.new()
 	dm.albedo_color = Color(0.03, 0.05, 0.03)
 	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_display_box.material_override = dm
-	_display_box.position = local_at(DISPLAY_AT, 0.17)
+	_display_box.position = local_at(DISPLAY_AT, 0.16)
 	add_child(_display_box)
 	_display = Label3D.new()
 	_display.font = RETRO_UI.FONT_BIG
@@ -104,6 +104,29 @@ func _build() -> void:
 	_display.outline_size = 0
 	_display.position = _display_box.position + Vector3(0, 0, 0.003)
 	add_child(_display)
+
+
+## Drawer labels in the room's pixel grid. Their centres stay over the
+## four compartments as the warden looks round, outside the glove.
+func draw_counter(canvas: Control, px: Vector2, offset: Vector2) -> void:
+	if not _open or camera == null or _open_t < _settle or not money_taken(first()):
+		return
+	var f: Font = RETRO_UI.FONT_TEXT
+	var active := _held if _held != "" else _hover
+	for d in DRAWER:
+		var v := int(d[0])
+		var at: Vector2 = (d[1] as Rect2).get_center()
+		at.y = 251
+		if camera.is_position_behind(global_transform * local_at(at)):
+			continue
+		var point := (view_point(at) * px - offset).round()
+		var value := digits(v)
+		var w := f.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var hot := active == "c:%d" % v
+		var r := Rect2(point.x - floorf(w / 2.0) - 2, point.y - 4, w + 4, 10)
+		canvas.draw_rect(r.grow(1), Color8(25, 16, 11))
+		canvas.draw_rect(r, Color8(255, 216, 112) if hot else Color8(229, 213, 176))
+		canvas.draw_string(f, r.position + Vector2(2, 8), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(35, 20, 9))
 
 
 func has_rail() -> bool:
@@ -172,7 +195,17 @@ func _on_counter(t: Dictionary, i: int) -> bool:
 	for j in i + 1:
 		if str(items[j]) in RULES.BEHIND:
 			n += 1
-	return n <= int(_fetched.get(str(t["visit"]), 0)) or (t.get("rung", []) as Array).has(i)
+	return n <= _fetched_count(t) or (t.get("rung", []) as Array).has(i)
+
+
+## The partner may already have fetched and billed a pack here.
+func _fetched_count(t: Dictionary) -> int:
+	var scanned := 0
+	var items: Array = t.get("items", [])
+	for i in t.get("rung", []):
+		if int(i) >= 0 and int(i) < items.size() and str(items[int(i)]) in RULES.BEHIND:
+			scanned += 1
+	return maxi(scanned, int(_fetched.get(str(t.get("visit", "")), 0)))
 
 
 ## Packs still to fetch for the one at the till.
@@ -181,13 +214,17 @@ func _to_fetch(t: Dictionary) -> int:
 	for g in (t.get("items", []) as Array):
 		if str(g) in RULES.BEHIND:
 			n += 1
-	return n - int(_fetched.get(str(t.get("visit", "")), 0))
+	return n - _fetched_count(t)
 
 
 func _show() -> void:
 	var t := first()
 	if str(t.get("id", "")) != _last_first:
+		if _last_first != "":
+			_fetched.erase(_last_first)
 		_last_first = str(t.get("id", ""))
+		for f in _fly:
+			f.s.queue_free()
 		_fly.clear()
 	var items: Array = t.get("items", [])
 	var rung: Array = t.get("rung", [])
@@ -208,7 +245,7 @@ func _show() -> void:
 		if s.visible:
 			var v := int(pp[i])
 			retex(s, JTEX + str(PIECE_TEX.get(v, "note20")) + ".png", float(PIECE_M.get(v, 0.085)))
-			put(s, MAT_AT + Vector2(-8 + i * 7, -14 + i * 9), 0.003 + 0.002 * i)
+			put(s, MAT_AT + Vector2(-8 + i * 7, -14 + i * 9), 0.014 + 0.003 * i)
 			s.rotation_degrees.y = 15.0 * float(i)
 	var mat: Array = t.get("mat", [])
 	var notes := 0
@@ -220,7 +257,7 @@ func _show() -> void:
 			var v := int(mat[i])
 			retex(c, JTEX + str(PIECE_TEX.get(v, "coin1")) + ".png", float(PIECE_M.get(v, 0.04)))
 			c.rotation_degrees.y = 90.0 if v >= 5 else 0.0
-			put(c, _mat_place(notes if v >= 5 else coins, v), 0.003 + 0.0015 * i)
+			put(c, _mat_place(notes if v >= 5 else coins, v), 0.012 + 0.002 * i)
 			if v >= 5:
 				notes += 1
 			else:
@@ -228,9 +265,9 @@ func _show() -> void:
 	if t.is_empty():
 		_display.text = ""
 	elif money_taken(t):
-		_display.text = "%d" % int(t["due"])
+		_display.text = digits(int(t["due"]) - sum_of(mat))
 	else:
-		_display.text = "%d" % running_total(t)
+		_display.text = digits(running_total(t))
 	_step_fly()
 
 
@@ -238,8 +275,8 @@ func _show() -> void:
 ## in rows below.
 func _mat_place(i: int, v: int) -> Vector2:
 	if v >= 5:
-		return MAT_AT + Vector2(-14 + i * 7, -20 + i * 3)
-	return MAT_AT + Vector2(-26 + (i % 4) * 17, 22 + (i / 4) * 22)
+		return MAT_AT + Vector2(-24 + (i % 5) * 13, -22 + i * 2)
+	return MAT_AT + Vector2(-29 + (i % 4) * 20, 25 + (i / 4) * 26)
 
 
 func _flying(i: int) -> bool:
@@ -270,6 +307,11 @@ func _step_fly() -> void:
 
 # ── what can be done ─────────────────────────────────────────────────────────
 
+static func _slot(d: Array) -> Rect2:
+	# The printed value is as clickable as the coins under it.
+	return (d[1] as Rect2).grow_individual(1, 13, 1, 4)
+
+
 func _spots() -> Array:
 	var t := first()
 	var out: Array = []
@@ -280,7 +322,7 @@ func _spots() -> Array:
 	if not all_rung(t):
 		for i in mini(items.size(), _items.size()):
 			if not rung.has(i) and (_items[i] as Sprite3D).visible:
-				out.append({"id": "item:%d" % i, "node": _items[i], "verb": "Ring up the %s" % item_label(str(items[i])), "carry": {"copy": _items[i], "hide": _items[i], "to": Rect2(BAG_AT - Vector2(90, 34), Vector2(180, 100))}})
+				out.append({"id": "item:%d" % i, "node": _items[i], "by_centre": true, "verb": "Ring up the %s" % item_label(str(items[i])), "carry": {"copy": _items[i], "hide": _items[i], "to": Rect2(BAG_AT - Vector2(90, 34), Vector2(180, 100))}})
 		if _to_fetch(t) > 0:
 			out.append({"id": "cigs", "rect": CIGS, "verb": "A pack of Start off the wall for %s" % first_name(str(t["name"])), "carry": {"tex": JTEX + "goods_cigs.png", "m": float(GOOD_M.get("cigs", 0.08)), "to": Rect2(20, 20, 200, 130)}})
 		return out
@@ -288,10 +330,10 @@ func _spots() -> Array:
 		out.append({"id": "paid", "rect": Rect2(MAT_AT - MAT_R, MAT_R * 2.0), "verb": "Take the money", "carry": {"copy": _paid[0], "hide": _paid[0], "to": Rect2(418, 240, 180, 96)}})
 		return out
 	for d in DRAWER:
-		out.append({"id": "c:%d" % int(d[0]), "rect": d[1], "verb": "Count out %d" % int(d[0]), "carry": {"tex": JTEX + str(PIECE_TEX.get(int(d[0]), "coin1")) + ".png", "m": float(PIECE_M.get(int(d[0]), 0.04)), "to": Rect2(MAT_AT - MAT_R, MAT_R * 2.0)}})
+		out.append({"id": "c:%d" % int(d[0]), "rect": _slot(d), "verb": "Count out $%d" % int(d[0]), "carry": {"tex": JTEX + str(PIECE_TEX.get(int(d[0]), "coin1")) + ".png", "m": float(PIECE_M.get(int(d[0]), 0.04)), "to": Rect2(MAT_AT - MAT_R, MAT_R * 2.0)}})
 	var mat: Array = t["mat"]
 	for i in mini(mat.size(), _change.size()):
-		out.append({"id": "back:%d" % i, "node": _change[i], "verb": "Take the %d back" % int(mat[i])})
+		out.append({"id": "back:%d" % i, "node": _change[i], "by_centre": true, "verb": "Take the $%d back" % int(mat[i])})
 	return out
 
 
@@ -300,9 +342,11 @@ func _press(id: String) -> void:
 	if t.is_empty():
 		return
 	var visit := str(t["visit"])
+	if _down_visit != "" and _down_visit != visit:
+		return
 	if id == "cigs":
 		if _to_fetch(t) > 0:
-			_fetched[visit] = int(_fetched.get(visit, 0)) + 1
+			_fetched[visit] = _fetched_count(t) + 1
 			sfx("box_down", -14.0, 1.6)
 		return
 	if id.begins_with("item:"):
@@ -336,9 +380,6 @@ func _press(id: String) -> void:
 	if not money_taken(t):
 		return
 	if id.begins_with("c:"):
-		if _repeat_visit != visit:
-			_repeat_t = 0.43
-			_repeat_visit = visit
 		var mat: Array = (t["mat"] as Array).duplicate()
 		if mat.size() >= _change.size():
 			return
@@ -389,7 +430,7 @@ func bar_buttons() -> Array:
 	var t := first()
 	if t.is_empty() or not money_taken(t) or (t["mat"] as Array).is_empty():
 		return []
-	return [{"id": "clear", "label": "CLEAR"}]
+	return [{"id": "clear", "label": "TO DRAWER"}]
 
 
 # ── the frame: SERVE (GIVE), the next step, the tab ─────────────────────────
@@ -424,14 +465,15 @@ func next_hint() -> Dictionary:
 	if not money_taken(t):
 		return {"rect": Rect2(MAT_AT - MAT_R, MAT_R * 2.0), "gesture": "click"}
 	var left := int(t["due"]) - sum_of(t["mat"])
-	if left < 0:
-		for i in mini((t["mat"] as Array).size(), _change.size()):
-			return {"node": _change[i], "gesture": "click"}
+	var mat: Array = t["mat"]
+	if left < 0 or (left > 0 and mat.size() >= _change.size()):
+		# Free a place for a larger note.
+		return {"node": _change[mat.find(mat.min())], "gesture": "click"}
 	for d in [10, 5, 2, 1]:
 		if left >= d:
 			for dd in DRAWER:
 				if int(dd[0]) == d:
-					return {"rect": dd[1], "gesture": "click"}
+					return {"rect": _slot(dd), "gesture": "click"}
 	return {"ui": "serve"}
 
 
@@ -486,21 +528,35 @@ func _opened() -> void:
 
 
 var _repeat_t := 0.0
-var _repeat_visit := ""
+var _down_visit := ""
+
+
+func down_begin() -> void:
+	super.down_begin()
+	_down_visit = str(first().get("visit", ""))
+	_repeat_t = 0.43
+
+
+func release() -> void:
+	super.release()
+	_down_visit = ""
 
 
 func _tick(delta: float) -> void:
-	if _held.begins_with("c:") and _repeat_visit != "":
+	# A quick tap or a drag to the mat still uses release(). Once a
+	# stationary press starts repeating, consume the copy in the hand
+	# so that letting go never counts one more piece.
+	if _held.begins_with("c:") and _went < CLICK_PX and _repeat_t > 0.0:
 		_repeat_t -= delta
 		if _repeat_t <= 0.0:
-			_repeat_t = 0.19
+			if not _carried.is_empty():
+				_carry_end()
 			var t := first()
-			if t.is_empty() or str(t["visit"]) != _repeat_visit or int(_held.substr(2)) > int(t["due"]) - sum_of(t["mat"]):
-				_repeat_visit = ""
-			else:
-				_press(_held)
-	else:
-		_repeat_visit = ""
+			if not t.is_empty() and str(t["visit"]) == _down_visit:
+				var mat: Array = t["mat"]
+				if mat.size() < _change.size() and int(_held.substr(2)) <= int(t["due"]) - sum_of(mat):
+					_press(_held)
+					_repeat_t = 0.19
 	_hold_t += delta
 	if _hold_t >= 4.0 and shop != null:
 		_hold_t = 0.0
@@ -508,7 +564,7 @@ func _tick(delta: float) -> void:
 
 
 func _closing() -> void:
-	_repeat_visit = ""
+	_down_visit = ""
 	if shop != null:
 		shop.act(building_key, "till", [_me(), false])
 

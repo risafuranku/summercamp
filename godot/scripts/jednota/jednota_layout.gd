@@ -58,7 +58,7 @@ const STATIONS := {
 ## Where each is worked: the till's counter top (the cashier behind it on the right, the
 ## customers across it), the rack and the trolley (a wall), the packing table's top.
 const SURFACES := {
-	"till": {"at": Vector3(2.0, 0.955, -0.2), "size": Vector2(1.6, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.7, "cam_up": 0.66, "cam_aim": 0.02, "tex": J + "st_till.png"},
+	"till": {"at": Vector3(2.0, 0.955, -0.2), "size": Vector2(1.6, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.81, "cam_up": 0.8, "cam_aim": 0.252, "tex": J + "st_till.png"},
 	"shelves": {"at": Vector3(-0.35, 0.89375, -2.32), "size": Vector2(3.0, 1.6875), "yaw": 0.0, "flat": false, "cam_back": 1.95, "tex": ""},
 	"store": {"at": Vector3(-0.2, 0.905, -0.95), "size": Vector2(1.6, 0.525), "yaw": 0.0, "flat": true, "cam_back": 0.9, "cam_up": 0.95, "cam_aim": 0.22, "cam_side": 0.35, "tex": J + "st_store.png"},
 	"deli": {"at": Vector3(2.0, 0.955, -1.75), "size": Vector2(1.2, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.6, "cam_up": 0.62, "cam_aim": 0.02, "tex": J + "st_deli.png"},

@@ -35319,3 +35319,15 @@ msgstr "ČEKÁ SE NA ZAKLADATELE HRY"
 
 msgid "%s: broken down"
 msgstr "%s mimo provoz"
+
+msgid "STILL DUE"
+msgstr "ZBÝVÁ"
+
+msgid "Count out $%d"
+msgstr "Vrátit $%d"
+
+msgid "Take the $%d back"
+msgstr "Vzít zpět $%d"
+
+msgid "TO DRAWER"
+msgstr "ZPĚT DO KASY"

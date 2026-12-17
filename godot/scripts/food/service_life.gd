@@ -110,6 +110,10 @@ func setup(p: String, building_key: String, seat_list: Array, settings: Dictiona
 		_shop = get_tree().get_first_node_in_group("jednotas")
 	# Whoever is in already when you come in is in their seat.
 	_refresh(true)
+	if _shop != null:
+		# People already waiting should be at the till the first time
+		# the door opens, not walking back from the shelves.
+		_queue_tick(true)
 
 
 func _mat(c: Color, glassy: bool) -> StandardMaterial3D:
@@ -423,8 +427,11 @@ func _show_figures() -> void:
 			continue
 		if str(p["state"]) == "seat":
 			var s: Dictionary = seats[int(p["seat"])]
-			if s.has("face"):
-				fig.face(s["face"])
+			var q := int(p.get("queue", -1))
+			if q >= 0 and q < queue_spots.size():
+				fig.face(global_basis * (queue_spots[q][1] as Vector3))
+			elif s.has("face"):
+				fig.face(global_basis * (s["face"] as Vector3))
 		fig.show(cam.global_position)
 
 
@@ -446,7 +453,7 @@ func _animate() -> void:
 			node.position = from.lerp(Vector3(to.x, from.y, to.z), f)
 			var fig := _fig(sprite)
 			if fig != null:
-				fig.face(to - from)
+				fig.face(global_basis * (to - from))
 				fig.set_anim("walk")
 				fig.advance(Vector2(node.position.x - was.x, node.position.z - was.z).length())
 				sprite.position.y = 0.01 if fig.frame % 2 == 1 else 0.0
@@ -466,8 +473,8 @@ func _animate() -> void:
 			continue
 		var s: Dictionary = seats[int(p["seat"])]
 		if int(p.get("queue", -1)) >= 0:
-			# In the queue: still, facing the till, a look round now and then.
-			if _t >= float(p["next"]):
+			# Directional sheets choose the right view and flip in show().
+			if _fig(sprite) == null and _t >= float(p["next"]):
 				p["next"] = _t + _rng.randf_range(2.5, 6.0)
 				sprite.flip_h = _rng.randf() < 0.25
 			continue
@@ -486,7 +493,8 @@ func _animate() -> void:
 				var face: Vector3 = s.get("face", Vector3.FORWARD)
 				var along := face.cross(Vector3.UP).normalized()
 				node.position = (s["pos"] as Vector3) + along * _rng.randf_range(-0.3, 0.3)
-				sprite.flip_h = _rng.randf() < 0.5
+				if _fig(sprite) == null:
+					sprite.flip_h = _rng.randf() < 0.5
 			continue
 		if _taproom != null and bool(p["served"]) and not _drink_of(p):
 			# Drunk: the empty goes back to the bar, and they wait for the next round.
@@ -549,7 +557,7 @@ func _animate() -> void:
 
 ## The Jednota: who has their basket walks to their place in the queue (the first at the
 ## till); paid or given up, out of the door.
-func _queue_tick() -> void:
+func _queue_tick(already_here := false) -> void:
 	var q: Array = _shop.tickets(key)
 	var place := {}
 	for i in q.size():
@@ -579,7 +587,10 @@ func _queue_tick() -> void:
 		var to: Vector3 = (queue_spots[want][0] as Vector3) if want >= 0 else (seats[int(p["seat"])]["pos"] as Vector3)
 		p["queue"] = want
 		POSES.set_pose(p["sprite"], str(p["base"]), "")
-		_walk(p, node.position, to, "in")
+		if already_here:
+			node.position = to
+		else:
+			_walk(p, node.position, to, "in")
 
 
 func _cheers(table: int) -> void:

@@ -7,6 +7,7 @@ extends "res://scripts/business/station3d.gd"
 ## (the till's checklist).
 ## The stations: till and shelves in the shop, store in the storeroom.
 
+const CURRENCY := preload("res://scripts/lang.gd")
 const RULES := preload("res://core/systems/jednota_rules.gd")
 const JEDNOTA := preload("res://scripts/jednota/jednota.gd")
 const BIZ := preload("res://scripts/business/business_runtime.gd")
@@ -107,6 +108,15 @@ static func first_name(full: String) -> String:
 	return p[0] if p.size() > 0 else full
 
 
+## Receipts, drawer, display and verbs use the same local units as the books.
+static func digits(amount: int) -> String:
+	return str(amount * CURRENCY.CROWNS_PER_DOLLAR if CURRENCY.is_czech() else amount)
+
+
+static func printed(amount: int) -> String:
+	return digits(amount) + " Kč" if CURRENCY.is_czech() else "$" + digits(amount)
+
+
 ## The money's worth of the pieces on the mat.
 static func sum_of(pieces: Array) -> int:
 	var n := 0
@@ -148,23 +158,32 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 		if RULES.is_parcel(g):
 			var pp := g.split(":")
 			short = "%s %dG" % [tr(str(pp[1]).to_upper()).substr(0, 5), int(pp[2])] if pp.size() >= 3 else tr("DELI")
-		c.draw_string(f, Vector2(r.position.x + 13, y), short, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-		var price := "%d" % RULES.item_price(g)
+		c.draw_string(f, Vector2(r.position.x + 13, y), short, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 39, 8, col)
+		var price := digits(RULES.item_price(g))
 		var pw := f.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		c.draw_string(f, Vector2(r.end.x - 4 - pw, y), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
 		y += 9.0
 	var all_rung := rung.size() >= items.size()
 	var lines: Array = []
 	if all_rung:
-		lines.append(["TOTAL", "%d" % int(t["total"])])
-		lines.append(["PAID", "%d" % (int(t["paid"]) if int(t["paid"]) > 0 else int(t["total"]))])
-		lines.append(["CHANGE", "%d" % int(t["due"])])
-	var yy := r.end.y - 34.0
+		lines.append(["TOTAL", printed(int(t["total"]))])
+		lines.append(["PAID", printed(int(t["paid"]) if int(t["paid"]) > 0 else int(t["total"]))])
+		lines.append(["CHANGE", printed(int(t["due"]))])
+		if rung.has(-1):
+			var left := int(t["due"]) - sum_of(t.get("mat", []))
+			lines.append(["STILL DUE", printed(left), left])
+	var yy := r.end.y - 16.0 - 9.0 * maxi(2, lines.size() - 1)
 	c.draw_rect(Rect2(r.position.x + 3, yy - 9, r.size.x - 6, 1), ink)
 	for l in lines:
-		c.draw_string(f, Vector2(r.position.x + 4, yy), tr(str(l[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+		var col := ink
+		if l.size() == 3:
+			var ready := int(l[2]) == 0
+			c.draw_rect(Rect2(r.position.x + 2, yy - 7, r.size.x - 4, 10), Color8(46, 99, 42) if ready else Color8(255, 215, 121))
+			if ready:
+				col = Color8(255, 247, 215)
 		var vw := f.get_string_size(str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		c.draw_string(f, Vector2(r.end.x - 4 - vw, yy), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+		c.draw_string(f, Vector2(r.position.x + 4, yy + 1), tr(str(l[0])), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - vw - 10, 8, col)
+		c.draw_string(f, Vector2(r.end.x - 4 - vw, yy + 1), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
 		yy += 9.0
 	var age := int(t.get("age", 0))
 	var band := RULES.patience_band(age)

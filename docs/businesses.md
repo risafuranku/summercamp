@@ -79,6 +79,14 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
 
 ## Traps
 
+- The Jednota tills count in game units. `digits` and `printed` in
+  `jednota_station.gd` convert only for display. A held drawer slot
+  repeats once the drag has stayed still for 0.43 s. Release must not
+  add a second piece or ring the next basket. Compare `cashier_check`
+  at 720p Czech and 1080p English with the camera over the real counter.
+  On 4.7.1, the cold run with the deli loaded after the till kept scene
+  resources at shutdown. Build the deli first and keep the layout order
+  for the tabs.
 - The pub's wall switch belongs to the building. `actions.biz_set_pub_light`
   writes `lights_off` in that site's books only when off. Existing saves default
   to on. Read it again on entry because all pubs share a service interior.

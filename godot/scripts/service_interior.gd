@@ -95,11 +95,14 @@ var _pub_marks: Control
 ## jednota.gd (made with the businesses).
 const JEDNOTA_LAYOUT = preload("res://scripts/jednota/jednota_layout.gd")
 const JEDNOTA = preload("res://scripts/jednota/jednota.gd")
+## Construction order only. On 4.7.1, loading the deli after another
+## Jednota station can keep the room's resources until engine shutdown.
+## The order of the tabs comes from JEDNOTA_LAYOUT.STATIONS.
 const JEDNOTA_STATIONS := {
+	"deli": "res://scripts/jednota/deli_station.gd",
 	"till": "res://scripts/jednota/till_station.gd",
 	"shelves": "res://scripts/jednota/shelves_station.gd",
 	"store": "res://scripts/jednota/store_station.gd",
-	"deli": "res://scripts/jednota/deli_station.gd",
 }
 ## The pub's rooms: the bar room and the cellar under it (its kegs).
 var _pub_cellar_root: Node3D
@@ -3327,7 +3330,9 @@ func _station_input(event: InputEvent, open: String) -> void:
 	if mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if not mb.pressed:
-		st.call("release")
+		if st.call("holding") != "":
+			st.call("point", _room_px(mb.position))
+			st.call("release")
 		return
 	hud.call("poke")
 	if _station_tween != null and _station_tween.is_valid() and _station_tween.is_running():
@@ -3353,8 +3358,11 @@ func _station_input(event: InputEvent, open: String) -> void:
 		return
 	if ui != "":
 		return
-	if st.call("press_ticket", _room_px(mb.position)):
+	var px := _room_px(mb.position)
+	if st.call("press_ticket", px):
 		return
+	# Down and up can both arrive before the next room frame.
+	st.call("point", px)
 	st.call("press")
 
 
@@ -4306,6 +4314,7 @@ func _start_life() -> void:
 	_life.name = "ServiceLife"
 	_life.set("open_of", func() -> String: return _station_open())
 	if _current_profile == "vecerka":
+		JEDNOTA.of(get_tree())
 		_life.set("queue_spots", JEDNOTA_LAYOUT.QUEUE)
 		_life.set("queue2_spots", JEDNOTA_LAYOUT.QUEUE2)
 	root.add_child(_life)
