@@ -49,6 +49,10 @@ func _ready() -> void:
 	GuestManager._last_known_hour = 18
 	GuestManager._last_known_minute = 0
 	state.grid.occupy_cell(Vector2i(6, 6), "pub", "pub_6_6", Vector2i(6, 6))
+	# The outside marks can look at the tap before the books' first tick.
+	var tr = TAPROOM.of(get_tree())
+	_expect(tr != null, "the taproom is there")
+	tr.keg(KEY)
 	var site: Dictionary = a.biz_site(KEY, "pub")
 	_expect(not site.is_empty() and str(site["kind"]) == "pub", "a pub's books")
 	# A new pub sells the beer alone (24. 11., "od základu"); the rest of the check needs it all.
@@ -59,13 +63,30 @@ func _ready() -> void:
 		(site["gear"] as Array).append(g)
 	var beer0 := int(site["stock"]["beer"])
 
-	var tr = TAPROOM.of(get_tree())
-	_expect(tr != null, "the taproom is there")
 	var s: Dictionary = tr.site(KEY)
 	_expect(int(s["mugs"]["clean"]) == PUB.MUGS and int(s["mugs"]["dirty"]) == 0, "sixteen clean mugs")
 	_expect(int(s["keg"]["line"]) == mini(PUB.KEG_PINTS, beer0) and str(s["keg"]["pallet"]) == "full" and bool(s["keg"]["coupled"]), "the keg on the line from the books (%s)" % str(s["keg"]))
 	_expect(int(s["keg"]["tapped"]) == 3, "tapped today")
 	_expect(tr.tap_trouble(KEY) == "", "the tap pours")
+
+	# Zero on the line can be intentional: a saved spent keg, with
+	# spare beer in the cellar. Or a joining machine saw the host first.
+	var old := "7:6"
+	tr.keg(old)
+	a.biz_site(old, "pub")
+	a.biz_tap(old, {"line": 0, "pallet": "empty", "dirty": 3, "clean": 13})
+	_expect(tr.tap_trouble(old) == "empty" and tr.mugs(old).dirty == 3, "a saved empty keg stays spent")
+	var join := "8:6"
+	var copy_keg: Dictionary = tr.keg(KEY).duplicate()
+	copy_keg.line = 7
+	tr.coop_taproom(join, "snap", [{"keg": copy_keg}])
+	a.biz_site(join, "pub")
+	_expect(tr.keg(join).line == 7, "the host snapshot before the books stands")
+	a.biz_prune([KEY])
+	tr._host_second()
+	a.biz_site(old, "pub")
+	_expect(tr.tap_trouble(old) == "" and tr.mugs(old).dirty == 0, "a rebuilt bar has fresh books")
+	a.biz_prune([KEY])
 
 	# Guests in the pub: their orders.
 	var now: int = TAPROOM.now_min()

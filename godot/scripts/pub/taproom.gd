@@ -71,17 +71,22 @@ static func of(tree: SceneTree) -> Node:
 # ── the record ───────────────────────────────────────────────────────────────
 
 func site(key: String) -> Dictionary:
-	if not _sites.has(key):
-		_sites[key] = _fresh(key)
-	return _sites[key]
+	if _sites.has(key):
+		return _sites[key]
+	# The sign and its waiting guests can ask before the first business
+	# tick. A read without books cannot establish a permanently empty keg.
+	var books := BUSINESS.site(key, self)
+	var record := _fresh(books)
+	if books.get("kind") == "pub":
+		_sites[key] = record
+	return record
 
 
-func _fresh(key: String) -> Dictionary:
-	var books := BUSINESS.site(key)
+func _fresh(books: Dictionary) -> Dictionary:
 	var saved: Dictionary = books.get("tap", {}) if books.get("tap", {}) is Dictionary else {}
 	# The mugs the old washer kept in the books (site.glasses) carry over.
 	var old: Dictionary = books.get("glasses", {}) if books.get("glasses", {}) is Dictionary else {}
-	var beer := maxi(0, BUSINESS.stock_of(key, "beer"))
+	var beer := maxi(0, int(books.get("stock", {}).get("beer", 0)))
 	return {
 		"served": {},
 		"mugs": {"clean": int(saved.get("clean", old.get("clean", RULES.MUGS))), "dirty": int(saved.get("dirty", old.get("dirty", 0)))},
@@ -282,6 +287,8 @@ func act(key: String, op: String, args: Array) -> void:
 
 func _apply(key: String, op: String, args: Array) -> void:
 	var s := site(key)
+	# A replicated pour or snapshot may precede the rest of the camp.
+	_sites[key] = s
 	match op:
 		"served":
 			var rec: Dictionary = (args[1] as Dictionary).duplicate(true)
@@ -517,7 +524,13 @@ func _process(delta: float) -> void:
 ## (a keg cannot hold more than the cellar has), a hand's work, the save.
 func _host_second() -> void:
 	var now := now_min()
-	for key in _pub_sites():
+	var pubs := _pub_sites()
+	# Demolishing and rebuilding on the same square starts fresh.
+	for key in _sites.keys():
+		if key not in pubs:
+			_sites.erase(key)
+			_save_due.erase(key)
+	for key in pubs:
 		var s := site(key)
 		var served: Dictionary = s["served"]
 		var here := {}
