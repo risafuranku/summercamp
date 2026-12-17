@@ -310,6 +310,9 @@ func current_guest_id() -> int:
 
 ## Opens at the counter with `guest` (a GuestManager desk row, or a stranger) or empty.
 func open_desk(guest: Dictionary, day: int) -> void:
+	# A fresh queue may arrive before the previous walk has completed.
+	if _leave_then != "" and int(guest.get("id", -999)) != current_guest_id():
+		_finish_leaving()
 	_day = day
 	if not visible:
 		visible = true
@@ -343,9 +346,13 @@ func close_desk() -> void:
 		return
 	_drop_everything()
 	_labels_mode = false
-	if not _guest.is_empty():
-		_progress[current_guest_id()] = _p
 	_closing_t = 0.0
+	# Closing takes over the animation. Send a finished decision now. Only
+	# unfinished papers belong in the drawer for the next time we sit down.
+	if _leave_then != "":
+		_finish_leaving()
+	elif not _guest.is_empty():
+		_progress[current_guest_id()] = _p
 	_play("book", -12.0)
 
 
@@ -701,10 +708,11 @@ func _process(delta: float) -> void:
 		_mouse = m if Rect2(Vector2.ZERO, Vector2(W, H)).has_point(m) else Vector2(-1, -1)
 	# The guest steps up to the counter, or away from it (in steps, like the sprites).
 	var gspeed := 3.2
-	if absf(_guest_y - _guest_target) > 0.001:
-		_guest_y = move_toward(_guest_y, _guest_target, delta * gspeed)
-		if _guest_y >= 1.0 and _guest_target >= 1.0 and _leave_then != "":
-			_finish_leaving()
+	# move_toward lands exactly on the target. An epsilon stopped the last
+	# step just short of 1, so a guest sometimes never left the queue.
+	_guest_y = move_toward(_guest_y, _guest_target, delta * gspeed)
+	if _guest_y >= 1.0 and _guest_target >= 1.0 and _leave_then != "":
+		_finish_leaving()
 	if not _guest.is_empty() and _guest_y <= 0.05 and float(_p.get("slide", 0.0)) < 1.0:
 		var was := float(_p["slide"])
 		_p["slide"] = minf(1.0, was + delta * 2.4)
@@ -1209,6 +1217,8 @@ func _stamp_at(p: Vector2) -> void:
 # ── giving back ──────────────────────────────────────────────────────────────
 
 func _give_back(what: String) -> void:
+	if _leave_then != "" or _guest.is_empty() or bool(_p.get(what + "_back", false)):
+		return
 	_p[what + "_back"] = true
 	_p[what + "_on_desk"] = false
 	_play("paper_slide", -8.0)

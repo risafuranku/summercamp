@@ -35,9 +35,12 @@ func _expect(ok: bool, what: String) -> void:
 		_failures.append(what)
 
 
-func _frames(n := 2) -> void:
-	for i in n:
-		await process_frame
+# One fixed amount of game time. Forty idle frames can be less than a
+# guest's step on a fast machine or more than an entire check-in on a busy one.
+func _advance(desk, sec := 0.85, fps := 60) -> void:
+	var frames := ceili(sec * fps)
+	for i in frames:
+		desk._process(sec / frames)
 
 
 func _keys() -> Array:
@@ -64,11 +67,12 @@ func _run() -> void:
 	desk.stranger_admitted.connect(func(): _events.append("stranger_in"))
 	desk.stranger_refused.connect(func(): _events.append("stranger_out"))
 	root.add_child(desk)
-	await _frames()
+	desk.set_process(false)
+	await process_frame
 
 	# A booked guest.
 	desk.open_desk(_guest(1, "9:6"), 1)
-	await _frames(40)
+	_advance(desk)
 	_expect(desk.current_guest_id() == 1, "the guest is at the counter")
 	desk.debug_do("wrong_key")
 	_expect((desk._p["keys_given"] as Array).is_empty(), "the wrong key comes back")
@@ -82,19 +86,19 @@ func _run() -> void:
 	_expect(_calls.is_empty(), "papers bounce without the key")
 	desk.debug_do("key")
 	desk.debug_do("give")
-	await _frames(40)
+	_advance(desk)
 	_expect(_calls == [1], "the check-in is called once")
 	_expect(_events.has("in:1"), "checked_in is emitted")
 	_expect(desk.history().size() == 1 and str(desk.history()[0]["name"]) == "NOVAK J.", "the register has the row")
 
 	# A room that is not made up.
 	desk.open_desk(_guest(2, "11:6"), 1)
-	await _frames(40)
+	_advance(desk)
 	desk.debug_do("key")
 	_expect((desk._p["keys_given"] as Array).is_empty(), "the key of an unready room comes back")
 	desk.debug_do("stamp_out")
 	desk.debug_do("give")
-	await _frames(40)
+	_advance(desk)
 	_expect(_events.has("refused:2"), "REFUSED sends them off")
 	_expect(desk.history().size() == 1, "a refused guest is not written in")
 
@@ -102,22 +106,66 @@ func _run() -> void:
 	var s := {"id": -77, "stranger": true, "name": "", "party_size": 1, "stay_nights": 1, "rooms": [], "sprite_path": "res://assets/textury/npc/host1.png",
 		"card": {"surname": "NOVAK", "first": "JOSEF", "born": "21.7.1984", "number": "AA 000003", "town": "CERNE JEZERO", "valid": "21.7.1984"}}
 	desk.open_desk(s, 2)
-	await _frames(40)
+	_advance(desk)
 	_expect(not bool(desk._p.get("has_slip", true)), "the stranger has no booking slip")
 	desk.debug_do("write")
 	desk._drop_key("12:6", Vector2(200, 50))
 	desk.debug_do("stamp_in")
 	desk.debug_do("give")
-	await _frames(40)
+	_advance(desk)
 	_expect(_events.has("stranger_in"), "letting the stranger in is heard")
 	_expect(bool(desk.history().back()["red"]), "his row is marked")
 	desk.open_desk(s, 3)
-	await _frames(40)
+	_advance(desk)
 	desk.debug_do("stamp_out")
 	desk.debug_do("give")
-	await _frames(4)
+	_advance(desk, 0.1)
 	_expect(_events.has("stranger_out"), "refusing the stranger is heard")
 	_expect(desk.current_guest_id() == -999, "he is not there any more")
+
+	# One frame just shy of the far end of the animation. Processing must
+	# not stop there and leave the room waiting for the door forever.
+	desk.open_desk(_guest(3, "9:6"), 3)
+	_advance(desk, 0.85, 144)
+	desk.debug_do("stamp_out")
+	desk.debug_do("give")
+	_advance(desk, 0.3124, 60)
+	_expect(_events.count("refused:3") == 0, "the guest is still walking")
+	_advance(desk, 0.2, 60)
+	_expect(_events.count("refused:3") == 1 and desk.current_guest_id() == -999, "one short step still reaches the door")
+
+	# Close the book the instant the last paper crosses the desk.
+	desk.open_desk(_guest(4, "9:6"), 3)
+	_advance(desk)
+	for action in ["write", "key", "stamp_in", "give"]:
+		desk.debug_do(action)
+	desk.close_desk()
+	_advance(desk, 1.0, 30)
+	_expect(_calls.count(4) == 1 and _events.count("in:4") == 1, "closing keeps the completed check-in")
+	_expect(desk.current_guest_id() == -999 and not desk._progress.has(4), "guest four gone with their papers")
+	desk.open_desk(_guest(5, "12:6"), 3)
+	_advance(desk)
+	_expect(desk.current_guest_id() == 5 and not desk._p["written_card"], "next group has fresh papers")
+	desk.debug_do("stamp_out")
+	desk.debug_do("give")
+	desk.close_desk()
+	_advance(desk, 1.0, 144)
+	_expect(_events.count("refused:5") == 1 and not _events.has("in:5"), "closing keeps a refusal with its own group")
+
+	desk.open_desk(_guest(6, "9:6"), 3)
+	_advance(desk)
+	desk.debug_do("write")
+	desk.close_desk()
+	_advance(desk)
+	desk.open_desk(_guest(6, "9:6"), 3)
+	_advance(desk)
+	_expect(desk._p["written_card"] and desk._p["written_slip"], "unfinished lines survive shutting the book")
+	for action in ["key", "stamp_in", "give", "give"]:
+		desk.debug_do(action)
+	desk.open_desk(_guest(7, "12:6"), 3)
+	_advance(desk)
+	_expect(_calls.count(6) == 1 and _events.count("in:6") == 1, "an immediate next guest and a repeated give keep one check-in")
+	_expect(desk.current_guest_id() == 7 and desk._leave_then == "", "a new group cannot inherit the last decision")
 
 	# The key board: a hook each, labels moved (swapping), saved, and a demolished
 	# lodging's label coming off.
@@ -140,6 +188,9 @@ func _run() -> void:
 	desk._refresh_keys()
 	_expect(not desk._slots.has(second), "a demolished lodging's label comes off")
 
+	desk.queue_free()
+	await process_frame
+	await process_frame
 	if _failures.is_empty():
 		print("CHECKIN CHECK: PASS")
 	else:

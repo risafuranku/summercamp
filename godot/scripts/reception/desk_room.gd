@@ -1016,7 +1016,7 @@ func _place_people() -> void:
 	if hb is CollisionObject3D:
 		(hb as CollisionObject3D).collision_layer = 1 if not front.is_empty() else 0
 	# A desk that is open follows the queue: whoever is at the counter now.
-	if is_open() and desk.current_guest_id() == -999 and not front.is_empty():
+	if desk != null and desk.is_open() and desk.current_guest_id() == -999 and not front.is_empty():
 		desk.open_desk(front, INSTANCE.core(host).get_day() if CoreRoot != null else 1)
 
 

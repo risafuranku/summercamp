@@ -301,3 +301,11 @@ Interiors, the one-world rooms, doorways and windows.
   After release a completed or overfilled order offers to return the nozzle.
   Returning it emits one result through the existing job and shows the fee
   and tip or the fine. The next customer owns a new close timer.
+
+## Check-in desk
+
+- Returning the last paper commits the decision. Complete the corresponding
+  departure once, even if the player immediately closes the register or the next
+  group takes the counter. Only unfinished paperwork belongs in the drawer.
+- `checkin_check` advances the desk by game time. Include a step that ends just
+  short of the end of the animation. Do not stop moving before the signal fires.
