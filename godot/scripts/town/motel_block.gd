@@ -113,7 +113,7 @@ func _walls() -> void:
 		holes.append([mid - 0.55, mid + 0.55, y0 + 0.95, y0 + 2.05])
 	for sx in [-1.0, 1.0]:
 		for p in K.wall_pieces(s.z * 0.5, s.y, holes):
-			K.slab(self, Vector3(0.2, float(p[3]) - float(p[2]), float(p[1]) - float(p[0])), Vector3(sx * (s.x * 0.5 - 0.1), (float(p[2]) + float(p[3])) * 0.5, (float(p[0]) + float(p[1])) * 0.5), _plaster, "WallEnd")
+			K.slab(self, Vector3(PLAN.END_SKIN, float(p[3]) - float(p[2]), float(p[1]) - float(p[0])), Vector3(sx * (s.x - PLAN.END_SKIN) * 0.5, (float(p[2]) + float(p[3])) * 0.5, (float(p[0]) + float(p[1])) * 0.5), _plaster, "WallEnd")
 	var solid := StaticBody3D.new()
 	solid.name = "Solid"
 	var cs := CollisionShape3D.new()
@@ -145,7 +145,7 @@ func _front() -> void:
 			var a1: float = p[1]
 			var b0: float = p[2]
 			var b1: float = p[3]
-			var piece := K.slab(self, Vector3(a1 - a0, b1 - b0, PLAN.WALL), Vector3((a0 + a1) * 0.5, y0 + (b0 + b1) * 0.5, PLAN.FRONT_Z + PLAN.WALL * 0.5), _plaster, "Front")
+			var piece := K.slab(self, Vector3(a1 - a0, b1 - b0, PLAN.FRONT_SKIN), Vector3((a0 + a1) * 0.5, y0 + (b0 + b1) * 0.5, PLAN.FRONT_Z + PLAN.FRONT_SKIN * 0.5), _plaster, "Front")
 			piece.set_meta("no_wear", true)
 	# The band between the storeys and the parapet.
 	var concrete := _triplanar(TEX_CAMP + "concrete.png", 2.0, Color(0.86, 0.84, 0.8))

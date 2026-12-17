@@ -270,7 +270,7 @@ func _floors(root: Node3D) -> void:
 		K.slab(root, Vector3(len, H, 0.1), Vector3(0, y + H * 0.5, SOUTH + 0.05), wall, "WallSouth")
 		# The ends, each with its window cut.
 		for sx in [-1.0, 1.0]:
-			var end := K.slab(root, Vector3(0.1, H, depth), Vector3(float(sx) * (HALF + 0.05), y + H * 0.5, MID), wall, "WallEnd")
+			var end := K.slab(root, Vector3(PLAN.WINDOW_RETURN, H, depth), Vector3(float(sx) * (HALF + PLAN.WINDOW_RETURN * 0.5), y + H * 0.5, MID), wall, "WallEnd")
 			K.cut_wall(end, [[-0.55, 0.55, 0.95, 2.05]])
 		# Skirting along both walls.
 		var sk := K.surface("planks_dark", 0.6)

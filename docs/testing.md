@@ -345,6 +345,8 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   rooms, a second visit to number four and quitting with a room open. The walker's
   callback, the room quirks and its radio can keep their parent view alive.
   Do not retain them after `close()` or while quitting in the middle of a visit.
+  It also checks clearance to the street and both ends. With `--out=DIR`, compare
+  the wall at three angles in rooms 4 and 12 and at reception in the same world.
 - `town_pairs_check` puts four wardens at a bus door and a motel junction. It
   checks room positions and walking directions at the origin and in two translated,
   rotated rooms, including a return before the outgoing warden reaches the door.

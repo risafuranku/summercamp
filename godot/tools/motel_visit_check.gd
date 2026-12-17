@@ -3,6 +3,7 @@ extends Node3D
 ## A visit to each floor. The motel is a real Room with its own walker,
 ## curtains, radio, and four furnished rooms. Keep only weak references.
 const ROOM := preload("res://scripts/town/town_room.gd")
+const PLAN = preload("res://scripts/town/motel_plan.gd")
 const BLOCK := preload("res://scripts/town/motel_block.gd")
 
 var _retired: Dictionary = {}
@@ -31,6 +32,7 @@ func _ready() -> void:
 			await _stay(room)
 		room.close()
 		await get_tree().process_frame
+	await _facing_street(room, block)
 	block.free()
 	var voices := room.find_children("*", "AudioStreamPlayer", false, false).size() - count
 	if voices != 0:
@@ -54,6 +56,57 @@ func _ready() -> void:
 	# tree. Give the audio thread time to release the pending mix.
 	await get_tree().create_timer(0.3, true, false, true).timeout
 	get_tree().quit(0 if ok else 1)
+
+
+## The facade remains visible in the same world as the full room. Its
+## inside faces must stop before the wallpaper, including the end bays.
+func _facing_street(room, block) -> void:
+	add_child(block)
+	block.position = Vector3(876.0, 3.0, -577.0)
+	block.rotation.y = -PI * 0.5
+	block._plaster = block._triplanar(BLOCK.TEX_TOWN + "motel_plaster.png", 2.4, Color(0.97, 0.94, 0.88))
+	block._walls()
+	var side := 10.0
+	for part in block.get_children():
+		if part is MeshInstance3D and part.material_override == block._plaster and part.mesh.size.x < PLAN.WALL + 0.01:
+			var face: float = absf(part.position.x) - part.mesh.size.x * 0.5
+			side = minf(side, face - (PLAN.room_origin(12).x + PLAN.ROOM_W * 0.5))
+	var first: int = block.get_child_count()
+	block._front()
+	var front := 10.0
+	for index in range(first, block.get_child_count()):
+		var part = block.get_child(index)
+		if part is MeshInstance3D and part.material_override == block._plaster:
+			var back: float = part.position.z + part.mesh.size.z * 0.5
+			front = minf(front, PLAN.lobby_origin().z - PLAN.ROOM_D * 0.5 - back)
+	print("WALL street %.3f ends %.3f" % [front, side])
+	if PLAN.END_SKIN + PLAN.WINDOW_RETURN <= PLAN.WALL:
+		_errors.append("gap in the corridor window reveal")
+	if front < 0.008 or side < 0.008 or front > 0.09 or side > 0.065:
+		_errors.append("outside plaster meets the paper")
+	if _out == "":
+		return
+	room.motel_block = block
+	for number in [4, 12, 0]:
+		room.motel_n = number
+		room._make_up("motel" if number == 0 else "motel_room", 21.75)
+		room._open = true
+		room.visible = true
+		room._vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var point := Vector3(0.44, 1.65, 1.35)
+		if number == 0:
+			point = Vector3(-0.15, 1.65, -0.5)
+		room._cam.position = point
+		for i in 3:
+			room._cam.rotation = Vector3(-0.068, [0.016, 0.075, -0.04][i] - (1.1 if number == 12 else 0.0), 0.0)
+			room._view.windows[0].set_curtain(i != 1, true)
+			room._view.tick(0.1)
+			for j in 3:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_out.path_join("wall_%d_%d.png" % [number, i]))
+		room.close()
+		await get_tree().process_frame
 
 
 func _stay(room) -> void:

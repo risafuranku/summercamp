@@ -304,6 +304,12 @@ Interiors, the one-world rooms, doorways and windows.
 
 ### Light in the motel
 
+- The outside plaster stays up while a room is in use. The front used to
+  compete with the inner face at exactly the same depth. At the ends the
+  plaster came 125 mm into the last room and hid even the picture.
+  Keep both outer faces in place and the back of the plaster short of the
+  wallpaper. Return the corridor lining into the window recess at each end.
+
 - The room and lobby follow the clock during a stay. The car park light
   crosses the beds from the window. Closing the curtain also dims that beam.
   Keep the independent switches and events, including the flicker in 9.

@@ -63,6 +63,11 @@ const YOURS := 4
 
 ## Inner width (between the partitions).
 const ROOM_W := BAY - 0.15
+## The exterior plaster and the furnished room draw together. Leave
+## the interior faces to the wallpaper, even at the last bay's window.
+const FRONT_SKIN := WALL - 0.015
+const END_SKIN := (BAY - ROOM_W) * 0.5 - 0.015
+const WINDOW_RETURN := WALL - END_SKIN + 0.02
 ## Two single beds under the headboard on the back wall, the bedside cabinet between them
 ## (the user, 4. 11.: "work out the night in the motel"): their middles.
 const BED_X := [-0.97, 0.25]
