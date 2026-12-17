@@ -120,7 +120,9 @@ game takes the camera. The loader itself stops processing when hidden.
   on a spring; nothing faster than the steps, no noise on top. Measure it before handing it
   over (the head's y, pitch and roll sampled while sprinting: reversals a second, the biggest
   second difference): the sprint is 3.6 steps a second, 4 cm, the nod a soft spring kicked
-  per foot (player_controller RUN_NOD_*).
+  per foot (player_controller RUN_NOD_*). A stop has one impulse on the physics
+  tick. Rendering the same stopped body again, including a zero-time refresh on
+  a doorway handoff, must never kick it again. Test with `stride_check.tscn`.
 
 - **A body moved by a tween, not physics** (a door walk, a seat): `player_controller` draws the
   head between physics steps only for physics' own moves; one put somewhere between steps

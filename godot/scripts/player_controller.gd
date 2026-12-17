@@ -644,6 +644,17 @@ func _after_physics(delta: float) -> void:
 		_phys_prev = _phys_cur
 		moved = 0.0
 	var speed := Vector2(velocity.x, velocity.z).length()
+	# One stop belongs to one physics tick. Sampling this on every redraw
+	# quadrupled the dip at 144 Hz, even refresh_head() kicked it again.
+	if not controls_enabled or seated or collision_mask == 0 or not is_on_floor():
+		_was_moving = 0.0
+	elif speed < 0.3:
+		if _was_moving > 1.5:
+			var load_ratio := clampf((_was_moving - 1.5) / maxf(0.1, sprint_speed - 1.5), 0.0, 1.0)
+			_spring_v -= lerpf(0.06, 0.46, load_ratio) * float(view.get("bob", 1.0))
+		_was_moving = 0.0
+	else:
+		_was_moving = lerpf(_was_moving, speed, 1.0 - exp(-12.0 * delta))
 	if is_on_floor() and speed > FOOTSTEP_MIN_AUDIBLE_SPEED and controls_enabled and not seated:
 		var run := clampf((speed - move_speed) / maxf(0.1, sprint_speed - move_speed), 0.0, 1.0)
 		var stride := lerpf(stride_walk, stride_run, run) * (0.7 if stance != 0 else 1.0)
@@ -1027,6 +1038,16 @@ func reset_damage_feedback_state(clear_overlay: bool = false) -> void:
 	_pitch_target = 0.0
 
 	_shift = 0.0
+	_was_moving = 0.0
+	_walk_amp = 0.0
+	_run_k = 0.0
+	_run_roll = 0.0
+	_run_nod = 0.0
+	_run_nod_v = 0.0
+	_yaw_rate = 0.0
+	_yaw_last = INF
+	_phys_prev = Vector3.INF
+	_phys_cur = Vector3.INF
 	_spring_y = 0.0
 	_step_nod = 0.0
 	_step_nod_v = 0.0
@@ -1189,10 +1210,6 @@ func _update_head_motion(delta: float) -> void:
 	_run_k = run * walk
 	# The roll over the bearing foot at a walk too (GREED's), a run's on top.
 	_run_roll = sin(PI * phase) * (RUN_ROLL * _run_k + WALK_ROLL * walk)
-	# Stopping dead from a walk: the body settles (a small dip on the spring).
-	if _was_moving > 1.5 and speed < 0.3 and grounded:
-		_spring_v -= 0.12 * clampf(_was_moving / sprint_speed, 0.0, 1.0) * bob_k
-	_was_moving = lerpf(_was_moving, speed, 1.0 - exp(-12.0 * delta))
 	# The head's springs (the run's nod, the step's nod, the body's: a foot down, a landing,
 	# a stance) in small steps and at most a tenth of a second a frame: a long frame threw
 	# them whole (a hitch jolted the head to its stops; at a fast clock the speeds ran off to
