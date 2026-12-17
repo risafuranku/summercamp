@@ -165,11 +165,31 @@ func clip(s: String, width: float) -> String:
 
 
 ## `s` in lines of at most `width` (words kept whole where they fit).
+## Keep a price and its unit together on the narrow glass. Width is
+## still measured with the PDA font, including normal thousands spaces.
+func _words(para: String) -> PackedStringArray:
+	var words := para.split(" ")
+	if " Kč" not in para:
+		return words
+	var i := 1
+	while i < words.size():
+		if words[i].rstrip(".,!?)") == "Kč" and words[i - 1].is_valid_int():
+			while i > 1 and words[i - 1].length() == 3 and words[i - 2].is_valid_int():
+				words[i - 1] += " " + words[i]
+				words.remove_at(i)
+				i -= 1
+			words[i - 1] += " " + words[i]
+			words.remove_at(i)
+		else:
+			i += 1
+	return words
+
+
 func wrap(s: String, width: float) -> Array:
 	var lines: Array = []
 	for para in s.split("\n"):
 		var line := ""
-		for word in para.split(" "):
+		for word: String in _words(para):
 			var cand := word if line == "" else line + " " + word
 			if text_w(cand) <= width:
 				line = cand

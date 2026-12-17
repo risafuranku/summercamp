@@ -56,6 +56,8 @@ def main():
             failed.append(role + " failed or could not resume")
         if "SHELVES true" not in log or ("BOUGHT cobs true" if role == "host" else "BOUGHT butter true") not in log:
             failed.append(role + " miscounted a delivery")
+        if role == "client" and ("FOLLOWED true" not in log or "JOURNAL true" not in log):
+            failed.append("receipt did not lead to the stand and back")
         if role == "client" and "DELAYED true 1 true" not in log:
             failed.append("did not submit the delayed order")
         if len(pages) != 1 or pages[0][:5] != [role, role == "client", True, True, "good"]:

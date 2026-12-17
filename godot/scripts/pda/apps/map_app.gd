@@ -493,7 +493,7 @@ func press(id: String) -> void:
 	elif id == "paper" and not _dragged:
 		tap(_grab)
 	elif id == "calls":
-		os.app_node("inbox").show_call(str(os.guide.target.get("id", "")))
+		os.app_node("inbox").show_call(str(os.guide.target.get("message", os.guide.target.get("id", ""))))
 	elif id.begins_with("pick:"):
 		_select(os.guide.resolve(id.substr(5)))
 	elif id == "frame" and not os.guide.target.is_empty():

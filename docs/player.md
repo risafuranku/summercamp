@@ -209,6 +209,12 @@ Na kartě aktivních hlášení jsou příjezdy, obsluha, zásoby, pošta i prá
 Deník uchová posledních 40 zpráv. Změna odpočtu nebo počtu čekajících znovu nezvoní.
 Příjezd hosta na recepci je nová událost. Přečtení hlášení úkol nevyřeší.
 
+Zpráva o čekajících míří na živou frontu. Potvrzení zásob pro jednu provozovnu,
+poslední objednávky a denní uzávěrka míří k jejím dveřím. Bez podniku nebo po
+změně jeho druhu už zpráva nenabízí cestu. Zamítnutá objednávka a společný
+závoz pro více míst vedou do kanceláře. Hlášení pod plánkem vrací do deníku
+na stránku původní zprávy. Částka se na displeji zalomí společně s měnou.
+
 Kliknutí na hlášení s místem otevře plánek a označí cíl. Při výběru se automaticky
 přiblíží, pokud se do výřezu vejde celá cesta. Klepnutí na název cíle pod plánkem
 vrátí tento výřez i po posunutí. Šipky procházejí aktivní hlášení s místem,

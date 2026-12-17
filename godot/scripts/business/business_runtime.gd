@@ -240,7 +240,7 @@ func _watch_shifts(sites: Dictionary) -> void:
 				wages += RULES.shift_pay(p)
 		var z: Dictionary = INSTANCE.core(self).actions.biz_close_shift(key, wages, INSTANCE.core(self).get_day(), was == "late")
 		if int(z.get("orders", 0)) > 0 or int(z.get("takings", 0)) > 0:
-			_say_all("%s shut for the day. The Z report is in the books." % _place_name(str(s.get("kind", ""))), 0, "biz_z:" + str(key))
+			_say_all("%s shut for the day. The Z report is in the books." % _place_name(str(s.get("kind", ""))), 0, "biz_z:" + str(key), counter_link(key, self))
 			zreport.emit(key, z)
 
 
@@ -259,7 +259,7 @@ func _watch_last_call(key: String, s: Dictionary) -> void:
 		return
 	_called[key] = day
 	last_call.emit(key)
-	_say_all("%s: last orders. Who has ordered still gets served." % _place_name(str(s.get("kind", ""))), 0, "biz_last:" + str(key))
+	_say_all("%s: last orders. Who has ordered still gets served." % _place_name(str(s.get("kind", ""))), 0, "biz_last:" + str(key), counter_link(key, self))
 
 
 static func _abs_now() -> int:
@@ -526,7 +526,7 @@ func _watch_waiting(sites: Dictionary) -> void:
 		# and the other player was.)
 		if fresh and _nobody_at(key, RULES.kind_of(str(sites[key]))):
 			var waiting: Array = _waiting[key]
-			_say(_waiting_line(RULES.kind_of(str(sites[key])), waiting), 2, "biz_wait:" + key)
+			_say(_waiting_line(RULES.kind_of(str(sites[key])), waiting), 2, "biz_wait:" + key, "b" + key)
 	for id in _told.keys():
 		if not live.has(id):
 			_told.erase(id)
@@ -642,10 +642,13 @@ func _watch_goods(sites: Dictionary) -> void:
 		return
 	var places: Array = []
 	for key in lines:
-		var nm := tr(_place_name(str(site(key).get("kind", ""))))
+		var nm := _place_name(str(site(key, self).get("kind", "")))
 		if not places.has(nm):
 			places.append(nm)
-	_say_all(LANG.f("Goods ordered (%s): -$%d.", [", ".join(places), total]), 0, "biz_auto")
+	var link := counter_link(str(lines.keys()[0]), self) if lines.size() == 1 else "desk"
+	_say(restock_note(places, total), 0, "", link)
+	if INSTANCE.coop(self).is_host():
+		INSTANCE.coop(self).send_fact("restock_note", [places, total, link])
 
 
 ## What the hands do between customers: the barman washes up (the old washer's mugs).
@@ -707,17 +710,30 @@ func _complaint(kind: String) -> String:
 
 ## On every machine: the closing of a place is the host's to see, and the other warden behind
 ## the same counter was none the wiser (the user 7. 11.).
-func _say_all(text: String, kind := 0, group := "") -> void:
-	_say(text, kind, group)
+func _say_all(text: String, kind: int, group: String, link: String) -> void:
+	_say(text, kind, group, link)
 	if INSTANCE.coop(self).is_host():
-		INSTANCE.coop(self).send_fact("biz_say", [text, kind, group])
+		INSTANCE.coop(self).send_fact("biz_say", [text, kind, group, link])
 
 
-func _say(text: String, kind := 0, group := "") -> void:
+func _say(text: String, kind := 0, group := "", link := "desk") -> void:
 	var main := INSTANCE.main_of(self)
 	var hud = main.get("_hud_manager") if main != null else null
-	if hud != null and hud.has_method("push_status"):
-		hud.push_status(text, kind, group)
+	if hud != null and hud.has_method("push_pager"):
+		hud.push_pager(text, kind, group, link)
+
+
+static func counter_link(key: String, viewer: Node) -> String:
+	var kind := str(site(key, viewer).get("kind", ""))
+	return "supply:%s:%s" % [kind, key] if RULES.KINDS.has(kind) else "desk"
+
+
+## Each machine writes the receipt in its own language and currency.
+static func restock_note(places: Array, total: int) -> String:
+	var names := PackedStringArray()
+	for place in places:
+		names.append(TranslationServer.translate(str(place)))
+	return LANG.f("Goods ordered (%s): -$%d.", [", ".join(names), total])
 
 
 # ── for the counter games, the desks and the programs ────────────────────────

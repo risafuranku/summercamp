@@ -43,7 +43,9 @@ func _ready() -> void:
 			["coop_signal", "client_sent"], ["coop_wait_file", "host_shelves"], ["wait", 1.0], ["shelves"],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
 			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('log')"],
-			["wait", 0.5], ["shot", "client_receipts"], ["eval", "_pda.set('force_open', false)"],
+			["wait", 0.5], ["shot", "client_receipts"], ["follow_supplies"], ["wait", 0.6],
+			["shot", "client_destination"], ["eval", "_pda._os.app_node('map').press('calls')"], ["wait", 0.5],
+			["check_journal"], ["shot", "client_journal"], ["eval", "_pda.set('force_open', false)"],
 			["coop_signal", "client_shelves"], ["eval", "get_tree().quit()"],
 		]
 
@@ -91,6 +93,35 @@ func _run_step(step: Array) -> void:
 				receipts_ok = receipts_ok and slips.size() == 2 and "150 Kč" in str(slips[0]) and "Nic se nestrhlo" in str(slips[1])
 			print("RECEIPTS ", _receipts, " PDA ", slips)
 			print("SHELVES ", receipts_ok and match_order and CoreRoot.get_money() == due and int(site.get("today", {}).get("van", 0)) == fee)
+		"follow_supplies":
+			var os = _main.get("_pda")._os
+			var journal = os.app_node("inbox")
+			var found := false
+			for slip in journal.messages:
+				if slip.link == "supply:corn:15:13":
+					var card := "show:" + str(slip.id)
+					if DisplayServer.get_name() == "headless":
+						journal.press(card)
+					else:
+						for hit in os._hits:
+							if str(hit[0]) == card:
+								for down in [true, false]:
+									var click := InputEventMouseButton.new()
+									click.position = hit[1].get_center()
+									click.button_index = MOUSE_BUTTON_LEFT
+									click.pressed = down
+									os._gui_input(click)
+								break
+					found = os.guide.target.get("message", "") == slip.id and os.guide.target.pos.distance_to(os.guide.place(Vector2i(15, 13))) < 0.01
+					break
+			var money: Array = os.wrap("Zásoby objednány za 150 Kč.", 92.0)
+			var obsolete: Dictionary = os.guide.resolve("supply:pub:15:13")
+			var more: Array = os.wrap("Náklad na cestě za 10 500 Kč.", 92.0)
+			var together: bool = "150 Kč." in str(money[-1]) and "10 500 Kč." in str(more[-1])
+			var note: String = VAN.restock_note(["Corn stand"], 15)
+			print("FOLLOWED ", found and obsolete.is_empty() and together and "150 Kč" in note and "Corn stand" not in note, " ", money, " ", more, " ", note)
+		"check_journal":
+			print("JOURNAL ", _main.get("_pda")._os.app_node("inbox")._history)
 		"close_month":
 			var reviews: Array[Dictionary] = [{"rating": 5}, {"rating": 4}]
 			CoreRoot.apply_changes({"guest_reviews": reviews})

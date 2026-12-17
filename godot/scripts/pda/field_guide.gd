@@ -3,6 +3,7 @@ extends RefCounted
 ## Each warden keeps one pin. Only IDs from today's shared board bind to a live
 ## job. Picking a point on the paper map is independent of the job list.
 const INSTANCE := preload("res://scripts/instance/instance.gd")
+const BUSINESS := preload("res://core/systems/business_rules.gd")
 const GEO := preload("res://scripts/geo/geo_data.gd")
 const PLAN := preload("res://scripts/ui/camp_plan.gd")
 
@@ -137,7 +138,10 @@ func sync(main: Node, rows: Array, arrivals: Array, post: Dictionary, van: Dicti
 		fresh = fresh or changed
 		next[item.id] = item
 	live = next
-	if target.get("id", "") != "":
+	if target.has("supply"):
+		if resolve(str(target.supply)).is_empty():
+			clear()
+	elif target.get("id", "") != "":
 		target = live.get(target.id, {})
 		if target.is_empty() or not target.pos.is_finite():
 			clear()
@@ -153,6 +157,19 @@ func resolve(link: String) -> Dictionary:
 		for item in live.values():
 			if item.get("fix", "") == link.substr(4):
 				return item
+	if link.begins_with("supply:") and is_instance_valid(_main):
+		# A receipt outlives the shortage. Only the original kind of
+		# business at the original door can answer it.
+		var kind := link.get_slice(":", 1)
+		var key := link.substr(kind.length() + 8)
+		var sites: Dictionary = INSTANCE.core(_main).get_state().biz.get("sites", {})
+		if not BUSINESS.KINDS.has(kind) or str(sites.get(key, {}).get("kind", "")) != kind:
+			return {}
+		var at := PLAN._parse(key)
+		var tile = _main.grid_manager.get_tile(at)
+		if tile == null or not is_instance_valid(tile.occupant):
+			return {}
+		return {"id": "", "supply": link, "pos": place(at), "title": tr(str(BUSINESS.KINDS[kind].name)), "detail": tr("Goods")}
 	if link == "desk" and is_instance_valid(_main):
 		return {"id": "", "pos": _desk(), "title": tr("Office"), "detail": tr("Reception")}
 	return {}

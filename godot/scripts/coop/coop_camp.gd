@@ -345,7 +345,8 @@ func _biz_change(kind: String, a: Array) -> void:
 			var before: int = INSTANCE.core(main).get_money()
 			var ok: bool = int(a[1]) == due and int(a[2]) > 0 and act.biz_order_all(a[0], due, int(a[2]))
 			var charged: int = before - INSTANCE.core(main).get_money()
-			INSTANCE.coop(main).send_fact("supply_receipt", [who, ok, charged, due])
+			var link := SUPPLIES.counter_link(str(a[0].keys()[0]), main) if ok and a[0].size() == 1 else "desk"
+			INSTANCE.coop(main).send_fact("supply_receipt", [who, ok, charged, due, link])
 		"hire":
 			if a.size() > 2 and a[1] is Dictionary:
 				act.biz_hire(str(a[0]), a[1], int(a[2]))
@@ -849,16 +850,20 @@ func apply_fact(kind: String, data: Array) -> void:
 		room_state(str(data[0]), data[1])
 		return
 	if kind == "supply_receipt":
-		if data.size() == 4 and int(data[0]) == main.multiplayer.get_unique_id():
+		if data.size() >= 4 and int(data[0]) == main.multiplayer.get_unique_id():
 			var accepted := bool(data[1])
 			INSTANCE.core(main).actions.biz_van_reply(accepted, int(data[2]), int(data[3]))
 			if main._hud_manager != null:
 				var notice := LANG.f("Supplies ordered for $%d.", int(data[2])) if accepted else tr("Order declined. Check the stock and the till. No charge.")
-				main._hud_manager.push_pager(notice, 1 if accepted else 2)
+				main._hud_manager.push_pager(notice, 1 if accepted else 2, "", str(data[4]) if data.size() > 4 else "desk")
+		return
+	if kind == "restock_note":
+		if main._hud_manager != null and data.size() == 3:
+			main._hud_manager.push_pager(SUPPLIES.restock_note(data[0], int(data[1])), 0, "", str(data[2]))
 		return
 	if kind == "biz_say":
 		if main._hud_manager != null and data.size() >= 3:
-			main._hud_manager.push_status(str(data[0]), int(data[1]), str(data[2]))
+			main._hud_manager.push_pager(str(data[0]), int(data[1]), str(data[2]), str(data[3]) if data.size() > 3 else "desk")
 		return
 	if kind == "books":
 		main._coop_show_books(data[0])

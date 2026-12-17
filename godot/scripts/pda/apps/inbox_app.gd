@@ -37,7 +37,11 @@ func unread() -> int:
 ## other rows and the page numbers have changed in the meantime.
 func show_call(id: String) -> void:
 	os.open_app("inbox")
-	if id != "" and os.guide.live.has(id):
+	if id.begins_with("log") and messages.any(func(m): return m.id == id):
+		_history = true
+		_seek_unread = false
+		_seek_id = id
+	elif id != "" and os.guide.live.has(id):
 		_history = false
 		_seek_unread = false
 		_seek_id = id
@@ -77,7 +81,8 @@ func draw(r: Rect2) -> void:
 	for item in (messages if _history else live):
 		var entry: Dictionary = os.guide.resolve(item.link) if _history else item
 		var label := ">" if not entry.is_empty() and entry.pos.is_finite() else ""
-		if label != "" and entry.id != "" and entry.id == os.guide.target.get("id", ""):
+		var tracked: bool = entry.get("id", "") != "" and entry.get("id") == os.guide.target.get("id", "")
+		if label != "" and (tracked or (_history and item.id == os.guide.target.get("message", ""))):
 			label = os.tr("Tracked")
 		var title: String = item.text if _history else item.title
 		var lines: Array = os.wrap(title, r.size.x - 10)
@@ -170,5 +175,7 @@ func press(id: String) -> void:
 					break
 		var entry: Dictionary = os.guide.resolve(key)
 		if not entry.is_empty() and entry.pos.is_finite():
+			if _history and entry.id == "":
+				entry["message"] = id.substr(5)
 			os.guide.pin(entry)
 			os.open_app("map")
