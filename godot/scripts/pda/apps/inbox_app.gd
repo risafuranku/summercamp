@@ -9,6 +9,7 @@ var _page := 0
 var _history := false
 var _count := 1
 var _seek_unread := false
+var _seek_id := ""
 
 
 func add(text: String, kind: int, group: String, at: String, link := "") -> void:
@@ -32,7 +33,18 @@ func unread() -> int:
 	return n
 
 
+## Back from the map: find this call even if another warden has cleared
+## other rows and the page numbers have changed in the meantime.
+func show_call(id: String) -> void:
+	os.open_app("inbox")
+	if id != "" and os.guide.live.has(id):
+		_history = false
+		_seek_unread = false
+		_seek_id = id
+
+
 func opened() -> void:
+	_seek_id = ""
 	_seek_unread = true
 	_page = 0
 	_history = os.guide.live.is_empty()
@@ -74,11 +86,12 @@ func draw(r: Rect2) -> void:
 		if h > left and not pages[-1].is_empty():
 			pages.append([])
 			left = budget
-		if _seek_unread and not item.read:
+		if item.id == _seek_id or (_seek_unread and not item.read):
 			_page = pages.size() - 1
 			_seek_unread = false
 		pages[-1].append([item, lines, note, h, label])
 		left -= h
+	_seek_id = ""
 	_seek_unread = false
 	_count = pages.size()
 	_page = clampi(_page, 0, _count - 1)
@@ -89,11 +102,12 @@ func draw(r: Rect2) -> void:
 		var item: Dictionary = data[0]
 		var box := Rect2(1, y, r.size.x - 2, data[3] - 1)
 		var shown := str(data[4])
+		var selected := shown != "" and shown != ">"
 		var id := "show:" + str(item.id)
 		var hovered: bool = shown != "" and os._hover == id
 		if shown != "":
 			os.hit(id, box)
-		if hovered:
+		if hovered or selected:
 			os.frame(box)
 		var mark := Rect2(4, y + 3, 4, 4)
 		if item.read:
@@ -104,7 +118,15 @@ func draw(r: Rect2) -> void:
 		if item.get("kind", 0) == 2:
 			os.text(36, y + 1, "!")
 		if shown != "":
-			os.text_r(r.end.x - 4, y + 1, os.tr("Map") + " >" if shown == ">" else shown)
+			var action: String = shown if selected else os.tr("Map") + " >"
+			var right := r.end.x - 4
+			if not _history:
+				var eye: Vector3 = os.main._player.global_position
+				var distance: Vector3 = item.pos - eye
+				var metres := "%d m" % roundi(Vector2(distance.x, distance.z).length())
+				if 35 + os.text_w(metres) + 3 + os.text_w(action) <= right:
+					os.text_r(right - os.text_w(action) - 3, y + 1, metres, os.mid())
+			os.text_r(right, y + 1, action)
 		var line_y := y + 10
 		for line in data[1]:
 			os.text(4, line_y, line)
@@ -133,6 +155,7 @@ func wheel(direction: int, _at: Vector2) -> void:
 
 func press(id: String) -> void:
 	if id in ["log", "live"]:
+		_seek_id = ""
 		_history = id == "log"
 		_seek_unread = true
 		_page = 0

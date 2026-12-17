@@ -161,22 +161,34 @@ func _rebuild_nav() -> void:
 			var path := str((cells.get(c, {}) as Dictionary).get("type", "")) == "path"
 			var solid: bool = tile == null or int(tile.tile_type) == 1 or ((tile.occupied or tile.occupant != null) and not path)
 			_astar.set_point_solid(c, solid)
-			if path:
-				_astar.set_point_weight_scale(c, 0.6)
+			# update() need not clear an unchanged region. A lifted path is grass again.
+			_astar.set_point_weight_scale(c, 0.6 if path else 1.0)
 	_nav_ok = true
 	_paths.clear()
 
 
 ## The nearest open cell to `c`.
-func _open_cell(c: Vector2i) -> Vector2i:
+func _open_cell(c: Vector2i, toward := Vector2i(-1, -1)) -> Vector2i:
 	if _astar.is_in_boundsv(c) and not _astar.is_point_solid(c):
 		return c
 	for r in range(1, 5):
+		var best := c
+		var cost := INF
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var n := c + Vector2i(dx, dy)
-				if _astar.is_in_boundsv(n) and not _astar.is_point_solid(n):
+				if not _astar.is_in_boundsv(n) or _astar.is_point_solid(n):
+					continue
+				if toward.x < 0:
 					return n
+				# At a tree or a doorway, approach from the warden's side.
+				# The first free square in scan order is often behind the building.
+				var d := n.distance_to(c) + n.distance_to(toward)
+				if d < cost:
+					cost = d
+					best = n
+		if best != c:
+			return best
 	return c
 
 
@@ -208,7 +220,9 @@ func _path(a: Vector3, b: Vector3, cache := true) -> PackedVector3Array:
 		if _astar.is_in_boundsv(ca) and _astar.is_in_boundsv(cb):
 			# A pin can be inside an occupied footprint. Follow the reachable
 			# approach, including its last cell, before pointing at the door.
-			var ids := _astar.get_id_path(_open_cell(ca), _open_cell(cb), not cache)
+			var first := _open_cell(ca) if cache else _open_cell(ca, cb)
+			var last := _open_cell(cb) if cache else _open_cell(cb, ca)
+			var ids := _astar.get_id_path(first, last, not cache)
 			for i in range(1, ids.size() - 1 if cache else ids.size()):
 				out.append(g.grid_to_world(ids[i]))
 		for p in post:

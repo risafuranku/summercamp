@@ -312,6 +312,8 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 
 - The default route opens a card, checks the pin and route, changes a live location,
   resolves it, drops a manual pin, resets the session and opens a busy camp plan.
+  Check the whole route on the LCD, cycle to the next call, zoom out, reframe, then
+  return to the correct page in the inbox. Try approaches to a blocked door from all four sides.
 - Add `--town` for the 380. At the morning stop the local map has six targets and
   the public bus leaves at 10:22. Pick the motel label, check the pavement route,
   switch to the regional list and check the stop. The rest covers receipt correction

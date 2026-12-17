@@ -207,7 +207,10 @@ Na kartě aktivních hlášení jsou příjezdy, obsluha, zásoby, pošta i prá
 Deník uchová posledních 40 zpráv. Změna odpočtu nebo počtu čekajících znovu nezvoní.
 Příjezd hosta na recepci je nová událost. Přečtení hlášení úkol nevyřeší.
 
-Kliknutí na hlášení s místem otevře plánek a označí cíl. Vlastní cíl lze položit
+Kliknutí na hlášení s místem otevře plánek a označí cíl. Při výběru se automaticky
+přiblíží, pokud se do výřezu vejde celá cesta. Klepnutí na název cíle pod plánkem
+vrátí tento výřez i po posunutí. Šipky procházejí aktivní hlášení s místem,
+tlačítko Hlášení vyhledá právě sledovanou položku. Vlastní cíl lze položit
 i kliknutím do plánku. Kolečko nebo + a − mění měřítko, přiblíženou mapu posuneš
 tažením. Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
 Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdálenost k cíli.

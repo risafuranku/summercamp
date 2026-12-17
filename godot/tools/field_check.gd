@@ -78,15 +78,18 @@ func _ready() -> void:
 			["player", 14, 8, 0.0], ["wait", 3.2], ["shot", "edge"],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
 			["eval", "_pda._os.open_app('inbox')"], ["wait", 0.5], ["shot", "inbox"],
-			["eval", SELF + "._follow()"], ["wait", 0.6], ["shot", "map"],
+			["eval", SELF + "._follow()"], ["wait", 0.6], ["eval", SELF + "._check_frame(false)"], ["shot", "map"],
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.65], ["shot", "detail"],
 			["eval", "_pda.set('force_open', false)"], ["wait", 0.8], ["shot", "compass"],
 			["eval", SELF + "._guide_checks()"], ["wait", 0.8],
 			["eval", SELF + "._build()"], ["wait", 4.5],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.7],
 			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('live')"], ["wait", 0.6], ["shot", "work"],
-			["eval", SELF + "._follow()"], ["wait", 0.6], ["shot", "busy"],
+			["eval", SELF + "._follow()"], ["wait", 0.6], ["eval", SELF + "._check_frame(true)"], ["shot", "busy"],
+			["eval", SELF + "._next_pin()"], ["wait", 0.6], ["eval", SELF + "._check_frame(true)"], ["shot", "next_pin"],
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.6], ["shot", "close"],
+			["eval", "_pda._os.app_node('map').press('frame')"], ["wait", 0.3], ["eval", SELF + "._check_frame(true)"],
+			["eval", "_pda._os.app_node('map').press('calls')"], ["wait", 0.5], ["eval", SELF + "._check_return()"], ["shot", "return"],
 			["eval", "_pda.set('force_open', false)"], ["wait", 0.6],
 		])
 
@@ -154,6 +157,67 @@ func _follow() -> void:
 			print("FIELD tap ", hit[0], " -> ", os.app, " ", os.guide.target, " route ", os.guide.route.size())
 			return
 	push_error("FIELD missing live card")
+
+
+var _wanted_pin := ""
+
+
+func _check_frame(many: bool) -> void:
+	var os = _main._pda._os
+	var map = os.app_node("map")
+	if os.guide.target.is_empty() or not map._zoom:
+		push_error("FIELD call did not open a close view")
+		return
+	for p in os.guide.route:
+		if not map._view.has_point(map._world(p)):
+			push_error("FIELD walk runs off the glass")
+	if _wanted_pin != "" and os.guide.target.id != _wanted_pin:
+		push_error("FIELD wrong destination after cycling")
+	var count := 0
+	for hit in os._hits:
+		if str(hit[0]).begins_with("pick:"):
+			count += 1
+			if not Rect2(Vector2.ZERO, os.lcd).encloses(hit[1]):
+				push_error("FIELD arrows off the glass")
+	if many and count != 2:
+		push_error("FIELD cannot step through the calls")
+	print("FIELD route ", os.guide.target.title, " legs ", os.guide.route.size(), " arrows ", count)
+
+
+func _next_pin() -> void:
+	var os = _main._pda._os
+	for hit in os._hits:
+		if str(hit[0]).begins_with("pick:") and hit[1].position.x > 10:
+			_wanted_pin = str(hit[0]).substr(5)
+			if _wanted_pin == os.guide.target.id:
+				push_error("FIELD next call is the same")
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.position = hit[1].get_center()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = down
+				os._gui_input(e)
+			return
+	push_error("FIELD no next arrow")
+
+
+func _check_return() -> void:
+	var os = _main._pda._os
+	var hit := false
+	for region in os._hits:
+		hit = hit or region[0] == "show:" + _wanted_pin
+	if os.app != "inbox" or not hit:
+		push_error("FIELD lost the tracked call in the inbox")
+	var staff = load("res://scripts/staff/staff_runtime.gd").new()
+	staff._astar.region = Rect2i(0, 0, 5, 5)
+	staff._astar.update()
+	staff._astar.set_point_solid(Vector2i(2, 2))
+	for side in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		var origin := Vector2i(2, 2)
+		if staff._open_cell(origin, origin + side * 2) != origin + side:
+			push_error("FIELD far side of the door")
+	staff.free()
+	print("FIELD back to ", _wanted_pin, " page ", os.app_node("inbox")._page + 1)
 
 
 func _guide_checks() -> void:

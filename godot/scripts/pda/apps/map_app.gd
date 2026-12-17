@@ -19,6 +19,8 @@ const DESK := ["     ####     ", "     #        ", "   #######    ", "  #+++++++
 const CANVAS := ["    #    ", "   ###   ", "  ###+#  ", " ##.##+# ", "##...##+#", "#########"]
 const TRAILER := [" #######   ", "##+.##++#  ", "#...##..#  ", "###########", "  #  #     "]
 
+const DETAIL := 2.5
+const CHROME := 90
 var _area := false
 var _roads := preload("res://scripts/pda/route_380.gd").new()
 var _data := {}
@@ -31,6 +33,7 @@ var _paper: ImageTexture
 var _hash := 0
 var _hits: Array = []
 var _marks := {}
+var _symbols: Array[Rect2] = []
 var _view := Rect2()
 var _grab := Vector2.ZERO
 var _center := Vector2.ZERO
@@ -39,18 +42,47 @@ var _dragged := false
 
 func opened() -> void:
 	_zoom = false
-	_area = bool(os.guide.target.get("area", false)) or (os.guide.target.is_empty() and GUIDE.flat(os.main._player.global_position).length() > 120)
+	_area = bool(os.guide.target.get("area", false)) or GUIDE.flat(os.main._player.global_position).length() > 120
 	_roads.os = os
-	_survey()
+	_survey(true)
 	if _area:
 		_roads.open()
 
 
-func _survey() -> void:
+func _survey(frame_route := false) -> void:
 	_data = PLAN.collect(os.main)
 	if _data.is_empty():
 		return
 	_tiles = Vector2(_data.w, _data.h)
+	if frame_route and not _area and not os.guide.target.is_empty():
+		_frame_route()
+	_paper_if_needed()
+
+
+## Choose the closest view that still includes the whole walk and both markers.
+## Only when choosing a destination. Walking and the periodic survey must never
+## pull the paper back from under a dragging stylus.
+func _frame_route() -> void:
+	var guide = os.guide
+	var bounds := Rect2(_local_cell(os.main._player.global_position), Vector2.ZERO)
+	for point in guide.route:
+		bounds = bounds.expand(_local_cell(point))
+	bounds = bounds.expand(_local_cell(guide.target.pos))
+	var spare := _map_size() - bounds.size * _base_scale() * DETAIL
+	_zoom = spare.x >= 16 and spare.y >= 20
+	_focus = bounds.get_center() / _tiles
+
+
+func _map_size() -> Vector2:
+	return os.work().size - Vector2(6, CHROME)
+
+
+func _base_scale() -> float:
+	var room := _map_size()
+	return minf(room.x / _tiles.x, room.y / _tiles.y)
+
+
+func _paper_if_needed() -> void:
 	# Refresh the expensive layers only when the actual site changed.
 	var stamp := hash([_tiles, _data.lake, _data.trees, _data.buildings, _data.paths, os.lcd, _zoom, os.lit > 0.5])
 	if stamp != _hash or _paper == null:
@@ -62,10 +94,14 @@ func _px(cell: Vector2) -> Vector2:
 	return (cell * _scale).round()
 
 
-func _world(world: Vector3) -> Vector2:
+func _local_cell(world: Vector3) -> Vector2:
 	var grid = os.main.grid_manager
 	var delta: Vector3 = world - grid.get_map_min_corner()
-	return _plan.position + _px(GUIDE.flat(delta) / float(grid.tile_size))
+	return GUIDE.flat(delta) / float(grid.tile_size)
+
+
+func _world(world: Vector3) -> Vector2:
+	return _plan.position + _px(_local_cell(world))
 
 
 func _stamp(img: Image, center: Vector2, rows: Array, wash: Color, ink: Color, half: Color) -> void:
@@ -80,9 +116,7 @@ func _stamp(img: Image, center: Vector2, rows: Array, wash: Color, ink: Color, h
 
 
 func _bake() -> void:
-	var r: Rect2 = os.work()
-	var w := int(r.size.x) - 6
-	_scale = minf(float(w) / _tiles.x, (r.size.y - 78.0) / _tiles.y) * (2.5 if _zoom else 1.0)
+	_scale = _base_scale() * (DETAIL if _zoom else 1.0)
 	var img := Image.create_empty(roundi(_tiles.x * _scale), roundi(_tiles.y * _scale), false, Image.FORMAT_RGBA8)
 	var glass: Color = os.glass()
 	var ink: Color = os.ink()
@@ -148,7 +182,7 @@ func _bake() -> void:
 		if not _zoom and kind != "main_building" and Vector2(b.fp).x * _scale < 4.5 and pattern == HOUSE:
 			pattern = [" # ", "###", "#.#", "###"]
 		_stamp(img, p, pattern, glass, ink, half)
-		_hits.append([p, b])
+		_hits.append([p, b, Rect2(p - Vector2(floorf(pattern[0].length() * 0.5), floorf(pattern.size() * 0.5)), Vector2(pattern[0].length(), pattern.size()))])
 	_stamp(img, _px(Vector2(_data.gate) + Vector2(0.5, 0.5)), ["#   #", "#####", "#   #"], glass, ink, half)
 	_paper = ImageTexture.create_from_image(img)
 
@@ -168,7 +202,7 @@ func draw(r: Rect2) -> void:
 	var guide = os.guide
 	var me: Vector3 = os.main._player.global_position
 	var active: bool = not guide.target.is_empty()
-	var space := Rect2(Vector2(3, r.position.y + 16), Vector2(r.size.x - 6, r.size.y - 78))
+	var space := Rect2(Vector2(3, r.position.y + 16), _map_size())
 	var actual := _paper.get_size()
 	_view = Rect2((space.get_center() - space.size.min(actual) * 0.5).floor(), space.size.min(actual))
 	var start := (_focus * actual - _view.size * 0.5).round().clamp(Vector2.ZERO, actual - _view.size)
@@ -207,8 +241,6 @@ func draw(r: Rect2) -> void:
 	for i in range(1, 5):
 		for x in [_view.position.x - 2, _view.end.x]:
 			os.fill(Rect2(x, _view.position.y + floorf(_view.size.y * i / 5), 2, 1))
-	if _zoom:
-		_numbers()
 	var here := _world(me)
 	if active and not guide.target.has("area") and GUIDE.flat(me).length() < 120:
 		var previous := _world(me)
@@ -217,19 +249,24 @@ func draw(r: Rect2) -> void:
 			_dash(previous, p)
 			previous = p
 		_dash(previous, _world(guide.target.pos))
+	_symbols.clear()
+	for hit in _hits:
+		var icon: Rect2 = hit[2]
+		icon.position += _plan.position
+		if _view.intersects(icon) and icon.size.x > 1:
+			_symbols.append(icon)
+	if _zoom:
+		_numbers()
 	_marks.clear()
+	_symbols.append(Rect2(here - Vector2(4, 4), Vector2(9, 9)))
+	if active:
+		_symbols.append(Rect2(_world(guide.target.pos) - Vector2(3, 7), Vector2(7, 8)))
 	for m in guide.live.values():
 		if not m.pos.is_finite() or m.id == guide.target.get("id", ""):
 			continue
-		var q := _world(m.pos)
-		if not _view.grow(-3).has_point(q):
-			continue
-		if _zoom:
-			q = _clip(q + Vector2(7, -6), 3)
-		if not _marks.has(q):
-			_marks[q] = m
-			os.fill(Rect2(q - Vector2(2, 3), Vector2(5, 7)), os.ink() if os.blink() else os.mid())
-			os.text(q.x - 1, q.y - 4, "!", os.glass())
+		var point := _world(m.pos)
+		if _view.has_point(point):
+			_mark(point, m)
 	var camera: Camera3D = os.main._hud_manager._active_camera()
 	if camera != null and _view.has_point(here):
 		here = _clip(here, 4)
@@ -261,9 +298,35 @@ func _numbers() -> void:
 			continue
 		var width: float = os.text_w(s) + 2
 		var label := Rect2(center.x - floorf(width * 0.5), center.y + 5, width, 9)
-		if _view.encloses(label):
+		if _view.encloses(label) and _free(label):
+			_symbols.append(label)
 			os.fill(label, os.glass())
 			os.text_c(label, s)
+
+
+func _free(box: Rect2) -> bool:
+	for other in _symbols:
+		if other.intersects(box):
+			return false
+	return true
+
+
+## Keep lodging, labels and the warden visible. Calls at the same counter
+## share one mark, the arrows below the map reach the others.
+func _mark(point: Vector2, item: Dictionary) -> void:
+	for placed in _marks.values():
+		if _world(placed.pos) == point:
+			return
+	var dx := 7 if _zoom else 5
+	for offset in [Vector2(dx, -6), Vector2(-dx, -6), Vector2(0, -9), Vector2(dx, 6), Vector2(-dx, 6)]:
+		var q: Vector2 = point + offset
+		var box := Rect2(q - Vector2(2, 3), Vector2(5, 7))
+		if _view.encloses(box) and _free(box):
+			_marks[q] = item
+			_symbols.append(box.grow(1))
+			os.fill(box, os.ink() if os.blink() else os.mid())
+			os.text(q.x - 1, q.y - 4, "!", os.glass())
+			return
 
 
 func _dash(a: Vector2, b: Vector2) -> void:
@@ -311,17 +374,43 @@ func _footer(r: Rect2, eye: Vector3) -> void:
 	os.text(3, y + 2, os.clip(target.title, r.size.x - os.text_w(d) - 9), os.glass())
 	os.text_r(r.end.x - 2, y + 2, d, os.glass())
 	var lines: Array = os.wrap(str(target.detail), r.size.x - 4)
-	if r.size.y > 68 and not _zoom:
-		var compass: PackedStringArray = os.tr("N NE E SE S SW W NW").split(" ")
-		var dir := posmod(roundi(GUIDE.bearing(os.guide.aim(eye) - eye) / (PI / 4.0)), 8)
-		os.hline(2, r.end.x - 2, r.end.y - 32, os.mid())
-		os.text(3, r.end.y - 29, os.tr("Heading"))
-		os.text_r(r.end.x - 3, r.end.y - 29, compass[dir] if distance > 3 else os.tr("HERE"))
-	for i in mini(lines.size(), floori((r.size.y - (48 if r.size.y > 68 and not _zoom else 29)) / 9)):
-		os.text(3, y + 14 + i * 9, lines[i])
+	os.hit("frame", Rect2(1, y, r.size.x, 12))
+	var compass: PackedStringArray = os.tr("N NE E SE S SW W NW").split(" ")
+	var dir := posmod(roundi(GUIDE.bearing(os.guide.aim(eye) - eye) / (PI / 4.0)), 8)
+	var heading: String = compass[dir] if distance > 3 else os.tr("HERE")
+	var choices: Array[String] = []
+	for live in os.guide.live.values():
+		if live.pos.is_finite():
+			choices.append(live.id)
+	var current := choices.find(target.get("id", ""))
+	if current >= 0 and choices.size() > 1:
+		# Include the actual IDs in the hit areas. If somebody finishes the job
+		# between press and release the stylus must not select its new neighbour.
+		var row := Rect2(1, r.end.y - 29, 21, 14)
+		os.button(row, "<", "pick:" + choices[current - 1])
+		row.position.x = r.end.x - row.size.x
+		os.button(row, ">", "pick:" + choices[(current + 1) % choices.size()])
+		os.text_c(Rect2(23, row.position.y, r.size.x - 44, 14), "%d/%d  %s" % [current + 1, choices.size(), heading])
+	else:
+		os.hline(2, r.end.x - 2, r.end.y - 29, os.mid())
+		os.text(3, r.end.y - 26, os.tr("Heading"))
+		os.text_r(r.end.x - 3, r.end.y - 26, heading)
+	var available := maxi(0, floori((r.size.y - 43) / 9))
+	for i in mini(lines.size(), available):
+		var more := i == available - 1 and lines.size() > available
+		os.text(3, y + 14 + i * 9, os.clip(str(lines[i]) + ("..." if more else ""), r.size.x - 4))
 	var w := floorf(r.size.x * 0.46)
-	os.button(Rect2(1, r.end.y - 14, w, 14), os.tr("Alerts"), "app:inbox")
+	os.button(Rect2(1, r.end.y - 14, w, 14), os.tr("Alerts"), "calls")
 	os.button(Rect2(w + 2, r.end.y - 14, r.size.x - w - 1, 14), os.tr("Clear pin"), "clear")
+
+
+func _select(entry: Dictionary) -> void:
+	if entry.is_empty() or not entry.pos.is_finite():
+		return
+	entry.read = true
+	os.guide.pin(entry)
+	_frame_route()
+	_paper_if_needed()
 
 
 func tap(p: Vector2) -> void:
@@ -336,8 +425,7 @@ func tap(p: Vector2) -> void:
 			entry = _marks[q]
 			closest = distance
 	if not entry.is_empty():
-		entry.read = true
-		guide.pin(entry)
+		_select(entry)
 		return
 	var grid = os.main.grid_manager
 	var c := Vector2i(((p - _plan.position) / _scale).floor()).clamp(Vector2i.ZERO, Vector2i(_tiles) - Vector2i.ONE)
@@ -378,7 +466,7 @@ func wheel(direction: int, p: Vector2) -> void:
 		_zoom = not _zoom
 		if _zoom:
 			_focus = (p - _plan.position) / _plan.size
-		_survey()
+		_paper_if_needed()
 
 
 func start_drag(p: Vector2) -> void:
@@ -404,10 +492,17 @@ func press(id: String) -> void:
 		_roads.select(int(id.substr(5)))
 	elif id == "paper" and not _dragged:
 		tap(_grab)
+	elif id == "calls":
+		os.app_node("inbox").show_call(str(os.guide.target.get("id", "")))
+	elif id.begins_with("pick:"):
+		_select(os.guide.resolve(id.substr(5)))
+	elif id == "frame" and not os.guide.target.is_empty():
+		_frame_route()
+		_paper_if_needed()
 	elif id == "clear":
 		os.guide.clear()
 	elif id == "zoom":
 		var point: Vector3 = os.guide.target.get("pos", os.main._player.global_position)
-		_focus = (_world(point) - _plan.position) / _plan.size
+		_focus = _local_cell(point) / _tiles
 		_zoom = not _zoom
-		_survey()
+		_paper_if_needed()
