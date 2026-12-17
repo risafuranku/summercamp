@@ -6,6 +6,12 @@ Two to four wardens, the host's authority, and the split screen's instances.
 
 ## Traps
 
+- The inspection is for a story camp, including a hosted save. Open books travel
+  with the host's figures in the reliable `books` fact and the join snapshot.
+  Each warden reads the same counts in their language. Both trees pause while
+  the page is up. Coop stays awake to receive `books_shut` or a disconnect.
+  Resume with the mouse mode and HUD visibility from before reading the page.
+
 - **Co-op is for up to four** (`Coop.MAX_WARDENS`; 19. 10.): the other wardens are
   `Coop.others()` (peer ids, the host is 1), each with `state_of` / `look_of` / `name_of` /
   `figure_of`; in a handler of something that came in (`coop_request`, `coop_play`,

@@ -134,6 +134,10 @@ func _on_world_arrived(snapshot: Dictionary) -> void:
 	if INSTANCE.core(main).failure_system != null:
 		INSTANCE.core(main).failure_system.enabled = false
 	_forward_builds(true)
+	# A late arrival can miss the one-off fact. Replay the snapshot first,
+	# then the line's ordered updates (including a possible books_shut).
+	if snapshot.has("open_books"):
+		main._coop_show_books(snapshot.open_books)
 	call_deferred("_flush_facts")
 	# Who is about: once they have all said who they are (their hellos come a moment after).
 	await main.get_tree().create_timer(2.0).timeout
@@ -1191,6 +1195,8 @@ func _client_room_target() -> Node3D:
 ## with them standing a step from where a new day starts, facing the office.
 func world_snapshot() -> Dictionary:
 	var snap: Dictionary = main._build_save_snapshot("Co-op", "coop")
+	if main._week_report_screen != null:
+		snap["open_books"] = main._week_report_screen.report_data()
 	snap.erase("player")
 	if main.grid_manager != null and main.world_generator != null and main.world_generator.has_method("find_player_spawn_coord"):
 		var at: Vector3 = main.grid_manager.grid_to_world(main.world_generator.find_player_spawn_coord()) + Vector3(1.6, 1.0, 0.6)

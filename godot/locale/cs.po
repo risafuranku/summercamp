@@ -35313,3 +35313,6 @@ msgstr "V toleranci"
 
 msgid "CASH ($)"
 msgstr "PENÍZE Kč"
+
+msgid "WAITING FOR THE HOST"
+msgstr "ČEKÁ SE NA ZAKLADATELE HRY"

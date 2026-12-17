@@ -140,13 +140,6 @@ func report(state, built := 0) -> Dictionary:
 		visited += 1
 		for id in list:
 			tally[id] = int(tally.get(id, 0)) + 1
-	var came: Array = []
-	for id in ["silent_man", "tourist", "girl", "whistler", "child", "basket", "stalker"]:
-		if tally.has(id):
-			var n := int(tally[id])
-			came.append("%s%s" % [tr(str(ENEMY_NAMES[id])), (" x%d" % n) if n > 1 else ""])
-	var nights := RETURN_DAY - 1
-
 	var delta := money - start_money
 	# Open and paying: money put into the camp is not money lost (a full camp that spent its
 	# takings on cabins was graded under an empty one that never spent a crown).
@@ -163,6 +156,30 @@ func report(state, built := 0) -> Dictionary:
 	# Nobody ever stayed: that is no open camp, whatever is in the till.
 	if hosted == 0:
 		grade = "poor"
+
+	return page({"grade": grade, "hosted": hosted, "avg": avg, "rated": rated, "gave_up": gave_up,
+		"stormed": stormed, "visited": visited, "tally": tally, "start": start_money, "money": money,
+		"put_in": put_in, "hits": _hits, "jobs": _jobs_left})
+
+
+## The host scores the month once. The figures fit in one fact. Rebuild the human
+## parts here so a Czech reader gets their own currency, nouns and Vera's count.
+func page(figures: Dictionary) -> Dictionary:
+	var grade := str(figures.grade)
+	var hosted := int(figures.hosted)
+	var visited := int(figures.visited)
+	var tally: Dictionary = figures.tally
+	var opened := int(figures.start)
+	var money := int(figures.money)
+	var delta := money - opened
+	var hits := int(figures.hits)
+	var jobs := int(figures.jobs)
+	var came: Array = []
+	for id in ["silent_man", "tourist", "girl", "whistler", "child", "basket", "stalker"]:
+		if tally.has(id):
+			var n := int(tally[id])
+			came.append("%s%s" % [tr(str(ENEMY_NAMES[id])), (" x%d" % n) if n > 1 else ""])
+	var nights := RETURN_DAY - 1
 
 	var verdict := ""
 	match grade:
@@ -182,15 +199,15 @@ func report(state, built := 0) -> Dictionary:
 		coda = LANG.f("I counted them myself. %d in the book, %d at breakfast. It was like that when your uncle ran it.", [hosted, hosted + 1])
 
 	var rows: Array = [
-		["Takings", "%s$%d   (started with $%d, $%d in the till)" % ["+" if delta >= 0 else "-", absi(delta), start_money, money]],
-		["Put into the camp", "$%d" % put_in],
-		["Guests hosted", "%d   reviews %s   turned away %d   stormed off %d" % [hosted, LANG.f("%.1f stars", avg) if rated > 0 else tr("none"), gave_up, stormed]],
+		["Takings", "%s$%d   (started with $%d, $%d in the till)" % ["+" if delta >= 0 else "-", absi(delta), opened, money]],
+		["Put into the camp", "$%d" % int(figures.put_in)],
+		["Guests hosted", "%d   reviews %s   turned away %d   stormed off %d" % [hosted, LANG.f("%.1f stars", float(figures.avg)) if int(figures.rated) > 0 else tr("none"), int(figures.gave_up), int(figures.stormed)]],
 		["Nights", "%d   something came on %d   quiet %d" % [nights, mini(visited, nights), maxi(0, nights - visited)]],
 		["What came", ", ".join(came) if not came.is_empty() else "nothing you could see"],
-		["You were hurt", LANG.f("%d times", _hits) if _hits != 1 else tr("once")],
-		["Left for morning", "%d night jobs" % _jobs_left if _jobs_left != 1 else "1 night job"],
+		["You were hurt", LANG.f("%d times", hits) if hits != 1 else tr("once")],
+		["Left for morning", "%d night jobs" % jobs if jobs != 1 else "1 night job"],
 	]
-	return {"grade": grade, "rows": rows, "verdict": verdict, "coda": coda}
+	return {"grade": grade, "rows": rows, "verdict": verdict, "coda": coda, "figures": figures}
 
 
 func export_state() -> Dictionary:

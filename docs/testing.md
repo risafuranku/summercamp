@@ -77,6 +77,7 @@ python godot/tools/tour_coop.py [OUT_DIR]   # the week's tour for two: the host'
 python godot/tools/goals_coop.py [OUT_DIR]  # a camp's goals for two: the till's goal met on the host is met and celebrated on the other machine
 python godot/tools/plot_coop.py [OUT_DIR]   # a sandbox's land for two: the other has the host's plot, buys a strip (the host pays, grown on both), a cabin off it is turned down
 python godot/tools/box_coop.py [OUT_DIR]    # the van's boxes for two: the other takes the host's pub's box (the host cannot then), carries it in: on the host's shelves, gone on both
+python godot/tools/books_coop.py [OUT_DIR]  # force one inspection, read the same books in English and Czech, resume together
 python godot/tools/site_coop.py [OUT_DIR]   # building takes time for two: the host's ordered cabin and the other's ordered pub stand as sites on both, and as the cabin and the pub on both once the host's clock did the work
 python godot/tools/bowling_coop.py [OUT_DIR] # the bowling for two: the host at each station, the other in the hall sees it: the bufet's tray, the beer under the tap and onto the tray, the pit's pin in the hand (where it is held) and in the pit, the counter's lane, the cellar's crank
 python godot/tools/office_figs_coop.py [OUT_DIR] # the other warden in the office as the host sees them: standing, at the desk (on their feet), to the PC behind your back (a picture every 0.15 s), the shoulder at the taken PC

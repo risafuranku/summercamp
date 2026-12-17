@@ -132,7 +132,16 @@ func _rebuild() -> void:
 	_list.set_items(items)
 	var list_w: float = _list.content_width()
 	_list.size = Vector2(list_w + _vp(8), _vp(LIST_ROW * items.size()))
-	var list_y: float = vp.y - _vp(LIST_ROW * 2 + 3) + _vp(LIST_ROW * (2 - items.size())) * 0.5
+	var list_y: float = vp.y - _vp(LIST_ROW * 2 + 3)
+	if follower and grade != "poor":
+		var waiting := RETRO_UI.label("WAITING FOR THE HOST", RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_AMBER, _scale, false)
+		waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		waiting.position = Vector2(0, list_y + _vp(2))
+		waiting.size.x = vp.x
+		_root.add_child(waiting)
+		list_y += _vp(LIST_ROW)
+	elif items.size() == 1:
+		list_y += _vp(LIST_ROW) * 0.5
 	_list.position = Vector2(floorf((vp.x - list_w) * 0.5 / _scale) * _scale - _vp(4), list_y)
 	_root.add_child(_list)
 	_list.activated.connect(func(id: String) -> void:

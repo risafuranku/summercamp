@@ -98,6 +98,14 @@ func _init() -> void:
 	if str(r4["grade"]) != "poor":
 		failures.append("a camp nobody stayed in graded %s" % r4["grade"])
 
+	# A joining warden may get the figures via JSON (a save snapshot).
+	var figures: Dictionary = JSON.parse_string(JSON.stringify(r2.figures))
+	var page: Dictionary = l.page(figures)
+	for field in ["rows", "grade", "coda", "verdict"]:
+		if JSON.stringify(r2[field]) != JSON.stringify(page[field]):
+			failures.append("line changed on the joining machine: " + field)
+	for ledger in [l, good, bad, copy, spent, shut]:
+		ledger.free()
 	print("WEEK CHECK: good=%s poor=%s" % [r["grade"], r2["grade"]])
 	for f in failures:
 		print("WEEK CHECK FAIL: " + f)

@@ -266,6 +266,8 @@ var _week_ledger: Node
 var _season_look: Node3D
 var _pending_week_ledger: Dictionary = {}
 var _week_report_screen: CanvasLayer
+var _books_mouse: int = Input.MOUSE_MODE_CAPTURED
+var _books_hud := true
 var _omens: Node
 var _corn_hunt: Node
 var _corn_job: Dictionary = {}
@@ -745,16 +747,26 @@ func _show_week_report() -> void:
 	if _week_report_screen != null:
 		return
 	_week_ledger.closed = true
+	var report: Dictionary = _week_ledger.report(INSTANCE.core(self).get_state(), _camp_value())
+	_open_books(report, false)
+	INSTANCE.coop(self).send_fact("books", [report])
+
+
+func _open_books(report: Dictionary, follower: bool) -> void:
+	_close_pause_menu(true)
+	_books_mouse = INSTANCE.input(self).get_mouse_mode()
+	_books_hud = _hud_manager != null and _hud_manager._world_visible
 	_week_report_screen = WEEK_REPORT_SCREEN_SCRIPT.new()
-	_week_report_screen.setup(_week_ledger.report(INSTANCE.core(self).get_state(), _camp_value()))
-	_week_report_screen.stay_requested.connect(_on_week_report_stay)
+	_week_report_screen.follower = follower
+	_week_report_screen.setup(report)
+	if not follower:
+		_week_report_screen.stay_requested.connect(_on_week_report_stay)
 	_week_report_screen.main_menu_requested.connect(_on_week_report_menu)
 	_screen.add_child(_week_report_screen)
 	if _hud_manager != null:
 		_hud_manager.set_world_hud_visible(false)
+	# Coop listens even while paused. Both wardens stop until the host turns the page.
 	get_tree().paused = true
-	# The other wardens read the same page (they stood in a stopped camp with nothing to read).
-	INSTANCE.coop(self).send_fact("books", [_week_report_screen.report_data()])
 
 
 ## What stands in the camp, at what it costs to build (the month's books: what was put into the
@@ -782,34 +794,25 @@ func _close_week_report() -> void:
 func _coop_show_books(report: Dictionary) -> void:
 	if _week_report_screen != null:
 		return
-	_week_report_screen = WEEK_REPORT_SCREEN_SCRIPT.new()
-	_week_report_screen.setup(report)
-	_week_report_screen.follower = true
-	_week_report_screen.main_menu_requested.connect(_on_week_report_menu)
-	_screen.add_child(_week_report_screen)
-	if _hud_manager != null:
-		_hud_manager.set_world_hud_visible(false)
+	# A camp running an earlier build sends just the formatted page.
+	if report.has("figures"):
+		report = _week_ledger.page(report.figures)
+	_open_books(report, true)
 
 
 func _coop_books_closed() -> void:
 	if _week_report_screen == null:
 		return
-	_week_report_screen.queue_free()
-	_week_report_screen = null
+	_close_week_report()
 	if _hud_manager != null:
-		_hud_manager.set_world_hud_visible(true)
-	if not _is_any_interior_open():
-		INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		_hud_manager.set_world_hud_visible(_books_hud)
+	INSTANCE.input(self).set_mouse_mode(_books_mouse)
 
 
 ## Stay on: the week is closed, the camp runs on with no end (sandbox from here).
 func _on_week_report_stay() -> void:
 	INSTANCE.coop(self).send_fact("books_shut", [])
-	_close_week_report()
-	if _hud_manager != null:
-		_hud_manager.set_world_hud_visible(true)
-	if not _is_any_interior_open():
-		INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	_coop_books_closed()
 	if _hud_manager != null:
 		_hud_manager.push_status("Vera took the noon bus back to town. \"You know the way,\" she said.", 1)
 
