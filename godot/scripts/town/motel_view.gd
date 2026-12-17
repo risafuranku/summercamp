@@ -76,6 +76,8 @@ var parts: Dictionary = {}
 var quirk
 var radio
 var windows: Array = []          # window_portal.gd
+var _sky_tick := 0.0
+var _sky_last := Vector3(-1, -1, -1)  # daylight and the two curtains
 var lights: Dictionary = {}      # "ceiling", "lamp_a", "lamp_b", "tv", "day", "clock", "desk"
 var lamps_on := false
 var ceiling_on := false
@@ -244,7 +246,8 @@ func build(hour: float, keys: Array) -> void:
 		ceiling_on = _night(hour)
 		radio = RADIO.new(self, room, quirk.radio_voice() if quirk != null else "clock")
 	_make_windows()
-	_set_light(hour)
+	_make_lamps()
+	_daylight(hour)
 	_sounds(hour)
 	if n != 0:
 		var k: Dictionary = kept.get(n, {})
@@ -566,33 +569,59 @@ func _make_roach() -> void:
 
 # ── light ────────────────────────────────────────────────────────────────────
 
-func _set_light(hour: float) -> void:
+## There is one window per room and two in the lobby. Through an open
+## curtain the car park still reaches the foot of the bed. The bedside
+## lamps, fluorescent tube, television and the events keep their switches.
+func _daylight(hour: float) -> void:
+	var day := smoothstep(5.5, 7.0, hour) * (1.0 - smoothstep(18.5, 20.0, hour))
+	var open0: float = windows[0].curtain_open()
+	var open1: float = windows[1].curtain_open() if windows.size() > 1 else open0
+	var sky := Vector3(day, open0, open1)
+	if _sky_last.is_equal_approx(sky):
+		return
+	_sky_last = sky
+	var low := 4.0 * day * (1.0 - day)
+	var ambient := Color(0.56, 0.6, 0.93).lerp(Color(0.84, 0.8, 0.7), day)
+	var window := Color(0.47, 0.55, 1.0).lerp(Color(0.9, 0.92, 0.9), day)
 	var env: Environment = room._env
-	var day := hour >= 7.0 and hour < 18.5
-	var dusk := not day and (hour >= 18.5 and hour < 20.0 or hour >= 5.5 and hour < 7.0)
-	env.ambient_light_color = Color(0.84, 0.8, 0.7) if day else Color(0.48, 0.52, 0.64)
-	env.ambient_light_energy = 0.36 if day else (0.16 if dusk else 0.075)
-	for k in lights.keys():
-		if k == "zapper":
-			continue
-		if is_instance_valid(lights[k]):
-			(lights[k] as Node).queue_free()
-		lights.erase(k)
-	var root: Node3D = room._root
-	# Daylight through the window(s); at night the car park's lamp and the sign.
-	for wc in PLAN.room_windows(n):
-		var l: OmniLight3D
-		if day or dusk:
-			l = _omni(root, (wc as Vector3) + Vector3(0, 0.1, 0.9), Color(0.9, 0.92, 0.9) if day else Color(0.9, 0.62, 0.5), 0.85 if day else 0.42, 5.0)
-		else:
-			l = _omni(root, (wc as Vector3) + Vector3(0, 0.2, 0.5), Color(0.95, 0.55, 0.42), 0.16, 3.4)
-		lights["day%d" % lights.size()] = l
+	env.ambient_light_color = ambient.lerp(Color(0.81, 0.67, 0.59), low * 0.7)
+	env.ambient_light_energy = lerpf(0.19, 0.36, day) * lerpf(0.65, 1.0, (open0 + open1) * 0.5)
+	for i in windows.size():
+		var light: Light3D = lights["day%d" % i]
+		light.light_color = window.lerp(Color(1.0, 0.63, 0.37), low)
+		var strength := lerpf(0.57, 0.85, day)
+		if light is SpotLight3D:
+			light.spot_angle = lerpf(32.0, 65.0, day)
+			strength = lerpf(2.75, 3.4, day)
+		light.light_energy = strength * lerpf(0.12, 1.0, open0 if i == 0 else open1)
 	if n == 0:
+		(lights["ceiling"] as OmniLight3D).light_energy = lerpf(0.62, 0.36, day)
+	elif lights.has("clock"):
+		(lights["clock"] as OmniLight3D).light_energy = 0.025 * (1.0 - day)
+
+
+func _make_lamps() -> void:
+	var root: Node3D = room._root
+	var openings := PLAN.room_windows(n)
+	if n == 0:
+		for i in openings.size():
+			var at := (openings[i] as Vector3) + Vector3(0, 0.12, 0.94)
+			lights["day%d" % i] = _omni(root, at, Color.WHITE, 0.0, 5.85)
 		# Simek's desk lamp, always on after dark; the room's light by day.
 		var c: Vector3 = parts.get("counter", Vector3(0, 1.1, 0.55))
 		lights["desk"] = _omni(root, c + Vector3(-1.05, 0.45, 0.15), Color(1.0, 0.78, 0.5), 0.9, 4.0, true)
-		lights["ceiling"] = _omni(root, Vector3(0, PLAN.ROOM_H - 0.3, 0), Color(1.0, 0.86, 0.66), 0.62 if not day else 0.36, 6.0)
+		lights["ceiling"] = _omni(root, Vector3(0, PLAN.ROOM_H - 0.3, 0), Color(1.0, 0.86, 0.66), 0.62, 6.0)
 		return
+	# The bay faces the car park. Rake the light from the upper pane
+	# across the bedspreads, away from the door and the bathroom.
+	var beam := SpotLight3D.new()
+	beam.spot_range = 6.1
+	beam.spot_attenuation = 1.0
+	beam.spot_angle_attenuation = 0.85
+	var pane := (openings[0] as Vector3) + Vector3(0, 0.52, 0.34)
+	beam.transform = Transform3D(Basis(), pane).looking_at(Vector3(-0.74, 0.55, PLAN.BED_Z), Vector3.UP)
+	root.add_child(beam)
+	lights["day0"] = beam
 	var pts: Array = parts.get("lamp_points", [])
 	if pts.size() > 0:
 		lights["lamp_a"] = _omni(root, pts[0], Color(1.0, 0.72, 0.42), 0.5, 2.5, true)
@@ -605,7 +634,7 @@ func _set_light(hour: float) -> void:
 	if not tv.is_empty():
 		lights["tv"] = _omni(root, (tv["at"] as Vector3) + Vector3(-0.3, 0.4, 0.3), Color(0.6, 0.72, 1.0), 0.5, 3.0)
 	if bool(parts.get("digits", false)):
-		lights["clock"] = _omni(root, (parts["clock"] as Node3D).position + Vector3(0.04, 0.07, -0.1), Color(1.0, 0.24, 0.14), 0.025 if not day else 0.0, 0.3)
+		lights["clock"] = _omni(root, (parts["clock"] as Node3D).position + Vector3(0.04, 0.07, -0.1), Color(1.0, 0.24, 0.14), 0.0, 0.3)
 	_apply_switches()
 
 
@@ -751,6 +780,10 @@ func tick(delta: float) -> void:
 	var shell: Node3D = block.shell(n) if block != null and is_instance_valid(block) and block.has_method("shell") else null
 	for w in windows:
 		w.update(room._root, room._cam, xf, world != null and not asleep and not _peeping, world, delta, shell)
+	_sky_tick -= delta
+	if _sky_tick <= 0.0:
+		_sky_tick = 1.0 / 15.0
+		_daylight(_now())
 	_tick_tv()
 	if _knock_back > 0.0:
 		_knock_back -= delta
@@ -1822,7 +1855,8 @@ func morning(hour: float) -> void:
 	_loop_on(_amb, "motel/flies.ogg", -26.0)
 	if _amb2 != null:
 		_amb2.stop()
-	_set_light(hour)
+	_daylight(hour)
+	_apply_switches()
 	if bool(parts.get("digits", false)):
 		_alarm()
 

@@ -302,6 +302,15 @@ Interiors, the one-world rooms, doorways and windows.
   Returning it emits one result through the existing job and shows the fee
   and tip or the fine. The next customer owns a new close timer.
 
+### Light in the motel
+
+- The room and lobby follow the clock during a stay. The car park light
+  crosses the beds from the window. Closing the curtain also dims that beam.
+  Keep the independent switches and events, including the flicker in 9.
+- `motel_visit_check.tscn -- --out=<dir>` keeps the eye at the foot of the
+  beds through dusk, darkness, drawn curtains and morning. Check that the
+  lamps survive waking up and the room releases them on departure.
+
 ## Check-in desk
 
 - Drag a document or key, or click to lift and click to drop. The right button

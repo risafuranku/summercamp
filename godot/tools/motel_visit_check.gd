@@ -6,9 +6,14 @@ const ROOM := preload("res://scripts/town/town_room.gd")
 const BLOCK := preload("res://scripts/town/motel_block.gd")
 
 var _retired: Dictionary = {}
+var _out := ""
+var _errors: Array[String] = []
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out=") and DisplayServer.get_name() != "headless":
+			_out = arg.trim_prefix("--out=")
 	var room := ROOM.new()
 	add_child(room)
 	room.set_process(false)
@@ -21,6 +26,8 @@ func _ready() -> void:
 		room._make_up(place, 18.5)
 		room._open = true
 		_note(room._view, "%d%s" % [i, " again" if _retired.has(str(i)) else ""])
+		if i == 4 and not _retired.has("4 again"):
+			await _stay(room)
 		room.close()
 		await get_tree().process_frame
 	block.free()
@@ -37,8 +44,45 @@ func _ready() -> void:
 	for key in _retired:
 		if _retired[key].get_ref() != null:
 			leaks.append(key)
-	print("MOTEL VISIT CHECK: %s (%d tracked, left %s)" % ["PASS" if leaks.is_empty() else "FAIL", _retired.size(), leaks])
-	get_tree().quit(0 if leaks.is_empty() else 1)
+	var ok := leaks.is_empty() and _errors.is_empty()
+	print("MOTEL VISIT CHECK: %s (%d tracked, left %s, errors %s)" % ["PASS" if ok else "FAIL", _retired.size(), leaks, _errors])
+	# The four loops started in the final room have only just left the
+	# tree. Give the audio thread time to release the pending mix.
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	get_tree().quit(0 if ok else 1)
+
+
+func _stay(room) -> void:
+	var v = room._view
+	var window = v.windows[0]
+	if _out != "":
+		room.visible = true
+		room._vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		room._cam.position = v._walker.at_pos("bedfoot")
+		room._cam.rotation = Vector3(-0.46, -2.57, 0)
+	var first: int = v.lights.ceiling.get_instance_id()
+	var energies: Array[float] = []
+	for trial in [["light", 18.5, true], ["last", 19.25, true], ["night", 21.75, true],
+			["shut", 21.75, false], ["dawn", 6.25, true], ["day", 7.5, true], ["shade", 7.5, false]]:
+		room.hour = float(trial[1])
+		window.set_curtain(bool(trial[2]), true)
+		v.tick(0.15)
+		var sun: Light3D = v.lights.day0
+		energies.append(sun.light_energy)
+		print("WINDOW %s %0.3f ambient %0.3f light %0.3f" % [trial[0], window.curtain_open(), room._env.ambient_light_energy, sun.light_energy])
+		if _out != "":
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_out.path_join(str(trial[0]) + ".png"))
+	if not (energies[0] > energies[1] and energies[1] > energies[2] and energies[4] > energies[2] and energies[5] > energies[4]):
+		_errors.append("the room stays on the hour of arrival")
+	if energies[3] >= energies[2] or energies[6] >= energies[5]:
+		_errors.append("curtains let the light through")
+	if v.lights.ceiling.visible or v.lights.lamp_a.visible:
+		_errors.append("a switch moved on its own")
+	room.morning_now(7.5)
+	if v.lights.ceiling.get_instance_id() != first:
+		_errors.append("waking up replaced the light")
 
 
 func _note(view, tag: String) -> void:
