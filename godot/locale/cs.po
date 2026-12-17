@@ -35397,3 +35397,18 @@ msgstr "Čekám na potvrzení objednávky."
 
 msgid "Order declined. Nothing charged."
 msgstr "Objednávka zamítnuta. Bez platby."
+
+msgid "Finish this parcel first."
+msgstr "Nejdřív dokonči tenhle balíček."
+
+msgid "Another %d g."
+msgstr "Ještě %d g."
+
+msgid "UNWRAP"
+msgstr "ROZBALIT"
+
+msgid "%d G SHORT"
+msgstr "CHYBÍ %d G"
+
+msgid "%d G OVER"
+msgstr "NAVÍC %d G"

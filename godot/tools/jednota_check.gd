@@ -111,6 +111,17 @@ func _ready() -> void:
 			"mood": 60.0, "needs": {}, "activity": {"kind": "visit", "target_key": KEY, "start": now - 20 + i, "arrive": now - 20 + i, "end": now + 300}})
 	var shelf0: Dictionary = (j.shelf(KEY) as Dictionary).duplicate()
 	j._host_second(KEY)
+	# Who has a deli order waits at the counter (jednota.waits_for_parcel) and comes to the
+	# till only with the parcel in the basket: the cashier never rings up half a shop.
+	var at_deli := 0
+	for visit in (j.site(KEY)["deli"] as Dictionary).keys():
+		if j.waits_for_parcel(j.site(KEY), str(visit)):
+			at_deli += 1
+			_expect(not j.tickets(KEY).any(func(t): return str(t["visit"]) == str(visit)), "%s waits for the parcel, not at the till" % visit)
+	var parcels := 0
+	while j.debug_deli_first(KEY):
+		parcels += 1
+	_expect(parcels == at_deli, "every parcel handed over (%d of %d)" % [parcels, at_deli])
 	var q: Array = j.tickets(KEY)
 	_expect(q.size() >= 5, "they queue with their baskets (%d)" % q.size())
 	var taken := 0
@@ -137,6 +148,7 @@ func _ready() -> void:
 	# The till: the right change.
 	var t0: Dictionary = q[0]
 	var money0: int = state.money
+	var orders0 := int((site.get("shift", {}) as Dictionary).get("orders", 0))
 	var stock0: Dictionary = (site["stock"] as Dictionary).duplicate()
 	var v: Dictionary = j.serve(KEY, t0, int(t0["due"]))
 	_expect(bool(v.get("ok", false)) and int(v["stars"]) == 3 and int(v["tip"]) > 0, "the right change quick: three stars and a tip (%s)" % str(v))
@@ -144,9 +156,11 @@ func _ready() -> void:
 	var sold := 0
 	for g in all:
 		sold += int(stock0.get(g, 0)) - int(site["stock"].get(g, 0))
-	_expect(sold == (t0["items"] as Array).size(), "the basket off the books (%d)" % sold)
+	# A parcel left the books when its kilo was opened at the deli counter.
+	var off_rack := (t0["items"] as Array).filter(func(i): return not JRULES.is_parcel(str(i))).size()
+	_expect(sold == off_rack, "the basket off the books (%d)" % sold)
 	_expect(j.tickets(KEY).size() == q.size() - 1, "they are out of the queue")
-	_expect(int(site["shift"]["orders"]) == 1, "the shift's tally")
+	_expect(int(site["shift"]["orders"]) == orders0 + 1, "the shift's tally")
 	# Short, then too much.
 	var t1: Dictionary = j.tickets(KEY)[0]
 	if int(t1["due"]) > 0:
@@ -265,7 +279,9 @@ func _ready() -> void:
 			till._press("c:%d" % (due + 1))
 			_expect(till.first()["mat"].is_empty(), "ignore oversized coin")
 			for coin in [10, 5, 2, 1]:
+				# A press held still on the drawer (till_station._tick repeats from down_begin).
 				till.set("_held", "c:%d" % coin)
+				till.down_begin()
 				till._press("c:%d" % coin)
 				for repeat in 12:
 					till._tick(0.25)

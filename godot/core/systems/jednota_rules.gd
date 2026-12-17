@@ -108,7 +108,7 @@ static func deli_wish(visit: String, archetype: String) -> Dictionary:
 
 ## A parcel's price: its weight at the hundred grams' price (rounded up to a dollar).
 static func deli_price(good: String, grams: float) -> int:
-	return maxi(1, int(ceil(grams / 100.0 * float(DELI[good]["per100"]))))
+	return maxi(1, int(ceil(roundf(grams) * float(DELI[good]["per100"]) / 100.0)))
 
 
 ## A parcel in a basket: "deli:<good>:<grams>" (its price is its weight's).
@@ -123,16 +123,27 @@ static func is_parcel(item: String) -> bool:
 ## The weight against what they asked: {ok, accuracy, speed, notes}. Under by more than a
 ## tenth and they want more; over, they take it ("a bit over, is that all right?") but it
 ## counts against you.
+## Judge the whole grams the guest can see on the scale. The parcel
+## carries the same integer to the till.
+const DELI_GREEN := 0.05
+const DELI_SHORT := 0.10
+const DELI_OVER := 0.15
+
+
+static func deli_difference(made: float, want: int) -> float:
+	return (roundf(made) - float(want)) / float(maxi(want, 1))
+
+
 static func judge_deli(made: float, want: int, wrapped: bool, age: int) -> Dictionary:
 	var speed := speed_of(age)
 	if not wrapped:
 		return {"ok": false, "accuracy": 0.0, "speed": speed, "notes": ["Wrap it, please."]}
-	var d := (made - float(want)) / float(want)
-	if d < -0.1:
+	var d := deli_difference(made, want)
+	if d < -DELI_SHORT:
 		return {"ok": false, "accuracy": 0.0, "speed": speed, "notes": ["That's not %d deka." % int(want / 10)]}
-	var acc := 1.0 if absf(d) <= 0.05 else clampf(1.0 - (absf(d) - 0.05) * 2.0, 0.3, 0.95)
+	var acc := 1.0 if absf(d) <= DELI_GREEN else clampf(1.0 - (absf(d) - DELI_GREEN) * 2.0, 0.3, 0.95)
 	var notes: Array = []
-	if d > 0.15:
+	if d > DELI_OVER:
 		notes.append("A bit over. Never mind.")
 	return {"ok": true, "accuracy": acc, "speed": speed, "notes": notes}
 

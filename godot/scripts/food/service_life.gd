@@ -52,6 +52,7 @@ var entry := Vector3.INF
 ## The Jednota: the queue's places along the till ([position, facing], the first at the
 ## till); the station open on this machine (who stands where it is worked steps aside).
 var queue_spots: Array = []
+var deli_spots: Array = []
 var queue2_spots: Array = []
 var open_of: Callable
 var _shop
@@ -428,8 +429,8 @@ func _show_figures() -> void:
 		if str(p["state"]) == "seat":
 			var s: Dictionary = seats[int(p["seat"])]
 			var q := int(p.get("queue", -1))
-			if q >= 0 and q < queue_spots.size():
-				fig.face(global_basis * (queue_spots[q][1] as Vector3))
+			if q >= 0 and q < queue_spots.size() + deli_spots.size():
+				fig.face(global_basis * (_queue_spot(q)[1] as Vector3))
 			elif s.has("face"):
 				fig.face(global_basis * (s["face"] as Vector3))
 		fig.show(cam.global_position)
@@ -555,14 +556,28 @@ func _animate() -> void:
 			_cheers(int(t))
 
 
+func _queue_spot(slot: int) -> Array:
+	return queue_spots[slot] if slot < queue_spots.size() else deli_spots[slot - queue_spots.size()]
+
+
 ## The Jednota: who has their basket walks to their place in the queue (the first at the
 ## till); paid or given up, out of the door.
 func _queue_tick(already_here := false) -> void:
 	var q: Array = _shop.tickets(key)
 	var place := {}
-	for i in q.size():
-		place[str(q[i]["visit"])] = i
 	var site: Dictionary = _shop.site(key)
+	var at_scale := 0
+	# They browse until they have their basket, then wait to collect
+	# the parcel before joining the till queue.
+	for visit in site["deli"]:
+		if at_scale >= deli_spots.size():
+			break
+		if site["picked"].has(visit) and not site["gone"].has(visit) and not site["served"].has(visit) and _shop.waits_for_parcel(site, visit):
+			place[visit] = queue_spots.size() + at_scale
+			at_scale += 1
+	var room := queue_spots.size() if at_scale == 0 else mini(queue_spots.size(), 2)
+	for i in mini(q.size(), room):
+		place[str(q[i]["visit"])] = i
 	for k in _people.keys():
 		var p: Dictionary = _people[k]
 		var state := str(p["state"])
@@ -579,12 +594,10 @@ func _queue_tick(already_here := false) -> void:
 		if state != "seat" or int(p["member"]) != 0:
 			continue
 		var want := int(place.get(visit, -1))
-		if want >= queue_spots.size():
-			want = -1
 		if int(p.get("queue", -1)) == want:
 			continue
 		var node: Node3D = p["node"]
-		var to: Vector3 = (queue_spots[want][0] as Vector3) if want >= 0 else (seats[int(p["seat"])]["pos"] as Vector3)
+		var to: Vector3 = (_queue_spot(want)[0] as Vector3) if want >= 0 else (seats[int(p["seat"])]["pos"] as Vector3)
 		p["queue"] = want
 		POSES.set_pose(p["sprite"], str(p["base"]), "")
 		if already_here:

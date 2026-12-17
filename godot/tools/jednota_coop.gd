@@ -46,6 +46,20 @@ func _ready() -> void:
 			["eval", "['JED host queue_again', " + J + ".tickets(" + KEY + ").size()]"],
 			["coop_signal", "host_left_till"], ["coop_wait_file", "client_served"], ["wait", 3.0],
 			["eval", "['JED host after_till', " + J + ".site(" + KEY + ")['served'].size(), " + J + ".tickets(" + KEY + ").size()]"],
+			# The deli: the host cuts and wraps at the scale, the other warden in the shop sees it.
+			["eval", "debug_send_guests_to('vecerka', 300)"], ["wait", 2.0],
+			["until", J + ".deli_tickets(" + KEY + ").size() > 0 or " + J + ".debug_deli_order(" + KEY + ", 'salami', 150)", 10.0],
+			["eval", "['JED host deli_order', " + J + ".deli_tickets(" + KEY + ")]"],
+			["eval", SI + "._open_station('deli')"], ["wait", 1.5],
+			["eval", SI + "._stations['deli'].debug_click('cut')"], ["wait", 0.4],
+			["eval", SI + "._stations['deli'].debug_click('cut')"], ["wait", 0.4],
+			["eval", SI + "._stations['deli'].debug_click('cut')"], ["wait", 1.0],
+			["eval", "['JED host deli_cut', " + SI + "._stations['deli'].debug_scale()]"],
+			["coop_signal", "host_cut"], ["coop_wait_file", "client_saw_cut"],
+			["eval", SI + "._stations['deli'].debug_cut_to_want()"], ["eval", SI + "._stations['deli'].debug_click('wrap')"], ["wait", 1.0],
+			["eval", "['JED host deli_wrap', " + SI + "._stations['deli'].debug_scale()]"], ["shot", "jh3_deli"],
+			["coop_signal", "host_wrapped"], ["coop_wait_file", "client_saw_wrap"],
+			["eval", SI + "._stations['deli'].close_station()"], ["wait", 1.0],
 			["coop_signal", "host_done"], ["wait", 2.0], ["eval", "get_tree().quit()"],
 		]
 		# JEDNOTA_LATE=1: the shop built with the other warden already in the camp (its rack
@@ -83,5 +97,17 @@ func _ready() -> void:
 			["eval", SI + "._open_station('till')"], ["wait", 1.5],
 			["eval", "['JED client serve', " + SI + "._stations['till'].debug_serve_right()]"], ["wait", 2.0], ["shot", "jc4_till"],
 			["eval", "['JED client after_till', " + J + ".site(" + KEY + ")['served'].size(), " + J + ".tickets(" + KEY + ").size()]"],
-			["coop_signal", "client_served"], ["coop_wait_file", "host_done"], ["wait", 1.0], ["eval", "get_tree().quit()"],
+			["eval", SI + "._stations['till'].close_station()"], ["wait", 0.8],
+			["coop_signal", "client_served"],
+			# The deli: what the host has on the scale, seen from the shop.
+			["coop_wait_file", "host_cut"], ["wait", 1.5],
+			["eval", "['JED client deli_cut', " + SI + "._stations['deli'].debug_scale()]"],
+			["coop_signal", "client_saw_cut"], ["coop_wait_file", "host_wrapped"], ["wait", 1.5],
+			["eval", "['JED client deli_wrap', " + SI + "._stations['deli'].debug_scale()]"], ["shot", "jc5_deli_seen"],
+			["coop_signal", "client_saw_wrap"], ["coop_wait_file", "host_done"], ["wait", 1.0],
+			["eval", "['JED client deli_left', " + SI + "._stations['deli'].debug_scale()]"],
+			["eval", "get_tree().quit()"],
 		]
+	if DisplayServer.get_name() == "headless":
+		# No framebuffer to save without a window (jednota_coop.py --headless).
+		_steps = _steps.filter(func(step): return step[0] != "shot")

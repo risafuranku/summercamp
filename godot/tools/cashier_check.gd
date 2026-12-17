@@ -8,6 +8,7 @@ const SHOP := preload("res://scripts/jednota/jednota.gd")
 const RULES := preload("res://core/systems/jednota_rules.gd")
 const LANG := preload("res://scripts/lang.gd")
 const KEY := "6:6"
+var _station := "till"
 var _room: ROOM
 var _out := ""
 var _errors := 0
@@ -62,14 +63,14 @@ func _ready() -> void:
 	# The pointer left at the edge by the previous click must not
 	# rotate the camera away from a newly opened station.
 	preload("res://scripts/business/station3d.gd").debug_mouse = Vector2.ZERO
-	_room._open_station("till")
+	_room._open_station(_station)
 	await get_tree().create_timer(1.25).timeout
 	await _round(shop)
 	_room.close_service()
 	_room.queue_free()
 	anchor.queue_free()
 	await get_tree().create_timer(0.7).timeout
-	print("CASHIER CHECK: ", "PASS" if _errors == 0 else "FAIL", " (", _errors, " errors)")
+	print("DELI CHECK: " if _station == "deli" else "CASHIER CHECK: ", "PASS" if _errors == 0 else "FAIL", " (", _errors, " errors)")
 	get_tree().quit(int(_errors != 0))
 
 
@@ -186,7 +187,7 @@ func _mouse(down: bool, uv: Vector2) -> void:
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = down
 	ev.position = get_viewport().get_visible_rect().size * uv
-	_room._station_input(ev, "till")
+	_room._station_input(ev, _station)
 
 
 func _photo(label: String) -> void:

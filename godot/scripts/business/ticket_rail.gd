@@ -13,7 +13,7 @@ extends Node3D
 const DIST := 0.9
 const TW := 32
 const TH := 34
-const PUB_H := 44
+const TALL_H := 44
 const GAP := 3
 const SLOTS := 10
 const NEXT := "#next_page"
@@ -202,7 +202,7 @@ func _refresh() -> void:
 				card.sig = ""
 				card.born = _t - SWING_SEC
 			else:
-				card = _make_card(PUB_H if t.get("kind") == "tab" else TH)
+				card = _make_card(TALL_H if t.get("kind") in ["tab", "deli"] else TH)
 				card.born = _t
 			_cards[id] = card
 		card.slot = SLOTS - 1 if id == NEXT else slot

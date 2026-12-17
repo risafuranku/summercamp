@@ -5,7 +5,7 @@ machines, the joining one sees the host at the till and is refused it, the box i
 in the storeroom and shelved is on the host's trolley and rack the same, and the one it
 served at the till once the host stepped away is served on the host's machine too.
 
-    python godot/tools/jednota_coop.py [OUT_DIR]
+    python godot/tools/jednota_coop.py [OUT_DIR] [--headless]
 """
 import os
 import re
@@ -19,12 +19,15 @@ PROJECT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
 GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.7.1-stable_win64.exe/Godot_v4.7.1-stable_win64_console.exe")
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "jednota_coop")
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = ARGS[0] if ARGS else os.path.join(os.environ.get("TEMP", "/tmp"), "jednota_coop")
+# --headless: both copies without a window (the shots are skipped); for a PC short of memory.
+MODE = ["--headless"] if "--headless" in sys.argv else []
 
 
 def run(role):
     log = open(os.path.join(OUT, "%s.log" % role), "w", encoding="utf-8")
-    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/jednota_coop.tscn", "--",
+    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy"] + MODE + ["--path", PROJECT, "--resolution", "1280x720", "res://tools/jednota_coop.tscn", "--",
                              "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT)
 
 
@@ -41,6 +44,14 @@ def tagged(role):
         if m:
             out[m.group(2)] = m.group(3).strip()
     return text, out
+
+
+def scale(s):
+    """The deli's debug_scale() as printed by Godot: {"slices": 3, "wrapped": true, ...}."""
+    out = {}
+    for k, v in re.findall(r'"(\w+)": ("[^"]*"|true|false|-?\d+)', s or ""):
+        out[k] = v.strip('"') if v.startswith('"') else (v == "true" if v in ("true", "false") else int(v))
+    return out
 
 
 def first_int(s):
@@ -88,6 +99,15 @@ def main():
         failures.append("the rack and the trolley differ (host %s, client %s)" % (h.get("after_client"), c.get("counts")))
     if not c.get("after_till") or h.get("after_till") != c.get("after_till") or (first_int(c.get("after_till")) or 0) < 2:
         failures.append("the one served at the joining machine's till is not served on the host (host %s, client %s)" % (h.get("after_till"), c.get("after_till")))
+    # The deli: the joining machine shows the host's slices, reading and parcel.
+    hc, cc = scale(h.get("deli_cut")), scale(c.get("deli_cut"))
+    if not hc.get("slices") or hc.get("slices") != cc.get("slices") or hc.get("grams") != cc.get("grams") or not cc.get("pile"):
+        failures.append("the joining machine does not see the host's slices on the scale (host %s, client %s)" % (h.get("deli_cut"), c.get("deli_cut")))
+    hw, cw = scale(h.get("deli_wrap")), scale(c.get("deli_wrap"))
+    if not hw.get("wrapped") or not cw.get("wrapped") or not cw.get("parcel") or cw.get("pile"):
+        failures.append("the joining machine does not see the parcel wrapped (host %s, client %s)" % (h.get("deli_wrap"), c.get("deli_wrap")))
+    if scale(c.get("deli_left")).get("slices") or scale(c.get("deli_left")).get("parcel"):
+        failures.append("the scale stays full on the joining machine after the host left: %s" % c.get("deli_left"))
     print("JEDNOTA COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

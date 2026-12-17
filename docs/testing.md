@@ -57,6 +57,7 @@ godot --headless --path godot res://tools/pub_check.tscn        # the pub: the t
 godot --headless --path godot res://tools/stand_check.tscn      # the corn stand: the pot, the bowl, the orders, Papa's serve, the hands, the stations
 godot --headless --path godot --fixed-fps 60 res://tools/supply_check.tscn   # Boss 98, paper book, AutoRestock during editing and late receipts
 godot --headless --path godot --fixed-fps 60 res://tools/cashier_check.tscn  # two baskets, fast clicks, hold and drag, cash and change, rotated shop
+godot --headless --path godot --fixed-fps 60 res://tools/deli_check.tscn  # the deli in the real shop: a click is a slice, a hold stops in the green, a slice back, a short parcel, two slips, the buyer at the scale till the parcel
 godot --headless --path godot res://tools/jednota_check.tscn    # the Jednota: the rack, the queue, the till, boxes, the hands, the stations, it pays
 godot --headless --path godot res://tools/proto_check.tscn      # PROTOTYP 540: awake hours, the sack's nights, fed, the meat in the stock
 godot --headless --path godot res://tools/pa_check.tscn         # the PA poles (24. 11.): the building, pa_rules, a light sleeper by a pole after ten
@@ -69,6 +70,7 @@ godot --headless --path godot res://tools/box_check.tscn        # the van's boxe
 godot --headless --path godot res://tools/site_check.tscn       # building takes time (25. 11.): the hours, the workers' day, an order as a site, RequestBuild at once, the work, done, a site taken down, the clock
 godot --headless --path godot res://tools/podniky_check.tscn    # the businesses' polish: thirst, the Jednota's bag, the rush, corn drinks, the grill, the bufet, the deli, the Z mark
 python godot/tools/podniky_coop.py [OUT_DIR] # the four places for two: a drink, a bill, the slot, the grill, the bufet, the deli done on one machine and seen on the other
+python godot/tools/jednota_coop.py [OUT_DIR] [--headless] # the Jednota for two: the host's till, the other's box and till, the host's slices and parcel at the deli seen in the shop (--headless when the PC is short of memory)
 python godot/tools/coop_check.py [OUT_DIR]   # co-op: two windowed copies (host + client on 127.0.0.1), camps compared; looks, a build, a room's jobs both ways, the boat
 python godot/tools/boat_coop.py [OUT_DIR]    # the boat for two: the other rows out (their oars stroke on the host's lake), rides in the host's bow, both ashore apart, back in the bow, both out
 python godot/tools/coop_photo.py [OUT_DIR]   # co-op Photographer on the joining warden: the white and their polaroid, the run at their back, at their window, the last picture: theirs alone

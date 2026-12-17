@@ -39,6 +39,7 @@ CHECKS = [("smoke", ["--quit-after", "400"])]
 CHECKS += [(n, ["res://tools/%s.tscn" % n]) for n in SCENES]
 CHECKS.append(("supply_check", ["--fixed-fps", "60", "res://tools/supply_check.tscn"]))
 CHECKS.append(("cashier_check", ["--fixed-fps", "60", "res://tools/cashier_check.tscn"]))
+CHECKS.append(("deli_check", ["--fixed-fps", "60", "res://tools/deli_check.tscn"]))
 CHECKS.append(("rail_check", ["--fixed-fps", "60", "res://tools/rail_check.tscn"]))
 CHECKS += [(n, ["--script", "res://tools/%s.gd" % n]) for n in SCRIPTS]
 

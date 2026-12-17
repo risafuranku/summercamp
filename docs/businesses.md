@@ -77,6 +77,26 @@ Testy `podniky_check`, `pub_check`, `stand_check`, `jednota_check` a
 skutečným lístkem na polévku. Základní klobásu nelze skrýt pomocí `menu_off`.
 Snímky výčepu pořídí `podniky_shots --part=pour`.
 
+## Lahůdky v Jednotě (17. 12.)
+
+- Klik nožem ukrojí jeden plátek na váhu. Podržení krájí dál a zastaví se
+  v zeleném pásmu (±5 %, `jednota_rules.DELI_GREEN`). Krájí se z načatého kila
+  (`site.cut`), nové kilo ubere ze skladu jedno balení. Plátek z váhy jde
+  zpátky do kila (`jednota.put_back_slices`), stejně jako rozdělaný balíček
+  při odchodu od pultu.
+- Váha, lístek i pokladna počítají celé gramy (`deli_difference`,
+  `deli_price`). Balit jde až od −10 %, kratší balíček zákazník vrátí
+  rozbalený. ROZBALIT vrátí papír bez nového krájení. Rozdělaný balíček patří
+  jednomu lístku, jiný lístek ho nepřebere.
+- Kdo čeká na balíček, stojí u váhy (`jednota_layout.DELI_QUEUE`) a k pokladně
+  jde až s balíčkem v košíku (`jednota.waits_for_parcel`), takže mu pokladní
+  nemůže naúčtovat půlku nákupu. Propadlá objednávka ho pustí k pokladně taky.
+- Co-op: plátky na váze, údaj váhy a balíček vidí ostatní v obchodě
+  (`deli_station._coop_vars`, „sview“). Krájí a váží jen ten u pultu.
+- Testy `deli_check` (skutečný obchod, klik, podržení, vrácení, dva lístky),
+  `jednota_check` a `jednota_coop` (na konci hostitel krájí a balí, druhý
+  správce to vidí a po odchodu je váha prázdná).
+
 ## Traps
 
 - The Jednota tills count in game units. `digits` and `printed` in

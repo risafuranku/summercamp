@@ -4316,6 +4316,7 @@ func _start_life() -> void:
 	if _current_profile == "vecerka":
 		JEDNOTA.of(get_tree())
 		_life.set("queue_spots", JEDNOTA_LAYOUT.QUEUE)
+		_life.set("deli_spots", JEDNOTA_LAYOUT.DELI_QUEUE)
 		_life.set("queue2_spots", JEDNOTA_LAYOUT.QUEUE2)
 	root.add_child(_life)
 	_life.setup(_current_profile, _upkeep_key, seats, settings, door)

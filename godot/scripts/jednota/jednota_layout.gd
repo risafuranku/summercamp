@@ -61,7 +61,7 @@ const SURFACES := {
 	"till": {"at": Vector3(2.0, 0.955, -0.2), "size": Vector2(1.6, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.81, "cam_up": 0.8, "cam_aim": 0.252, "tex": J + "st_till.png"},
 	"shelves": {"at": Vector3(-0.35, 0.89375, -2.32), "size": Vector2(3.0, 1.6875), "yaw": 0.0, "flat": false, "cam_back": 1.95, "tex": ""},
 	"store": {"at": Vector3(-0.2, 0.905, -0.95), "size": Vector2(1.6, 0.525), "yaw": 0.0, "flat": true, "cam_back": 0.9, "cam_up": 0.95, "cam_aim": 0.22, "cam_side": 0.35, "tex": J + "st_store.png"},
-	"deli": {"at": Vector3(2.0, 0.955, -1.75), "size": Vector2(1.2, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.6, "cam_up": 0.62, "cam_aim": 0.02, "tex": J + "st_deli.png"},
+	"deli": {"at": Vector3(2.0, 0.955, -1.75), "size": Vector2(1.2, 0.6), "yaw": 90.0, "flat": true, "cam_back": 0.75, "cam_up": 0.80, "cam_aim": 0.235, "tex": J + "st_deli.png"},
 }
 ## The rack's picture in the shelves' wall: its centre (room) and size; the trolley stands
 ## right of it (shelves_station.gd).
@@ -76,6 +76,8 @@ const CARTON_SHELF_Y := [0.62, 1.22]
 ## station is open, to "aside").
 const QUEUE := [[Vector3(1.4, 0.05, -0.2), Vector3(1, 0, 0)], [Vector3(1.32, 0.05, -0.85), Vector3(1, 0, 0.3)],
 	[Vector3(1.3, 0.05, -1.45), Vector3(0.6, 0, 1)], [Vector3(1.55, 0.05, -1.95), Vector3(0.2, 0, 1)]]
+## Leave the back of the till line clear for customers at the scale.
+const DELI_QUEUE := [[Vector3(1.34, 0.05, -1.74), Vector3.RIGHT], [Vector3(0.7, 0.05, -1.37), Vector3(1.0, 0, -0.3)]]
 ## The second till's queue (gear), by the door.
 const QUEUE2 := [[Vector3(1.3, 0.05, 1.55), Vector3(1, 0, 0)], [Vector3(0.75, 0.05, 1.2), Vector3(1, 0, 0.2)]]
 ## Where the second till's hand stands (crew: till2).

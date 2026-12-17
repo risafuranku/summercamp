@@ -162,6 +162,10 @@ func tickets(key: String) -> Array:
 	for visit in s["picked"]:
 		if s["served"].has(visit) or s["gone"].has(visit):
 			continue
+		# A cashier must not collect payment before the last item is
+		# in the basket. A timed-out deli order releases the shopper too.
+		if waits_for_parcel(s, str(visit)):
+			continue
 		var p: Dictionary = s["picked"][visit]
 		var items: Array = p["items"]
 		if items.is_empty():
@@ -236,7 +240,11 @@ func _apply(key: String, op: String, args: Array) -> void:
 		"mat":
 			s["mat"][str(args[0])] = (args[1] as Array).duplicate()
 		"deli":
-			s["deli"][str(args[0])] = (args[1] as Dictionary).duplicate(true)
+			var buyer := str(args[0])
+			var waiting := waits_for_parcel(s, buyer)
+			s["deli"][buyer] = (args[1] as Dictionary).duplicate(true)
+			if waiting and not waits_for_parcel(s, buyer) and s["picked"].has(buyer):
+				s["picked"][buyer]["at"] = now_min()
 		"cut":
 			s["cut"][str(args[0])] = float(args[1])
 			_save_due[key] = true
@@ -276,6 +284,11 @@ func _snapshot(key: String) -> Dictionary:
 
 # ── the deli counter ─────────────────────────────────────────────────────────
 
+func waits_for_parcel(s: Dictionary, visit: String) -> bool:
+	var order: Dictionary = s["deli"].get(visit, {})
+	return not order.is_empty() and not bool(order.get("gone", false)) and int(order.get("done", 0)) == 0
+
+
 ## The deli orders waiting, the oldest first: [{id (visit), visit, guest_id, name, good,
 ## want, since, age}].
 func deli_tickets(key: String) -> Array:
@@ -299,22 +312,41 @@ func deli_tickets(key: String) -> Array:
 ## A slice off the piece of `good` (grams): the piece cut into is less by it; a new kilo
 ## off the books when it has run out. 0 when there is no more.
 func cut_slice(key: String, good: String, grams: float) -> float:
+	if grams <= 0.0 or not RULES.DELI.has(good):
+		return 0.0
 	var left := float(site(key)["cut"].get(good, 0.0))
 	if left < grams:
 		var books := str(RULES.DELI[good]["good"])
-		if BUSINESS.stock_of(key, books) == 0:
-			return 0.0
-		if CoreRoot != null and INSTANCE.core(self).actions != null and BUSINESS.stock_of(key, books) > 0 and not INSTANCE.core(self).actions.biz_take(key, {books: 1}):
-			return 0.0
-		left += 1000.0
+		var n := BUSINESS.stock_of(key, books)
+		if n == 0:
+			# The end of the last piece can finish the parcel.
+			if left <= 0.0:
+				return 0.0
+			grams = left
+		else:
+			if CoreRoot != null and INSTANCE.core(self).actions != null and n > 0 and not INSTANCE.core(self).actions.biz_take(key, {books: 1}):
+				return 0.0
+			left += 1000.0
 	act(key, "cut", [good, left - grams])
 	return grams
+
+
+## Back onto the board. The opened kilo has already left the shelves.
+func put_back_slices(key: String, good: String, grams: float) -> void:
+	if grams > 0.0 and RULES.DELI.has(good):
+		act(key, "cut", [good, float(site(key)["cut"].get(good, 0.0)) + grams])
 
 
 ## The parcel for deli order `t` handed over: judged by its weight (jednota_rules
 ## judge_deli); into their basket (the money at the till, by the weight). The verdict;
 ## {ok: false, notes} when it is short or not wrapped.
 func deli_serve(key: String, t: Dictionary, grams: float, wrapped: bool, by_hand := false) -> Dictionary:
+	var visit := str(t["visit"])
+	var s := site(key)
+	var rec: Dictionary = s["deli"].get(visit, {})
+	if rec.is_empty() or int(rec.get("done", 0)) > 0 or bool(rec.get("gone", false)) or s["served"].has(visit) or s["gone"].has(visit):
+		return {"ok": false, "notes": ["Nobody asked for it"]}
+	grams = roundf(grams)
 	var v: Dictionary = RULES.judge_deli(grams, int(t["want"]), wrapped, int(t["age"]))
 	if not bool(v["ok"]):
 		return v
@@ -325,8 +357,7 @@ func deli_serve(key: String, t: Dictionary, grams: float, wrapped: bool, by_hand
 	v["tip"] = 0
 	v["amount"] = RULES.deli_price(str(t["good"]), grams)
 	v["build"] = float(v["accuracy"])
-	var visit := str(t["visit"])
-	var rec: Dictionary = (site(key)["deli"].get(visit, {}) as Dictionary).duplicate()
+	rec = rec.duplicate()
 	rec["done"] = int(round(grams))
 	act(key, "deli", [visit, rec])
 	var item := RULES.parcel(str(t["good"]), int(round(grams)))
@@ -687,7 +718,9 @@ func _crew_deli(key: String, slip: bool) -> bool:
 		got += c
 	if got <= 0.0:
 		return false
-	deli_serve(key, t, got, true, true)
+	if not bool(deli_serve(key, t, got, true, true).get("ok", false)):
+		put_back_slices(key, str(t["good"]), got)
+		return false
 	return true
 
 
@@ -802,9 +835,12 @@ func debug_deli_first(key: String) -> bool:
 ## A deli order for the first one in the shop who has none (the shot drivers): `good`,
 ## `want` grams.
 func debug_deli_order(key: String, good: String, want: int) -> bool:
+	var s := site(key)
 	for v in ORDERS.visitors(key):
 		var visit := str(v["visit"])
-		if site(key)["deli"].has(visit) and not bool(site(key)["deli"][visit].get("gone", false)):
+		if s["served"].has(visit) or s["gone"].has(visit):
+			continue
+		if s["deli"].has(visit) and not bool(s["deli"][visit].get("gone", false)):
 			continue
 		act(key, "deli", [visit, {"good": good, "want": want, "since": now_min(), "done": 0}])
 		return true
