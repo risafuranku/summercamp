@@ -19,6 +19,13 @@ func _ready() -> void:
 		["eval", "_interior_manager._building_interior.close_interior()"],
 		["money", 40000], ["clear", 5, 5, 15, 10], ["build", "restaurant", 6, 6, 0],
 		["build", "cabin_1", 6, 11, 0], ["build", "cabin_1", 9, 11, 0], ["build", "tent_1", 12, 11, 0],
+		# A new bistro has the sausage alone (24. 11.): the whole menu bought (the cheese after the
+		# chips, MENU_NEEDS), or the stations are shut and their shots show the bare room.
+		["eval", "get_node('/root/CoreRoot').actions.biz_site('6:6', 'restaurant')"],
+		["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'fries')"],
+		["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'smazak')"],
+		["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'soup')"],
+		["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'goulash')"],
 		["prep_all"], ["book", "Novak family", "family", 4, 3], ["prep_all"], ["book", "Pepa", "drunk", 2, 3], ["prep_all"], ["book", "Babi", "picker", 1, 3],
 		["hours", 0.4], ["checkin"], ["hours", 3.0], ["wait", 6.0],
 		["eval", "debug_send_guests_to('restaurant', 240)"], ["wait", 1.0],

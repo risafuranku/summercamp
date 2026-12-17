@@ -23,10 +23,12 @@ func _ready() -> void:
 			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
 			["money", 40000], ["clear", 5, 5, 15, 10], ["build", "restaurant", 6, 6, 0],
 			["build", "cabin_1", 6, 11, 0], ["build", "cabin_1", 9, 11, 0], ["wait", 1.0],
-			# A new bistro has the sausage alone (24. 11.): the stove's dishes bought, or it is shut.
+			# A new bistro has the sausage alone (24. 11.): the stove's and the pot's dishes bought (the
+			# cheese after the chips), or they are shut.
 			["eval", "get_node('/root/CoreRoot').actions.biz_site('6:6', 'restaurant')"],
-			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'smazak')"],
 			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'fries')"],
+			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'smazak')"],
+			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'goulash')"],
 			["coop_place", 8, 9, 1.0], ["coop_signal", "host_up"],
 			["coop_wait_file", "client_joined"], ["wait", 2.0],
 			["prep_all"], ["book", "Novak family", "family", 3, 3], ["prep_all"], ["book", "Pepa", "drunk", 1, 3],
