@@ -504,6 +504,18 @@ func _send() -> void:
 	if not INSTANCE.core(self).actions.biz_order_all(_order, van_day):
 		_shell.message_box(tr("Boss 98"), LANG.f("The order of $%d could not be sent.\n\nThe camp has $%d.", [cost, INSTANCE.core(self).get_money()]), "error")
 		return
+	if INSTANCE.core(self).actions.biz_waiting_for_van:
+		INSTANCE.bus(self).supply_receipt.connect(_order_answer, CONNECT_ONE_SHOT)
+		_say(tr("Waiting for the van confirmation."), GREEN)
+		return
+	_order_answer(true, cost, van_day)
+
+
+func _order_answer(ok: bool, cost: int, van_day: int) -> void:
+	if not ok:
+		_say(tr("Order declined. Nothing charged."), RED)
+		_shell.play("ding", -8.0)
+		return
 	_order.clear()
 	_sheet = []
 	_sheet_page = 0
@@ -605,6 +617,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _click(id: String) -> void:
+	if id in ["fill", "fill_here", "clear", "send"] or id.begins_with("plus:") or id.begins_with("minus:"):
+		if INSTANCE.core(self).actions.biz_waiting_for_van:
+			_say(tr("Waiting for the van confirmation."), GREEN)
+			return
 	if id == "buy_licence":
 		_buy_licence()
 		return

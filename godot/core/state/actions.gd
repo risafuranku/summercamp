@@ -408,9 +408,17 @@ func _biz() -> Dictionary:
 
 
 ## Co-op, the joining machine: every change to the businesses' books is told here too
-## (main sends it to the host's camp, which keeps the books: kind, args). Money is not in
-## it: that goes with the till.
+## (main sends it to the host's camp, which keeps the books: kind, args). Sales
+## travel with the till. The host charges a shared delivery when it accepts it.
 var biz_remote: Callable
+var biz_waiting_for_van := false
+
+
+func biz_van_reply(accepted: bool, charged: int, due_day: int) -> void:
+	if not biz_waiting_for_van:
+		return
+	biz_waiting_for_van = false
+	INSTANCE.bus(owner_node).supply_receipt.emit(accepted, charged, due_day)
 
 
 func _biz_tell(kind: String, args: Array) -> void:
@@ -653,7 +661,7 @@ func biz_order(key: String, order: Dictionary, due_day: int) -> bool:
 
 
 ## One van and one fee. Check the whole order before spending anything.
-func biz_order_all(orders: Dictionary, due_day: int) -> bool:
+func biz_order_all(orders: Dictionary, due_day: int, quoted := -1) -> bool:
 	var lines: Array = []
 	var total := 0
 	for key in orders:
@@ -673,6 +681,16 @@ func biz_order_all(orders: Dictionary, due_day: int) -> bool:
 		return false
 	var fee := van_fee(due_day)
 	total += fee
+	if quoted >= 0 and total > quoted:
+		return false
+	if biz_remote.is_valid():
+		if biz_waiting_for_van or _state.money < total:
+			return false
+		# Send all places in one reliable message. This end makes no till
+		# entry, even when the host's next pulse takes a while to arrive.
+		biz_waiting_for_van = true
+		_biz_tell("order_batch", [orders.duplicate(true), due_day, total])
+		return true
 	if not spend_money(total):
 		return false
 	# The van's fee goes on the first line (one van).
@@ -682,23 +700,8 @@ func biz_order_all(orders: Dictionary, due_day: int) -> bool:
 		first["today"]["van"] = int(first["today"].get("van", 0)) + fee
 	for l in lines:
 		_biz()["orders"].append({"key": str(l[0]), "goods": l[1], "cost": int(l[2]), "due_day": due_day})
-		_biz_tell("order", [str(l[0]), l[1], int(l[2]), due_day])
 	INSTANCE.bus(owner_node).state_changed.emit({"biz": "ordered"})
 	return true
-
-
-## Co-op, the host: an order the other warden paid for at their end (the money came with
-## their till).
-func biz_add_order(key: String, goods: Dictionary, cost: int, due_day: int) -> void:
-	if not (_biz()["sites"] as Dictionary).has(key):
-		return
-	_biz()["orders"].append({"key": key, "goods": goods, "cost": cost, "due_day": due_day})
-	# (The other warden's order: what is over the goods is the van's fee.)
-	var site: Dictionary = _biz()["sites"][key]
-	var fee := cost - BIZ_RULES.goods_cost(str(site["kind"]), goods)
-	if fee > 0:
-		site["today"]["van"] = int(site["today"].get("van", 0)) + fee
-	INSTANCE.bus(owner_node).state_changed.emit({"biz": "ordered"})
 
 
 ## The van is unloaded: every order due by `day` goes on its shelves, a lot dated today.

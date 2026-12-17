@@ -162,8 +162,37 @@ func _orders(boss, business, state, actions, site: Dictionary) -> void:
 	shop_book._clicked("fill")
 	await get_tree().create_timer(0.65).timeout
 	await _photo("shop_book", true)
+	# A reply arrives while the paper is open. Do not lose the handwritten
+	# lines or stamp the order when the other warden emptied the till.
+	var sent: Array = []
+	actions.biz_remote = func(kind: String, data: Array): sent.append([kind, data])
+	var draft: Dictionary = shop_book._order.duplicate(true)
+	var balance: int = state.money
+	shop_book._clicked("stamp")
+	shop_book._clicked("send")
+	shop_book._clicked("minus:milk")
+	_expect(sent.size() == 1 and shop_book._order == draft and state.money == balance, "hold one order while awaiting reply")
+	actions.biz_van_reply(false, 0, van)
+	await _frames()
+	_expect(shop_book._order == draft and shop_book._stamp_t < 0.0, "a refusal keeps the pencil marks")
+	await _photo("declined", true)
+	shop_book._clicked("send")
+	actions.biz_van_reply(true, RULES.goods_cost("vecerka", draft), van)
+	_expect(sent.size() == 2 and shop_book._order.is_empty() and shop_book._stamp_t >= 0.0, "stamp only after acceptance")
 	shop_book.close_view()
 	shop_book.queue_free()
+	await _frames()
+	boss._show_order()
+	boss._bump(SHOP, "milk", 1)
+	boss._click("send")
+	boss._click("clear")
+	_expect(sent.size() == 3 and not boss._order.is_empty(), "computer waits for receipt")
+	actions.biz_van_reply(false, 0, van)
+	_expect(boss._order == {SHOP: {"milk": 1}}, "refused PC order stays editable")
+	boss._click("send")
+	actions.biz_van_reply(true, RULES.goods_cost("vecerka", {"milk": 1}), van)
+	_expect(sent.size() == 4 and boss._order.is_empty() and state.money == balance, "PC only books the reply")
+	actions.biz_remote = Callable()
 
 
 func _hit(boss, id: String) -> void:

@@ -216,14 +216,29 @@ func _ready() -> void:
 	var fee_due: int = a.van_fee(21)
 	_expect(fee_due > 0 and a.biz_order("12:12", {"rum": 1}, 21), "an order")
 	_expect(int(ms["today"].get("van", 0)) == fee_due, "the van's fee goes on the place's day")
-	a.biz_add_order("12:12", {"rum": 1}, RULES.goods_cost("pub", {"rum": 1}) + 10, 30)
-	_expect(int(ms["today"].get("van", 0)) == fee_due + 10, "the other warden's order: its van too")
+	var request: Array = []
+	var pre_order: int = state.money
+	var n_orders: int = state.biz.orders.size()
+	a.biz_remote = func(kind: String, args: Array) -> void: request.append([kind, args])
+	var draft := {"12:12": {"rum": 1}}
+	_expect(a.biz_order_all(draft, 30) and a.biz_waiting_for_van, "submit without booking locally")
+	draft.clear()
+	_expect(not a.biz_order("12:12", {"rum": 1}, 30), "a second click waits for the receipt")
+	a.biz_remote = Callable()
+	var cost2 := RULES.goods_cost("pub", {"rum": 1}) + fee_due
+	_expect(request == [["order_batch", [{"12:12": {"rum": 1}}, 30, cost2]]], "one immutable request")
+	_expect(state.money == pre_order and state.biz.orders.size() == n_orders, "no local debit or shipment")
+	a.biz_van_reply(false, 0, 30)
+	_expect(not a.biz_waiting_for_van, "a refusal frees the pen")
+	_expect(not a.biz_order_all({"12:12": {"rum": 1}}, 30, cost2 - 1) and state.money == pre_order, "never charge above the quote")
+	_expect(a.biz_order_all({"12:12": {"rum": 1}}, 30, cost2) and state.money == pre_order - cost2, "host charges on acceptance")
+	_expect(int(ms["today"].get("van", 0)) == fee_due * 2, "the next van pays a new fee")
 	a.biz_short("12:12", 7)
 	_expect(int(ms["today"].get("short_money", 0)) == 7, "what went missing is written")
 	a.note_camp("lodging", 300)
 	a.note_camp("power", 40)
 	a.note_camp("invest", 1000)
-	var left_here := 60 - cost_used - wage_due - fee_due - 10 - 7
+	var left_here := 60 - cost_used - wage_due - fee_due * 2 - 7
 	var c_today := RULES.camp_day(state.biz, 0, 20)
 	_expect(int(c_today["income"]) == 360 and int(c_today["invest"]) == 1000, "the camp's day, what came in (%s)" % str(c_today))
 	_expect(int(c_today["profit"]) == 300 - 40 + left_here, "the camp's day: what is left, the investment apart (%s)" % str(c_today))

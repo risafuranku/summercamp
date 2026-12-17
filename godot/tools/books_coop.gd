@@ -5,6 +5,12 @@ extends "res://tools/coop_check.gd"
 ## Run with python godot/tools/books_coop.py.
 
 
+const VAN = preload("res://scripts/business/business_runtime.gd")
+const GOODS = preload("res://core/systems/business_rules.gd")
+var _held: Array = []
+var _receipts: Array = []
+
+
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		get_window().size = Vector2i(1280, 720)
@@ -14,11 +20,14 @@ func _ready() -> void:
 			["wait_menu"], ["coop_port"], ["coop_look", 0, 0], ["call", "_on_menu_coop_host", []], ["wait_gameplay"],
 			["wait", 2.0], ["eval", "_interior_manager._building_interior._exit_crt_view()"], ["wait", 1.0],
 			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
-			["money", 59332], ["coop_signal", "host_up"], ["coop_wait_file", "client_in"],
+			["money", 9000], ["clear", 11, 12, 5, 5], ["build", "corn_stand", 15, 13, 0],
+			["wait", 1.0], ["money", 59332], ["coop_signal", "host_up"], ["coop_wait_file", "client_in"],
 			["shot", "host_cash"], ["close_month"], ["wait", 1.0], ["read_books"], ["shot", "host_books"],
 			["coop_signal", "books_open"], ["coop_wait_file", "client_read"],
 			["eval", "_on_week_report_stay()"], ["coop_signal", "books_shut"], ["wait", 1.0],
-			["back_at_work"], ["coop_wait_file", "client_back"], ["wait", 0.6], ["eval", "get_tree().quit()"],
+			["back_at_work"], ["coop_wait_file", "client_back"], ["wait", 1.0],
+			["order_one", "cobs"], ["coop_signal", "host_order"], ["coop_wait_file", "client_sent"],
+			["wait", 2.0], ["shelves"], ["coop_signal", "host_shelves"], ["coop_wait_file", "client_shelves"], ["wait", 0.6], ["eval", "get_tree().quit()"],
 		]
 	else:
 		_steps = [
@@ -29,7 +38,13 @@ func _ready() -> void:
 			["shot", "client_cash"], ["coop_signal", "client_in"], ["coop_wait_file", "books_open"],
 			["until", "_week_report_screen != null", 8.0], ["wait", 0.6], ["read_books"], ["shot", "client_books"],
 			["coop_signal", "client_read"], ["coop_wait_file", "books_shut"], ["until", "_week_report_screen == null", 8.0],
-			["wait", 1.0], ["back_at_work"], ["shot", "client_back"], ["coop_signal", "client_back"], ["eval", "get_tree().quit()"],
+			["wait", 1.0], ["back_at_work"], ["shot", "client_back"], ["hold_order"], ["coop_signal", "client_back"],
+			["coop_wait_file", "host_order"], ["wait", 1.5], ["release_order"], ["wait", 1.5], ["order_one", "butter"],
+			["coop_signal", "client_sent"], ["coop_wait_file", "host_shelves"], ["wait", 1.0], ["shelves"],
+			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
+			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('log')"],
+			["wait", 0.5], ["shot", "client_receipts"], ["eval", "_pda.set('force_open', false)"],
+			["coop_signal", "client_shelves"], ["eval", "get_tree().quit()"],
 		]
 
 
@@ -38,6 +53,44 @@ func _run_step(step: Array) -> void:
 		"shot":
 			if DisplayServer.get_name() != "headless":
 				super._run_step(step)
+		"hold_order":
+			# Hold one real outgoing request while the host buys the last pack.
+			# The whole mixed order must be declined, including the butter.
+			EventBus.supply_receipt.connect(func(ok: bool, cost: int, _due: int): _receipts.append([ok, cost]))
+			var forward: Callable = CoreRoot.actions.biz_remote
+			CoreRoot.actions.biz_remote = func(kind: String, data: Array): _held.append([kind, data.duplicate(true)])
+			var ok: bool = CoreRoot.actions.biz_order("15:13", {"cobs": 1, "butter": 1}, VAN.van_day())
+			CoreRoot.actions.biz_remote = forward
+			print("DELAYED ", ok, " ", _held.size(), " ", forward.is_valid(), " cash ", CoreRoot.get_money())
+		"release_order":
+			for parcel in _held:
+				CoreRoot.actions.biz_remote.call(parcel[0], parcel[1])
+			_held.clear()
+		"order_one":
+			var ok: bool = CoreRoot.actions.biz_order("15:13", {str(step[1]): 1}, VAN.van_day())
+			print("BOUGHT ", step[1], " ", ok, " cash ", CoreRoot.get_money())
+		"shelves":
+			var biz: Dictionary = CoreRoot.get_state().biz
+			var key := "15:13"
+			var orders: Array = biz.get("orders", [])
+			var site: Dictionary = biz.get("sites", {}).get(key, {})
+			var goods := {"cobs": 1, "butter": 1}
+			var fee: int = GOODS.DELIVERY_FEE
+			var due: int = 59332 - GOODS.goods_cost("corn", goods) - fee
+			print("VAN ", JSON.stringify([orders, CoreRoot.get_money(), due, site.get("today", {}).get("van", 0)]))
+			var match_order: bool = orders.size() == 2 and orders[0].goods == {"cobs": 1} and orders[1].goods == {"butter": 1}
+			var receipts_ok := _receipts.is_empty() if _role == "host" else _receipts == [[false, 0], [true, GOODS.goods_cost("corn", {"butter": 1})]]
+			var messages: Array = _main.get("_pda")._os.app_node("inbox").messages
+			var slips: Array = []
+			for m in messages:
+				if str(m.text).begins_with("Objednávka zamítnuta") or str(m.text).begins_with("Zásoby objednány") or str(m.text).begins_with("Supplies ordered") or str(m.text).begins_with("Order declined"):
+					slips.append(m.text)
+			if _role == "host":
+				receipts_ok = receipts_ok and slips.is_empty()
+			else:
+				receipts_ok = receipts_ok and slips.size() == 2 and "150 Kč" in str(slips[0]) and "Nic se nestrhlo" in str(slips[1])
+			print("RECEIPTS ", _receipts, " PDA ", slips)
+			print("SHELVES ", receipts_ok and match_order and CoreRoot.get_money() == due and int(site.get("today", {}).get("van", 0)) == fee)
 		"close_month":
 			var reviews: Array[Dictionary] = [{"rating": 5}, {"rating": 4}]
 			CoreRoot.apply_changes({"guest_reviews": reviews})

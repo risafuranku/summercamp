@@ -54,6 +54,10 @@ def main():
         pages = [json.loads(s[6:]) for s in log.splitlines() if s.startswith("BOOKS ")]
         if proc.returncode or "SCRIPT ERROR" in log or "gave up waiting" in log or "RESUMED true" not in log:
             failed.append(role + " failed or could not resume")
+        if "SHELVES true" not in log or ("BOUGHT cobs true" if role == "host" else "BOUGHT butter true") not in log:
+            failed.append(role + " miscounted a delivery")
+        if role == "client" and "DELAYED true 1 true" not in log:
+            failed.append("did not submit the delayed order")
         if len(pages) != 1 or pages[0][:5] != [role, role == "client", True, True, "good"]:
             failed.append(role + " missing, shifted or unfrozen books")
             continue

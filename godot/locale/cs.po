@@ -35385,3 +35385,15 @@ msgstr "%s - automatické objednávky pozastaveny"
 
 msgid "On van %d, in boxes %d."
 msgstr "Na cestě %d, v krabicích %d."
+
+msgid "Supplies ordered for $%d."
+msgstr "Zásoby objednány za $%d."
+
+msgid "Order declined. Check the stock and the till. No charge."
+msgstr "Objednávka zamítnuta. Zkontroluj zásoby a kasu. Nic se nestrhlo."
+
+msgid "Waiting for the van confirmation."
+msgstr "Čekám na potvrzení objednávky."
+
+msgid "Order declined. Nothing charged."
+msgstr "Objednávka zamítnuta. Bez platby."

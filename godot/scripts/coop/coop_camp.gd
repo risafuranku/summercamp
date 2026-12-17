@@ -11,6 +11,8 @@ extends RefCounted
 ## step. The menu's co-op: host a new camp, a saved one, join.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+const SUPPLIES = preload("res://scripts/business/business_runtime.gd")
+const LANG = preload("res://scripts/lang.gd")
 const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
 var main: Node
 
@@ -150,6 +152,7 @@ func _on_session_ended(reason: String) -> void:
 	_forward_builds(false)
 	if CoreRoot != null and INSTANCE.core(main).actions != null:
 		INSTANCE.core(main).actions.biz_remote = Callable()
+		INSTANCE.core(main).actions.biz_van_reply(false, 0, 0)
 	if main._gameplay_started:
 		main._close_pause_menu(false)
 		main._enter_main_menu()
@@ -334,8 +337,15 @@ func _biz_change(kind: String, a: Array) -> void:
 			act.biz_sale(str(a[0]), int(a[1]), int(a[2]), bool(a[3]), false)
 		"lost":
 			act.biz_lost(str(a[0]))
-		"order":
-			act.biz_add_order(str(a[0]), a[1], int(a[2]), int(a[3]))
+		"order_batch":
+			if a.size() != 3 or not (a[0] is Dictionary):
+				return
+			var who: int = INSTANCE.coop(main).sender
+			var due := SUPPLIES.van_day()
+			var before: int = INSTANCE.core(main).get_money()
+			var ok: bool = int(a[1]) == due and int(a[2]) > 0 and act.biz_order_all(a[0], due, int(a[2]))
+			var charged: int = before - INSTANCE.core(main).get_money()
+			INSTANCE.coop(main).send_fact("supply_receipt", [who, ok, charged, due])
 		"hire":
 			if a.size() > 2 and a[1] is Dictionary:
 				act.biz_hire(str(a[0]), a[1], int(a[2]))
@@ -838,6 +848,14 @@ func apply_fact(kind: String, data: Array) -> void:
 	if kind == "room":
 		room_state(str(data[0]), data[1])
 		return
+	if kind == "supply_receipt":
+		if data.size() == 4 and int(data[0]) == main.multiplayer.get_unique_id():
+			var accepted := bool(data[1])
+			INSTANCE.core(main).actions.biz_van_reply(accepted, int(data[2]), int(data[3]))
+			if main._hud_manager != null:
+				var notice := LANG.f("Supplies ordered for $%d.", int(data[2])) if accepted else tr("Order declined. Check the stock and the till. No charge.")
+				main._hud_manager.push_pager(notice, 1 if accepted else 2)
+		return
 	if kind == "biz_say":
 		if main._hud_manager != null and data.size() >= 3:
 			main._hud_manager.push_status(str(data[0]), int(data[1]), str(data[2]))
@@ -961,7 +979,7 @@ func request(kind: String, data: Array) -> void:
 				main._day_events.coop_resolve(int(data[0]))
 		"biz":
 			# The other warden's hands on the businesses' books (actions.biz_remote there);
-			# the money came with their till.
+			# Sales arrive with their till. Supply orders are charged here.
 			_biz_change(str(data[0]), data[1] if data.size() > 1 and data[1] is Array else [])
 		"radio":
 			# The other warden switched the office radio: the set is the host's.

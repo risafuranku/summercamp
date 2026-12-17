@@ -165,10 +165,16 @@ Two to four wardens, the host's authority, and the split screen's instances.
   (`checkin_desk.refresh_picture`: on a machine where the desk never opened it was black).
   Test: `python godot/tools/desk_coop.py`.
 
-- **Co-op business books** (`GameState.biz`): the host's. The pulse carries them; on the
-  joining machine every `actions.biz_*` change also calls `biz_remote` (main sends it as
-  a "biz" request; the host replays it without money: `biz_sale(..., credit=false)`,
-  `biz_add_order`). New mutations of the books belong in actions.gd with `_biz_tell`.
+- **Co-op business books** (`GameState.biz`) belong to the host. The pulse carries them.
+  The joining machine's `actions.biz_*` calls use `biz_remote` to send a `biz` request.
+  The till carries sales, so the host applies `biz_sale(..., credit=false)`.
+  For supplies the customer submits one `order_batch` with all places, due day and
+  maximum price. Only the host checks the final space, day, cash and one shared van fee
+  and charges the whole order. An order cannot raise a client till delta.
+  A reliable `supply_receipt` goes to the buyer's PDA and releases the pending draft
+  in the book or Boss 98. A rejected draft stays editable while the sheet is open.
+  Run both machines on the same revision. The former prepaid per-line order changed.
+  New mutations of the books belong in actions.gd with `_biz_tell`.
   The `pub_light` request carries the site key and the desired switch setting.
   Refresh the active pub from that instance's books after the host applies the
   request and after a client receives a pulse. Only the player using the switch

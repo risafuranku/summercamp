@@ -9,6 +9,8 @@ signal state_changed(changes: Dictionary)
 # Payload example: { "time": { "day": 1, "hour": 9.5 }, "weather": "rain", "money": 500 }
 
 signal money_changed(new_amount: int)
+## The host has priced the entire supply order and made the entry or declined it.
+signal supply_receipt(accepted: bool, charged: int, due_day: int)
 signal building_placed(building_id: String, origin: Vector2i, footprint: Vector2i, rotation: int)
 signal building_removed(origin: Vector2i)
 

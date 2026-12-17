@@ -274,7 +274,22 @@ func _crew_of(slug: String) -> Dictionary:
 	return {}
 
 
+func _order_answer(ok: bool, _cost: int, van_day: int) -> void:
+	if not visible or _closing_t >= 0.0 or _order.is_empty():
+		return
+	if not ok:
+		say("", "Order declined. Nothing charged.", false)
+		return
+	_order = {}
+	_stamp("ORDERED")
+	say("", "It goes on today's van." if van_day <= INSTANCE.core(self).get_day() else "The van comes tomorrow.")
+
+
 func _clicked(id: String) -> void:
+	if id in ["fill", "send", "stamp"] or id.begins_with("plus:") or id.begins_with("minus:"):
+		if INSTANCE.core(self).actions.biz_waiting_for_van:
+			say("", "Waiting for the van confirmation.", false)
+			return
 	if id.begins_with("tab:"):
 		_page = id.substr(4)
 		_last_page = _page
@@ -367,9 +382,11 @@ func _clicked(id: String) -> void:
 			if not INSTANCE.core(self).actions.biz_order(building_key, _order, van_day):
 				say("", LANG.f("That is $%d. The camp has not got it.", cost))
 				return
-			_order = {}
-			_stamp("ORDERED")
-			say("", "It goes on today's van." if van_day <= INSTANCE.core(self).get_day() else "The van comes tomorrow.")
+			if INSTANCE.core(self).actions.biz_waiting_for_van:
+				INSTANCE.bus(self).supply_receipt.connect(_order_answer, CONNECT_ONE_SHOT)
+				say("", "Waiting for the van confirmation.", false)
+				return
+			_order_answer(true, cost, van_day)
 		"next":
 			_candidate += 1
 			play(SFX_PAGE, -12.0)
