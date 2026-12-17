@@ -19,7 +19,7 @@ const LANG := preload("res://scripts/lang.gd")
 const DRINK_ICONS := {"hladinka": "mark_mug", "snyt": "mark_mug", "mliko": "mark_foam", "rum": "mark_shot",
 	"zelena": "mark_shot", "slivovice": "mark_shot", "kofola": "mark_kofola"}
 const SPIRIT_TINT := {"rum": Color(0.75, 0.45, 0.2), "zelena": Color(0.45, 0.8, 0.35), "slivovice": Color(1.0, 1.0, 0.92), "kofola": Color(1, 1, 1)}
-const SHORT := {"hladinka": "HLAD", "snyt": "SNYT", "mliko": "MLIKO", "rum": "RUM", "zelena": "ZEL", "slivovice": "SLIV", "kofola": "KOF"}
+const SHORT := {"hladinka": "HLAD.", "snyt": "SNYT", "mliko": "MLIKO", "rum": "RUM", "zelena": "ZEL", "slivovice": "SLIV", "kofola": "KOF"}
 
 ## The mat picked on the rail (the tap pours for it first).
 static var picked := ""
@@ -173,7 +173,7 @@ func rail_clicked(id: String) -> void:
 	sfx("tick", -16.0, 0.9)
 
 
-## A guest's tab (rail_tickets): their face and name at the top; in the middle what they
+## A guest's tab (rail_tickets): their face and mark at the top; in the middle what they
 ## want now, its word under it, or the bill when they want to pay (the tab lit gold); the
 ## strokes of what they have had in pencil; their patience along the bottom.
 func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
@@ -192,10 +192,9 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.78, 0.2, 0.32))
 	elif wanting and left < 0.2:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.1, 0.05, 0.18))
-	FACES.draw(c, Vector2(2, 2), 1, left if (wanting or paying) else 1.0, str(t.get("name", "")) + ("" if int(t.get("member", 0)) == 0 else "#%d" % int(t["member"])), _t)
+	FACES.draw(c, Vector2(2, 2), 1, left if (wanting or paying) else 1.0, _face_of(t), _t)
 	var f: Font = RETRO_UI.FONT_TEXT
-	var nm := first_word(str(t.get("name", ""))).to_upper()
-	c.draw_string(f, Vector2(13, 9), nm.substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 8, Color(0.55, 0.1, 0.08))
+	_mark_ticket(c, t, Vector2(13, 1))
 	var ic: Texture2D = null
 	var word := ""
 	if paying:
@@ -206,13 +205,13 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 		ic = _icons.get(str(DRINK_ICONS.get(drink, "mark_mug")))
 		word = str(SHORT.get(drink, drink.to_upper()))
 	if ic != null:
-		var sc := minf(1.0, 16.0 / maxf(ic.get_width(), ic.get_height()))
+		var sc := minf(1.0, 14.0 / maxf(ic.get_width(), ic.get_height()))
 		var isz := (ic.get_size() * sc).floor()
-		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - isz.x) * 0.5), 12.0 + floorf((16.0 - isz.y) * 0.5)), isz), false)
+		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - isz.x) * 0.5), 11.0 + floorf((14.0 - isz.y) * 0.5)), isz), false)
 	if word != "":
 		var tw := tr(word).to_upper()
 		var ww := f.get_string_size(tw, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		c.draw_string(f, Vector2(maxf(1.0, floorf((size.x - ww) * 0.5)), 33), tw, HORIZONTAL_ALIGNMENT_LEFT, size.x - 2, 8, Color(0.16, 0.12, 0.1))
+		c.draw_string(f, Vector2(maxf(1.0, floorf((size.x - ww) * 0.5)), 32), tw, HORIZONTAL_ALIGNMENT_LEFT, size.x - 2, 8, Color(0.16, 0.12, 0.1))
 	# The strokes, as on the beer mat: four and the fifth across them.
 	var pencil := Color(0.2, 0.19, 0.22)
 	var n := mini(int(t.get("strokes", 0)), 15)
@@ -220,9 +219,9 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 		var gx := 3.0 + float(i / 5) * 10.0
 		var k := i % 5
 		if k < 4:
-			c.draw_rect(Rect2(gx + float(k) * 2.0, 35, 1, 5), pencil)
+			c.draw_rect(Rect2(gx + float(k) * 2.0, 33, 1, 5), pencil)
 		else:
-			c.draw_line(Vector2(gx - 1.0, 39.5), Vector2(gx + 7.0, 35.5), pencil, 1.0)
+			c.draw_line(Vector2(gx - 1.0, 37.5), Vector2(gx + 7.0, 33.5), pencil, 1.0)
 	if wanting or paying:
 		var band := int(t.get("band", 0))
 		var col: Color = [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)]
@@ -231,8 +230,8 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 		# Lit: they are going, a click sees them off.
 		var lit := Color(0.85, 0.55, 0.08) if int(_t * 2.0) % 2 == 0 else Color(1.0, 0.82, 0.3)
 		c.draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), lit, false, 1.0)
-	elif bool(t.get("picked", false)):
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.62, 0.42, 0.08), false, 1.0)
+	if not paying or bool(t.get("hot", false)):
+		_edge_ticket(c, t, size)
 
 
 ## A bill settled in one click: what the marks come to, the round sum they asked for as

@@ -3353,9 +3353,7 @@ func _station_input(event: InputEvent, open: String) -> void:
 		return
 	if ui != "":
 		return
-	var rail := str(st.call("rail_ticket_at", _room_px(mb.position)))
-	if rail != "":
-		st.call("rail_clicked", rail)
+	if st.call("press_ticket", _room_px(mb.position)):
 		return
 	st.call("press")
 

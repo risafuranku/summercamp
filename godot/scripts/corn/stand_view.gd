@@ -459,8 +459,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if ui != "":
 		return
-	var rail := str(st.call("rail_ticket_at", _view_px(mb.position)))
-	if rail != "":
-		st.call("rail_clicked", rail)
+	if st.call("press_ticket", _view_px(mb.position)):
 		return
 	st.call("press")

@@ -124,7 +124,8 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 13)), Color(0.72, 0.16, 0.12))
 	var age0 := int(t.get("age", 0))
 	FACES.draw(c, r.position + Vector2(2, 2), 1, 1.0 - clampf(float(age0) / float(RULES.PATIENCE_GONE), 0.0, 1.0), str(t.get("name", "")), _t)
-	c.draw_string(RETRO_UI.FONT_LABEL, r.position + Vector2(14, 10), first_name(str(t["name"])).to_upper().substr(0, 9), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.98, 0.92, 0.8))
+	c.draw_string(RETRO_UI.FONT_LABEL, r.position + Vector2(14, 10), first_name(str(t["name"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 37, 8, Color(0.98, 0.92, 0.8))
+	_mark_ticket(c, t, Vector2(r.end.x - 20, r.position.y + 2), true)
 	var items: Array = t["items"]
 	var rung: Array = t.get("rung", [])
 	var y := r.position.y + 23.0

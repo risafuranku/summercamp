@@ -128,6 +128,8 @@ var _acc := 0.0
 var _mouse := Vector2(-1, -1)
 var _mouse_free := Vector2(-1, -1)
 var _vp_mouse := Vector2(-1, -1)
+var _entry_mouse := Vector2.INF
+var _can_turn := false
 var _look = LOOK.new(LOOK_YAW, 20.0, 30.0)
 var _open_t := 0.0
 ## How long the room's camera takes to come over it (open_station): the look after that.
@@ -774,10 +776,14 @@ func _find_hover() -> void:
 		if not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree():
 			continue
 		var rect := _screen_rect(n as Node3D)
+		# A sprite behind the camera projects to an empty rectangle.
+		# Growing that rectangle would give it a hit in the top left.
+		if not rect.has_area():
+			continue
 		if rect.grow(2.0).has_point(_vp_mouse):
 			_set_hover(str(s["id"]), str(s.get("verb", "")), n)
 			return
-		if _vp_mouse.x >= 0.0 and rect.has_area():
+		if _vp_mouse.x >= 0.0:
 			var d := _vp_mouse.distance_to(_vp_mouse.clamp(rect.position, rect.end))
 			if d < gap:
 				gap = d
@@ -790,7 +796,10 @@ func _find_hover() -> void:
 		var on: Array = s.get("on", [])
 		for k in range(on.size() - 1, -1, -1):
 			var sp = on[k]
-			if sp != null and is_instance_valid(sp) and (sp as Node3D).is_visible_in_tree() and _screen_rect(sp as Node3D).grow(2.0).has_point(_vp_mouse):
+			if sp == null or not is_instance_valid(sp) or not (sp as Node3D).is_visible_in_tree():
+				continue
+			var area := _screen_rect(sp as Node3D)
+			if area.has_area() and area.grow(2.0).has_point(_vp_mouse):
 				_set_hover(str(s["id"]), str(s.get("verb", "")), sp)
 				return
 	if _mouse.x >= 0.0 or _vp_mouse.x >= 0.0:
@@ -1099,6 +1108,8 @@ func is_open() -> bool:
 ## look `keep` ([yaw, pitch] degrees: the station you came from) or straight at the work.
 func open_station(cam: Camera3D, keep: Array = [], settle := CAM_SEC) -> void:
 	camera = cam
+	_entry_mouse = Vector2.INF
+	_can_turn = false
 	_open = true
 	_coop_mine = true
 	_look.reset()
@@ -1133,13 +1144,17 @@ func _tick_look(delta: float) -> void:
 		# room's own bottom is the bar's top (playtest 25. 10.: "I can look up but not down").
 		if hud != null:
 			c.y = minf(1.0, c.y / (1.0 - BAR_SHARE))
-		# The pointer is the look's stick, with a wide dead middle: the work is under it.
-		# Not with a thing in hand.
-		if holding() == "":
+		# An edge click can bring up a new station. Keep the tool in
+		# front until the pointer moves. Keys work at once.
+		if not _can_turn:
+			if _entry_mouse == Vector2.INF:
+				_entry_mouse = _vp_mouse
+			_can_turn = _vp_mouse.distance_squared_to(_entry_mouse) >= 1.0
+		if _can_turn and holding() == "":
 			cur = c
 	# W A S D and the arrows turn and tip the head.
 	_look.dead = LOOK_DEAD
-	_look.update(delta, cur, LOOK.turn_axis(self))
+	_look.update(delta, cur, LOOK.turn_axis(self), self)
 	camera.global_transform = eye()
 
 
@@ -1188,11 +1203,13 @@ func _make_rail() -> void:
 	_rail = null
 	if camera == null or not has_rail():
 		return
-	_rail = load("res://scripts/business/ticket_rail.gd").new()
+	_rail = TICKET_RAIL.new()
 	_rail.name = "TicketRail"
 	_rail.set("tickets_of", func() -> Array: return rail_tickets())
 	_rail.set("draw_ticket", Callable(self, "draw_ticket"))
-	_rail.set("picked_of", func() -> String: return picked_ticket())
+	_rail.set("picked_of", func() -> String:
+		var order := big_ticket()
+		return str(order.id) if order.has("id") else picked_ticket())
 	camera.add_child(_rail)
 
 
@@ -1379,13 +1396,56 @@ func picked_ticket() -> String:
 	return ""
 
 
+func press_ticket(vp_mouse: Vector2) -> bool:
+	var id := rail_ticket_at(vp_mouse)
+	if id.is_empty():
+		return false
+	if not _rail.call("press", id):
+		rail_clicked(id)
+	else:
+		sfx("tick", -16.0, 1.12)
+	return true
+
+
 ## A ticket on the rail was clicked.
 func rail_clicked(_id: String) -> void:
 	pass
 
 
+const TICKET_RAIL := preload("res://scripts/business/ticket_rail.gd")
+const SLIP_INK := Color8(123, 38, 21)
+const SLIP_TAB := Color8(117, 48, 16)
+const SLIP_GOLD := Color8(255, 213, 106)
+
+
+static func _face_of(t: Dictionary) -> String:
+	var member := int(t.get("member", 0))
+	var who := str(t.get("name", ""))
+	return who if member == 0 else who + "#%d" % member
+
+
+func _mark_ticket(c: Control, t: Dictionary, pos: Vector2, big := false) -> void:
+	var code := TICKET_RAIL.mark(t)
+	if code.is_empty():
+		if not big:
+			c.draw_string(RETRO_UI.FONT_TEXT, pos + Vector2(0, 8), first_word(str(t.get("name", ""))).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 18, 8, SLIP_INK)
+		return
+	var selected := big or bool(t.get("picked", false))
+	var hot := bool(t.get("hot", false))
+	var rect := Rect2(pos, Vector2(18, 10))
+	if selected or hot:
+		c.draw_rect(rect, SLIP_TAB if selected else SLIP_GOLD)
+	c.draw_string(RETRO_UI.FONT_TEXT, pos + Vector2(0, 8), code, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, SLIP_GOLD if selected else SLIP_INK)
+
+
+func _edge_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
+	if bool(t.get("picked", false)) or bool(t.get("hot", false)):
+		var col := SLIP_GOLD if bool(t.get("hot", false)) else SLIP_TAB
+		c.draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), col, false, 1)
+
+
 ## Draws ticket `t` onto `c` (the ticket's own little picture on the rail, `size` px),
-## the same in every place: the guest's face as their patience goes (FACES), their name,
+## the same in every place: the guest's face as their patience goes (FACES), their mark,
 ## what they want (its picture and its word: `ticket_items`), the patience bar going from
 ## green to red.
 func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
@@ -1399,10 +1459,9 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
 	if left < 0.2:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.1, 0.05, 0.18))
-	FACES.draw(c, Vector2(2, 2), 1, left, str(t.get("name", "")), _t)
+	FACES.draw(c, Vector2(2, 2), 1, left, _face_of(t), _t)
 	var f: Font = RETRO_UI.FONT_TEXT
-	var nm := first_word(str(t.get("name", ""))).to_upper()
-	c.draw_string(f, Vector2(13, 9), nm.substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 8, Color(0.55, 0.1, 0.08))
+	_mark_ticket(c, t, Vector2(13, 1))
 	var items := ticket_items(t)
 	if items.size() == 1:
 		_ticket_pic(c, items[0], Rect2(Vector2(floorf((size.x - TICKET_PIC) * 0.5), 12.0), Vector2(TICKET_PIC, TICKET_PIC)))
@@ -1415,8 +1474,7 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 	var col: Color = [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)]
 	var bar := Rect2(3, size.y - 4, size.x - 6, 3)
 	RETRO_UI.draw_segments(c, bar, left if band < 2 or int(_t * 4.0) % 2 == 0 else 0.0, 6, col)
-	if bool(t.get("picked", false)):
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.62, 0.42, 0.08), false, 1.0)
+	_edge_ticket(c, t, size)
 
 
 ## A rail ticket's picture of an item in `box`: its icon (`tint`), struck through in red for
@@ -1453,9 +1511,14 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	else:
 		c.draw_rect(r, Color(0.92, 0.88, 0.76))
 	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
-	FACES.draw(c, r.position + Vector2(5, 6), 2, left, str(t.get("name", "")), _t)
+	FACES.draw(c, r.position + Vector2(5, 6), 2, left, _face_of(t), _t)
 	var nm := first_word(str(t.get("name", ""))).to_upper()
-	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(r.position.x + 27, r.position.y + 15), nm.substr(0, 9), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 30, 8, Color(0.55, 0.1, 0.08))
+	var name_width := r.size.x - (30 if TICKET_RAIL.mark(t).is_empty() else 51)
+	var fnt: Font = RETRO_UI.FONT_LABEL
+	if fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > name_width:
+		fnt = RETRO_UI.FONT_TEXT
+	c.draw_string(fnt, r.position + Vector2(27, 15), nm, HORIZONTAL_ALIGNMENT_LEFT, name_width, 8, SLIP_INK)
+	_mark_ticket(c, t, Vector2(r.end.x - 22, r.position.y + 6), true)
 	var items := ticket_items(t)
 	if not items.is_empty():
 		var ic: Texture2D = items[0].get("icon", null)

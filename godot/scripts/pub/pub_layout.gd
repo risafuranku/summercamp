@@ -84,7 +84,9 @@ const STATIONS := {
 ## counters: the bottles at the left end, the tap in the middle, the mugs' board by it,
 ## the sink at the right end (the empties come back onto the bar in front of it).
 const SURFACES := {
-	"tap": {"at": Vector3(1.3, 1.10, -1.33), "size": Vector2(1.6, 0.9), "yaw": 180.0, "flat": true, "cam_back": 0.62, "cam_up": 0.4, "cam_aim": 0.16},
+	# See the whole lever below the lowest of ten swinging tabs. Its
+	# centre used to be under the sixth guest during a rush.
+	"tap": {"at": Vector3(1.3, 1.10, -1.33), "size": Vector2(1.6, 0.9), "yaw": 180.0, "flat": true, "cam_back": 0.76, "cam_up": 0.475, "cam_aim": 0.28},
 	"back": {"at": Vector3(0.65, 1.10, -1.33), "size": Vector2(1.6, 0.9), "yaw": 180.0, "flat": true, "cam_back": 0.62, "cam_up": 0.4, "cam_aim": 0.12},
 	"wash": {"at": Vector3(2.05, 1.10, -1.33), "size": Vector2(1.6, 0.9), "yaw": 180.0, "flat": true, "cam_back": 0.62, "cam_up": 0.42, "cam_aim": 0.06},
 	"keg": {"at": Vector3(-1.0, 0.15, -1.75), "size": Vector2(1.6, 0.9), "yaw": 0.0, "flat": true, "cam_back": 0.85, "cam_up": 0.68, "cam_aim": 0.25, "cam_side": 0.32},

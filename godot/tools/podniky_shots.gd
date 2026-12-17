@@ -12,6 +12,45 @@ const TR := "get_tree().get_first_node_in_group('taprooms')"
 const KI := "get_tree().get_first_node_in_group('kitchens')"
 const JE := "get_tree().get_first_node_in_group('jednotas')"
 const F := 1.0 / 12.0
+const AT := "get_tree().root.get_node('PodnikyShots')"
+var _picked := ""
+
+
+## Reach a different guest through the face of the actual swinging card.
+## Then put it back and let the oldest order take over.
+func check_tabs(mode: String) -> void:
+	var tap = _main._interior_manager._service_interior._stations.tap
+	var rail = tap._rail
+	var ticket: Dictionary = tap.big_ticket()
+	if ticket.is_empty() or not rail._cards.has(rail._active):
+		push_error("TABS no current ticket " + mode)
+		return
+	var current: Dictionary = rail._cards[rail._active].t
+	var number: String = rail.mark(current)
+	if not current.picked or number.is_empty() or rail.mark(ticket) != number:
+		push_error("TABS different marks " + mode)
+		return
+	print("TABS ", mode, " ", number, " ", rail._active, " guests=", rail._cards.size())
+	if mode == "auto":
+		return
+	if mode == "select":
+		for id in rail._cards:
+			if id != rail._active and rail._cards[id].t.has("want"):
+				_picked = id
+				break
+	elif _picked != rail._active:
+		push_error("TABS selection lost")
+		return
+	if not rail._cards.has(_picked):
+		push_error("TABS need another guest")
+		return
+	var sprite: Sprite3D = rail._cards[_picked].spr
+	var hit: String = tap.rail_ticket_at(tap.camera.unproject_position(sprite.global_position))
+	if hit != _picked:
+		push_error("TABS missed " + _picked)
+		return
+	tap.rail_clicked(hit)
+
 
 
 func _st(id: String) -> String:
@@ -52,13 +91,15 @@ func _ready() -> void:
 			var tap := _st("tap")
 			_steps = _camp("pub", 6, 6) + [
 				["eval", SI + "._open_station('tap')"], ["wait", 1.2], ["shot", "p01_order"],
+				["eval", AT + ".check_tabs('select')"], ["wait", 0.4], ["shot", "p01_picked"],
+				["eval", AT + ".check_tabs('return')"], ["wait", 0.4], ["eval", AT + ".check_tabs('auto')"],
 				_to("tap", 134, 184, 0.02), ["wait", 0.3],
 				["eval", tap + ".hovered()"], ["eval", tap + ".press()"], ["wait", F], ["eval", tap + ".release()"],
 				_to("tap", 305, 184, 0.44), ["wait", 0.4], ["shot", "p02_lever"],
 				["eval", tap + ".hovered()"], ["eval", tap + ".press()"], ["wait", 1.4], ["shot", "p03_pour"],
 				["until", tap + "._beer + " + tap + "._foam >= 0.94", 6.0],
 				["eval", tap + ".release()"], ["wait", 0.3], ["eval", tap + ".serve_ready()"], ["shot", "p04_rim"],
-				["key", "Space"], ["wait", 0.6], ["shot", "p05_score"], ["eval", tap + ".close_station()"],
+				["key", "Space"], ["wait", 0.6], ["shot", "p05_score"], ["wait", 1.6], ["shot", "p06_strokes"], ["eval", tap + ".close_station()"],
 			]
 		"pub":
 			_steps = _camp("pub", 6, 6) + [

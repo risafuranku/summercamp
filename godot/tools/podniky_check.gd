@@ -42,6 +42,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_needs()
+	_rail()
 	var jobs = load("res://scripts/business/crew_places.gd")
 	var roster := [{"slug":"jana", "role":"pass"}, {"slug":"jana2", "role":"sink"}]
 	var need := func(id): return 2.0 if id == "pass" else 0.5
@@ -401,6 +402,21 @@ func _shared(_state, a) -> void:
 	var zr: Dictionary = a.biz_close_shift(CORN_KEY, 15, 3, false)
 	_expect(zr.has("grade") and str(zr.get("advice", "")) != "" and zr.has("cost"), "the Z report has its mark and advice (%s)" % str(zr.get("grade", "")))
 	_expect(float(RULES.TEMPER_MOOD["warm"]) > float(RULES.TEMPER_MOOD["sour"]), "a warm hand cheers more than a sour one")
+
+
+func _rail() -> void:
+	var rail = load("res://scripts/business/ticket_rail.gd")
+	var a := {"id": "8@7#0", "kind": "tab", "member": 0, "guest_id": 8, "want": {"id": "8@7#0/3"}}
+	var b := {"id": "8@7#1", "kind": "tab", "member": 1, "guest_id": 8, "want": {"id": "8@7#1/3"}}
+	var drink := {"id": "8@7#1:d", "member": 1, "guest_id": 8}
+	var weight := {"id": "8@7", "guest_id": 8, "want": 160}
+	_expect(rail.mark(a) == "08A" and rail.mark(b) == "08B" and rail.mark(drink) != rail.mark(b), "a different mark for each family member and side drink")
+	_expect(rail.mark({"visit": "100@90"}) == "A0" and rail.mark({"visit": "1035@27"}) == "ZZ", "marks through long stays")
+	_expect(rail.index_orders([a, b]).get("8@7#1/3") == b.id, "a pub round keeps its tab")
+	_expect(rail.index_orders([weight]).get(weight.id) == weight.id, "a deli weight is not a drink")
+	a.bill = {"id": "8@7#bill"}
+	b.bill = a.bill
+	_expect(rail.index_orders([a, b]).get(a.bill.id) == a.id, "the party bill picks the oldest tab")
 
 
 func _expect(ok: bool, what: String) -> void:

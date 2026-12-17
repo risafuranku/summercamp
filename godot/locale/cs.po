@@ -25775,8 +25775,8 @@ msgid "GAS %s"
 msgstr "PLYN %s"
 
 #: scripts/pub/pub_station.gd:22
-msgid "HLAD"
-msgstr "HLAD"
+msgid "HLAD."
+msgstr "HLAD."
 
 #: scripts/pub/pub_station.gd:22
 msgid "SNYT"

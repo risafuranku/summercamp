@@ -123,7 +123,9 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 	else:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.88, 0.76))
 	var f: Font = RETRO_UI.FONT_TEXT
-	c.draw_string(f, Vector2(2, 8), first_name(str(t.get("name", ""))).to_upper().substr(0, 4), HORIZONTAL_ALIGNMENT_LEFT, size.x - 3, 8, Color(0.55, 0.1, 0.08))
+	FACES.draw(c, Vector2(2, 2), 1, float(t.get("left", 1.0)), str(t.get("name", "")), _t)
+	_mark_ticket(c, t, Vector2(13, 1))
+	_edge_ticket(c, t, size)
 	var ic: Texture2D = _tex(str(SLICE_TEX.get(str(t.get("good", "")), "")))
 	if ic != null:
 		var sc := minf(1.0, 14.0 / maxf(ic.get_width(), ic.get_height()))
@@ -147,7 +149,8 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	var x := r.position.x + 7
 	var y := r.position.y + 18
 	var ink := Color(0.16, 0.12, 0.1)
-	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, y), first_name(str(t["name"])).substr(0, 9).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.55, 0.1, 0.08))
+	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, y), first_name(str(t["name"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 8, SLIP_INK)
+	_mark_ticket(c, t, Vector2(r.end.x - 23, y - 8), true)
 	y += 24
 	var good := str(t["good"])
 	c.draw_string(RETRO_UI.FONT_TEXT, Vector2(x, y), tr(str(RULES.DELI[good]["label"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)

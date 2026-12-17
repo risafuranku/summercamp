@@ -4,6 +4,27 @@ The pub, the bistro, the Jednota, the corn stand and their work.
 
 *Moved out of AGENTS.md on 23. 11. 2026 (one file an area: add what you learn here, not to AGENTS.md).*
 
+## Účtenky u pultu
+
+Značka na velké objednávce i na malém lístku pochází ze stejného hosta.
+Číslo je skupina, písmeno její člen. Samostatné pití k jídlu má vlastní řadu
+písmen. Výpočet v `ticket_rail.mark` nezávisí na pořadí ve frontě, stanici ani
+na tom, který správce objednávku vidí. Účet za celou skupinu nese jen číslo.
+V hospodě zůstane lístek hostovi přes další kola. Na čárky má místo pod
+nápojem, nad trpělivostí. Rozdělanou zakázku posouvá níž i automatický výběr.
+
+Do deseti lístků je vidět celá fronta. Nad deset je poslední spona pro
+listování po devíti. Červené číslo stránky znamená čekající placení nebo
+docházející trpělivost na jiné stránce. Po výběru se otevře list s hostem.
+Na výčepu musí být celá páka pod lístky. Stojí-li myš při příchodu u
+kraje, kamera počká s otáčením na pohyb. Lze rovnou použít klávesy.
+
+Obrázky se přepisují jen po změně. Lišta přepočítá frontu 12× za sekundu,
+pohyb a najetí myši sledují každý snímek. `podniky_shots --part=pour` kontroluje
+zásah konkrétního lístku, změnu výběru a návrat k první objednávce.
+`rail_check` vykreslí jen hospodu. Ověří dvanáct objednávek, listování,
+skutečný zásah páky a čárku u dvanáctého hosta po vydání jednoho piva.
+
 ## Společná doprava a směny (16. 12.)
 
 Čas práce podniku určuje `business_rules.shift_hours`. Nový člověk nastoupí
