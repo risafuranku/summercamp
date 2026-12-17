@@ -55,6 +55,72 @@ func _guest(id: int, key: String) -> Dictionary:
 		"sprite_path": "res://assets/textury/npc/host2.png", "card": {"surname": "NOVAK", "first": "JOSEF", "born": "1.1.1950", "number": "AB 123456", "town": "JIHLAVA", "valid": "1.1.2005"}}
 
 
+func _move(desk, at: Vector2) -> void:
+	desk.pointer = at
+	desk.sample_pointer()
+
+
+func _click(desk, at: Vector2) -> void:
+	_move(desk, at)
+	desk.press_at(at)
+	desk.release_at(at + Vector2(1, 0))
+
+
+func _clicks() -> void:
+	var d = DESK.new()
+	d.mode_3d = true
+	_ready_keys["9:6"] = true
+	d.key_board_provider = _keys
+	d.check_in_call = func(id: int):
+		_calls.append(id)
+		return {"ok": true}
+	root.add_child(d)
+	d.set_process(false)
+	d.open_desk(_guest(8, "9:6"), 3)
+	_advance(d)
+	var at := Vector2(265, 211)
+	_move(d, at)
+	_advance(d, 0.1)
+	_expect(not d._prints.visible, "no flash crossing a card")
+	_advance(d, 0.4)
+	_expect(d._prints.visible and d._prints._paper == "card", "a still pointer reads the card")
+	_click(d, at)
+	_expect(d._paper_pos("card") == Vector2(222, 186), "the paper stays under the fingertip")
+	_expect(d.carrying() and not d._prints.visible and d.held_picture() != null, "click lifts the card and folds its close look")
+	_expect(d.put_down() and d.holding_nothing() and d._paper_pos("card") == Vector2(222, 186), "put back without writing")
+	_click(d, at)
+	_click(d, Vector2(95, 173))
+	_expect(d.holding_nothing() and d._p.written_card, "two clicks write one paper")
+	_move(d, Vector2(251, 157))
+	d.press_at(Vector2(545, 376))
+	_move(d, Vector2(157, 202))
+	d.release_at(Vector2(354, 427))
+	_expect(d.holding_nothing() and d._p.written_slip, "one drag still writes the other paper")
+	_move(d, Vector2(157, 202))
+	_advance(d, 0.45)
+	_expect(d._prints.visible and d._prints._paper == "slip", "read the slip on the book")
+	d.debug_do("stamp_in")
+	var hook: Vector2 = d._key_pos("9:6")
+	_expect(d._thing_at(hook + Vector2(1, 5)) == "", "no ghost key under the top of a closed desk")
+	d.pointer_on_board = true
+	_move(d, hook - Vector2(0, 7))
+	_advance(d, 0.3)
+	_expect(d._prints.visible and d._prints._paper == "key:9:6", "read the full tag on the key")
+	_click(d, hook - Vector2(0, 7))
+	d.pointer_on_board = false
+	_expect(d.carrying() and d._drag == "key:9:6", "a key can be picked up with a click")
+	_click(d, Vector2(205, 43))
+	_expect(d._all_keys_given(), "another click hands it across")
+	_click(d, Vector2(160, 191))
+	_click(d, Vector2(200, 39))
+	_click(d, Vector2(88, 179))
+	_click(d, Vector2(188, 42))
+	_advance(d)
+	_expect(_calls.count(8) == 1 and d.current_guest_id() == -999, "the papers and key belong to group eight")
+	d.queue_free()
+	await process_frame
+
+
 func _run() -> void:
 	var desk = DESK.new()
 	desk.key_board_provider = _keys
@@ -190,6 +256,7 @@ func _run() -> void:
 
 	desk.queue_free()
 	await process_frame
+	await _clicks()
 	await process_frame
 	if _failures.is_empty():
 		print("CHECKIN CHECK: PASS")

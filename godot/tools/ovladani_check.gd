@@ -94,7 +94,7 @@ func card_over_guest() -> String:
 func desk_state(label: String) -> String:
 	var dr = _main.get("_interior_manager").get("_building_interior").get("_desk_room")
 	var air = dr.get("_air")
-	var line := "OVLADANI %s: in_air=%s air_visible=%s drag=%s rect=%s pos=%s size=%s" % [label, dr.get("desk").get("in_air"), air != null and air.visible, dr.get("desk").get("_drag"), dr.get("desk").held_rect(), air.position if air != null else "-", (air.mesh as QuadMesh).size if air != null else "-"]
+	var line := "OVLADANI %s: in_air=%s air_visible=%s drag=%s pos=%s size=%s" % [label, dr.get("desk").get("in_air"), air != null and air.visible, dr.get("desk").get("_drag"), air.position if air != null else "-", (air.mesh as QuadMesh).size if air != null else "-"]
 	if _out_dir != "":
 		dr.get("desk").picture().get_image().save_png(_out_dir + "/picture_" + label + ".png")
 	print(line)

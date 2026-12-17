@@ -40,6 +40,7 @@ signal refused(guest_id: int)
 signal stranger_admitted
 signal stranger_refused
 
+const PAPERS = preload("res://scripts/reception/desk_papers.gd")
 const INTERIOR_LOOK = preload("res://scripts/interior_look.gd")
 const TEX := "res://assets/textury/desk/"
 const SEASON = preload("res://core/systems/season.gd")
@@ -72,8 +73,6 @@ const SLIP_SIZE := Vector2(88, 118)
 const CELL := Vector2(20.5, 30)
 const CELL0 := Vector2(7, 6)
 const HOOK_IN_CELL := Vector2(10, 10)
-## Where a key is picked up, round its hook.
-const KEY_HIT := Rect2(-6, -2, 13, 24)
 ## Dymo tape colours by lodging kind.
 const TAPE := {"tent": Color8(40, 104, 52), "cabin": Color8(170, 34, 30), "caravan": Color8(36, 66, 150)}
 ## The label maker on the desk, by the stamps.
@@ -174,6 +173,8 @@ var pressure_provider: Callable
 
 var _vp: SubViewport
 var _canvas: Control
+var _prints: PAPERS
+var _tap_origin := Vector2.INF
 var _view: TextureRect
 var _backdrop: ColorRect
 var _k := 2
@@ -236,8 +237,8 @@ var _last_ok := Vector2(-1, -1)
 ## What the guest says, for the room to show (3D: no bubble in the picture).
 var on_say: Callable
 const RACK_3D := Vector2(0, 162)
-## (The rows from 384 are shown nowhere: the thing in hand goes there off the counter.)
-const H_3D := 512
+## Counter above, unfolded drawer below. The separate prints travel in the hand.
+const H_3D := 384
 
 
 func _init() -> void:
@@ -273,6 +274,10 @@ func _ready() -> void:
 	_view.stretch_mode = TextureRect.STRETCH_SCALE
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_view)
+	if mode_3d:
+		_prints = PAPERS.new()
+		add_child(_prints)
+		_prints.setup(self, _vp)
 	for i in 4:
 		var a := AudioStreamPlayer.new()
 		a.volume_db = -6.0
@@ -420,6 +425,8 @@ func _layout() -> void:
 	_k = maxi(1, int(floor(minf(vp.x / float(W), vp.y / float(H)))))
 	_view.size = Vector2(W * _k, H * _k)
 	_view.position = ((vp - _view.size) * 0.5).floor()
+	if _prints != null:
+		_prints.resize()
 
 
 # ── who is at the counter ────────────────────────────────────────────────────
@@ -449,6 +456,10 @@ func _new_progress(guest: Dictionary) -> Dictionary:
 
 func _set_guest(guest: Dictionary) -> void:
 	_guest = guest
+	_tap_origin = Vector2.INF
+	_last_moved = "card"
+	if _prints != null:
+		_prints.rest()
 	_drag = ""
 	_holding_stamp = ""
 	_pen.clear()
@@ -461,6 +472,8 @@ func _set_guest(guest: Dictionary) -> void:
 	var id := int(guest.get("id", -999))
 	_p = _progress.get(id, _new_progress(guest))
 	_progress[id] = _p
+	if _prints != null:
+		_prints.print_again(bool(_p.get("has_slip", false)))
 	# The board with their key on it.
 	for r in guest.get("rooms", []):
 		var rk := str((r as Dictionary).get("key", ""))
@@ -649,7 +662,7 @@ func _tab_rect(page: int) -> Rect2:
 
 
 func _tab_at(p: Vector2) -> int:
-	if _page_count() < 2:
+	if (mode_3d and not pointer_on_board) or _page_count() < 2:
 		return -1
 	for i in mini(_page_count(), 6):
 		if _tab_rect(i).has_point(p):
@@ -700,9 +713,7 @@ func _process(delta: float) -> void:
 		_keys_t = KEYS_EVERY
 		_refresh_keys()
 	if mode_3d:
-		_mouse = pointer
-		if pointer.x >= 0.0:
-			_last_ok = pointer
+		sample_pointer()
 	else:
 		var m := (get_viewport().get_mouse_position() - _view.position) / float(_k)
 		_mouse = m if Rect2(Vector2.ZERO, Vector2(W, H)).has_point(m) else Vector2(-1, -1)
@@ -738,7 +749,7 @@ func _process(delta: float) -> void:
 			var nxt: Dictionary = next_guest_provider.call()
 			if not nxt.is_empty():
 				_set_guest(nxt)
-	_cursor()
+	_cursor(delta)
 	_canvas.queue_redraw()
 
 
@@ -749,26 +760,53 @@ func _set_open_fraction(f: float) -> void:
 	_backdrop.color = Color(0, 0, 0, 0.8 * f)
 
 
-func _cursor() -> void:
-	if _mouse.x < 0.0:
-		return
-	if _drag != "" or _holding_stamp != "":
-		HandCursor.want(HandCursor.GRAB, self)
-	elif _thing_at(_mouse) != "":
-		HandCursor.want(HandCursor.POINT, self)
+func _cursor(delta: float) -> void:
+	var what := ""
+	if _mouse.x >= 0.0:
+		if _drag != "" or _holding_stamp != "":
+			HandCursor.want(HandCursor.GRAB, self)
+		else:
+			what = _thing_at(_mouse)
+			if not what.is_empty():
+				HandCursor.want(HandCursor.POINT, self)
+	if _prints != null:
+		_prints.follow(what, _mouse.x >= 204.0, delta)
 
 
 # ── input ────────────────────────────────────────────────────────────────────
 
+func sample_pointer() -> void:
+	_mouse = pointer
+	if pointer.x >= 0.0:
+		_last_ok = pointer
+
+
 ## The room's pointer pressed and let go on the counter or the board (3D).
-func press_at() -> void:
-	if _closing_t < 0.0 and _mouse.x >= 0.0:
-		_press(_mouse)
+func press_at(point := Vector2.INF) -> void:
+	if _closing_t >= 0.0 or _mouse.x < 0.0 or carrying():
+		return
+	if _prints != null:
+		_prints.rest()
+	_press(_mouse)
+	_tap_origin = point if carrying() else Vector2.INF
 
 
-func release_at() -> void:
-	if _closing_t < 0.0:
+func release_at(point := Vector2.INF) -> void:
+	if _closing_t >= 0.0:
+		return
+	# A short click lifts a paper or key. Its next click puts it down.
+	# A drag still completes in one gesture. Never latch a label or stamp.
+	var tap := _tap_origin.is_finite() and point.distance_squared_to(_tap_origin) <= 25.0
+	_tap_origin = Vector2.INF
+	if not tap:
 		_release(_mouse if _mouse.x >= 0.0 else _last_ok)
+
+
+func held_picture() -> Texture2D:
+	if _drag.begins_with("key:"):
+		var i := _key_index(_drag.trim_prefix("key:"))
+		return _key_tex.get(str(_keys[i].get("kind", ""))) if i >= 0 else null
+	return _prints.picture(_drag) if _prints != null and carrying() else null
 
 
 func holding_nothing() -> bool:
@@ -798,27 +836,20 @@ func carrying() -> bool:
 	return _drag == "card" or _drag == "slip" or _drag.begins_with("key:")
 
 
-## Carried up off the counter (desk_room shows it there in the air): drawn in the rows of the
-## picture nothing shows, whole, under the pointer's x. (Over the counter's rows a piece of
-## the tall slip stayed on the table under it: the user 4. 11.)
+## The room now carries the same image as the counter.
 var in_air := false
-const AIR_TOP := 388.0
-
-
-## Where the thing in hand is in this picture, for desk_room's picture of it in the air.
-func held_rect() -> Rect2:
-	if _drag.begins_with("key:"):
-		var i := _key_index(_drag.trim_prefix("key:"))
-		var t: Texture2D = _key_tex.get(str(_keys[i].get("kind", "")), null) if i >= 0 else null
-		var size := t.get_size() if t != null else Vector2(24, 48)
-		return Rect2(_key_pos(_drag.trim_prefix("key:")) - Vector2(floorf(size.x * 0.5), 1.0), size)
-	if _drag == "card" or _drag == "slip":
-		return Rect2(_paper_pos(_drag), CARD_SIZE if _drag == "card" else SLIP_SIZE)
-	return Rect2()
 
 
 ## The right button in the room: the label maker or the stamp put down, else false.
 func put_down() -> bool:
+	if carrying():
+		if _drag.begins_with("key:"):
+			_hang_back(_drag.trim_prefix("key:"), -10.0)
+		else:
+			_play("paper_slide", -12.0)
+		_drop_everything()
+		in_air = false
+		return true
 	if _labels_mode:
 		_set_labels_mode(false)
 		return true
@@ -875,7 +906,8 @@ func _input(event: InputEvent) -> void:
 
 func _press(p: Vector2) -> void:
 	if _holding_stamp != "":
-		_stamp_at(p)
+		if not (mode_3d and pointer_on_board):
+			_stamp_at(p)
 		return
 	var hit := _thing_at(p)
 	if hit == "":
@@ -890,8 +922,12 @@ func _press(p: Vector2) -> void:
 		_holding_stamp = hit.trim_prefix("stamp:")
 		_play("ink", -10.0)
 		return
-	_drag = hit
+	# Once lifted, _thing_pos follows the hand. Take the grip beforehand
+	# or the old offset sends the paper's corner straight to the pointer.
 	_drag_off = p - _thing_pos(hit)
+	_drag = hit
+	if hit == "card" or hit == "slip":
+		_last_moved = hit
 	if hit.begins_with("label:"):
 		_play("label_peel", -8.0)
 	else:
@@ -905,10 +941,13 @@ func _release(p: Vector2) -> void:
 	_drag = ""
 	var pos := p - _drag_off
 	if what.begins_with("label:"):
-		_stick_label(what.trim_prefix("label:"), pos)
+		if not mode_3d or pointer_on_board:
+			_stick_label(what.trim_prefix("label:"), pos)
 		return
 	if what.begins_with("key:"):
 		_drop_key(what.trim_prefix("key:"), p)
+		return
+	if mode_3d and pointer_on_board:
 		return
 	var size := CARD_SIZE if what == "card" else SLIP_SIZE
 	var rect := Rect2(pos, size)
@@ -924,6 +963,9 @@ func _release(p: Vector2) -> void:
 
 
 func _drop_everything() -> void:
+	if _prints != null:
+		_prints.rest()
+	_tap_origin = Vector2.INF
 	_drag = ""
 	_holding_stamp = ""
 
@@ -933,27 +975,29 @@ func _thing_at(p: Vector2) -> String:
 	var tab := _tab_at(p)
 	if tab >= 0 and _drag == "":
 		return "tab:%d" % tab
-	# A stamp stands up off the counter: nearer than the paper it may be seen against.
-	if mode_3d and stamp_3d_hover != "" and not _labels_mode:
+	# Felt and desktop use the same local coordinates but have separate ray hits.
+	var board := not mode_3d or pointer_on_board
+	var top := not mode_3d or not pointer_on_board
+	if top and mode_3d and stamp_3d_hover != "" and not _labels_mode:
 		return "stamp:" + stamp_3d_hover
-	# With the label maker in hand only the labels (and putting it down) answer.
 	if _labels_mode:
-		if DYMO.has_point(p):
+		if top and DYMO.has_point(p):
 			return "dymo"
-		var on := _label_at(p)
+		var on := _label_at(p) if board else ""
 		return "label:" + on if on != "" else ""
-	if not (_guest.is_empty() or float(_p.get("slide", 0.0)) < 1.0):
-		var order: Array = ["slip", "card"] if _top_paper() == "slip" else ["card", "slip"]
-		for d in order:
-			if bool(_p.get(d + "_on_desk", false)) and Rect2(_paper_pos(d), CARD_SIZE if d == "card" else SLIP_SIZE).has_point(p):
-				return d
-		for k in _keys:
-			var kd: Dictionary = k
-			if _key_on_rack(kd) and _slots.has(str(kd["key"])) and _page_of(int(_slots[str(kd["key"])])) == _page:
-				var hit := KEY_HIT
-				hit.position += _key_pos(str(kd["key"]))
-				if hit.has_point(p):
-					return "key:" + str(kd["key"])
+	if not _guest.is_empty() and float(_p.get("slide", 0.0)) >= 1.0:
+		if top:
+			var order: Array = ["slip", "card"] if _top_paper() == "slip" else ["card", "slip"]
+			for d in order:
+				if bool(_p.get(d + "_on_desk", false)) and Rect2(_paper_pos(d), CARD_SIZE if d == "card" else SLIP_SIZE).has_point(p):
+					return d
+		if board and RACK.has_point(p):
+			var key := _label_at(p)
+			var i := _key_index(key) if key != "" else -1
+			if i >= 0 and _key_on_rack(_keys[i]):
+				return "key:" + key
+	if not top:
+		return ""
 	var stamp := _stamp_under(p) if not mode_3d else ""
 	if stamp != "":
 		return stamp
@@ -971,8 +1015,6 @@ var _last_moved := "card"
 
 
 func _top_paper() -> String:
-	if _drag == "card" or _drag == "slip":
-		_last_moved = _drag
 	return _last_moved
 
 
@@ -987,8 +1029,6 @@ func _thing_pos(id: String) -> Vector2:
 
 
 func _paper_pos(d: String) -> Vector2:
-	if _drag == d and in_air:
-		return Vector2(_mouse.x - (CARD_SIZE if d == "card" else SLIP_SIZE).x * 0.5, AIR_TOP).floor()
 	if _drag == d and _mouse.x >= 0.0:
 		return _mouse - _drag_off
 	var at: Vector2 = _p.get(d + "_pos", Vector2.ZERO)
@@ -1085,8 +1125,6 @@ func _cell_pos(i: int) -> Vector2:
 
 ## Where a key hangs (its ring on the hook), or where it is being carried.
 func _key_pos(key: String) -> Vector2:
-	if _drag == "key:" + key and in_air:
-		return Vector2(_mouse.x, AIR_TOP).floor()
 	if (_drag == "key:" + key or _drag == "label:" + key) and _mouse.x >= 0.0:
 		return (_mouse - _drag_off).floor()
 	return _hook_pos(int(_slots.get(key, 0)))
@@ -1149,8 +1187,12 @@ func _label_at(p: Vector2) -> String:
 	for key in _slots.keys():
 		if _page_of(int(_slots[key])) != _page:
 			continue
-		var cell := Rect2(_cell_pos(int(_slots[key])), CELL)
-		if cell.has_point(p):
+		# Half-pixel column pitch. Floor the two edges alike so a pixel
+		# cannot select both neighbours after the labels have been moved.
+		var slot := int(_slots[key])
+		var cell := _cell_pos(slot)
+		var width := 20.0 if slot % 2 == 0 else 21.0
+		if Rect2(cell, Vector2(width, CELL.y)).has_point(p):
 			return str(key)
 	return ""
 
@@ -1210,6 +1252,8 @@ func _stamp_at(p: Vector2) -> void:
 	_p["stamp_on"] = target
 	_p["stamp_at"] = p - _paper_pos(target)
 	_p["stamp_rot"] = randf_range(-0.22, 0.12)
+	if _prints != null:
+		_prints.print_again(bool(_p.get("has_slip", false)))
 	_shake = 1.4
 	_play("stamp", -2.0)
 
@@ -1370,12 +1414,8 @@ func _draw_all() -> void:
 		_draw_booth(c)
 		_draw_desk(c)
 	_draw_book(c)
-	if mode_3d:
-		c.draw_set_transform(sh + RACK_3D)
-	_draw_rack(c)
-	if mode_3d:
-		c.draw_set_transform(sh)
 	if not mode_3d:
+		_draw_rack(c)
 		_draw_dymo(c)
 	_draw_stamps(c)
 	# Papers: the one not on top first.
@@ -1383,8 +1423,12 @@ func _draw_all() -> void:
 	var order: Array = ["slip", "card"] if top == "card" else ["card", "slip"]
 	for d in order:
 		_draw_paper(c, d)
-	if mode_3d and pointer_on_board:
+	if mode_3d:
+		# Cover the overhang of a slip carried to the near edge.
 		c.draw_set_transform(sh + RACK_3D)
+		_draw_rack(c)
+		if not pointer_on_board:
+			c.draw_set_transform(sh)
 	_draw_dragged_key(c)
 	if mode_3d:
 		c.draw_set_transform(sh)
@@ -1571,7 +1615,7 @@ func _glyph3(c: Control, top: Vector2, ch: String, col: Color) -> float:
 		return 2.0
 	# On the counter in the room the pen's strokes are twice as tall: seen at a slant from
 	# where you stand, a stroke of one pixel was under one of the screen's.
-	var th := 2.0 if mode_3d else 1.0
+	var th := 2.0 if mode_3d and c == _canvas else 1.0
 	for b in 15:
 		if bits[b] == "1":
 			c.draw_rect(Rect2(top.x + float(b % 3), top.y + floorf(float(b) / 3.0), 1, th), col)
@@ -1690,7 +1734,7 @@ func _draw_dragged_key(c: Control) -> void:
 			if _key_on_rack(_keys[li]):
 				_draw_key(c, at, _keys[li], true)
 		return
-	if not _drag.begins_with("key:"):
+	if in_air or not _drag.begins_with("key:"):
 		return
 	var key := _drag.trim_prefix("key:")
 	var i := _key_index(key)
@@ -1837,7 +1881,7 @@ func _draw_stamp_tool(c: Control, kind: String, pos: Vector2, lifted: bool) -> v
 
 
 func _draw_paper(c: Control, d: String) -> void:
-	if _guest.is_empty():
+	if _guest.is_empty() or (_drag == d and in_air):
 		return
 	var slide := float(_p.get("slide", 0.0))
 	if slide <= 0.0 or (slide >= 1.0 and not bool(_p.get(d + "_on_desk", false))):
@@ -1848,12 +1892,24 @@ func _draw_paper(c: Control, d: String) -> void:
 	var size := CARD_SIZE if d == "card" else SLIP_SIZE
 	var lifted := _drag == d
 	c.draw_rect(Rect2(pos + (Vector2(5, 6) if lifted else Vector2(2, 2)), size), Color(0, 0, 0, 0.34 if lifted else 0.22))
+	if _prints != null:
+		c.draw_texture(_prints.picture(d), pos)
+	else:
+		print_paper(c, d, pos)
+
+
+func print_paper(c: Control, d: String, pos: Vector2) -> void:
+	if _guest.is_empty():
+		return
 	if d == "card":
 		_draw_card(c, pos)
 	else:
 		_draw_slip(c, pos)
 	if str(_p.get("stamp_on", "")) == d:
-		_draw_stamp_mark(c, pos + (_p.get("stamp_at", Vector2.ZERO) as Vector2), str(_p.get("stamp", "")), float(_p.get("stamp_rot", 0.0)))
+		var extent := CARD_SIZE if d == "card" else SLIP_SIZE
+		var margin := Vector2(38, 17)
+		var at: Vector2 = _p.get("stamp_at", Vector2.ZERO)
+		_draw_stamp_mark(c, pos + at.clamp(margin, extent - margin), str(_p.get("stamp", "")), float(_p.get("stamp_rot", 0.0)))
 
 
 func _draw_card(c: Control, pos: Vector2) -> void:
@@ -1865,7 +1921,7 @@ func _draw_card(c: Control, pos: Vector2) -> void:
 		c.draw_rect(Rect2(pos, CARD_SIZE), Color8(120, 130, 110), false, 1.0)
 	var card: Dictionary = _guest.get("card", {})
 	var ci := c.get_canvas_item()
-	F_SILK.draw_string(ci, pos + Vector2(50, 11), tr("IDENTITY CARD"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(60, 70, 60))
+	_card_line(ci, pos + Vector2(49, 11), tr("IDENTITY CARD"), Color8(60, 70, 60))
 	# The photo: the guest's own face, washed out, or nothing at all.
 	var photo := Rect2(pos + Vector2(12, 18), Vector2(33, 35))
 	var tex2 := _guest_tex()
@@ -1876,15 +1932,25 @@ func _draw_card(c: Control, pos: Vector2) -> void:
 		c.draw_texture_rect_region(tex2, photo.grow(-2), src, Color(0.86, 0.84, 0.78))
 	var lab := Color8(90, 100, 90)
 	var val := PAPER_TEXT
-	var x := pos.x + 52.0
+	var x := pos.x + 49.0
 	F_TINY.draw_string(ci, Vector2(x, pos.y + 20), tr("SURNAME"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, lab)
-	F_SILK.draw_string(ci, Vector2(x, pos.y + 27), str(card.get("surname", "")), HORIZONTAL_ALIGNMENT_LEFT, 54, 8, val)
+	_card_line(ci, Vector2(x, pos.y + 27), str(card.get("surname", "")), val)
 	F_TINY.draw_string(ci, Vector2(x, pos.y + 34), tr("NAME"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, lab)
-	F_SILK.draw_string(ci, Vector2(x, pos.y + 41), str(card.get("first", "")), HORIZONTAL_ALIGNMENT_LEFT, 54, 8, val)
-	F_TINY.draw_string(ci, Vector2(x, pos.y + 49), LANG.f("BORN %s", str(card.get("born", ""))), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, val)
-	F_TINY.draw_string(ci, Vector2(x, pos.y + 56), LANG.f("VALID %s", str(card.get("valid", ""))), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, val)
-	F_TINY.draw_string(ci, Vector2(pos.x + 12, pos.y + 61), str(card.get("town", "")), HORIZONTAL_ALIGNMENT_LEFT, 38, 8, val)
-	F_TINY.draw_string(ci, Vector2(x, pos.y + 64), str(card.get("number", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(150, 30, 30))
+	_card_line(ci, Vector2(x, pos.y + 41), str(card.get("first", "")), val)
+	# A two-digit day and month need the whole width beside the photo.
+	F_TINY.draw_string(ci, pos + Vector2(45, 49), LANG.f("BORN %s", str(card.get("born", ""))), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, val)
+	F_TINY.draw_string(ci, pos + Vector2(45, 56), LANG.f("VALID %s", str(card.get("valid", ""))), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, val)
+	var town := str(card.get("town", ""))
+	if F_TINY.get_string_size(town, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 55:
+		_print3(c, pos + Vector2(6, 64), town, val)
+	else:
+		F_TINY.draw_string(ci, pos + Vector2(6, 64), town, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, val)
+	F_TINY.draw_string(ci, pos + Vector2(63, 64), str(card.get("number", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color8(150, 30, 30))
+
+
+func _card_line(ci: RID, at: Vector2, text: String, ink: Color) -> void:
+	var face := F_SILK if F_SILK.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= 55 else F_TINY
+	face.draw_string(ci, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 
 
 func _draw_slip(c: Control, pos: Vector2) -> void:
@@ -1894,27 +1960,34 @@ func _draw_slip(c: Control, pos: Vector2) -> void:
 	else:
 		c.draw_rect(Rect2(pos, SLIP_SIZE), Color8(236, 240, 226))
 	var ci := c.get_canvas_item()
-	var x := pos.x + 12.0
-	var y := pos.y + 14.0
 	var ink := Color8(40, 40, 52)
-	var lines := [
-		"CAMPMAIL 98",
-		tr("BOOKING CONFIRMED"),
-		"",
-		LANG.f("NAME     %s", str(_guest.get("name", "")).to_upper()),
-		LANG.f("PERSONS  %d", int(_guest.get("party_size", 1))),
-		LANG.f("NIGHTS   %d", int(_guest.get("stay_nights", 1))),
-	]
+	var lines: Array[String] = ["CAMPMAIL 98"]
+	for line in tr("BOOKING CONFIRMED").split(" ", false, 1):
+		lines.append(line)
+	lines.append(LANG.f("NAME     %s", str(_guest.get("name", "")).to_upper()))
+	lines.append(LANG.f("PERSONS  %d", int(_guest.get("party_size", 1))))
+	lines.append(LANG.f("NIGHTS   %d", int(_guest.get("stay_nights", 1))))
 	var rooms: Array = _guest.get("rooms", [])
-	for i in rooms.size():
-		var lodging := tr(str((rooms[i] as Dictionary).get("label", ""))).to_upper()
-		lines.append(LANG.f("LODGING  %s", lodging) if i == 0 else "         " + lodging)
-	lines.append("")
-	lines.append(tr("KEMP CERNE JEZERO"))
-	lines.append(tr("HLUBOCANY DISTRICT"))
-	for l in lines:
-		F_TINY.draw_string(ci, Vector2(x, y), str(l), HORIZONTAL_ALIGNMENT_LEFT, SLIP_SIZE.x - 22, 8, ink)
-		y += 9.0
+	for room in rooms:
+		var lodging := tr(str(room.get("label", ""))).to_upper()
+		var entry := LANG.f("LODGING  %s", lodging)
+		# Keep every room number, even with a long label (CARAVAN 12).
+		lines.append(entry if F_TINY.get_string_size(entry, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= 68 else lodging)
+	var pitch := 9 if lines.size() <= 11 else 7
+	var y := 12
+	for i in lines.size():
+		var text := lines[i]
+		var at := pos + Vector2(10, y)
+		if F_TINY.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 68:
+			_print3(c, at, text.replace("  ", " ").replace("  ", " "), ink)
+		else:
+			F_TINY.draw_string(ci, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+		y += pitch
+		if i == 2 and lines.size() <= 10:
+			y += 5
+	if y <= 96:
+		_print3(c, pos + Vector2(10, 98), tr("KEMP CERNE JEZERO"), ink)
+		_print3(c, pos + Vector2(9, 107), tr("HLUBOCANY DISTRICT"), ink)
 
 
 func _draw_stamp_mark(c: Control, at: Vector2, kind: String, rot: float) -> void:

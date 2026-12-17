@@ -142,6 +142,8 @@ var _desk_rot := Vector3.ZERO
 var _air: MeshInstance3D
 ## A harness's pointer in the room's picture (the machine's own mouse is everybody's).
 var debug_pointer := Vector2(-1, -1)
+var _entry_mouse := Vector2.INF
+var _can_turn := false
 var _say_layer: CanvasLayer
 var _say_label: Label
 var _say_t := 0.0
@@ -332,6 +334,8 @@ func process(delta: float, in_office: bool) -> void:
 # ── at the counter (3D) ──────────────────────────────────────────────────────
 
 func _step_up() -> void:
+	_entry_mouse = Vector2.INF
+	_can_turn = false
 	_make_sheets()
 	_sheet.visible = true
 	# The office's own notebook lies where the register is laid.
@@ -413,7 +417,12 @@ func _tick_desk(delta: float) -> void:
 	# The pointer is the look's stick, with a wide dead middle (the work fills the picture;
 	# a held button, writing or carrying, widens it further); W A S D turn the head as well.
 	look.dead = DESK_DEAD
-	var offset: Vector3 = look.update(delta, INTERIOR_LOOK.cursor_of(vp) if debug_pointer.x < 0.0 else Vector2(-1, -1), INTERIOR_LOOK.turn_axis(host), host)
+	if not _can_turn:
+		if _entry_mouse == Vector2.INF:
+			_entry_mouse = vp.get_mouse_position()
+		_can_turn = _entry_mouse.distance_squared_to(vp.get_mouse_position()) > 16.0
+	var steer: bool = _can_turn and debug_pointer.x < 0.0 and not desk.carrying()
+	var offset: Vector3 = look.update(delta, INTERIOR_LOOK.cursor_of(vp) if steer else Vector2(-1, -1), INTERIOR_LOOK.turn_axis(host), host)
 	# The label maker works on the keys' labels: the drawer comes out for it.
 	if desk.labels_mode():
 		_set_drawer(true)
@@ -521,9 +530,9 @@ func _front_under(o: Vector3, d: Vector3) -> bool:
 
 
 ## The pointer through the room's eye onto the counter's picture or the keys in the drawer.
-func _point() -> void:
+func _point(screen := Vector2.INF) -> void:
 	var cam: Camera3D = host._interior_camera
-	var vpm: Vector2 = host._to_interior_viewport_pos(host.get_viewport().get_mouse_position())
+	var vpm: Vector2 = host._to_interior_viewport_pos(screen if screen.is_finite() else host.get_viewport().get_mouse_position())
 	if debug_pointer.x >= 0.0:
 		vpm = debug_pointer
 	var o: Vector3 = room_root.to_local(cam.project_ray_origin(vpm))
@@ -552,14 +561,14 @@ func _point() -> void:
 	px = _carry_over(o, d, px, in_drawer)
 	desk.pointer = px
 	desk.pointer_on_board = in_drawer
-	desk.stamp_3d_hover = _stamp_under(o, d) if desk.holding_nothing() else ""
+	desk.stamp_3d_hover = _stamp_under(o, d) if not in_drawer and desk.holding_nothing() else ""
 	_front_hot = desk.holding_nothing() and _front_under(o, d)
 	if _front_hot:
 		HandCursor.want(HandCursor.POINT, room_root)
 		_glint.show_on(_drawer_pull)
 	elif desk.stamp_3d_hover != "":
 		_glint.show_on([_stamps[desk.stamp_3d_hover]["root"]])
-	elif desk.holding_nothing() and DESK.DYMO.has_point(px):
+	elif not in_drawer and desk.holding_nothing() and DESK.DYMO.has_point(px):
 		_glint.show_on([_dymo])
 	elif desk.wants_key() and not _drawer_open:
 		# What the guest is waiting for: the pull shows itself.
@@ -600,45 +609,50 @@ func _carry_over(o: Vector3, d: Vector3, px: Vector2, in_drawer: bool) -> Vector
 
 
 func _show_air(at: Vector3) -> void:
+	var picture: Texture2D = desk.held_picture()
+	if picture == null:
+		if _air != null:
+			_air.hide()
+		return
 	if _air == null:
 		_air = MeshInstance3D.new()
 		_air.name = "DeskInHand"
 		_air.mesh = QuadMesh.new()
-		var m := _sheet_mat(desk.picture(), Vector2.ZERO, Vector2.ONE)
+		var m := _sheet_mat(picture, Vector2.ZERO, Vector2.ONE)
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.no_depth_test = true
 		_air.material_override = m
 		_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_air.set_meta("retro_text", true)
 		room_root.add_child(_air)
-	var r: Rect2 = desk.held_rect()
-	if r.size.x <= 0.0:
-		_air.visible = false
-		return
-	var size := Vector2(float(desk.W), float(desk.H_3D))
 	var mat := _air.material_override as StandardMaterial3D
-	mat.uv1_offset = Vector3(r.position.x / size.x, r.position.y / size.y, 0.0)
-	mat.uv1_scale = Vector3(r.size.x / size.x, r.size.y / size.y, 1.0)
-	(_air.mesh as QuadMesh).size = r.size * AIR_M_PER_PX
+	if mat.albedo_texture != picture:
+		mat.albedo_texture = picture
+	var quad := _air.mesh as QuadMesh
+	var drawn := picture.get_size() * _carry_scale(picture)
+	if quad.size != drawn:
+		quad.size = drawn
 	_air.position = at
 	_air.visible = true
 
 
+func _carry_scale(picture: Texture2D) -> float:
+	# With the drawer out the small metal key was just a speck against the book.
+	return AIR_M_PER_PX * (2.5 if picture.get_width() < 32 else 1.0)
+
+
 ## Let go over there: the thing crosses the last of the way to the guest as you let go of it,
-## and they take it (a picture of it: the desk has done with it by now).
+## and they take it. The original paper or key remains available until the next guest.
 func _hand_over() -> void:
 	if _air == null or not _air.visible:
 		return
-	var r: Rect2 = desk.held_rect()
-	var img: Image = desk.picture().get_image()
-	if img == null or r.size.x <= 0.0:
-		return
-	var rect := Rect2i(r).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
-	if rect.size.x <= 0 or rect.size.y <= 0:
+	var picture: Texture2D = desk.held_picture()
+	if picture == null:
 		return
 	var s := Sprite3D.new()
-	s.texture = ImageTexture.create_from_image(img.get_region(rect))
-	s.pixel_size = AIR_M_PER_PX
+	s.texture = picture
+	s.pixel_size = _carry_scale(picture)
 	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -680,6 +694,9 @@ func input(event: InputEvent) -> void:
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT:
 		return
+	# Both events can arrive before another frame is drawn.
+	_point(mb.position)
+	desk.sample_pointer()
 	if mb.pressed:
 		# The drawer's front, nothing in hand: out, or in.
 		if _front_hot:
@@ -697,12 +714,12 @@ func input(event: InputEvent) -> void:
 				desk.close_desk()
 				return
 		var was_held: String = desk.holding_stamp()
-		desk.press_at()
+		desk.press_at(mb.position)
 		if was_held != "" and desk.holding_stamp() == "":
 			_stamps[was_held]["press"] = 0.0
 	else:
 		_hand_over()
-		desk.release_at()
+		desk.release_at(mb.position)
 		desk.in_air = false
 		if _air != null:
 			_air.visible = false

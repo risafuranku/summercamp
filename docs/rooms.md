@@ -304,6 +304,16 @@ Interiors, the one-world rooms, doorways and windows.
 
 ## Check-in desk
 
+- Drag a document or key, or click to lift and click to drop. The right button
+  cancels. An unmoving pointer can read a document or the long name on a key.
+  The two paper prints update on arrival and on stamping. The counter, close
+  view and hand each use the same print without reading back a GPU texture.
+- The drawer and the desk overlap in the register's local coordinates. Only
+  accept the surface hit by the room's ray. A room's tag and key share one
+  target, including after rearranging the drawer.
+- `desk_order_check.tscn` checks a reservation via projected room positions.
+  Use `-- --out=<dir> --lang=cs` on the hidden desktop for the card, slip,
+  stamp, drawer, handover and the group arriving next.
 - Returning the last paper commits the decision. Complete the corresponding
   departure once, even if the player immediately closes the register or the next
   group takes the counter. Only unfinished paperwork belongs in the drawer.
