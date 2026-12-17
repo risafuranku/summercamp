@@ -93,9 +93,15 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   nemůže naúčtovat půlku nákupu. Propadlá objednávka ho pustí k pokladně taky.
 - Co-op: plátky na váze, údaj váhy a balíček vidí ostatní v obchodě
   (`deli_station._coop_vars`, „sview“). Krájí a váží jen ten u pultu.
+  Stejně se přenáší krabice na stole ve skladu (`store_station._work`, kdo
+  přijde po něm, pokračuje se stejnou krabicí), krabice v ruce u regálu
+  (`shelves_station._held_good` a obrázek jako nesená věc) a cigarety
+  vyndané na pult u pokladny (`till_station._fetched`). Zbytek pokladny je
+  sdílený stav obchodu.
 - Testy `deli_check` (skutečný obchod, klik, podržení, vrácení, dva lístky),
-  `jednota_check` a `jednota_coop` (na konci hostitel krájí a balí, druhý
-  správce to vidí a po odchodu je váha prázdná).
+  `jednota_check` a `jednota_coop` (hostitel vidí krabici druhého ve skladu
+  a v ruce, na konci hostitel krájí a balí, druhý správce to vidí a po odchodu
+  je váha prázdná; `--headless`, když PC nemá paměť).
 
 ## Traps
 

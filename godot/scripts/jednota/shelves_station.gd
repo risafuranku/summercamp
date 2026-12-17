@@ -33,6 +33,8 @@ var _trolley: Sprite3D
 ## The boxes on the trolley: [{box: Sprite3D, icon: Sprite3D, good}].
 var _boxes: Array = []
 var _held_box: Dictionary = {}
+## The good of the box in the hand ("" none): plain, so the others see it off the trolley.
+var _held_good := ""
 var _step_acc := 0.0
 
 
@@ -112,7 +114,7 @@ func _show() -> void:
 				put(s, Vector2(r.position.x + gap * (float(i) + 0.5), float(r.end.y) - 12.0), 0.02 + 0.004 * float(i % 2))
 	# The boxes on the trolley, a box a six (BOX) of a good.
 	var trolley: Dictionary = shop.trolley(building_key)
-	var held_good := str(_held_box.get("good", ""))
+	var held_good := _held_good
 	var i := 0
 	for g in RULES.all_goods():
 		var n := int(trolley.get(g, 0))
@@ -162,6 +164,7 @@ func _press(id: String) -> void:
 		var b := jsprite("box_closed", BOX_M)
 		var ic := jsprite("goods_" + g, 0.11)
 		_held_box = {"good": g, "box": b, "icon": ic}
+		_held_good = g
 		mark_target(slot_rect(g))
 		sfx("box_lift", -10.0)
 
@@ -188,12 +191,27 @@ func _release(_id: String) -> void:
 		if n != null and is_instance_valid(n):
 			(n as Node).queue_free()
 	_held_box = {}
+	_held_good = ""
 	mark_target(Rect2())
 
 
 func _closing() -> void:
 	if not _held_box.is_empty():
 		_release("")
+
+
+## The others see the box leave the trolley and where it is carried (station3d coop_view:
+## the box as what you carry).
+func _coop_vars() -> Array:
+	return ["_held_good"]
+
+
+func coop_view() -> Dictionary:
+	var v := super.coop_view()
+	var b = _held_box.get("box", null)
+	if b is Sprite3D and is_instance_valid(b):
+		v["#carry"] = _coop_look(b)
+	return v
 
 
 func bar_text() -> String:

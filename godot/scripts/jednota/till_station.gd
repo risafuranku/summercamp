@@ -563,6 +563,12 @@ func _tick(delta: float) -> void:
 		shop.act(building_key, "till", [_me(), true])
 
 
+## The others see the packs of cigarettes you took off the wall on the counter (the rest of
+## the till is the shop's shared state: what is rung, the money on the mat).
+func _coop_vars() -> Array:
+	return ["_fetched"]
+
+
 func _closing() -> void:
 	_down_visit = ""
 	if shop != null:

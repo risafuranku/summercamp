@@ -99,6 +99,11 @@ def main():
         failures.append("the rack and the trolley differ (host %s, client %s)" % (h.get("after_client"), c.get("counts")))
     if not c.get("after_till") or h.get("after_till") != c.get("after_till") or (first_int(c.get("after_till")) or 0) < 2:
         failures.append("the one served at the joining machine's till is not served on the host (host %s, client %s)" % (h.get("after_till"), c.get("after_till")))
+    # The storeroom and the shelves: the other warden's carton and box in the hand on the host.
+    if not c.get("carton", "").strip('"') or h.get("carton") != c.get("carton"):
+        failures.append("the host does not see the carton on the storeroom's table (host %s, client %s)" % (h.get("carton"), c.get("carton")))
+    if not c.get("box_in_hand", "").strip('"') or h.get("box_in_hand") != c.get("box_in_hand"):
+        failures.append("the host does not see the box off the trolley (host %s, client %s)" % (h.get("box_in_hand"), c.get("box_in_hand")))
     # The deli: the joining machine shows the host's slices, reading and parcel.
     hc, cc = scale(h.get("deli_cut")), scale(c.get("deli_cut"))
     if not hc.get("slices") or hc.get("slices") != cc.get("slices") or hc.get("grams") != cc.get("grams") or not cc.get("pile"):

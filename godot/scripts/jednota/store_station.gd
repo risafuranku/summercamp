@@ -259,6 +259,24 @@ func _closing() -> void:
 	_cut_from = -1.0
 
 
+## The others see the carton on the table as the warden at it has it: from the pallet, the
+## tape cut, the goods priced (station3d coop_view). Whoever steps up after them goes on
+## with the same carton.
+func _coop_vars() -> Array:
+	return ["_work"]
+
+
+func coop_take_view(v: Dictionary) -> void:
+	var w: Dictionary = v.get("_work", {})
+	if not w.is_empty():
+		# Their clock is not this one: the carton comes off the pallet here when first seen.
+		w = w.duplicate()
+		w["t"] = float(_work["t"]) if not _work.is_empty() and str(_work.get("good", "")) == str(w.get("good", "")) else _t
+		v = v.duplicate()
+		v["_work"] = w
+	super.coop_take_view(v)
+
+
 func bar_buttons() -> Array:
 	return [{"id": "books", "label": "BOOKS"}]
 
