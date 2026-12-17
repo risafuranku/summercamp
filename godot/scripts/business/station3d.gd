@@ -212,7 +212,8 @@ func _ready() -> void:
 ## the change went, sees it too; taking another's view hands that over to them.
 ## A station names that work: _coop_vars() its member variables (plain data: the corn stand's
 ## board, the cobs aside, what is in the hand), _coop_sprites() its sprites whose look and
-## place go with them (the thing in the hand).
+## place go with them (the thing in the hand, drawn where the worker's pointer is): a member
+## variable, or one of a set as "<variable>:<index or key>" (the pub's bottle in the hand).
 const COOP_VIEW_SEC := 0.1
 const COOP_KEEP_SEC := 1.0
 var _coop_t := 0.0
@@ -242,13 +243,28 @@ func coop_view() -> Dictionary:
 		v[n] = get(str(n))
 	var sp := {}
 	for n in _coop_sprites():
-		var s = get(str(n))
-		if s is Sprite3D and is_instance_valid(s):
+		var s := _coop_sprite(str(n))
+		if s != null:
 			sp[n] = _coop_look(s)
 	v["#sp"] = sp
 	if not _carried.is_empty() and _carry_spr != null and is_instance_valid(_carry_spr):
 		v["#carry"] = _coop_look(_carry_spr)
 	return v
+
+
+## A sprite _coop_sprites() names (null: none such now).
+func _coop_sprite(n: String) -> Sprite3D:
+	var at := n.find(":")
+	var s = get(n)
+	if at > 0:
+		var set_of = get(n.left(at))
+		var k := n.substr(at + 1)
+		s = null
+		if set_of is Array and k.is_valid_int() and int(k) >= 0 and int(k) < (set_of as Array).size():
+			s = set_of[int(k)]
+		elif set_of is Dictionary:
+			s = (set_of as Dictionary).get(k)
+	return s if s is Sprite3D and is_instance_valid(s) else null
 
 
 static func _coop_look(s: Sprite3D) -> Dictionary:
@@ -294,8 +310,8 @@ func _coop_put_back() -> void:
 		return
 	var sp: Dictionary = _coop_seen.get("#sp", {})
 	for n in sp:
-		var s = get(str(n))
-		if s is Sprite3D and is_instance_valid(s):
+		var s := _coop_sprite(str(n))
+		if s != null:
 			_coop_dress(s, sp[n])
 	var c: Dictionary = _coop_seen.get("#carry", {})
 	if c.is_empty():
@@ -1283,6 +1299,80 @@ func sfx(path_or_name: String, db := -8.0, pitch := 1.0) -> void:
 	a.volume_db = db
 	a.pitch_scale = pitch
 	a.play()
+	if _open:
+		_coop_sound(path, db, pitch)
+
+
+## The others in the room hear your work at it too (Richard 24. 11.: what one warden sees or
+## hears, the others do): the sound goes as sync "ssfx" and plays from the station there
+## (coop_hear). A sound every machine makes by itself (the slot's reels off the shared spin,
+## played while nobody works it) is not sent.
+func _coop_sound(path: String, db: float, pitch: float) -> void:
+	var coop = INSTANCE.coop(self)
+	if coop.is_active() and building_key != "" and station != "":
+		coop.send_sync("ssfx", [building_key, station, path, db, pitch])
+
+
+## Another warden's sound at this station: from the station in the room, as loud as theirs at
+## a step from it. Not while you work it (one warden a station), nor when you are not there.
+var _coop_ear: Array = []
+var coop_sounds_heard := 0
+
+
+func coop_hear(path: String, db: float, pitch: float) -> void:
+	if _open or not is_visible_in_tree() or not path.begins_with("res://") or not ResourceLoader.exists(path):
+		return
+	var a: AudioStreamPlayer3D = null
+	for e in _coop_ear:
+		if not (e as AudioStreamPlayer3D).playing:
+			a = e
+			break
+	if a == null:
+		if _coop_ear.size() >= 4:
+			a = _coop_ear[0]
+			_coop_ear.push_back(_coop_ear.pop_front())
+		else:
+			a = AudioStreamPlayer3D.new()
+			a.unit_size = 2.0
+			a.max_distance = 24.0
+			add_child(a)
+			_coop_ear.append(a)
+	a.position = local_at(DESIGN * 0.5, 0.1)
+	a.stream = load(path)
+	a.volume_db = db
+	a.pitch_scale = pitch
+	a.play()
+	coop_sounds_heard += 1
+
+
+## A station's running sound the others in the room hear from it (the peeler's drum, the gas
+## at the keg's valve, the fryer): {stream, db} now, from this machine's state and the view
+## taken ({} none). The worker hears the station's own close-up loop instead.
+func _room_loop() -> Dictionary:
+	return {}
+
+
+var _room_loop_p: AudioStreamPlayer3D
+
+
+func _room_loop_play() -> void:
+	var l: Dictionary = _room_loop() if is_visible_in_tree() and not _open else {}
+	if l.is_empty() or l.get("stream") == null:
+		if _room_loop_p != null and _room_loop_p.playing:
+			_room_loop_p.stop()
+		return
+	if _room_loop_p == null:
+		_room_loop_p = AudioStreamPlayer3D.new()
+		_room_loop_p.unit_size = 2.0
+		_room_loop_p.max_distance = 24.0
+		add_child(_room_loop_p)
+		_room_loop_p.position = local_at(DESIGN * 0.5, 0.1)
+	if _room_loop_p.stream != l["stream"]:
+		_room_loop_p.stream = l["stream"]
+		_room_loop_p.stop()
+	_room_loop_p.volume_db = float(l.get("db", -10.0))
+	if not _room_loop_p.playing:
+		_room_loop_p.play()
 
 
 ## A press with no sound of its own, once a station and spot in a run of a debug build
@@ -1358,6 +1448,7 @@ func _process(delta: float) -> void:
 	if is_visible_in_tree() and not _open:
 		_show()
 		_coop_put_back()
+	_room_loop_play()
 	var keep: Array = []
 	for p in _pops:
 		var l: Label3D = p["node"]

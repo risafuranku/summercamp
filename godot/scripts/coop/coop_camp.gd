@@ -715,6 +715,13 @@ func sync(kind: String, data: Array) -> void:
 					if str(st.get("building_key")) == str(data[0]) and str(st.get("station")) == str(data[1]):
 						st.coop_take_view(data[2])
 			return
+		"ssfx":
+			# A sound of another warden's work at a station, heard from it (business/station3d.gd).
+			if data.size() >= 5:
+				for st in main.get_tree().get_nodes_in_group("stations3d"):
+					if str(st.get("building_key")) == str(data[0]) and str(st.get("station")) == str(data[1]):
+						st.coop_hear(str(data[2]), float(data[3]), float(data[4]))
+			return
 		"gate":
 			var gate = main.get_tree().get_first_node_in_group("camp_gate")
 			if gate == null:

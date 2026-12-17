@@ -252,3 +252,13 @@ func alert() -> int:
 		return 0
 	var n := kitchen.prep(building_key, "cheese_raw") + kitchen.prep(building_key, "cheese_bad")
 	return 2 if n == 0 and wanted("cheese") > 0 else (1 if n < 2 else 0)
+
+
+## The others see the slice go through the bowls and the slice in your hand (station3d
+## coop_view).
+func _coop_vars() -> Array:
+	return ["_slice", "_steps", "_dip", "_dip_bowl", "_held_at"]
+
+
+func _coop_sprites() -> Array:
+	return ["_slice_spr"]

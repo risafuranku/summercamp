@@ -139,8 +139,28 @@ Two to four wardens, the host's authority, and the split screen's instances.
   station was not built yet (the bowling's tray stayed empty for the other one now and then);
   the others' station of that name (group `stations3d`) takes it
   (`coop_take_view`, not while they work it themselves), draws it and puts the sprites back
-  after each of its own `_show()`. The pub, the bistro and the Jednota keep their work in
-  the place's shared state already (podniky_coop): only what is carried. The corn stand:
+  after each of its own `_show()`. A sprite drawn at the worker's pointer (`held_at`) goes
+  as a sprite, never by the variables alone: drawn again on the other machine it would follow
+  that machine's pointer. One of a set is named "<variable>:<index or key>" (the pub's bottle
+  in the hand "_bottles:rum", the keg rolled by hand "_spare_kegs:2"). What is done (served,
+  in stock, washed) is in the place's shared state (podniky_coop); the work in progress goes
+  with the view (17. 12.): the pub's sink (the mug in the water, its dirt, the mug in the
+  hand), the back bar (the glass, the bottle tipping, the pour), the keg (the head twisted,
+  the kegs rolled), the darts in the board and in the air, the cards on the table, the
+  slot's lever (its reels go by the shared spin on every machine); the bistro's sink, stove
+  (the slice or basket in the hand, the slices turning), pot (the spoon, the bread sliding
+  off), breading, peeler and cutter, soup bowl at the pot, the bottle at the hatch, the
+  meat machine's sack; the Jednota's deli scale, the storeroom's carton, the box off the
+  trolley, the cigarettes fetched at the till. Its sounds go too (17. 12.): a `sfx()` while
+  you work a station goes as sync "ssfx" [building, station, path, db, pitch] and the others'
+  station plays it from itself (`coop_hear`, AudioStreamPlayer3D, as loud as the worker's at
+  2 m, not while they
+  work it or are not in that place); a sound every machine makes by itself (the slot's reels
+  off the shared spin) is played only while nobody works the station and is not sent. A
+  running sound (the peeler's drum, the gas at the keg's valve, the fryer) the others in the
+  room hear from the station by its `_room_loop()` (from the view taken or the shared state);
+  the worker hears the station's own close-up loop.
+  The corn stand:
   the board, the cobs aside, the cob being husked, the drink, what is in the hand. The
   bowling: the bufet's tray and the glass under the tap, the pit's pins (lane.coop_pins) and
   the one in the hand, the desk's pairs laid out, the cellar's jam and crank. A sprite's

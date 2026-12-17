@@ -23,6 +23,10 @@ func _ready() -> void:
 			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
 			["money", 40000], ["clear", 5, 5, 15, 10], ["build", "restaurant", 6, 6, 0],
 			["build", "cabin_1", 6, 11, 0], ["build", "cabin_1", 9, 11, 0], ["wait", 1.0],
+			# A new bistro has the sausage alone (24. 11.): the stove's dishes bought, or it is shut.
+			["eval", "get_node('/root/CoreRoot').actions.biz_site('6:6', 'restaurant')"],
+			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'smazak')"],
+			["eval", "get_node('/root/CoreRoot').actions.biz_buy_menu('6:6', 'fries')"],
 			["coop_place", 8, 9, 1.0], ["coop_signal", "host_up"],
 			["coop_wait_file", "client_joined"], ["wait", 2.0],
 			["prep_all"], ["book", "Novak family", "family", 3, 3], ["prep_all"], ["book", "Pepa", "drunk", 1, 3],
@@ -36,6 +40,7 @@ func _ready() -> void:
 			["eval", SI + "._stations['stove'].debug_lay()"], ["eval", SI + "._stations['stove'].debug_lay()"], ["wait", 2.0],
 			["eval", "['BISTRO host cooking', (" + KS + ".site(" + SI + "._upkeep_key)['pan'])]"],
 			["coop_signal", "host_cooking"], ["coop_wait_file", "client_cooked"], ["wait", 2.0],
+			["eval", "['BISTRO host sink', [" + SI + "._stations['sink']._in_water, " + SI + "._stations['sink']._dirt, " + SI + "._stations['sink']._plate.visible]]"],
 			["eval", "['BISTRO host after_client', (" + KS + ".site(" + SI + "._upkeep_key)['prep']), " + KS + ".site(" + SI + "._upkeep_key)['pot']['level']]"],
 			# A plate out of the hatch: the first ticket, built right.
 			["eval", SI + "._stations['stove'].close_station()"], ["wait", 0.5],
@@ -77,6 +82,11 @@ func _ready() -> void:
 			["eval", "['BISTRO client pot', " + KS + ".site(" + SI + "._upkeep_key)['pot']['level']]"],
 			["eval", SI + "._stations['pot'].close_station()"], ["wait", 0.5],
 			["eval", KS + ".act(" + SI + "._upkeep_key, 'prep', ['chips_raw', 2])"], ["wait", 1.0],
+			# A dirty plate into the sink's water: the host's sink has it too.
+			["eval", KS + ".act(" + SI + "._upkeep_key, 'plates', [-1, 1])"], ["wait", 0.5],
+			["eval", SI + "._open_station('sink')"], ["wait", 1.0],
+			["eval", SI + "._stations['sink'].debug_into_water()"], ["wait", 1.0],
+			["eval", "['BISTRO client sink', [" + SI + "._stations['sink']._in_water, " + SI + "._stations['sink']._dirt, " + SI + "._stations['sink']._plate.visible]]"],
 			["coop_signal", "client_cooked"], ["coop_wait_file", "host_served"], ["wait", 2.0],
 			["eval", "['BISTRO client served', " + KS + ".site(" + SI + "._upkeep_key)['served'].size(), " + KS + ".tickets(" + SI + "._upkeep_key).size()]"],
 			["eval", SI + "._go_door('k_dining')"], ["wait", 3.0], ["shot", "bc2_dining_plate"],

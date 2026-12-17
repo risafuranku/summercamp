@@ -174,3 +174,12 @@ func debug_click(id: String) -> void:
 func debug_throw(share: Vector2) -> void:
 	_fly_to = share
 	_land()
+
+
+## The others see your darts in the board and the one in the air (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_mine"]
+
+
+func _coop_sprites() -> Array:
+	return ["_fly"]

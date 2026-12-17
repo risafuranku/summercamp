@@ -3232,6 +3232,10 @@ func _eval(text: String) -> void:
 
 
 func _save_shot(shot_name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		# No framebuffer without a window (the co-op runners' --headless, for a PC short of memory).
+		print("SHOT DRIVER: %s skipped (headless)" % shot_name)
+		return
 	var img := get_viewport().get_texture().get_image()
 	var path := _out_dir.path_join(shot_name + ".png")
 	var err := img.save_png(path)

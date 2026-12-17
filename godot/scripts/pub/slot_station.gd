@@ -295,3 +295,9 @@ func debug_pull() -> void:
 ## The spin shown as if `seconds` had passed.
 func debug_run(seconds: float) -> void:
 	_spin_tick(seconds)
+
+
+## The reels go by the pub's shared spin on every machine; the lever goes with the view
+## (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_pull"]

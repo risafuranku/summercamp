@@ -180,3 +180,8 @@ func debug_game(mine: Array, theirs: Array) -> int:
 	_game = {"seed": 1, "pack": [], "drawn": 0, "mine": mine, "theirs": theirs, "who": str(who.get("name", "Nobody")), "guest_id": int(who.get("id", -1)), "over": -2}
 	_end()
 	return int(_game["over"])
+
+
+## The others see your hand and the guest's on the table (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_game"]

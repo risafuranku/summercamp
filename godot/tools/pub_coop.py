@@ -4,7 +4,7 @@ the bar compared. PASS when the beer the host poured is served on both machines,
 joining one sees the host at the tap (and is refused it), and the mug it washed and the
 head it took off the keg reach the host's bar.
 
-    python godot/tools/pub_coop.py [OUT_DIR]
+    python godot/tools/pub_coop.py [OUT_DIR] [--headless]
 """
 import os
 import re
@@ -18,12 +18,15 @@ PROJECT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
 GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.7.1-stable_win64.exe/Godot_v4.7.1-stable_win64_console.exe")
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "pub_coop")
+# --headless: both copies without a window (the shots are skipped); for a PC short of memory.
+MODE = ["--headless"] if "--headless" in sys.argv else []
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = ARGS[0] if ARGS else os.path.join(os.environ.get("TEMP", "/tmp"), "pub_coop")
 
 
 def run(role):
     log = open(os.path.join(OUT, "%s.log" % role), "w", encoding="utf-8")
-    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/pub_coop.tscn", "--",
+    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy"] + MODE + ["--path", PROJECT, "--resolution", "1280x720", "res://tools/pub_coop.tscn", "--",
                              "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT)
 
 
@@ -79,6 +82,12 @@ def main():
         failures.append("the mug washed on the joining machine is not on the host's board (host %s, client %s)" % (after, c.get("mugs")))
     if len(after) < 2 or after[1] != "false" or c.get("keg", "").strip() != "false":
         failures.append("the head taken off on the joining machine is still on at the host (host %s, client %s)" % (after, c.get("keg")))
+    # The host's work at the tap heard on the other machine, from the tap (station3d coop_hear).
+    if not c.get("heard", "0").isdigit() or int(c.get("heard", "0")) < 1:
+        failures.append("the joining machine did not hear the host at the tap (%s sounds)" % c.get("heard"))
+    # The other warden's work in progress at a station, seen on the host (station3d coop_view).
+    if not c.get("wash", "").startswith("[true") or h.get("wash") != c.get("wash"):
+        failures.append("the mug put in the sink's water on the joining machine is not in the host's sink (host %s, client %s)" % (h.get("wash"), c.get("wash")))
     print("PUB COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

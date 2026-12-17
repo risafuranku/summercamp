@@ -57,6 +57,11 @@ Buses, 3D sound, the mixer and the sounds' own rules.
   one hits `max_db` (+3) alike; set its `unit_size` to the distance it is at
   (`_near_you` in the Silent Man and the Girl) and the gain written is what plays.
 
+- **A business station's sounds reach the others in the room** (17. 12.): `station3d.sfx()` while
+  you work a station is sent and played from the station on the others' machines (`coop_hear`),
+  a running loop by `_room_loop()`; both `unit_size` 2, so at two metres as loud as the worker's
+  own (docs/coop.md, the stations).
+
 - **Paper sounds:** `rooms/task_litter.mp3` is a bag of empty bottles, for clearing a room. A sheet is `desk/paper_pick`, `desk/paper_slide`, a key `desk/keys`, `desk/key_hang`.
 
 ## Rozhodnutí 24. 11. 2026: amplióny s rádiem

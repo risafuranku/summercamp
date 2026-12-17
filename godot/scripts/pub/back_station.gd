@@ -325,3 +325,13 @@ func debug_click(id: String) -> void:
 	down_begin()
 	_press(id)
 	_release(id)
+
+
+## The others see the glass, the bottle tipping over it, the pour and the bottle or glass in
+## your hand (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_bottle", "_fill", "_spill", "_tip", "_slide", "_carry", "_foot"]
+
+
+func _coop_sprites() -> Array:
+	return ["_bottles:" + _carry] if _bottles.has(_carry) else []

@@ -121,6 +121,3 @@ func _ready() -> void:
 			["eval", "['JED client deli_left', " + SI + "._stations['deli'].debug_scale()]"],
 			["eval", "get_tree().quit()"],
 		]
-	if DisplayServer.get_name() == "headless":
-		# No framebuffer to save without a window (jednota_coop.py --headless).
-		_steps = _steps.filter(func(step): return step[0] != "shot")

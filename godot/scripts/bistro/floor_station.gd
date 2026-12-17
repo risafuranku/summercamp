@@ -419,3 +419,8 @@ func debug_serve_first() -> bool:
 		return false
 	_serve_plate(str(waiting[0]["t"]["id"]))
 	return true
+
+
+## The others see the bottle at the hatch, shut or opened (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_bottle"]

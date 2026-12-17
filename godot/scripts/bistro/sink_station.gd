@@ -275,3 +275,13 @@ func alert() -> int:
 	if int(pl["clean"]) <= 0 and int(pl["dirty"]) > 0:
 		return 2
 	return 1 if int(pl["dirty"]) >= 3 else 0
+
+
+## The others see the plate in the water, the dirt come off under the sponge and the plate
+## in your hand where your hand is (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_in_water", "_dirt", "_scrubbing", "_last", "_hand_what", "_bubbles"]
+
+
+func _coop_sprites() -> Array:
+	return ["_plate", "_plate_dirt", "_sponge"]

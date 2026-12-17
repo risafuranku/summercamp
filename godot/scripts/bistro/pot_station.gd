@@ -285,3 +285,13 @@ func alert() -> int:
 	if int(pot["level"]) > 0 and float(pot["catch"]) > 0.6:
 		return 2
 	return 1 if (int(pot["level"]) > 0 and float(pot["catch"]) > 0.3) or wanted("dumpling") > 0 else 0
+
+
+## The others see the spoon go round the pot and the slices come off the loaf (station3d
+## coop_view).
+func _coop_vars() -> Array:
+	return ["_stirring", "_slide"]
+
+
+func _coop_sprites() -> Array:
+	return ["_spoon"]

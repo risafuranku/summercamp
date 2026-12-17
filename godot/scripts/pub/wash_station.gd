@@ -265,3 +265,13 @@ func debug_into_water() -> void:
 	if int(taproom.mugs(building_key)["dirty"]) > 0:
 		_in_water = true
 		_dirt = 0.6
+
+
+## The others see the mug go into the water, the dirt come off as you scrub and the mug in
+## your hand where your hand is (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_in_water", "_dirt", "_scrubbing", "_last", "_hand_what", "_bubbles"]
+
+
+func _coop_sprites() -> Array:
+	return ["_mug", "_mug_dirt"]

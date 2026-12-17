@@ -4,7 +4,7 @@ saw of the kitchen compared. PASS when the joining machine has the host's slices
 pan, sees the host at the stove (and is refused it), the pot it topped up and the chips
 it cut reach the host's kitchen, and the host's plate is served on both.
 
-    python godot/tools/bistro_coop.py [OUT_DIR]
+    python godot/tools/bistro_coop.py [OUT_DIR] [--headless]
 """
 import os
 import re
@@ -18,12 +18,15 @@ PROJECT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
 GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.7.1-stable_win64.exe/Godot_v4.7.1-stable_win64_console.exe")
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "bistro_coop")
+# --headless: both copies without a window (the shots are skipped); for a PC short of memory.
+MODE = ["--headless"] if "--headless" in sys.argv else []
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = ARGS[0] if ARGS else os.path.join(os.environ.get("TEMP", "/tmp"), "bistro_coop")
 
 
 def run(role):
     log = open(os.path.join(OUT, "%s.log" % role), "w", encoding="utf-8")
-    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/bistro_coop.tscn", "--",
+    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy"] + MODE + ["--path", PROJECT, "--resolution", "1280x720", "res://tools/bistro_coop.tscn", "--",
                              "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT)
 
 
@@ -85,6 +88,9 @@ def main():
         failures.append("the chips cut on the joining machine are not in the host's kitchen: %s" % after)
     if not h.get("served") or h.get("served") != c.get("served") or h.get("served", "").startswith("0"):
         failures.append("served differs or nothing served (host %s, client %s)" % (h.get("served"), c.get("served")))
+    # The other warden's work in progress at a station, seen on the host (station3d coop_view).
+    if not c.get("sink", "").startswith("[true") or h.get("sink") != c.get("sink"):
+        failures.append("the plate put in the sink's water on the joining machine is not in the host's sink (host %s, client %s)" % (h.get("sink"), c.get("sink")))
     print("BISTRO COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

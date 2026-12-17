@@ -260,3 +260,13 @@ func alert() -> int:
 		return 0
 	var n := kitchen.prep(building_key, "chips_raw")
 	return 2 if n == 0 and wanted("fries") > 0 else (1 if n < 2 else 0)
+
+
+## The others see the potatoes in the peeler as it runs, the peeled ones in the chute and the
+## one under the cutter's lever (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_drum", "_run", "_peel_t", "_peeled", "_in_cutter", "_lever"]
+
+## The others in the kitchen hear the peeler's drum while it runs (station3d _room_loop).
+func _room_loop() -> Dictionary:
+	return {"stream": _drum_snd.stream, "db": -8.0} if _run >= 0.0 else {}

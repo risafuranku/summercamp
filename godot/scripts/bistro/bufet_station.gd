@@ -229,3 +229,8 @@ func _closing() -> void:
 
 func debug_click(id: String) -> void:
 	_press(id)
+
+
+## The others see the bowl at the pot and the ladles in it (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_bowl"]

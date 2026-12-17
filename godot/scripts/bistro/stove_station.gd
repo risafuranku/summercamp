@@ -537,3 +537,24 @@ func alert() -> int:
 	if bool(st["ready"]) or wanted("cheese") > 0 or wanted("fries") > 0:
 		return 1
 	return 0
+
+
+## The others see the slice or the basket in your hand and the slices you turn (station3d
+## coop_view).
+func _coop_vars() -> Array:
+	return ["_hand_what", "_flip"]
+
+
+func _coop_sprites() -> Array:
+	return ["_hand"]
+
+## The others in the kitchen hear the fryer while the pan cooks or the basket is down
+## (station3d _room_loop; the cook at the stove hears its own _sizzle).
+func _room_loop() -> Dictionary:
+	if kitchen == null:
+		return {}
+	if str(_ks()["basket"]["st"]) == "down":
+		return {"stream": _sizzle.stream, "db": -4.0}
+	if bool(kitchen.stove_state(building_key)["cooking"]):
+		return {"stream": _sizzle.stream, "db": -9.0}
+	return {}

@@ -354,3 +354,20 @@ func debug_click(id: String) -> void:
 	_press(id)
 	if id in ["spare", "line_keg"]:
 		_release(id)
+
+
+## The others see the head twisted on, the kegs rolled and the one you roll by hand
+## (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_twist", "_spent_t", "_roll", "_roll_from", "_carry", "_valve_from"]
+
+
+func _coop_sprites() -> Array:
+	var out := ["_keg"]
+	if _carry == "spare" and taproom != null:
+		out.append("_spare_kegs:%d" % (mini(taproom.spares(building_key), SPARE_MAX) - 1))
+	return out
+
+## The others in the cellar hear the gas as the valve is turned (station3d _room_loop).
+func _room_loop() -> Dictionary:
+	return {"stream": _hiss.stream, "db": -10.0} if _valve_from >= 0.0 else {}

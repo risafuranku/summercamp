@@ -70,6 +70,8 @@ godot --headless --path godot res://tools/box_check.tscn        # the van's boxe
 godot --headless --path godot res://tools/site_check.tscn       # building takes time (25. 11.): the hours, the workers' day, an order as a site, RequestBuild at once, the work, done, a site taken down, the clock
 godot --headless --path godot res://tools/podniky_check.tscn    # the businesses' polish: thirst, the Jednota's bag, the rush, corn drinks, the grill, the bufet, the deli, the Z mark
 python godot/tools/podniky_coop.py [OUT_DIR] # the four places for two: a drink, a bill, the slot, the grill, the bufet, the deli done on one machine and seen on the other
+python godot/tools/pub_coop.py [OUT_DIR] [--headless]    # the pub for two: the host's beer served on both, the tap refused to the other, their mug washed and the keg's head off at the host's, their mug in the sink's water seen in the host's sink
+python godot/tools/bistro_coop.py [OUT_DIR] [--headless] # the bistro for two: the host's pans on both, the stove refused to the other, their pot and chips at the host's, their plate in the sink's water seen in the host's sink, a plate served
 python godot/tools/jednota_coop.py [OUT_DIR] [--headless] # the Jednota for two: the host's till, the other's box and till, the host's slices and parcel at the deli seen in the shop (--headless when the PC is short of memory)
 python godot/tools/coop_check.py [OUT_DIR]   # co-op: two windowed copies (host + client on 127.0.0.1), camps compared; looks, a build, a room's jobs both ways, the boat
 python godot/tools/boat_coop.py [OUT_DIR]    # the boat for two: the other rows out (their oars stroke on the host's lake), rides in the host's bow, both ashore apart, back in the bow, both out

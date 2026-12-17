@@ -247,3 +247,8 @@ func debug_feed() -> bool:
 	_press("sack")
 	_tick(LIFT_SEC + 0.1)
 	return true
+
+
+## The others see the sack lifted into the hopper (station3d coop_view).
+func _coop_vars() -> Array:
+	return ["_lifting", "_lift"]
