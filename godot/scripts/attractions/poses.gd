@@ -51,6 +51,23 @@ static func has_pose(base_path: String, pose: String) -> bool:
 	return ResourceLoader.exists(path_for(base_path, pose))
 
 
+## Only mirror a single front view. On a directional figure the
+## current camera sector already selects the picture and foot offset.
+static func single_view(sprite: Sprite3D) -> bool:
+	return not sprite.has_meta("doom") or not sprite.get_meta("doom").held()
+
+
+## A kick or a bat is a single side view. Its right side is the
+## viewer's right, not necessarily the pitch's local X.
+static func face_screen(sprite: Sprite3D, at: Vector3) -> void:
+	var cam := sprite.get_viewport().get_camera_3d() if sprite.is_inside_tree() else null
+	if cam == null:
+		return
+	var across := (at - sprite.global_position).dot(cam.global_basis.x)
+	if absf(across) > 0.05:
+		sprite.flip_h = across < 0.0
+
+
 ## Show `sprite` in `pose` ("" = standing as created). Falls back to sitting (on their
 ## feet: to standing), then to standing, when the guest has no sprite for that pose.
 static func set_pose(sprite: Sprite3D, base_path: String, pose: String) -> void:

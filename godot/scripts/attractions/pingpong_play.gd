@@ -102,7 +102,8 @@ func pose_member(guest_id: int, i: int, _n: int, member: Node3D, sprite: Sprite3
 		var mine := key == WARDEN_PLAY.local_key(self)
 		_bat_drawn[slot_now] = POSES.has_pose(base, "bat") and not mine
 	if sprite != null:
-		sprite.flip_h = slot_now == 1
+		if slot_now < 2 and POSES.single_view(sprite):
+			POSES.face_screen(sprite, warden_focus(key))
 		sprite.rotation.z = 0.0
 	return true
 

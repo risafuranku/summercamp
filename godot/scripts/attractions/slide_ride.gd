@@ -149,7 +149,8 @@ func pose_member(guest_id: int, i: int, _n: int, member: Node3D, sprite: Sprite3
 	member.set_meta("marker_drop", -0.42 if pose == "sit" else 0.0)
 	POSES.set_pose(sprite, str(info.get("sprite_path", "")), pose)
 	if sprite != null:
-		sprite.flip_h = str(rd["state"]) == "walk"
+		if POSES.single_view(sprite):
+			POSES.face_screen(sprite, warden_focus(key))
 		sprite.rotation.z = 0.0
 	var sh := member.get_node_or_null("BlobShadow") as Node3D
 	if sh != null:
@@ -399,6 +400,8 @@ func warden_exit(key: int) -> Vector3:
 func warden_focus(key: int) -> Vector3:
 	var rd: Dictionary = _riders.get(key, {})
 	match str(rd.get("state", "")):
+		"walk":
+			return _g(_ladder_foot)
 		"queue":
 			return _g(_ladder_top)
 		"climb":

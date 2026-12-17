@@ -106,8 +106,8 @@ func pose_member(guest_id: int, i: int, _n: int, member: Node3D, sprite: Sprite3
 	if sprite != null:
 		# Facing the ball: flip toward it (the kick is drawn facing right); a lean into
 		# the kick when there is no kick to draw.
-		var to_ball := _ball_pos() - spot
-		sprite.flip_h = to_ball.x < 0.0 if absf(to_ball.x) > 0.05 else sprite.flip_h
+		if POSES.single_view(sprite):
+			POSES.face_screen(sprite, to_global(_ball_pos()))
 		var drawn := kicking and POSES.has_pose(base, "kick")
 		sprite.rotation.z = 0.0 if drawn else (-0.12 if not sprite.flip_h else 0.12) * clampf(1.0 - since / 0.3, 0.0, 1.0)
 	return true
@@ -394,6 +394,11 @@ func warden_exit(key: int) -> Vector3:
 
 ## The ball, and with it the other half of the court (not down at your boots).
 func warden_focus(key: int) -> Vector3:
+	# The guest's feet point at the ball. Only a warden's camera needs
+	# to keep the opposite half in the picture as well. While a party
+	# arrives _spot_of changes as each teammate steps onto the pitch.
+	if key >= 0:
+		return to_global(_ball_pos())
 	var me := _spot_of(key) if _players.has(key) else Vector3.ZERO
 	var across := Vector3(-signf(me.x if absf(me.x) > 0.01 else -1.0) * _half.x * 0.6, 1.2, me.z * 0.5)
 	return to_global(_ball_pos().lerp(across, 0.4))

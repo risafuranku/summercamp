@@ -238,6 +238,9 @@ func warden_focus(key: int) -> Vector3:
 	if slot < 2:
 		var seat := _slot_global(slot)
 		return seat + parent.global_basis * Vector3(0, 0.6, 5.0)
+	if slot >= 4:
+		# Children watching from the sandpit have no opposite seat.
+		return _seesaw.global_position if _seesaw != null else parent.global_position
 	return _slot_global(5 - slot) + Vector3(0, 0.7, 0)
 
 

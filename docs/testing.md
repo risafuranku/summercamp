@@ -50,6 +50,7 @@ godot --headless --path godot --script res://tools/lang_check.gd    # the Czech 
 godot --headless --path godot --script res://tools/bistro_check.gd
 godot --headless --path godot --script res://tools/bowling_check.gd   # real ten-pin: the card, the ball's way and back, the deck (pocket, nose, splits)
 godot --headless --path godot res://tools/business_check.tscn   # the books: lots, going off, gear, one order, wages
+godot --headless --path godot res://tools/seats_check.tscn      # guests, four rotations and three camera positions
 godot --headless --path godot res://tools/stride_check.tscn     # one sprint stop at 30, 60 and 144 Hz, redraws and zero head bob
 godot --headless --path godot res://tools/staff_check.tscn      # the hands: ways, applicants, shifts, away, theft, the kitchen's crew
 godot --headless --path godot res://tools/pub_check.tscn        # the pub: the tap from the books, Papa's serve, the hands, the stations

@@ -49,6 +49,13 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   front of the seat, the seat line is 0.45 m up the sprite; for a bar stool put the node at
   stool top - 0.45, in front of the stool, or its seat cuts the legs.
 
+- Guest directions use the same seat and target as the warden. The seat key
+  is guest id × 10 + member. Spectators without a seat look at the attraction's
+  world position. In the queue at the corn stand guests look at its counter.
+  Only mirror the single view of a kick or a bat. The atlas already mirrors
+  each directional frame including its foot offset. Run `seats_check` after
+  editing the seats, the court, or the guest's angle to the camera.
+
 - **The warden in an attraction** (`scripts/attractions/warden_play.gd`): the attraction
   places a stand-in through its own `pose_member(0, key, ...)` with a warden key (-11 the
   host's warden, -12 the other's: keys below 0 are never guests, nor counted in

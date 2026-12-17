@@ -495,7 +495,7 @@ func _update_party(party: Dictionary, now: float, _delta: float) -> void:
 		heading.y = 0.0
 	# At the fire, on the slide, on the pitch: the attraction places and poses them
 	# (scripts/attractions/: campfire.gd, slide_ride.gd, pitch_play.gd).
-	var posed: Node = null
+	var posed: Node3D = null
 	if dwell_phase and kind == "visit" and not bool(act.get("queued", false)) and OPEN_AIR_TYPES.has(str(act.get("target_type", ""))):
 		posed = _attraction_at(party.get("target_tile", Vector2i(-1, -1)))
 	var marker_pos := lead_pos
@@ -511,12 +511,16 @@ func _update_party(party: Dictionary, now: float, _delta: float) -> void:
 		if posed != null and posed.pose_member(int(info.get("id", 0)), i, members.size(), member, msprite, info, _time):
 			if i == 0:
 				marker_pos = member.position + Vector3(0, float(member.get_meta("marker_drop", 0.0)), 0)
-			# A pose drawn from every side: facing what they are at (the fire, the table).
+			# The seat, the facing swing, or the ball. A building's
+			# footprint starts at a corner and says nothing about a seat.
 			var pf := _figure(msprite)
-			if pf != null and cam != null:
-				var at_att := _tile_center(party.get("target_tile", Vector2i.ZERO))
-				pf.face(at_att - member.global_position)
-				pf.show(cam.global_position)
+			if pf != null:
+				var key := int(info.get("id", 0)) * 10 + i
+				# The corn stand has a counter, no rider's view.
+				var focus: Vector3 = posed.warden_focus(key) if posed.has_method("warden_focus") else posed.global_position
+				pf.face(focus - member.global_position)
+				if cam != null:
+					pf.show(cam.global_position)
 			continue
 		POSES.set_pose(msprite, str(info.get("sprite_path", "")), "")
 		# Back on the ground after an attraction that lifted them off it (the slide).
@@ -584,7 +588,7 @@ func _update_party(party: Dictionary, now: float, _delta: float) -> void:
 			var look := heading
 			if not walking:
 				# Jumping aside: the way they jump (away from it), not at it.
-				look = Vector3.ZERO if party.has("dodge") else _standing_look(party, act, lead_pos, pos, members.size())
+				look = Vector3.ZERO if party.has("dodge") else _standing_look(party, act, lead_pos, pos, members.size(), posed)
 			_drive_figure(fig, member, to, walking or party.has("dodge"), look, _delta)
 			if cam != null:
 				fig.show(cam.global_position)
@@ -686,12 +690,14 @@ func _drive_figure(fig: DOOM, member: Node3D, to: Vector3, moving: bool, look: V
 ## Where a standing guest looks: at a warden who looks at them up close or calls on the
 ## megaphone; in a queue at the door they wait at, round an attraction at it, in a party at
 ## the others; alone, the way they were going.
-func _standing_look(party: Dictionary, act: Dictionary, lead_pos: Vector3, pos: Vector3, count: int) -> Vector3:
+func _standing_look(party: Dictionary, act: Dictionary, lead_pos: Vector3, pos: Vector3, count: int, attraction: Node3D = null) -> Vector3:
 	# A warden looking at them up close, or on the megaphone: at them.
 	if Time.get_ticks_msec() < int(party.get("heed_ms", 0)):
 		return (party["heed_at"] as Vector3) - pos
 	if bool(act.get("queued", false)):
 		return lead_pos - pos
+	if attraction != null:
+		return attraction.global_position - pos
 	var tt: Vector2i = party.get("target_tile", Vector2i(-1, -1))
 	if tt.x >= 0 and OPEN_AIR_TYPES.has(str(act.get("target_type", ""))):
 		return _tile_center(tt) - pos
@@ -978,7 +984,8 @@ func _dwell_spot(act: Dictionary, to_tile: Vector2i, goal_world: Vector3, seed_i
 	var type := str(act.get("target_type", ""))
 	if OPEN_AIR_TYPES.has(type):
 		# Stand around the attraction, facing it.
-		var center: Vector3 = _grid_manager.grid_to_world(to_tile)
+		var attraction := _attraction_at(to_tile) as Node3D
+		var center: Vector3 = attraction.global_position if attraction != null else _tile_center(to_tile)
 		var angle := rng.randf() * TAU
 		return center + Vector3(cos(angle), 0.0, sin(angle)) * rng.randf_range(1.6, 2.4)
 	return goal_world + Vector3(rng.randf_range(-0.9, 0.9), 0.0, rng.randf_range(-0.9, 0.9))
