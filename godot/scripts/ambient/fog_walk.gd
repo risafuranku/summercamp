@@ -9,7 +9,7 @@ extends Node3D
 ## in the fog's colour), then clears as you come out the other side. Banks you have left
 ## far behind turn up again ahead. In the fog all day, thinner in the small hours and at
 ## first light, none by day; not in rain, not in a room. Made by weather_visuals.gd beside
-## ground_life.gd's low mist (that one keeps round you).
+## ground_life.gd's lower banks.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const FPS := 12.0
@@ -29,6 +29,7 @@ var player_getter: Callable
 var _rng := RandomNumberGenerator.new()
 var _banks: Array = []            # {sprite, pos: Vector3, half: float}
 var _amount := 0.0
+var _low := 0.0
 var _acc := 0.0
 var _t := 0.0
 var _layer: CanvasLayer
@@ -83,49 +84,64 @@ func _main() -> Node:
 	return INSTANCE.main_of(self) if is_inside_tree() else null
 
 
-## How much of it there is now: the fog all day, the small hours and first light a little.
-func _want(main: Node) -> float:
-	var h: float = float(main.get("_time_of_day_hours")) if main.get("_time_of_day_hours") != null else 12.0
-	var w: int = int(main.get("_weather_state")) if main.get("_weather_state") != null else 0
-	if w == 2 or w == 6:
+## In true fog the banks reach the eye. Between the pines at dawn
+## they hang low, then lift. In a wind the hollows clear first.
+static func _bank_amount(h: float, weather: int) -> float:
+	if weather == 2 or weather == 6:
 		return 1.0
-	if w >= 3 and w <= 5:
+	if weather in [3, 4, 5] or h > 8.5:
 		return 0.0
-	if h >= 5.0 and h < 8.5:
-		return 0.55 * clampf((8.5 - h) / 2.0, 0.0, 1.0)
-	if h >= 1.0 and h < 5.0:
-		return 0.35
-	return 0.0
+	var k := smoothstep(0.75, 1.5, h) * (1.0 - smoothstep(6.25, 8.5, h))
+	return k * (0.35 + 0.2 * smoothstep(4.5, 5.75, h)) * (0.55 if weather == 1 else 1.0)
+
+
+func _clear(main: Node) -> void:
+	if not visible:
+		return
+	visible = false
+	for tr in _veil:
+		tr.visible = false
+	_fill.visible = false
+	_veil_k = 0.0
+	_set_boost(main, 0.0)
 
 
 func _process(delta: float) -> void:
-	var main := _main()
-	var p: Node3D = player_getter.call() if player_getter.is_valid() else null
-	var indoors: bool = main == null or (main.has_method("_is_any_interior_open") and bool(main.call("_is_any_interior_open")))
-	if p == null or indoors or main.get("_menu_mode") != false:
-		visible = false
-		for tr in _veil:
-			tr.visible = false
-		_fill.visible = false
-		_veil_k = 0.0
-		_set_boost(main, 0.0)
-		return
-	visible = true
-	_t += delta
-	_amount = move_toward(_amount, _want(main), delta * 0.03)
 	_acc += delta
+	# Clear the screen veil immediately when stepping indoors. The banks
+	# themselves move in twelfths. During a clear day they can all sleep.
+	if _acc < 1.0 / FPS and _veil_k == 0.0:
+		return
+	var main := _main()
+	if main == null or main.get("_menu_mode") != false or main._is_any_interior_open():
+		_clear(main)
+		_acc = 0.0
+		return
 	if _acc < 1.0 / FPS:
 		return
 	var dt := _acc
 	_acc = 0.0
+	var wv = main.get("_weather_visuals")
+	var h: float = main.get("_time_of_day_hours")
+	var w: int = main.get("_weather_state")
+	if wv != null:
+		h = wv._season_hour(h)
+	_amount = move_toward(_amount, _bank_amount(h, w), dt * 0.03)
+	var low := smoothstep(4.25, 5.5, h) * (1.0 - smoothstep(6.3, 8.5, h)) if w != 2 and w != 6 else 0.0
+	_low = move_toward(_low, low, dt * 0.1)
+	if _amount <= 0.0 or not player_getter.is_valid() or player_getter.call() == null:
+		_clear(main)
+		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
+		_clear(main)
 		return
+	visible = true
+	_t += dt
 	var eye := cam.global_position
 	var fwd := -cam.global_transform.basis.z
 	var fwd2 := Vector2(fwd.x, fwd.z).normalized()
-	var wv = main.get("_weather_visuals")
-	var wind: Vector2 = wv.get("wind_dir") if wv != null and wv.get("wind_dir") is Vector2 else Vector2(0.94, 0.34)
+	var wind: Vector2 = wv.wind_dir if wv != null else Vector2(0.94, 0.34)
 	var tint := Color(0.72, 0.76, 0.82)
 	var env := get_world_3d().environment if get_world_3d() != null else null
 	if env != null and env.fog_enabled:
@@ -153,10 +169,11 @@ func _process(delta: float) -> void:
 		# and at the far edge of where it is drawn.
 		var a := _amount * clampf((dist - half * INSIDE) / 4.0, 0.0, 1.0) * clampf((FAR - dist) / 8.0, 0.0, 1.0) * 0.75
 		a = floorf(a * 4.0 + 0.5) / 4.0 * 0.7
-		sp.global_position = pos + Vector3(0, sin(_t * 0.25 + pos.x) * 0.08, 0)
+		sp.scale.y = 1.0 - 0.4 * _low
+		sp.global_position = pos + Vector3(0, sin(_t * 0.25 + pos.x) * 0.08 - _low * 0.54, 0)
 		sp.modulate = Color(tint.r, tint.g, tint.b, a)
 		sp.visible = a > 0.01
-	_veil_k = move_toward(_veil_k, inside * _amount, dt * 1.4)
+	_veil_k = move_toward(_veil_k, inside * _amount * (1.0 - 0.7 * _low), dt * 1.4)
 	_set_boost(main, _veil_k * WALK_FOG)
 	_draw_veil(cam, tint, dt)
 

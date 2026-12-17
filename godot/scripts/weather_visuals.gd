@@ -76,7 +76,7 @@ const DAWN_SKY_FULL_HOUR: float = 6.0
 const DAWN_SKY_END_HOUR: float = 7.25
 ## How far toward the dawn's light the ground has come when the day's fade starts (6:15):
 ## it has followed the sky up from DAWN_SKY_START_HOUR.
-const PRE_DAWN: float = 0.75
+const PRE_DAWN: float = 0.86
 ## The sun and the clouds (Grok, tools/artgen/light_sprites.py spr_sun, night_sky.py clouds).
 const SUN_TEX := "res://assets/textury/skybox/sun.png"
 const CLOUD_TEX := "res://assets/textury/skybox/cloud_%d.png"
@@ -1193,14 +1193,16 @@ var _night_profile = _make_time_profile(
 
 var _dawn_profile = _make_time_profile(
 	Color(0.52, 0.62, 0.70),
-	Color(0.55, 0.59, 0.68),
-	0.78,
-	Color(0.72, 0.69, 0.76),
-	0.0130,
-	0.34,
-	Color(1.0, 0.78, 0.58),
-	0.74,
-	0.50,
+	# The east glows before the disc clears the pines. The sky already
+	# lights the path in front of you, the hollows still hold the mist.
+	Color(0.63, 0.68, 0.80),
+	1.15,
+	Color(0.76, 0.73, 0.80),
+	0.0114,
+	0.22,
+	Color(1.0, 0.74, 0.48),
+	1.15,
+	0.36,
 	Vector3(0.94, 0.91, 0.85),
 	0.10,
 	0.0096,
@@ -1249,11 +1251,10 @@ var _late_day_profile = _make_time_profile(
 # the sky, the haze rose (one flat red over everything before: inventory 20. 10.).
 var _evening_profile = _make_time_profile(
 	Color(0.94, 0.44, 0.22),
-	Color(0.49, 0.42, 0.54),
-	# (0.72 -> 0.86, 24. 11.: the sun gone under, the sky's red still lights the meadow.)
-	0.86,
-	Color(0.74, 0.48, 0.48),
-	0.0078,
+	Color(0.59, 0.55, 0.67),
+	1.09,
+	Color(0.78, 0.52, 0.52),
+	0.0072,
 	# Over the sky only a little (it washed the red salmon: the user 20. 10.).
 	0.07,
 	Color(1.0, 0.50, 0.28),
@@ -1269,16 +1270,16 @@ var _evening_profile = _make_time_profile(
 # The blue hour (19:00): blue, the last red only low in the west's sky.
 var _dusk_profile = _make_time_profile(
 	Color(0.16, 0.18, 0.40),
-	Color(0.26, 0.30, 0.46),
-	# (0.38 -> 0.52, 24. 11.: under the blood-red and the blue sky the camp was black.)
-	0.52,
-	Color(0.31, 0.32, 0.46),
-	0.0116,
+	# Indirect blue light from the open sky, even with the sun below the trees.
+	Color(0.44, 0.48, 0.67),
+	0.86,
+	Color(0.48, 0.45, 0.60),
+	0.0102,
 	0.08,
 	Color(0.90, 0.40, 0.32),
 	0.08,
-	0.72,
-	Vector3(0.80, 0.84, 1.0),
+	0.52,
+	Vector3(0.82, 0.85, 1.0),
 	0.12,
 	0.0108,
 	0.058,
@@ -1466,21 +1467,22 @@ func direction_to_source_from_hour(hour: float) -> Vector3:
 	var center = _get_celestial_map_center_world()
 	var half_span = _get_celestial_path_half_span()
 	var max_altitude = half_span * 0.92
-	var source_pos = Vector3(center.x - half_span, 0.0, center.z)
+	# Map and compass: east is +X. Use the same arc for the disc and the shadows.
+	var source_pos = Vector3(center.x + half_span, 0.0, center.z)
 
 	if _is_hour_in_window(h, SUNRISE_HOUR, SUNSET_HOUR):
 		var day_mid = (SUNRISE_HOUR + SUNSET_HOUR) * 0.5
 		if h <= day_mid:
 			var t_rise = inverse_lerp(SUNRISE_HOUR, day_mid, h)
 			source_pos = Vector3(
-				lerpf(center.x - half_span, center.x, t_rise),
+				lerpf(center.x + half_span, center.x, t_rise),
 				lerpf(0.0, max_altitude, t_rise),
 				center.z
 			)
 		else:
 			var t_set = inverse_lerp(day_mid, SUNSET_HOUR, h)
 			source_pos = Vector3(
-				lerpf(center.x, center.x + half_span, t_set),
+				lerpf(center.x, center.x - half_span, t_set),
 				lerpf(max_altitude, 0.0, t_set),
 				center.z
 			)
@@ -1491,14 +1493,14 @@ func direction_to_source_from_hour(hour: float) -> Vector3:
 		if night_progress <= 0.5:
 			var t_night_fall = night_progress / 0.5
 			source_pos = Vector3(
-				lerpf(center.x + half_span, center.x, t_night_fall),
+				lerpf(center.x - half_span, center.x, t_night_fall),
 				lerpf(0.0, -max_altitude * 0.88, t_night_fall),
 				center.z
 			)
 		else:
 			var t_night_rise = (night_progress - 0.5) / 0.5
 			source_pos = Vector3(
-				lerpf(center.x, center.x - half_span, t_night_rise),
+				lerpf(center.x, center.x + half_span, t_night_rise),
 				lerpf(-max_altitude * 0.88, 0.0, t_night_rise),
 				center.z
 			)
@@ -1790,7 +1792,25 @@ func _push_sky() -> void:
 	_sky_param("to_t", roundf(float(_sky_now[2]) * SKY_BLEND_STEPS) / SKY_BLEND_STEPS)
 	_sky_param("blend", roundf(blend * SKY_BLEND_STEPS) / SKY_BLEND_STEPS)
 	_sky_param("stars", roundf(_starry(from, _sky_now, blend) * SKY_BLEND_STEPS) / SKY_BLEND_STEPS)
+	var light := lerpf(_afterglow(from), _afterglow(_sky_now), blend)
+	_sky_param("afterglow", roundf(light * SKY_BLEND_STEPS) / SKY_BLEND_STEPS)
 	_sky_param("pixel_rad", _sky_pixel_rad())
+
+
+## Only the clear dawn and sunset panoramas take the directional light.
+## Follow their actual weights, including a change of weather mid-sunset.
+func _afterglow(pair: Array) -> float:
+	return lerpf(_sky_heat(pair[0]), _sky_heat(pair[1]), float(pair[2]))
+
+
+func _sky_heat(path: String) -> float:
+	if path in SKY_TEX_DAWN_PATHS:
+		return 0.72
+	if path == SKY_TEX_BLOOD_PATHS[0]:
+		return -1.0
+	if path == SKY_TEX_SUNSET_PATHS[0] or path == SKY_TEX_SUNSET_PATHS[1]:
+		return -0.75
+	return 0.0
 
 
 ## How much of what is shown is the clear night (it alone has stars).

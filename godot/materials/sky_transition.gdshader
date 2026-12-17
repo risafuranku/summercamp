@@ -17,6 +17,8 @@ uniform float stars : hint_range(0.0, 1.0) = 0.0;
 // The size of the render's pixel on the sky (radians): from the camera's lens and the render's
 // lines (weather_visuals).
 uniform float pixel_rad = 0.0036;
+// Positive for first light in the east, negative for the last light in the west.
+uniform float afterglow = 0.0;
 
 const float STAR_CELLS = 72.0;
 
@@ -77,6 +79,16 @@ void sky() {
 	vec3 col_from = mix(texture(from_a, SKY_COORDS).rgb, texture(from_b, SKY_COORDS).rgb, from_t);
 	vec3 col_to = mix(texture(to_a, SKY_COORDS).rgb, texture(to_b, SKY_COORDS).rgb, to_t);
 	COLOR = mix(col_from, col_to, blend);
+	if (abs(afterglow) > 0.001) {
+		// Keep the panorama's cloud detail. Let the warmth fall away
+		// overhead and on the side of the lake opposite the sun.
+		float toward = EYEDIR.x * sign(afterglow);
+		float warm = smoothstep(0.0, 0.95, toward) * (1.0 - smoothstep(0.04, 0.55, EYEDIR.y));
+		float cool = smoothstep(-0.65, 1.1, EYEDIR.y * 1.8 - toward);
+		vec3 shade = vec3(COLOR.r * 0.48, COLOR.g * 0.93 + COLOR.r * 0.072, COLOR.b * 1.15 + COLOR.r * 0.27);
+		vec3 dusk = mix(COLOR, shade, cool);
+		COLOR = mix(COLOR, dusk * (1.0 + vec3(0.35, 0.17, 0.05) * warm), abs(afterglow));
+	}
 	if (stars > 0.001 && !AT_CUBEMAP_PASS && EYEDIR.y > 0.0) {
 		float low = smoothstep(0.02, 0.16, EYEDIR.y);
 		// They go out as the sky behind them lightens.

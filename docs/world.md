@@ -120,13 +120,12 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 - **`camp_lake.in_water` is false on a jetty:** `body_world._on_foot` splashes and plays an oar's stroke on whatever it calls water.
 
-- **The dawn and the dusk light follow the sky** (24. 11., the environment pass, `tools/env_shots.tscn`,
-  `--part=twilight`): the sky's dawn texture comes in from 5:15 (`DAWN_SKY_START_HOUR`), the
-  ground's light only from 6:15, so at 6:15 a pink sky stood over a black camp. Since then the
-  night's profile eases toward the dawn's from 5:15 (`weather_visuals.PRE_DAWN` of the way by
-  6:15, the night overlay with it), and the evening's and the blue hour's ambient are higher
-  (0.86, 0.52): the meadow under the red sky after sunset is dim, not black. At full night the haze separates the far trees while
-  the foreground still needs the torch.
+- **First and last light** follow the same sky clock as the low mist. The east (+X)
+  is warm at dawn, the west (−X) at sunset. Only the clear dawn, sunset and blood
+  panoramas take the extra colour. At night the torch still matters. The low
+  banks drift with the wind, stay behind when you walk on and sleep when dry.
+  The veil at eye height remains for fog and the anomaly. Check both directions
+  from the same ground with `tools/env_shots.tscn -- --part=shore`.
 
 ## Wind through the camp
 

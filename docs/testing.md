@@ -90,6 +90,7 @@ python godot/tools/coop_mail.py OUT [SAVE]  # mail for two in a camp hosted from
 godot --headless --path godot --script res://tools/night_swell_check.gd   # the nights by the guests: a step at a time, up and down, what the night may have
 # windowed, --audio-driver Dummy, -- --out=DIR: res://tools/theatre_check.tscn   what comes down from the god cursor against the rooms in buildings: the cabin's leaf, two vans
 # windowed, --audio-driver Dummy, -- --out=DIR: res://tools/env_shots.tscn   the camp's light through a day (dawn to night), fog, rain; --part=twilight: 5:24-6:30 and 18:53-20:06
+#   --part=shore [--morning|--evening]    seed 98, both bearings, sunrise and sunset, fog and rain (daylight_check runs headless)
 # Playtest 4. 11. checks (windowed, --audio-driver Dummy, -- --out=DIR):
 #   res://tools/dvere_check.tscn     every building's door in and out on foot (pictures of the doorway, frame times)
 #   res://tools/okna_check.tscn      the cabins'/caravans' windows from afar (the baked room cubes) against the live view; --part=dump|debug

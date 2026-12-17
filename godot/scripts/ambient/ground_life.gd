@@ -56,6 +56,7 @@ var _frozen := false
 const ICE := Color(0.84, 0.9, 0.97)
 var _mist: Array = []            # {sprite, off: Vector3, drift}
 var _mist_amount := 0.0
+var _mist_centre := Vector3.INF
 var _ring_frames: Array = []     # the ripple's frames: regions of RING_TEX
 var _ring_tex: Texture2D
 var _acc := 0.0
@@ -153,6 +154,8 @@ func _ready() -> void:
 		sp.transparent = true
 		sp.shaded = false
 		sp.pixel_size = _rng.randf_range(0.11, 0.16)
+		sp.visible = false
+		sp.scale.y = 0.55
 		sp.modulate = Color(0.75, 0.78, 0.82, 0.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sp)
@@ -340,24 +343,17 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
-	var night := h >= 21.0 or h < 5.0
-	var small_hours := h >= 1.0 and h < 5.0
-	var want_mist := 0.0
-	if wtr == 2:
-		want_mist = 1.0
-	elif h >= 5.0 and h < 8.5:
-		# First light: the mist at its thickest, lifting from half past six (the dawn was
-		# flat and bare: inventory 20. 10.).
-		want_mist = 0.75 * clampf((8.5 - h) / 2.0, 0.0, 1.0)
-	elif night:
-		want_mist = 0.55 if small_hours else 0.35
-	if _rain > 0.6:
-		want_mist *= 0.4
-	_mist_amount = move_toward(_mist_amount, want_mist, delta * 0.03)
 	_acc += delta
 	if _acc < 1.0 / FPS:
 		return
+	var dt := _acc
 	_acc = 0.0
+	var weather = main_n.get("_weather_visuals") if main_n != null else null
+	# The thaw and the puddles follow the real clock. The mist lifts with
+	# the sun, which rises later towards the end of the month.
+	var sun_hour: float = weather._season_hour(h) if weather != null else h
+	var want_mist := _low_mist(sun_hour, wtr)
+	_mist_amount = move_toward(_mist_amount, want_mist, dt * 0.03)
 	var centre := p.global_position
 	if _anchor == Vector3.INF or Vector2(_anchor.x - centre.x, _anchor.z - centre.z).length() > PUDDLE_CELL * 0.5:
 		_anchor = centre
@@ -385,7 +381,6 @@ func _process(delta: float) -> void:
 			r.region_rect = _ring_frames[mini(3, int(float(rg["t"]) / 0.15))]
 	# The mist drifts round you, low, dimmer the further. It is the fog's own colour for
 	# the hour (it stood out pale blue-grey in a dark red evening: playtest 18. 10.).
-	var wind := Vector3(cos(_t * 0.01), 0, sin(_t * 0.013))
 	var tint := Color(0.72, 0.76, 0.82)
 	var env := get_world_3d().environment if get_world_3d() != null else null
 	if env != null and env.fog_enabled:
@@ -399,18 +394,54 @@ func _process(delta: float) -> void:
 			pm.emission = tint.lerp(ICE, 0.65) if _frozen else tint
 			pm.emission_texture = null if _frozen else pm.albedo_texture
 			pm.emission_energy_multiplier = 0.55 if _frozen else sky_k
+	if _mist_amount > 0.0 or _mist_centre != Vector3.INF:
+		var wind: Vector2 = weather.wind_dir if weather != null else Vector2(0.94, 0.34)
+		_step_mist(centre, wind, tint, dt)
+	_step_drips(centre, tint)
+
+
+static func _low_mist(h: float, weather: int) -> float:
+	if weather == 2:
+		return 1.0
+	var amount := 0.0
+	if h < 8.5:
+		amount = 0.35 + 0.2 * smoothstep(0.5, 1.5, h) + 0.24 * smoothstep(4.5, 5.75, h)
+		amount *= 1.0 - smoothstep(6.25, 8.5, h)
+	elif h >= 21.0:
+		amount = 0.35 * smoothstep(21.0, 22.0, h)
+	if weather in [4, 5]:
+		return amount * 0.4
+	return amount * 0.55 if weather == 1 else amount
+
+
+## Keep a bank in place when the player walks past. Offset coordinates
+## keep the same pool on the far side of a bus journey. Recycle a bank
+## at zero opacity at the far edge. A walk through its middle is fine.
+func _step_mist(centre: Vector3, wind: Vector2, tint: Color, dt: float) -> void:
+	if _mist_amount <= 0.0:
+		for ms in _mist:
+			ms.sprite.visible = false
+		_mist_centre = Vector3.INF
+		return
+	var moved := Vector3.ZERO if _mist_centre == Vector3.INF else centre - _mist_centre
+	moved.y = 0.0
+	if moved.length_squared() > 38.0 * 38.0:
+		moved = Vector3.ZERO
+	_mist_centre = centre
+	var drift := Vector3(wind.x, 0, wind.y) * dt
 	for ms in _mist:
-		var sp: Sprite3D = ms["sprite"]
-		var off: Vector3 = ms["off"]
-		off += wind * float(ms["drift"]) / FPS
-		if off.length() > 38.0 or off.length() < 10.0:
-			off = -off.normalized() * 30.0 if off.length() > 38.0 else off.normalized() * 12.0
-		ms["off"] = off
-		sp.global_position = Vector3(centre.x + off.x, 0.6 + sin(_t * 0.2 + off.x) * 0.15, centre.z + off.z)
-		var a := _mist_amount * 0.9 * clampf((off.length() - 10.0) / 10.0, 0.2, 1.0)
+		var sp: Sprite3D = ms.sprite
+		var off: Vector3 = ms.off + drift * float(ms.drift) - moved
+		var d := off.length()
+		if d > 38.0:
+			off *= -37.5 / d
+			d = 37.5
+		ms.off = off
+		var x := centre.x + off.x
+		sp.global_position = Vector3(x, 0.42 + sin(_t * 0.2 + x) * 0.12, centre.z + off.z)
+		var a := _mist_amount * smoothstep(5.0, 14.0, d) * (1.0 - smoothstep(29.0, 38.0, d))
 		sp.modulate = Color(tint.r, tint.g, tint.b, a)
 		sp.visible = a > 0.01
-	_step_drips(centre, tint)
 
 
 ## The drops after the rain: off an eave near you or a tree's branch, falling, a crown where
