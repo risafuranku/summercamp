@@ -121,7 +121,7 @@ func _ready() -> void:
 			["eval", TT + "._room._clicked('door4')"], ["wait", 16.0], ["motel_see", "in_four"], ["coop_signal", "client_in4"],
 			["coop_wait_file", "host_tv"], ["wait", 1.5], ["motel_see", "set_on"], ["shot", "client_tv"], ["coop_signal", "client_tv"],
 			["coop_wait_file", "host_bed"], ["wait", 3.0],
-			["eval", TT + "._room.set('_base_rot', Vector3(-0.3, 3.0, 0))"], ["wait", 0.8],
+			["look_at_bed"], ["wait", 4.5],
 			["motel_see", "mate_asleep"], ["shot", "client_mate_asleep"],
 			["eval", TT + "._room._clicked('bed')"], ["wait", 2.0], ["coop_signal", "client_bed"],
 			["coop_wait_file", "host_woken"], ["wait", 1.0], ["motel_see", "woken"], ["shot", "client_woken"], ["coop_signal", "client_woken"],
@@ -141,6 +141,10 @@ func _run_step(step: Array) -> void:
 		"shot":
 			if DisplayServer.get_name() != "headless":
 				super._run_step(step)
+		"look_at_bed":
+			var room = _main._interior_manager.town_trip().get("_room")
+			if room != null and room.walker != null:
+				room.walker.go("bedfoot", Callable(), Vector3(-0.46, -2.57, 0))
 		"motel_see":
 			var trip = _main._interior_manager.town_trip()
 			var room = trip.get("_room")
@@ -179,7 +183,12 @@ func _run_step(step: Array) -> void:
 				var v = room.get("_view")
 				if v != null:
 					if v.get("_sleepers") != null:
-						sleepers = (v.get("_sleepers") as Dictionary).size()
+						for sl in (v.get("_sleepers") as Dictionary).values():
+							if not is_instance_valid(sl) or not sl.is_visible_in_tree() or sl.texture == null:
+								continue
+							var pillow: Vector3 = sl.global_position + sl.global_basis.y * 0.36
+							if room._cam.is_position_in_frustum(pillow):
+								sleepers += 1
 					if v.get("flames") != null:
 						flames = (v.get("flames") as Array).size()
 			var key: bool = trip._has_motel_key()

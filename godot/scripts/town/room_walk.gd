@@ -382,5 +382,7 @@ func stop() -> void:
 
 
 func free_all() -> void:
+	on_go = Callable()
+	_tw = null
 	if _steps != null and is_instance_valid(_steps):
 		_steps.queue_free()

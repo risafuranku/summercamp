@@ -2366,6 +2366,18 @@ func close() -> void:
 	_peep_layer = null
 	_peeping = false
 	room._cam.cull_mask = 0xFFFFF
+	release_room()
+
+
+## The radio, room-specific interactions, and pending door callbacks can
+## point back to this RefCounted view. Drop the owning side after saving.
+## Delayed callbacks can still check _alive() on a closed view.
+func release_room() -> void:
+	_closed = true
+	quirk = null
+	radio = null
+	_crew = null
+	_walker = null
 
 
 ## Debug (tools/shot_driver.gd): woken now by `kind`, as if the night had done it.

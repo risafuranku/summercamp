@@ -749,3 +749,9 @@ func close() -> void:
 			(p as Node).queue_free()
 	_players.clear()
 	room._env.fog_enabled = false
+	release_room()
+
+
+func release_room() -> void:
+	_crew = null
+	_walker = null

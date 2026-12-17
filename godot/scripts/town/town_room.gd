@@ -446,6 +446,13 @@ func stand_mates(ids: Array, spots: Array, face := Vector3.INF) -> void:
 			fig.show_at(_root.to_global(p), "stand", false, aim)
 
 
+# Returning to the menu or quitting while a room is still open does not go
+# through the door. Release the same references, without saving or playing an exit.
+func _exit_tree() -> void:
+	if _view != null and _view.has_method("release_room"):
+		_view.release_room()
+
+
 func close() -> void:
 	if not _open:
 		return
@@ -456,6 +463,7 @@ func close() -> void:
 		_view = null
 	elif _counter != null:
 		_counter.end()
+	walker = null
 	_open = false
 	visible = false
 	_glint.clear()

@@ -336,6 +336,10 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
   in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
   `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.
+- `motel_visit_check` checks the lifetime of the hall, lobby, all four bookable
+  rooms, a second visit to number four and quitting with a room open. The walker's
+  callback, the room quirks and its radio can keep their parent view alive.
+  Do not retain them after `close()` or while quitting in the middle of a visit.
 - `town_pairs_check` puts four wardens at a bus door and a motel junction. It
   checks room positions and walking directions at the origin and in two translated,
   rotated rooms, including a return before the outgoing warden reaches the door.
