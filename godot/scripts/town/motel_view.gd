@@ -367,7 +367,8 @@ func _lobby_spots() -> Dictionary:
 	var c: Vector3 = parts.get("counter", Vector3(0, 1.1, 0.55))
 	var hx := PLAN.LOBBY_HALL_X
 	return {
-		"door": {"at": Vector3(door.x, 1.6, door.z + 0.7), "rot": Vector3(deg_to_rad(-5.0), PI - 0.31, 0.0)},
+		"door": {"at": Vector3(door.x, 1.6, door.z + 0.7), "rot": Vector3(deg_to_rad(-5.0), PI - 0.31, 0.0),
+			"beside": [Vector3(door.x + 0.54, 0, door.z + 1.85), Vector3(door.x - 1.62, 0, door.z + 1.85)]},
 		"desk": {"at": Vector3(c.x + 0.1, 1.6, c.z - 0.82), "rot": r.call(-1.0, 180.0)},
 		"end": {"at": Vector3(hx, 1.6, c.z - 0.82), "rot": r.call(-4.0, 180.0)},
 		"hall": {"at": Vector3(hx, 1.6, PLAN.lobby_size().z * 0.5 - 0.62), "rot": r.call(-4.0, 180.0)},
@@ -2166,11 +2167,14 @@ func place_mates(mates: Dictionary, ids: Array) -> void:
 		if fig == null:
 			continue
 		if n != 0 and bool(INSTANCE.coop(room).state_of(i).get("z", false)):
+			# The standing figure's network step would otherwise show it again.
+			fig.set_process(false)
 			fig.visible = false
 			_lay(i)
 			continue
+		fig.set_process(true)
 		fig.visible = true
-		if not _crew.mates.has(i):
+		if not _crew.mates.has(i) or _crew.mates[i]["fig"] != fig:
 			_crew.put(i, fig, str(trip.mate_spot(i)) if trip != null and trip.has_method("mate_spot") else "door")
 			# Somebody came in: the door, and the room as it is, for them.
 			_play("backroom/room_door_open.mp3" if n != 0 or str(trip.mate_spot(i)) == "hall" else "dvereotevrit.mp3", -13.0)

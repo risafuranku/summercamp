@@ -345,7 +345,7 @@ func _process(delta: float) -> void:
 	var pb: Vector3 = sb.get("p", pa - lift) + lift
 	if pa.distance_to(pb) > SNAP_DIST:
 		f = 1.0
-	var inside := bool(sb.get("in", false))
+	var inside := bool(sb.get("in", false)) and not bool(sb.get("at_stop", false))
 	visible = not inside
 	# At work out in the camp (hold R at a lamp, a branch sawn, rubbish bagged) or fishing
 	# on the far shore: that, where they stand.

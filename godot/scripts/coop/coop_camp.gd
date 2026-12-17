@@ -1276,6 +1276,8 @@ func local_warden() -> Dictionary:
 	var town_place: String = trip.coop_place() if trip != null and trip.has_method("coop_place") else ""
 	if town_place != "":
 		s["tr"] = town_place
+	elif trip != null and trip.at_ticket_stop():
+		s["at_stop"] = true
 	# Down the sewer's pipes: where, for the other warden down there too (pipe_mate.gd).
 	if main._sewer_pipe_minigame != null and main._sewer_pipe_minigame.is_open() and main._sewer_pipe_minigame.has_method("coop_pipe_state"):
 		var pipe: Dictionary = main._sewer_pipe_minigame.coop_pipe_state()

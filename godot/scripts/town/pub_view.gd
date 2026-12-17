@@ -315,15 +315,11 @@ func wants_out() -> bool:
 	return true
 
 
-func place_mates(mates: Dictionary, ids: Array) -> void:
-	var k := 0
-	for id in ids:
-		var fig = mates.get(int(id))
-		if fig == null:
-			continue
-		fig.visible = true
-		fig.show_at(Vector3(0.9 if k % 2 == 0 else -0.6, 0.0, -0.6 + 0.4 * float(k / 2)), "stand")
-		k += 1
+const MATE_SPOTS := [Vector3(1.32, 0, -0.54), Vector3(-0.74, 0, -0.44), Vector3(1.52, 0, 0.34)]
+
+
+func place_mates(_mates: Dictionary, ids: Array) -> void:
+	room.stand_mates(ids, MATE_SPOTS, Vector3(0, 0, -1.57))
 
 
 func close() -> void:

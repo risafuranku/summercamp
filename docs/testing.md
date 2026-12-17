@@ -336,5 +336,12 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
   in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
   `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.
-- For two rendered instances use `godot/tools/motel_coop.py`. The player’s PDA and
-  waypoint stay local. Purchases, keys and doors use the existing shared simulation.
+- `town_pairs_check` puts four wardens at a bus door and a motel junction. It
+  checks room positions and walking directions at the origin and in two translated,
+  rotated rooms, including a return before the outgoing warden reaches the door.
+- For two rendered instances use `godot/tools/motel_coop.py`. It checks the street,
+  timetable, sight of the other player in all three shops, separation at the desk,
+  corridor and room, and a sleeper with no upright double. The headless camera check
+  uses the same 16:9 view as the windows. Inspect the shop shots for clear tills.
+  The player’s PDA and waypoint stay local. Purchases, keys and doors use the
+  existing shared simulation.

@@ -6,6 +6,18 @@ Two to four wardens, the host's authority, and the split screen's instances.
 
 ## Traps
 
+- Liblice. The counter, pew and motel paths are in the room's coordinates.
+  When the viewport shares the landscape, put the other wardens in world space
+  with `_root.to_global()` and turn their facing by the same basis. The room can
+  be a kilometre from the map origin. `TownRoom.stand_mates` handles fixed places.
+  `RoomMates` walks in local space and converts at the last step. At a shared spot
+  it uses a free position beside the spot or on an adjacent walk. A quick return
+  through a door replaces the outgoing figure. While asleep, stop the upright
+  figure's process as well as hiding it.
+- `at_stop` on the warden state keeps the player visible while using the timetable
+  or ticket machine. `in` still protects the close-up as before. Use the assigned
+  slot along the kerb on exit. All joining players once used the same offset.
+
 - The inspection is for a story camp, including a hosted save. Open books travel
   with the host's figures in the reliable `books` fact and the join snapshot.
   Each warden reads the same counts in their language. Both trees pause while

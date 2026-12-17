@@ -28,6 +28,8 @@ func _ready() -> void:
 		["eval", TT + "._ensure_town()"], ["wait", 2.0],
 		["eval", TT + "._put_player(" + TT + "._town.arrive_spot())"], ["wait", 2.0],
 	]
+	if _role == "client":
+		into_town.append_array([["eval", TT + "._put_player(" + TT + "._town.arrive_spot().translated_local(Vector3(0, 0, -3.2)))"], ["wait", 1.0]])
 	# The shops: the host goes in first, the other follows, both look, both come out.
 	var shops := []
 	for p in ["jednota", "pub", "kiosk"]:
@@ -48,7 +50,12 @@ func _ready() -> void:
 		_steps = [["wait_menu"], ["coop_port"], ["coop_look", 0, 0], ["call", "_on_menu_coop_host", []], ["wait_gameplay"], ["wait", 2.0],
 			["eval", "debug_jump_to(1, 10.0)"]]
 		_steps.append_array(into_town)
-		_steps.append_array([["coop_signal", "host_up"], ["coop_wait_file", "client_in_town"]])
+		_steps.append_array([
+			["coop_signal", "host_up"], ["coop_wait_file", "client_in_town"],
+			["wait", 1.0], ["coop_face_partner"], ["wait", 0.6], ["motel_see", "street"], ["shot", "host_street"],
+			["eval", TT + "._open_timetable('town')"], ["wait", 1.0], ["coop_signal", "host_reading"],
+			["coop_wait_file", "client_saw_stop"], ["eval", TT + "._timetable.close_view()"], ["wait", 0.5],
+		])
 		_steps.append_array(shops)
 		_steps.append_array([
 			["eval", TT + "._open_room('chapel')"], ["wait", 2.0], ["coop_signal", "host_chapel"], ["coop_wait_file", "client_chapel"],
@@ -88,7 +95,11 @@ func _ready() -> void:
 		_steps = [["wait_menu"], ["coop_port"], ["coop_look", CLIENT_LOOK[0], CLIENT_LOOK[1]],
 			["coop_wait_file", "host_up"], ["coop_join", "127.0.0.1"], ["wait_gameplay"], ["wait", 3.0]]
 		_steps.append_array(into_town)
-		_steps.append_array([["coop_signal", "client_in_town"]])
+		_steps.append_array([
+			["coop_signal", "client_in_town"], ["coop_wait_file", "host_reading"],
+			["coop_face_partner"], ["wait", 1.0], ["motel_see", "reading"], ["shot", "client_reading"],
+			["coop_signal", "client_saw_stop"],
+		])
 		_steps.append_array(shops)
 		_steps.append_array([
 			["coop_wait_file", "host_chapel"],
@@ -127,6 +138,9 @@ func _run_step(step: Array) -> void:
 			Coop.port = MOTEL_PORT
 		"coop_join":
 			_main.call("_on_menu_coop_join", "%s:%d" % [str(step[1]), MOTEL_PORT])
+		"shot":
+			if DisplayServer.get_name() != "headless":
+				super._run_step(step)
 		"motel_see":
 			var trip = _main._interior_manager.town_trip()
 			var room = trip.get("_room")
@@ -134,11 +148,34 @@ func _run_step(step: Array) -> void:
 			var figs := 0
 			var sleepers := 0
 			var flames := 0
-			if room != null and room.is_open():
+			if str(step[1]) in ["street", "reading"]:
+				for id in Coop.others():
+					var f := Coop.figure_of(id)
+					if not is_instance_valid(f) or not f.is_visible_in_tree() or f.global_position.distance_to(_main._player.global_position) > 8.0:
+						continue
+					if str(step[1]) == "reading" and not Coop.state_of(id).get("at_stop", false):
+						continue
+					figs += 1
+			elif room != null and room.is_open():
 				place = str(room.place)
-				for f in (room.get("_mates") as Dictionary).values():
-					if f != null and is_instance_valid(f) and f.visible:
-						figs += 1
+				figs = _town_mate_count()
+				for f in room._mates.values():
+					if not is_instance_valid(f) or not f.is_visible_in_tree():
+						continue
+					var cam: Camera3D = room._cam
+					var body: Vector3 = f.global_position + Vector3.UP
+					var local := cam.to_local(body)
+					var in_view := cam.is_position_in_frustum(body)
+					if DisplayServer.get_name() == "headless":
+						# The dummy driver has a square viewport. Both windows here run at 16:9.
+						var hh := -local.z * tan(deg_to_rad(cam.fov) * 0.5)
+						in_view = absf(local.x) < hh * 16.0 / 9.0 and absf(local.y) < hh
+					print("MOTEL camera %s offset %s in_view %s" % [step[1], local, in_view])
+					if place in ["jednota", "pub", "kiosk"]:
+						if local.length() > 5.0 or not in_view:
+							figs = 0
+					elif str(step[1]) in ["hall_mate", "lobby_mate", "mate_in_room"] and cam.global_position.distance_to(f.global_position + Vector3.UP * 1.6) < 0.65:
+						figs = 0
 				var v = room.get("_view")
 				if v != null:
 					if v.get("_sleepers") != null:

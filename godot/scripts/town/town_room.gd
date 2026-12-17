@@ -113,6 +113,7 @@ var _controls
 var _queued := ""
 var _walking_to := ""
 var _arrived_cursor := Vector2.INF
+var _new_view := false
 var _hit_cursor := Vector2.INF
 var _through := false
 var _open := false
@@ -275,6 +276,7 @@ func open(p_place: String, p_hour: float) -> void:
 ## The place has you where its build put you: what it does as you come in (the door you
 ## came through shutting behind you, on along the corridor: motel_hall / motel_view arrive()).
 func _arrive() -> void:
+	_new_view = true
 	if _view != null and _view.has_method("arrive"):
 		_view.arrive()
 
@@ -398,17 +400,14 @@ func _greet() -> void:
 const REMOTE_PLAYER = preload("res://scripts/coop/remote_player.gd")
 
 
-## In the same place on their machines (town_trip.coop_place): stood beside you at the
-## counter (or the pew), as each of them looks.
-## The other wardens in this place with you (peer ids): standing at the counter beside
-## you, a little ahead, one on your right, the next on your left, the next further left.
+## The wardens sharing this place. All spots are in the room's coordinates, even
+## when it stands in its building in the landscape. RemotePlayer uses world space.
 var _mates: Dictionary = {}
 
 
 func coop_mates(ids: Array) -> void:
 	for id in _mates.keys():
 		if not ids.has(id) or not _open or _root == null:
-			# A view with a door can see them out through it (then their figure is its own).
 			var fig = _mates[id]
 			_mates.erase(id)
 			var where := str(INSTANCE.coop(self).state_of(int(id)).get("tr", ""))
@@ -418,32 +417,33 @@ func coop_mates(ids: Array) -> void:
 				fig.queue_free()
 	if not _open or _root == null:
 		return
-	if _view != null:
-		for id in ids:
-			var f2 = _mates.get(int(id))
-			if f2 == null or not is_instance_valid(f2) or f2.get_parent() != _root:
-				var lk: Dictionary = INSTANCE.coop(self).look_of(int(id))
-				f2 = REMOTE_PLAYER.new()
-				f2.setup(int(lk.get("m", 1)), int(lk.get("c", 0)), true)
-				_root.add_child(f2)
-				_mates[int(id)] = f2
-		_view.place_mates(_mates, ids)
-		return
-	var b := Basis.from_euler(Vector3(0.0, _base_rot.y, 0.0))
-	for i in ids.size():
-		var id := int(ids[i])
+	for id in ids:
 		var fig = _mates.get(id)
-		if fig == null or not is_instance_valid(fig) or fig.get_parent() != _root:
+		if not is_instance_valid(fig) or fig.get_parent() != _root:
 			var look: Dictionary = INSTANCE.coop(self).look_of(id)
 			fig = REMOTE_PLAYER.new()
 			fig.setup(int(look.get("m", 1)), int(look.get("c", 0)), true)
 			_root.add_child(fig)
 			_mates[id] = fig
-		# At the counter with you, a little ahead (in sight, not out at your elbows).
-		var side: Array = [Vector3(0.95, 0.0, -1.0), Vector3(-0.95, 0.0, -1.0), Vector3(-1.75, 0.0, -1.2)]
-		var at: Vector3 = _cam.position + b * (side[i % side.size()] as Vector3)
-		at.y = _cam.position.y - 1.6
-		fig.show_at(at, "stand")
+	if _view != null:
+		_view.place_mates(_mates, ids)
+		return
+	if ids.is_empty():
+		return
+	var b := Basis.from_euler(Vector3(0.0, _base_rot.y, 0.0))
+	var spots := []
+	for side in [Vector3(0.95, -1.6, -1.0), Vector3(-0.95, -1.6, -1.0), Vector3(-1.75, -1.6, -1.2)]:
+		spots.append(_cam.position + b * side)
+	stand_mates(ids, spots)
+
+
+func stand_mates(ids: Array, spots: Array, face := Vector3.INF) -> void:
+	for i in ids.size():
+		var fig = _mates.get(ids[i])
+		if is_instance_valid(fig):
+			var p: Vector3 = spots[i % spots.size()]
+			var aim := _root.global_basis * (face - p) if face.is_finite() else Vector3.ZERO
+			fig.show_at(_root.to_global(p), "stand", false, aim)
 
 
 func close() -> void:
@@ -857,7 +857,8 @@ func _process(delta: float) -> void:
 		# Keep the edge turn from pulling the shelf out from under the pointer.
 		# A click near the screen edge is not a request to start turning
 		# the instant the walk ends. Keys still work with the mouse parked.
-		if walking and place.begins_with("motel"):
+		if _new_view or (walking and place.begins_with("motel")):
+			_new_view = false
 			_arrived_cursor = mouse
 			_hit_cursor = Vector2.INF
 		elif mouse.distance_squared_to(_arrived_cursor) > 16.0:
@@ -882,6 +883,7 @@ func _process(delta: float) -> void:
 			if INTERIOR_LOOK.in_exit_zone(get_viewport()):
 				HandCursor.want(HandCursor.WALK, self)
 	else:
+		_new_view = true
 		_controls.reset()
 		_glint.clear()
 		_hover = ""

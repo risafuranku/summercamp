@@ -2218,16 +2218,11 @@ func walk_out() -> void:
 
 
 ## The other wardens: in the aisle under the loft, a little ahead of the door.
-func place_mates(mates: Dictionary, ids: Array) -> void:
-	var spots := [Vector3(0.75, 0.0, 3.55), Vector3(-0.8, 0.0, 2.95), Vector3(1.25, 0.0, 2.95)]
-	var k := 0
-	for id in ids:
-		var fig = mates.get(int(id))
-		if fig == null:
-			continue
-		fig.visible = true
-		fig.show_at(spots[k % spots.size()], "stand")
-		k += 1
+const MATE_SPOTS := [Vector3(0.75, 0, 3.55), Vector3(-0.8, 0, 2.95), Vector3(1.25, 0, 2.95)]
+
+
+func place_mates(_mates: Dictionary, ids: Array) -> void:
+	room.stand_mates(ids, MATE_SPOTS, Vector3(0, 0, 0))
 
 
 func close() -> void:

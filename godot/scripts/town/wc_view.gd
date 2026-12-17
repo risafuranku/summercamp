@@ -27,7 +27,7 @@ const STAND := Vector3(0.05, 1.58, 0.47)
 const BULB := Vector3(0.0, 2.03, -0.13)
 const BOWL := Vector3(-0.1, 0.0, -0.6)
 const CISTERN := Vector3(-0.1, 1.8, -0.82)
-const MATE_SPOTS := [Vector3(0.48, 0.0, 0.62), Vector3(-0.5, 0.0, 0.58)]
+const MATE_SPOTS := [Vector3(0.48, 0.0, 0.62), Vector3(-0.5, 0.0, 0.58), Vector3(0.64, 0, -0.16)]
 const BULB_ON := 0.95
 const QUIP := "Not my job, this one."
 ## How long the remark stays under the room.
@@ -647,15 +647,8 @@ func wants_out() -> bool:
 
 
 ## The other wardens: by the door (there is no other room for them).
-func place_mates(mates: Dictionary, ids: Array) -> void:
-	var k := 0
-	for id in ids:
-		var fig = mates.get(int(id))
-		if fig == null:
-			continue
-		fig.visible = true
-		fig.show_at(MATE_SPOTS[k % MATE_SPOTS.size()], "stand")
-		k += 1
+func place_mates(_mates: Dictionary, ids: Array) -> void:
+	room.stand_mates(ids, MATE_SPOTS)
 
 
 func close() -> void:

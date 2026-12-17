@@ -1172,9 +1172,15 @@ func _say(text: String) -> void:
 		hud.push_status(text, 0)
 
 
+## Reading the board or buying a ticket holds your controls like a room, but
+## you are still standing beside it as far as the other wardens can see.
+func at_ticket_stop() -> bool:
+	return (_timetable != null and _timetable.visible) or (_machine != null and _machine.visible)
+
+
 ## A close-up or the bus of ours is open (InteriorManager counts it as a room).
 func is_open() -> bool:
-	return (_timetable != null and _timetable.visible) or (_machine != null and _machine.visible) \
+	return at_ticket_stop() \
 		or (_ride != null and _ride.is_open()) \
 		or (_shop != null and _shop.visible) or (_pub != null and _pub.visible) \
 		or (_room != null and _room.is_open()) \
@@ -2075,7 +2081,7 @@ func _on_left_bus() -> void:
 	var bus = _ride_bus
 	_end_ride_bus()
 	if bus != null and is_instance_valid(bus):
-		_put_player(_door_out(bus.global_transform))
+		_put_player(step_down(_door_out(bus.global_transform), INSTANCE.coop(self).my_slot, bus.global_basis.z))
 	if _im != null and _im.has_method("_door_transition"):
 		_im._door_transition(false)
 	_set_player_controls(true)
@@ -2121,13 +2127,21 @@ func _on_ride_arrived() -> void:
 			spot = _road().wait_spot()
 		else:
 			spot = _town.arrive_spot()
-	# Co-op: the other warden steps down a pace further along.
-	if INSTANCE.coop(self).is_client():
-		spot.origin += spot.basis.x * 0.9
-	_put_player(spot)
+	# Along the kerb, not across the road. At a fallback stop the eye is already
+	# looking along the pavement; on a bus use the vehicle's length.
+	var along: Vector3 = bus.global_basis.z if have_spot else -spot.basis.z
+	_put_player(step_down(spot, INSTANCE.coop(self).my_slot, along))
 	if _im != null and _im.has_method("_door_transition"):
 		_im._door_transition(false)
 	_set_player_controls(true)
+
+
+## Each player has their own place even when all four leave on the same frame.
+static func step_down(spot: Transform3D, slot: int, along: Vector3) -> Transform3D:
+	var offsets := [0.0, 1.15, -1.15, 2.3]
+	var kerb := Vector3(along.x, 0.0, along.z).normalized()
+	spot.origin += kerb * float(offsets[clampi(slot, 0, offsets.size() - 1)])
+	return spot
 
 
 ## Just outside a bus's front door (on its right, bus_model.gd), turned out and a little

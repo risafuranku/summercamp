@@ -101,7 +101,8 @@ static func spots() -> Dictionary:
 	var out := {
 		# (Clear of its door as it swings into the passage: the leaf is 0.9 m wide.)
 		"lobby": {"at": Vector3(PLAN.passage_x(), EYE, 1.08), "rot": r.call(-2.0, 180.0)},
-		"junction": {"at": Vector3(PLAN.passage_x(), EYE, LINE_Z + 0.1), "rot": r.call(-2.0, -90.0)},
+		"junction": {"at": Vector3(PLAN.passage_x(), EYE, LINE_Z + 0.1), "rot": r.call(-2.0, -90.0),
+			"beside": [Vector3(PLAN.passage_x() + 1.85, 0, LINE_Z + 0.72), Vector3(PLAN.passage_x() + 1.35, 0, LINE_Z - 0.1)]},
 		"west": {"at": Vector3(-HALF + 1.2, EYE, LINE_Z + 0.2), "rot": r.call(-2.0, 90.0)},
 		"s0": {"at": Vector3(PLAN.STAIRS_X.y + 0.1, EYE, 3.25), "rot": r.call(10.0, 90.0)},
 		"s1": {"at": Vector3(PLAN.STAIRS_X.x - 0.1, PLAN.UPPER_Y + EYE, 3.25), "rot": r.call(-2.0, 90.0)},

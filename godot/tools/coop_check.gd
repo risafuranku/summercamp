@@ -773,10 +773,15 @@ func _cabin_taken() -> String:
 func _town_mate_count() -> int:
 	var trip = _main.get("_interior_manager").get("_town_trip") if _main != null else null
 	var room = trip.get("_room") if trip != null else null
-	var mates: Dictionary = room.get("_mates") if room != null else {}
+	if room == null or not room.is_open():
+		return 0
 	var n := 0
-	for m in mates.values():
-		if m != null and is_instance_valid(m) and (m as Node3D).visible:
+	var eye: Camera3D = room._cam
+	for m in room._mates.values():
+		if not is_instance_valid(m) or not m.is_visible_in_tree() or m.get_parent() != room._root:
+			continue
+		# The hall is long. In its own world, still within reach of its eye.
+		if m.get_world_3d() == eye.get_world_3d() and eye.global_position.distance_to(m.global_position) < 30.0:
 			n += 1
 	return n
 
@@ -916,13 +921,7 @@ func _pipe_net() -> Dictionary:
 
 ## The other warden in the place in Lesna you are in (scripts/town/town_room.gd).
 func _town_mate() -> bool:
-	var trip = _main.get("_interior_manager").get("_town_trip") if _main != null else null
-	var room = trip.get("_room") if trip != null else null
-	var mates: Dictionary = room.get("_mates") if room != null else {}
-	for m in mates.values():
-		if m != null and is_instance_valid(m) and (m as Node3D).visible:
-			return true
-	return false
+	return _town_mate_count() > 0
 
 
 ## Who has kicked the ball on the court here (warden keys: -11 the host, -12 the other).

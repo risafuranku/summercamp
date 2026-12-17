@@ -303,18 +303,11 @@ func wants_out() -> bool:
 
 ## The other wardens: at the counter's end beside you, by the window display, by the calendar
 ## (out of the line from where you stand to Mrs Lojzova).
-const MATE_SPOTS := [Vector3(1.3, 0.0, -0.55), Vector3(-0.6, 0.0, 0.75), Vector3(1.9, 0.0, 0.3)]
+const MATE_SPOTS := [Vector3(1.64, 0, -0.58), Vector3(-0.55, 0, 1.18), Vector3(2.12, 0, 0.36)]
 
 
-func place_mates(mates: Dictionary, ids: Array) -> void:
-	var k := 0
-	for id in ids:
-		var fig = mates.get(int(id))
-		if fig == null:
-			continue
-		fig.visible = true
-		fig.show_at(MATE_SPOTS[k % MATE_SPOTS.size()], "stand")
-		k += 1
+func place_mates(_mates: Dictionary, ids: Array) -> void:
+	room.stand_mates(ids, MATE_SPOTS, Vector3(-0.35, 0, -0.84))
 	room.counter().mates_here(ids)
 
 

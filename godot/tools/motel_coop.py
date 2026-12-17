@@ -82,6 +82,8 @@ def main():
         if got is None or not test(got):
             failures.append("%s: want %s; got %s" % (tag, what, got))
 
+    want(h, "street", lambda g: g["figs"] == 1, "the other warden on the street")
+    want(c, "reading", lambda g: g["figs"] == 1, "the host reading the timetable")
     for p in ("jednota", "pub", "kiosk"):
         for side, who in ((h, "the host"), (c, "the other")):
             want(side, p + "_mate", lambda g, p=p: g["place"] == p and g["figs"] >= 1, "%s seeing the other warden in the %s" % (who, p))
@@ -101,7 +103,7 @@ def main():
         want(side, "in_four", lambda g: g["place"] == "motel_room", "%s in four" % who)
         want(side, "set_on", lambda g: g["tv"], "the set on for %s" % who)
     want(h, "mate_in_room", lambda g: g["place"] == "motel_room" and g["figs"] >= 1 and g["key"], "the other warden in four with the host")
-    want(c, "mate_asleep", lambda g: g["place"] == "motel_room" and g["sleepers"] >= 1, "the host asleep in the second bed")
+    want(c, "mate_asleep", lambda g: g["place"] == "motel_room" and g["sleepers"] == 1 and g["figs"] == 0, "the host asleep in the second bed")
     want(h, "lying_alone", lambda g: g["place"] == "motel_room", "the host lying in four while the other is up")
     for side, who in ((h, "the host"), (c, "the other")):
         want(side, "woken", lambda g: g["place"] == "motel_room" and g["ev"] == "knock" and (g["h"] >= 18.0 or g["h"] < 6.0),

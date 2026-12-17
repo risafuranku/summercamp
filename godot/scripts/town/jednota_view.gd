@@ -356,15 +356,11 @@ func wants_out() -> bool:
 
 ## The other wardens at the counter beside you, at the till end and the crates' end (not
 ## between you and Mrs Novotna, not in your face).
-func place_mates(mates: Dictionary, ids: Array) -> void:
-	var k := 0
-	for id in ids:
-		var fig = mates.get(int(id))
-		if fig == null:
-			continue
-		fig.visible = true
-		fig.show_at(Vector3(1.1 if k % 2 == 0 else -1.2, 0.0, -0.25 + 0.6 * float(k / 2)), "stand")
-		k += 1
+const MATE_SPOTS := [Vector3(1.89, 0, -0.18), Vector3(-1.84, 0, -0.18), Vector3(1.32, 0, 0.98)]
+
+
+func place_mates(_mates: Dictionary, ids: Array) -> void:
+	room.stand_mates(ids, MATE_SPOTS, Vector3(0, 0, -1.35))
 	room.counter().mates_here(ids)
 
 
