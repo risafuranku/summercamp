@@ -819,7 +819,8 @@ func _draw_card() -> void:
 			continue
 		var v := clampf(float(row[1]), 0.0, 1.0)
 		_c.draw_string(f, Vector2(x, ry + 7), tr(str(row[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-		var bar := Rect2(x + 52, ry + 1, CARD.x - 91, 5)
+		# Everything on the right ends 11 px in: the slip's picture has its torn edge there.
+		var bar := Rect2(x + 52, ry + 1, CARD.x - 95, 5)
 		var col: Color = RETRO_UI.C_GREEN if v >= 0.8 else (RETRO_UI.C_AMBER if v >= 0.5 else RETRO_UI.C_RED)
 		RETRO_UI.draw_segments(_c, bar, v, 10, col)
 		_c.draw_string(f, Vector2(bar.end.x + 1, ry + 7), "%d%%" % roundi(v * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 24, 8, ink)
@@ -835,10 +836,10 @@ func _draw_card() -> void:
 	# go on a guest's tab and only become income when that bill is paid.
 	var amount := int(_card.get("amount", 0))
 	var paid := LANG.f("On tab $%d", amount) if bool(_card.get("tab", false)) else LANG.money("+$%d" % amount)
-	_c.draw_string(f, Vector2(x + 45, r.end.y - 20), paid, HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 59, 8, Color(0.1, 0.4, 0.12))
+	_c.draw_string(f, Vector2(x + 45, r.end.y - 20), paid, HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 63, 8, Color(0.1, 0.4, 0.12))
 	var tip := int(_card.get("tip", 0)) + int(_card.get("bonus", 0))
 	if tip > 0:
-		_c.draw_string(f, Vector2(x + 55, r.end.y - 6), LANG.f("TIP $%d", tip), HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 69, 8, ink)
+		_c.draw_string(f, Vector2(x + 55, r.end.y - 6), LANG.f("TIP $%d", tip), HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 73, 8, ink)
 	_c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, r.end.y - 6), _word(_card), HORIZONTAL_ALIGNMENT_LEFT, 55, 8, Color(0.55, 0.1, 0.08) if stars >= 3 else ink)
 
 
