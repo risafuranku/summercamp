@@ -40,6 +40,10 @@
 
 ## DONE
 
+- [x] Hvězdy nad obslouženým hostem se už nekreslí přes název na kartičce hodnocení (ledový čaj u stánku): objeví se rovnou vedle ní (031672e7).
+- [x] Čeština: misky u obalování („Obalit: egg“ → „Do vajíčka“) a chatka u zapomenutých věcí v bazaru a v hlášení („Cabin Lv 1“ → „Chatka úr. 1“) (515e26f9).
+- [x] Snímky bistra a test bistra pro dva kupují menu (smažák až po hranolkách), jinak byl sporák, hrnec, škrabka i obalování zavřené (927f82e7).
+- [x] Kartička hodnocení: „100 %“ a „Kč“ se už neschovávají pod natrženým pravým okrajem (381dd59e).
 - [x] Co-op: druhý správce vidí a slyší rozdělanou práci u stanic hospody a bistra (hrnek a talíř v dřezu, lahev nad sklenkou, sud, šipky, karty, škrabka, obalování, polévka). Zvuky práce hrají od stanice, škrabku, plyn a fritézu slyší celá místnost. Test bistra pro dva zase prochází (a4b702a7).
 - [x] Co-op: druhý správce vidí rozdělanou práci u skladu Jednoty, regálů a pokladny (karton na stole, krabice v ruce, donesené cigarety) (e36257fa).
 - [x] Lahůdky v Jednotě. Klik ukrojí plátek, držení zastaví v zeleném pásmu, plátek jde vrátit, balíček s chybějící nebo přebytečnou váhou se rozbalí. Zákazník čeká u váhy, k pokladně jde až s balíčkem. Druhý správce vidí váhu i balíček (8a6f827c).
