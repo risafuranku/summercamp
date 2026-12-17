@@ -55,6 +55,7 @@ godot --headless --path godot res://tools/stride_check.tscn     # one sprint sto
 godot --headless --path godot res://tools/staff_check.tscn      # the hands: ways, applicants, shifts, away, theft, the kitchen's crew
 godot --headless --path godot res://tools/pub_check.tscn        # the pub: the tap from the books, Papa's serve, the hands, the stations
 godot --headless --path godot res://tools/stand_check.tscn      # the corn stand: the pot, the bowl, the orders, Papa's serve, the hands, the stations
+godot --headless --path godot --fixed-fps 60 res://tools/supply_check.tscn   # Boss 98, paper book, van and AutoRestock while a draft is open
 godot --headless --path godot --fixed-fps 60 res://tools/cashier_check.tscn  # two baskets, fast clicks, hold and drag, cash and change, rotated shop
 godot --headless --path godot res://tools/jednota_check.tscn    # the Jednota: the rack, the queue, the till, boxes, the hands, the stations, it pays
 godot --headless --path godot res://tools/proto_check.tscn      # PROTOTYP 540: awake hours, the sack's nights, fed, the meat in the stock

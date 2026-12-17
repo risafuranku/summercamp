@@ -417,6 +417,49 @@ static func fill_order(kind: String, site: Dictionary, coming: Dictionary) -> Di
 	return out
 
 
+## Units paid for which have not reached the shelf yet. Moving a crate
+## off the van or picking it up never frees space on that shelf.
+static func incoming(biz: Dictionary, key: String, good: String, where := "") -> int:
+	var site: Dictionary = biz.get("sites", {}).get(key, {})
+	if site.is_empty():
+		return 0
+	var packs := 0
+	for source in ["orders", "boxes"]:
+		if where != "" and source != where:
+			continue
+		for line in biz.get(source, []):
+			if str(line.get("key", "")) == key:
+				packs += int(line["goods"].get(good, 0))
+	if packs == 0:
+		return 0
+	return packs * int(goods(str(site["kind"])).get(good, {}).get("pack", 1))
+
+
+static func packs_free(site: Dictionary, good: String, coming: int) -> int:
+	if site.is_empty():
+		return 0
+	var kind := str(site["kind"])
+	var pack := int(goods(kind).get(good, {}).get("pack", 0))
+	if pack < 1:
+		return 0
+	var have := int(site.get("stock", {}).get(good, 0)) + coming
+	return maxi(0, (cap_of(kind, good, site) - have) / pack)
+
+
+## A draft can stay open through a delivery, an order by the other
+## warden or the next half-hour pass of AutoRestock. Keep untouched
+## lines and only trim what no longer fits. Never charge for a trim.
+static func fit_order(biz: Dictionary, key: String, draft: Dictionary) -> Dictionary:
+	var site: Dictionary = biz.get("sites", {}).get(key, {})
+	var fitted := {}
+	for good in draft:
+		var free := packs_free(site, str(good), incoming(biz, key, str(good)))
+		var count := mini(int(draft[good]), free)
+		if count > 0:
+			fitted[good] = count
+	return fitted
+
+
 ## AutoRestock is a camp-wide Boss 98 extension. The retired "auto_order"
 ## field in older saves never constitutes a purchase.
 const AUTORESTOCK_PRICE := 300

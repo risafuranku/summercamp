@@ -35331,3 +35331,57 @@ msgstr "Vzít zpět $%d"
 
 msgid "TO DRAWER"
 msgstr "ZPĚT DO KASY"
+
+msgid "Stock changed. Order revised."
+msgstr "Zásoby se změnily. Objednávka upravena."
+
+msgid "No more packs fit."
+msgstr "Další balení už se nevejde."
+
+msgid "Draft"
+msgstr "Vybráno"
+
+msgid "On van"
+msgstr "Na cestě"
+
+msgid "In boxes"
+msgstr "V krabicích"
+
+msgid "Due in"
+msgstr "Přijde"
+
+msgid "Van %d   Boxes %d"
+msgstr "Vůz %d   Krabice %d"
+
+msgid "Pack %d   Shelf %d/%d   Van %d   Boxes %d"
+msgstr "Balení %d   Regál %d/%d   Dodávka %d   Krabice %d"
+
+msgid "No goods"
+msgstr "Žádné zboží"
+
+msgid "Nothing running low"
+msgstr "Zásoby stačí"
+
+msgid "No packs selected"
+msgstr "Zatím nic nevybráno"
+
+msgid "No orders in transit"
+msgstr "Žádná objednávka na cestě"
+
+msgid "No boxes waiting"
+msgstr "Vše vybaleno"
+
+msgid "Next van today"
+msgstr "Příští dodávka dnes"
+
+msgid "Next van tomorrow"
+msgstr "Příští dodávka zítra"
+
+msgid "%s - automatic orders on"
+msgstr "%s - automatické objednávky zapnuty"
+
+msgid "%s - automatic orders paused"
+msgstr "%s - automatické objednávky pozastaveny"
+
+msgid "On van %d, in boxes %d."
+msgstr "Na cestě %d, v krabicích %d."

@@ -180,3 +180,11 @@ hiring leave orders manual. A site can pause the extension on its Goods page.
 Every half hour active sites share one order for enabled recipes, counting
 packs already on the way and boxes at the gate. The van fee and reserve still
 apply. Employees can carry deliveries and serve customers without a licence.
+
+The order filters count goods per site. The status strip counts individual
+consignments. Moving a crate from the van to the gate changes the view
+without freeing its place in the stockroom. On send, both the book and the
+computer check the draft with `business_rules.fit_order`. If the stock
+changed and the draft no longer fits, show the revised draft without
+spending. The next send accepts it. Run `supply_check` with a renderer
+and `-- --out=DIR --lang=cs` to exercise the actual 640x480 buttons.

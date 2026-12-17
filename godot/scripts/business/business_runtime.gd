@@ -629,7 +629,7 @@ func _watch_goods(sites: Dictionary) -> void:
 		var kind := str(s.get("kind", ""))
 		var coming := {}
 		for g in RULES.goods(kind):
-			coming[g] = on_order(key, g)
+			coming[g] = RULES.incoming(biz, key, str(g))
 		var want: Dictionary = RULES.restock(kind, s.get("stock", {}), coming, s)
 		if not want.is_empty():
 			lines[key] = want
@@ -757,17 +757,10 @@ static func site(key: String, viewer: Node = null) -> Dictionary:
 
 
 ## Units of `good` already on order for `key`.
-static func on_order(key: String, good: String) -> int:
-	var n := 0
-	var site_rec := site(key)
-	if site_rec.is_empty():
-		return 0
-	var pack := int((RULES.goods(str(site_rec["kind"])).get(good, {}) as Dictionary).get("pack", 1))
-	# Ordered, and off the van in a box by the barrier not yet carried in (25. 11.).
-	for o in CoreRoot.get_state().biz.get("orders", []) + CoreRoot.get_state().biz.get("boxes", []):
-		if str(o.get("key", "")) == key:
-			n += int((o["goods"] as Dictionary).get(good, 0)) * pack
-	return n
+static func on_order(key: String, good: String, viewer: Node = null) -> int:
+	var core := INSTANCE.core(viewer) if viewer != null else CoreRoot
+	var state = core.get_state() if core != null else null
+	return RULES.incoming(state.biz, key, good) if state != null else 0
 
 
 ## The day of the van a new order goes on: the nearest that has not come yet

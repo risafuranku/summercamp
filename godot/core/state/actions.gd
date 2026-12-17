@@ -649,39 +649,21 @@ func van_fee(due_day: int) -> int:
 
 ## An order for the van (goods: {good: packs}), paid now, delivered on `due_day`.
 func biz_order(key: String, order: Dictionary, due_day: int) -> bool:
-	var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
-	if site.is_empty():
-		return false
-	var clean := {}
-	for g in order:
-		if int(order[g]) > 0:
-			clean[g] = int(order[g])
-	if clean.is_empty():
-		return false
-	var fee_one := van_fee(due_day)
-	var cost := BIZ_RULES.goods_cost(str(site["kind"]), clean) + fee_one
-	if not spend_money(cost):
-		return false
-	site["today"]["van"] = int(site["today"].get("van", 0)) + fee_one
-	_biz()["orders"].append({"key": key, "goods": clean, "cost": cost, "due_day": due_day})
-	INSTANCE.bus(owner_node).state_changed.emit({"biz": "ordered"})
-	_biz_tell("order", [key, clean, cost, due_day])
-	return true
+	return biz_order_all({key: order}, due_day)
 
 
-## One order for every place at once (the office PC's program): {key: {good: packs}}, one
-## van and one fee for the lot. False (nothing ordered) when the camp cannot pay it.
+## One van and one fee. Check the whole order before spending anything.
 func biz_order_all(orders: Dictionary, due_day: int) -> bool:
 	var lines: Array = []
 	var total := 0
 	for key in orders:
 		var site: Dictionary = (_biz()["sites"] as Dictionary).get(key, {})
-		if site.is_empty():
-			continue
-		var clean := {}
-		for g in (orders[key] as Dictionary):
-			if int(orders[key][g]) > 0:
-				clean[g] = int(orders[key][g])
+		if site.is_empty() or not (orders[key] is Dictionary):
+			return false
+		var clean := BIZ_RULES.fit_order(_biz(), str(key), orders[key])
+		for g in orders[key]:
+			if int(orders[key][g]) > int(clean.get(g, 0)):
+				return false
 		if clean.is_empty():
 			continue
 		var cost := BIZ_RULES.goods_cost(str(site["kind"]), clean)

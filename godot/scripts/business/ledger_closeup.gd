@@ -89,7 +89,7 @@ func _kind() -> String:
 
 
 func _site() -> Dictionary:
-	return BUSINESS.site(building_key)
+	return BUSINESS.site(building_key, self)
 
 
 func _opened() -> void:
@@ -312,11 +312,15 @@ func _clicked(id: String) -> void:
 	if id.begins_with("plus:") or id.begins_with("minus:"):
 		var g := id.get_slice(":", 1)
 		var n: int = int(_order.get(g, 0)) + (1 if id.begins_with("plus:") else -1)
-		var room: int = maxi(0, (RULES.cap_of(kind, g, site) - int(site["stock"].get(g, 0)) - BUSINESS.on_order(building_key, g)) / maxi(1, int(RULES.goods(kind)[g]["pack"])))
-		if n > room:
+		var room := RULES.packs_free(site, g, BUSINESS.on_order(building_key, g, self))
+		if n > room and id.begins_with("plus:"):
 			say("", LANG.f("No room on the shelves for more %s.", tr(str(RULES.goods(kind)[g]["label"])).to_lower()))
 			return
-		_order[g] = clampi(n, 0, room)
+		n = clampi(n, 0, room)
+		if n > 0:
+			_order[g] = n
+		else:
+			_order.erase(g)
 		play(SFX_PAGE, -18.0)
 		return
 	if id.begins_with("crew:"):
@@ -341,7 +345,7 @@ func _clicked(id: String) -> void:
 		"fill":
 			var coming := {}
 			for g2 in RULES.goods(kind):
-				coming[g2] = BUSINESS.on_order(building_key, g2)
+				coming[g2] = BUSINESS.on_order(building_key, g2, self)
 			_order = RULES.fill_order(kind, site, coming)
 			play(SFX_PAGE, -14.0)
 			say("", "The shelves are full." if _order.is_empty() else LANG.f("Written in: $%d with the van.", RULES.goods_cost(kind, _order) + int(INSTANCE.core(self).actions.van_fee(BUSINESS.van_day()))), false)
@@ -349,6 +353,12 @@ func _clicked(id: String) -> void:
 			_picked = ""
 			play(SFX_PAGE, -16.0)
 		"send", "stamp":
+			var fit := RULES.fit_order(INSTANCE.core(self).get_state().biz, building_key, _order)
+			if fit != _order:
+				_order = fit
+				say("", "Stock changed. Order revised." if not fit.is_empty() else "No more packs fit.")
+				play(SFX_PAGE, -14.0)
+				return
 			var van_day: int = BUSINESS.van_day()
 			if RULES.goods_cost(kind, _order) <= 0:
 				say("", "Nothing written on the order.")
@@ -475,7 +485,12 @@ func _row_line(g: String) -> String:
 		return ""
 	var use := RULES.use_per_day(site, g)
 	var line := LANG.f("%s: a pack of %d for $%d. On the shelf %d of %d.", [tr(str(d["label"])), int(d["pack"]), int(d["pack_cost"]), int(site["stock"].get(g, 0)), RULES.cap_of(kind, g, site)])
-	if use > 0.0:
+	var biz: Dictionary = INSTANCE.core(self).get_state().biz
+	var van := RULES.incoming(biz, building_key, g, "orders")
+	var boxes := RULES.incoming(biz, building_key, g, "boxes")
+	if van + boxes > 0:
+		line += " " + LANG.f("On van %d, in boxes %d.", [van, boxes])
+	elif use > 0.0:
 		line += " " + LANG.f("About %d a day.", int(round(use)))
 	return line
 
@@ -664,7 +679,7 @@ func _paint_goods(c: Control, site: Dictionary, kind: String) -> void:
 			c.draw_rect(Rect2(RIGHT.position.x - 1, y - 8, RIGHT.size.x + 2, _pitch()), Color(1, 0.9, 0.5, 0.2))
 		_text(c, Vector2(LEFT.position.x, y), _fit(tr(str(d["label"])), 60.0), RED if low else INK)
 		_right(c, 116, y, "%d" % n, RED if low else INK)
-		var on_units: int = BUSINESS.on_order(building_key, g)
+		var on_units: int = BUSINESS.on_order(building_key, g, self)
 		var days := RULES.days_left(site, g)
 		if on_units > 0:
 			_right(c, LEFT.end.x, y, "+%d" % on_units, GREEN)
@@ -683,11 +698,16 @@ func _paint_goods(c: Control, site: Dictionary, kind: String) -> void:
 		_right(c, 230, y, _cash(int(d["pack_cost"]) * maxi(1, packs)), INK if packs > 0 else PENCIL)
 	var goods_cost: int = RULES.goods_cost(kind, _order)
 	var cost: int = goods_cost + (van_fee if goods_cost > 0 else 0)
-	_text(c, RIGHT.position + Vector2(0, 10), LANG.f("Total $%d", cost), INK, 10, RETRO_UI.FONT_BIG)
+	var total := LANG.f("Total $%d", cost)
+	if RETRO_UI.FONT_BIG.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x <= RIGHT.size.x + 4:
+		_text(c, RIGHT.position + Vector2(0, 10), total, INK, 10, RETRO_UI.FONT_BIG)
+	else:
+		_text(c, RIGHT.position + Vector2(0, 10), total, INK)
 	_text(c, RIGHT.position + Vector2(0, 22), _cash(INSTANCE.core(self).get_money()), RED if cost > INSTANCE.core(self).get_money() else PENCIL)
 	_pencil_button(c, _fill_rect(), "FILL", INK, "fill")
 	if RULES.orders_itself(INSTANCE.core(self).get_state().biz, site):
-		_text(c, Vector2(LEFT.position.x, 172), tr("AutoRestock"), GREEN)
+		var left := _lbutton(0).end.x + 4 if _sheets() > 1 else LEFT.position.x
+		_text(c, Vector2(left, 172), tr("AutoRestock"), GREEN)
 	_pencil_button(c, _rbutton(0), "SEND ORDER", RED, "send")
 	if goods_cost > 0:
 		_text(c, Vector2(RIGHT.position.x, 183), LANG.f("van $%d", van_fee), PENCIL)

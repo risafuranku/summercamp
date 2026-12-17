@@ -79,6 +79,13 @@ var _candidate := 0
 var _period := "week"
 var _order: Dictionary = {}      # site key -> {good: packs}
 var _sheet: Array = []           # The order's rows as they stood when it was opened
+const FILTERS := ["All", "Low stock", "Draft", "On van", "In boxes"]
+const ALL := 0
+const LOW := 1
+const DRAFT := 2
+const VAN := 3
+const BOXES := 4
+var _sheet_filter := ALL
 var _sheet_page := 0
 var _people_page := 0
 var _hits: Array = []            # [[id, Rect2]], rebuilt each draw
@@ -413,10 +420,7 @@ func _wants() -> Array:
 # ── doing ────────────────────────────────────────────────────────────────────
 
 func _room(key: String, g: String) -> int:
-	var s := BUSINESS.site(key)
-	var kind := str(s.get("kind", ""))
-	var d: Dictionary = RULES.goods(kind).get(g, {})
-	return maxi(0, (RULES.cap_of(kind, g, s) - int(s["stock"].get(g, 0)) - BUSINESS.on_order(key, g)) / maxi(1, int(d.get("pack", 1))))
+	return RULES.packs_free(BUSINESS.site(key, self), g, BUSINESS.on_order(key, g, self))
 
 
 func _order_goods() -> int:
@@ -439,7 +443,7 @@ func _bump(key: String, g: String, by: int) -> void:
 	var o: Dictionary = _order.get(key, {})
 	var n := int(o.get(g, 0)) + by
 	var room := _room(key, g)
-	if n > room:
+	if n > room and by > 0:
 		_say(LANG.f("No room on the shelves for more %s.", tr(str(RULES.goods(_kind_of(key))[g]["label"])).to_lower()), RED)
 		_shell.play("ding", -8.0)
 		return
@@ -479,6 +483,20 @@ func _fill(only := "") -> void:
 
 
 func _send() -> void:
+	var revised := {}
+	var biz := _biz()
+	for key in _order:
+		var fit := RULES.fit_order(biz, str(key), _order[key])
+		if not fit.is_empty():
+			revised[key] = fit
+	if revised != _order:
+		_order = revised
+		_sheet = []
+		_sheet_filter = DRAFT if not revised.is_empty() else ALL
+		_sheet_page = 0
+		_say(tr("Stock changed. Order revised.") if not _order.is_empty() else tr("No more packs fit."), RED)
+		_shell.play("ding", -8.0)
+		return
 	if _order_goods() <= 0:
 		return
 	var cost := _order_total()
@@ -488,6 +506,8 @@ func _send() -> void:
 		return
 	_order.clear()
 	_sheet = []
+	_sheet_page = 0
+	_sheet_filter = VAN
 	_say(LANG.f("Order sent: $%d. It goes on today's van." if van_day <= INSTANCE.core(self).get_day() else "Order sent: $%d. The van comes tomorrow.", cost), GREEN)
 	_shell.play("ding", -10.0)
 
@@ -495,6 +515,7 @@ func _send() -> void:
 func _show_order() -> void:
 	_nav = "order"
 	_sheet = []
+	_sheet_filter = ALL
 	_sheet_page = 0
 
 
@@ -613,6 +634,11 @@ func _click(id: String) -> void:
 		_period = id.substr(7)
 		_shell.play("click", -12.0)
 		return
+	if id.begins_with("filter:"):
+		_sheet_filter = int(id.get_slice(":", 1))
+		_sheet_page = 0
+		_shell.play("click", -14.0)
+		return
 	if id.begins_with("plus:") or id.begins_with("minus:"):
 		var p := id.split(":")
 		_bump("%s:%s" % [p[1], p[2]], p[3], 1 if p[0] == "plus" else -1)
@@ -678,10 +704,14 @@ func _click(id: String) -> void:
 		"fill":
 			_fill()
 			_sheet = []
+			_sheet_filter = DRAFT if not _order.is_empty() else ALL
+			_sheet_page = 0
 		"fill_here":
 			_fill(_place)
 		"clear":
 			_order.clear()
+			_sheet_filter = ALL
+			_sheet_page = 0
 			_shell.play("click", -12.0)
 		"send":
 			_send()
@@ -696,7 +726,9 @@ func _click(id: String) -> void:
 		"restock_buy":
 			_buy_restock()
 		"restock_set":
-			INSTANCE.core(self).actions.biz_set_restock(_place, not RULES.orders_itself(_biz(), BUSINESS.site(_place)))
+			var on := not RULES.orders_itself(_biz(), BUSINESS.site(_place, self))
+			INSTANCE.core(self).actions.biz_set_restock(_place, on)
+			_say(LANG.f("%s - automatic orders on" if on else "%s - automatic orders paused", _short(_place)), GREEN if on else T.TEXT)
 			_shell.play("click", -12.0)
 		"late":
 			INSTANCE.core(self).actions.biz_set_late(_place, not bool(BUSINESS.site(_place).get("late", false)))
@@ -750,9 +782,15 @@ func _restock_control(at: Vector2, key := "") -> void:
 	if not bool(biz.get("autorestock", false)):
 		_button(Rect2(at, Vector2(142, 20)), LANG.f("AutoRestock  $%d", RULES.AUTORESTOCK_PRICE), "restock_buy")
 	elif key != "":
-		_check(at, tr("AutoRestock"), RULES.orders_itself(biz, BUSINESS.site(key)), "restock_set")
+		_check(at, tr("AutoRestock"), RULES.orders_itself(biz, BUSINESS.site(key, self)), "restock_set")
 	else:
-		_t(at + Vector2(2, 14), tr("AutoRestock installed"), GREEN, true)
+		var total := 0
+		var active := 0
+		for place in _biz_places():
+			total += 1
+			if RULES.orders_itself(biz, BUSINESS.site(str(place), self)):
+				active += 1
+		_t(at + Vector2(2, 14), "%s  %d/%d" % [tr("AutoRestock"), active, total], GREEN if active > 0 else T.SHADOW, true)
 
 
 func _buy_menu(item: String) -> void:
@@ -1097,16 +1135,18 @@ func _key_back(r: Rect2, id: String, on: bool) -> void:
 func _draw_status() -> void:
 	var y := size.y - STATUS_H
 	draw_rect(Rect2(0, y, size.x, STATUS_H), T.FACE)
-	var orders := 0
-	for o in _biz().get("orders", []):
-		orders += 1
+	var orders := (_biz().get("orders", []) as Array).size()
+	var boxes := (_biz().get("boxes", []) as Array).size()
+	var cargo := LANG.f("On the van: %d", orders)
+	if boxes > 0:
+		cargo = LANG.f("Van %d   Boxes %d", [orders, boxes])
 	var at_work := 0
 	var wages := 0
 	for e in _everyone():
 		wages += int((e["p"] as Dictionary).get("wage", 0))
 		if _status(e) == "At work":
 			at_work += 1
-	var cells := [[_notice if _notice != "" else tr("Ready"), size.x - 4 - 112 - 92 - 130], [LANG.f("On the van: %d", orders), 110], [LANG.f("%d at work", at_work), 90], [LANG.f("Wages $%d", wages), 128]]
+	var cells := [[_notice if _notice != "" else tr("Ready"), size.x - 4 - 112 - 92 - 130], [cargo, 110], [LANG.f("%d at work", at_work), 90], [LANG.f("Wages $%d", wages), 128]]
 	var x := 2.0
 	for i in cells.size():
 		var r := Rect2(x, y + 1, float(cells[i][1]), STATUS_H - 2)
@@ -1295,23 +1335,59 @@ func _sheet_rows() -> Array:
 		var s := BUSINESS.site(key)
 		var kind := str(s.get("kind", ""))
 		for g in RULES.goods(kind):
-			if RULES.kept(kind, g) and RULES.menu_on(kind, s, str(g)):
+			if RULES.kept(kind, g):
 				out.append([key, str(g), _urgency(key, s, kind, str(g))])
 	out.sort_custom(func(a, b): return float(a[2]) < float(b[2]))
 	return out
 
 
-func _draw_order(m: Rect2) -> void:
+## Keep the sheet's ordering. Only membership and quantities are live.
+## An item off the menu can still be in the draft or on the way.
+func _stock_groups() -> Array:
 	if _sheet.is_empty():
 		_sheet = _sheet_rows()
-	var cols := [["Place", 84], ["Item", 128], ["Shelf", 40, true], ["Days", 32, true], ["Coming", 38, true], ["Packs", 66], ["Price", 46, true], ["Total", 56, true]]
+	var groups := [[], [], [], [], []]
+	var biz := _biz()
+	for row in _sheet:
+		var key := str(row[0])
+		var good := str(row[1])
+		var s: Dictionary = biz.get("sites", {}).get(key, {})
+		var kind := str(s.get("kind", ""))
+		if s.is_empty() or not RULES.goods(kind).has(good):
+			continue
+		var van := RULES.incoming(biz, key, good, "orders")
+		var boxes := RULES.incoming(biz, key, good, "boxes")
+		var packs := int(_order.get(key, {}).get(good, 0))
+		var used := RULES.used_on_menu(kind, s, good)
+		if not used and van + boxes + packs == 0:
+			continue
+		var line := [key, good, van, boxes, packs]
+		groups[ALL].append(line)
+		if used and RULES.is_low(kind, good, int(s["stock"].get(good, 0)) + van + boxes):
+			groups[LOW].append(line)
+		if packs > 0:
+			groups[DRAFT].append(line)
+		if van > 0:
+			groups[VAN].append(line)
+		if boxes > 0:
+			groups[BOXES].append(line)
+	return groups
+
+
+func _draw_order(m: Rect2) -> void:
+	var groups := _stock_groups()
+	var filtered: Array = groups[_sheet_filter]
+	var incoming := "Boxes" if _sheet_filter == BOXES else ("On van" if _sheet_filter == VAN else "Due in")
+	var cols := [["Place", 84], ["Item", 106], ["Shelf", 40, true], ["Days", 32, true], [incoming, 60, true], ["Packs", 66], ["Price", 46, true], ["Total", 56, true]]
 	var foot_h := 80.0
 	var lm := Rect2(m.position + Vector2(6, 6), Vector2(m.size.x - 12, m.size.y - 12 - foot_h - 8))
 	_list(lm, cols)
 	var per := maxi(1, int((lm.size.y - 44.0) / SHEET_ROW))
-	var pages := maxi(1, ceili(float(_sheet.size()) / float(per)))
+	var pages := maxi(1, ceili(float(filtered.size()) / float(per)))
 	_sheet_page = clampi(_sheet_page, 0, pages - 1)
-	var rows: Array = _sheet.slice(_sheet_page * per, (_sheet_page + 1) * per)
+	var rows: Array = filtered.slice(_sheet_page * per, (_sheet_page + 1) * per)
+	var detail := ""
+	var place_labels := {}
 	for i in rows.size():
 		var key := str(rows[i][0])
 		var g := str(rows[i][1])
@@ -1323,23 +1399,50 @@ func _draw_order(m: Rect2) -> void:
 		var y := lm.position.y + 22 + i * SHEET_ROW
 		var base := y + 12
 		var n := int(s["stock"].get(g, 0))
-		var low: bool = RULES.is_low(kind, g, n)
+		var van := int(rows[i][2])
+		var boxes := int(rows[i][3])
+		var packs := int(rows[i][4])
+		var low: bool = RULES.is_low(kind, g, n + van + boxes)
 		var col: Color = RED if low else T.TEXT
-		if i % 2 == 1:
-			draw_rect(Rect2(lm.position.x + 2, y, lm.size.x - 4, SHEET_ROW), Color8(240, 240, 246))
+		var row := Rect2(lm.position.x + 2, y, lm.size.x - 4, SHEET_ROW)
+		var suffix := ":%s:%s" % [key, g]
+		_hit("stock" + suffix, row)
+		if _hover.ends_with(suffix):
+			detail = LANG.f("Pack %d   Shelf %d/%d   Van %d   Boxes %d", [int(d["pack"]), n, RULES.cap_of(kind, g, s), van, boxes])
+			draw_rect(row, Color8(211, 231, 252))
+		elif packs > 0:
+			draw_rect(row, Color8(255, 242, 197))
+		elif i % 2 == 1:
+			draw_rect(row, Color8(240, 240, 246))
 		draw_rect(Rect2(_col_x(lm, cols, 0) + 4, y + 4, 7, 8), PLACE_COL.get(kind, T.NAVY))
-		_t(Vector2(_col_x(lm, cols, 0) + 15, base), _clip(_short(key), 66.0), T.SHADOW)
-		_t(Vector2(_col_x(lm, cols, 1) + 5, base), _clip(tr(str(d["label"])), 118.0), col)
+		if not place_labels.has(key):
+			place_labels[key] = _clip(_short(key), 66.0)
+		_t(Vector2(_col_x(lm, cols, 0) + 15, base), place_labels[key], T.SHADOW)
+		_t(Vector2(_col_x(lm, cols, 1) + 5, base), _clip(tr(str(d["label"])), 97.0), col)
 		_tr(_col_x(lm, cols, 3) - 6, base, str(n), col)
 		var last: int = RULES.days_left(s, g)
 		_tr(_col_x(lm, cols, 4) - 6, base, str(last) if last >= 0 else "-", (RED if last <= 1 else T.TEXT) if last >= 0 else T.SHADOW)
-		var due: int = BUSINESS.on_order(key, g)
+		var due := boxes if _sheet_filter == BOXES else (van if _sheet_filter == VAN else van + boxes)
 		_tr(_col_x(lm, cols, 5) - 6, base, "+%d" % due if due > 0 else "-", GREEN if due > 0 else T.SHADOW)
-		var packs := int((_order.get(key, {}) as Dictionary).get(g, 0))
 		_spinner(_col_x(lm, cols, 5) + 3, y, SHEET_ROW - 1.0, key, g, packs)
 		_tr(_col_x(lm, cols, 7) - 6, base, _amount(int(d["pack_cost"])), T.SHADOW)
 		_tr(_col_x(lm, cols, 8) - 6, base, _amount(packs * int(d["pack_cost"])) if packs > 0 else "-", T.TEXT if packs > 0 else T.SHADOW)
+	if rows.is_empty():
+		var empty := ["No goods", "Nothing running low", "No packs selected", "No orders in transit", "No boxes waiting"]
+		_tc(Rect2(lm.position.x, lm.position.y + 22, lm.size.x, lm.size.y - 46), tr(empty[_sheet_filter]), T.SHADOW)
+	var filters := Rect2(lm.position.x + 3, lm.end.y - 21, 0, 18)
+	var widths := [65, 80, 79, 80, 97]
+	for i in FILTERS.size():
+		filters.size.x = widths[i]
+		var count := str(groups[i].size())
+		var label := _clip(tr(FILTERS[i]), filters.size.x - _w(count, true) - 12, true) + " " + count
+		_switch(filters, label, "filter:%d" % i, _sheet_filter == i)
+		filters.position.x += filters.size.x
 	_pager(Vector2(lm.end.x - 4, lm.end.y - 20), _sheet_page, pages, "sheet")
+	var note_x := m.position.x + 172
+	if detail == "":
+		detail = tr("Next van today" if BUSINESS.van_day() <= INSTANCE.core(self).get_day() else "Next van tomorrow")
+	_t(Vector2(note_x, lm.end.y + 22), _clip(detail, m.end.x - note_x - 8), T.TEXT)
 	_order_foot(Rect2(m.position.x + 6, lm.end.y + 12, m.size.x - 12, foot_h - 2))
 
 
@@ -1728,7 +1831,7 @@ func _draw_place(m: Rect2) -> void:
 
 func _draw_goods(r: Rect2, s: Dictionary, kind: String) -> void:
 	var gd: Dictionary = RULES.goods(kind)
-	var cols := [["Item", 106], ["Shelf", 40, true], ["Days", 28, true], ["Coming", 36, true], ["Packs", 66], ["Price", 34, true]]
+	var cols := [["Item", 96], ["Shelf", 40, true], ["Days", 28, true], ["Due in", 46, true], ["Packs", 66], ["Price", 34, true]]
 	var foot_h := 46.0
 	var lm := Rect2(r.position, Vector2(r.size.x, r.size.y - foot_h))
 	_list(lm, cols)
@@ -1742,11 +1845,11 @@ func _draw_goods(r: Rect2, s: Dictionary, kind: String) -> void:
 		var n := int(s["stock"].get(g, 0))
 		var low: bool = RULES.is_low(kind, g, n) and RULES.kept(kind, g)
 		var col: Color = RED if low else T.TEXT
-		_t(Vector2(_col_x(lm, cols, 0) + 4, base), _clip(tr(str(d["label"])), 100.0), col)
+		_t(Vector2(_col_x(lm, cols, 0) + 4, base), _clip(tr(str(d["label"])), 89.0), col)
 		_tr(_col_x(lm, cols, 2) - 5, base, str(n), col)
 		var last: int = RULES.days_left(s, g)
 		_tr(_col_x(lm, cols, 3) - 5, base, str(last) if last >= 0 else "-", (RED if last <= 1 else T.TEXT) if last >= 0 else T.SHADOW)
-		var due: int = BUSINESS.on_order(_place, g)
+		var due: int = BUSINESS.on_order(_place, g, self)
 		_tr(_col_x(lm, cols, 4) - 5, base, "+%d" % due if due > 0 else "-", GREEN if due > 0 else T.SHADOW)
 		var packs := int((_order.get(_place, {}) as Dictionary).get(g, 0))
 		_spinner(_col_x(lm, cols, 4) + 2, y, rh - 1.0, _place, g, packs)
