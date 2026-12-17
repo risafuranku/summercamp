@@ -20,6 +20,7 @@ extends Node
 ## aside. Created and owned by InteriorManager.
 
 const SHIFT_RULES := preload("res://core/systems/staff_rules.gd")
+const LOOP = preload("res://scripts/audio/loop_player.gd")
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const TIMES = preload("res://scripts/town/bus_timetable.gd")
 ## The leaves of the places' doors, walked through (interior_manager._walk_up_first).
@@ -1223,6 +1224,7 @@ func _process(delta: float) -> void:
 		_room.coop_mates(here)
 	var road := _road()
 	if road == null:
+		_stop_village_sound()
 		return
 	# The land made this frame: the rest from the next (a new camp's first frames).
 	if _ensure_country():
@@ -1323,30 +1325,28 @@ func _watch_job(_h: float) -> void:
 		_quote("Lojza", job.end_shift())
 
 
+func _stop_village_sound() -> void:
+	if _ambience != null and _ambience.playing:
+		_ambience.stop()
+
+
 ## In Lesna: the village around you (birds and a far dog by day, a lamp's hum and the
 ## dogs by night) and the chapel bell at noon and six.
 func _update_village_sound(h: float) -> void:
-	var here := away()
+	if not away():
+		_stop_village_sound()
+		return
 	if _ambience == null:
 		_ambience = AudioStreamPlayer.new()
-		_ambience.volume_db = -16.0
 		add_child(_ambience)
-	var want := ""
-	if here:
-		want = "village_night.mp3" if (h >= 20.0 or h < 5.5) else "village_day.mp3"
-	if want == "":
-		if _ambience.playing:
-			_ambience.stop()
-	elif _ambience.stream == null or _ambience.stream.resource_path != SFX_TOWN + want or not _ambience.playing:
-		var st = load(SFX_TOWN + want)
-		if st is AudioStreamMP3:
-			(st as AudioStreamMP3).loop = true
-		_ambience.stream = st
-	# (No birdsong in the storm.)
-	if _ambience != null:
-		_ambience.volume_db = -30.0 if here and _raining_now() and want == "village_day.mp3" else -16.0
-		_ambience.play()
-	if not here or _town == null:
+	var night := h >= 20.0 or h < 5.5
+	var want := "village_night.mp3" if night else "village_day.mp3"
+	# Keep the village under the sounds of the room and the bus.
+	var db := -30.0 if not night and _raining_now() else -16.0
+	if (_room != null and _room.is_open()) or _riding_now():
+		db -= 12.0
+	LOOP.play(_ambience, SFX_TOWN + want, db)
+	if _town == null:
 		return
 	var hh := int(floorf(h))
 	var three := hh == 3 and h - float(hh) < 0.1 and _bell3_night != _night_index(h) and MOTEL_PLAN.bell_at_three(_night_index(h))

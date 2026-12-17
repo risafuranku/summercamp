@@ -68,6 +68,11 @@ def main():
     ht, h = tagged("host")
     ct, c = tagged("client")
     for role, text in (("host", ht), ("client", ct)):
+        panes = {tag: (float(fabric), float(light)) for tag, fabric, light in
+                 re.findall(r"MOTEL_SHADE (\w+) ([\d.]+) ([\d.]+)", text)}
+        if not (panes.get("drawn", (1,))[0] < .05 and panes.get("open", (0,))[0] > .95
+                and panes["drawn"][1] < panes["open"][1]):
+            failures.append("%s: window does not follow both wardens: %s" % (role, panes))
         if "gave up waiting" in text:
             failures.append("%s: gave up waiting" % role)
         for line in text.splitlines():

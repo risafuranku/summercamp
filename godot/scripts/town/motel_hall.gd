@@ -18,6 +18,7 @@ extends RefCounted
 ##                in at a door (`mate_leaves`).
 ## Its space is motel space: the block's middle on the ground, x east, z south.
 
+const LOOP = preload("res://scripts/audio/loop_player.gd")
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const PLAN = preload("res://scripts/town/motel_plan.gd")
 const ROOMS = preload("res://scripts/town/motel_rooms.gd")
@@ -528,30 +529,16 @@ func _player(db: float) -> AudioStreamPlayer:
 	return p
 
 
-func _loop(p: AudioStreamPlayer, path: String, db: float) -> void:
-	if not ResourceLoader.exists(SFX + path):
-		return
-	if p.stream == null or p.stream.resource_path != SFX + path:
-		var s = load(SFX + path)
-		if s is AudioStreamOggVorbis:
-			s = (s as AudioStreamOggVorbis).duplicate()
-			s.loop = true
-		p.stream = s
-	p.volume_db = db
-	if not p.playing:
-		p.play()
-
-
 func _sounds() -> void:
 	_amb = _player(-24.0)
 	_behind = _player(-40.0)
 	_fx = _player(-8.0)
-	_loop(_amb, "motel/room_night.ogg", -24.0)
-	_loop(_behind, "motel/neighbour_tv.ogg", -60.0)
+	LOOP.play(_amb, SFX + "motel/room_night.ogg", -24.0)
+	LOOP.play(_behind, SFX + "motel/neighbour_tv.ogg", -60.0)
 	# Somebody's music, faint along the corridor at night (motel_view: through the wall).
 	if room.hour >= 19.0 or room.hour < 6.0:
 		_wall_snd = _player(-30.0)
-		_loop(_wall_snd, "motel/wall_music.ogg", -30.0)
+		LOOP.play(_wall_snd, SFX + "motel/wall_music.ogg", -30.0)
 
 
 func _fx_play(path: String, db: float) -> void:

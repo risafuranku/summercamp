@@ -17,6 +17,7 @@ func _ready() -> void:
 	var room := ROOM.new()
 	add_child(room)
 	room.set_process(false)
+	var count := room.find_children("*", "AudioStreamPlayer", false, false).size()
 	var block := BLOCK.new()
 	for i in [0, -1, 4, 2, 9, 11, 4]:
 		room.motel_block = block if i == 0 else null
@@ -31,6 +32,9 @@ func _ready() -> void:
 		room.close()
 		await get_tree().process_frame
 	block.free()
+	var voices := room.find_children("*", "AudioStreamPlayer", false, false).size() - count
+	if voices != 0:
+		_errors.append("%d players left after seven visits" % voices)
 	# Also leave directly to the menu in the middle of a visit.
 	room.motel_block = null
 	room.motel_n = 4
@@ -80,6 +84,19 @@ func _stay(room) -> void:
 		_errors.append("curtains let the light through")
 	if v.lights.ceiling.visible or v.lights.lamp_a.visible:
 		_errors.append("a switch moved on its own")
+	# The darkening is gradual. A save or a packet while the curtain
+	# moves must remember the desired end, including a quick reversal.
+	v.take_state({"u": [true]}, false)
+	if not bool(v._state().u[0]):
+		_errors.append("curtain sent the previous position")
+	var voice: AudioStreamPlayer = window.curtain._sfx
+	var once := voice.get_stream_playback()
+	v.take_state({"u": [true]}, false)
+	if voice.get_stream_playback() != once or room._audio.playing:
+		_errors.append("curtain played twice")
+	v.take_state({"u": [false]}, false)
+	if window.curtain.is_open():
+		_errors.append("cannot change direction while sliding")
 	room.morning_now(7.5)
 	if v.lights.ceiling.get_instance_id() != first:
 		_errors.append("waking up replaced the light")

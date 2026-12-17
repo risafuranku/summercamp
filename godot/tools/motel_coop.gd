@@ -81,6 +81,8 @@ func _ready() -> void:
 			["motel_see", "mate_in_room"], ["shot", "host_mate"],
 			["eval", TT + "._room._clicked('tv')"], ["wait", 5.0], ["motel_see", "set_on"], ["coop_signal", "host_tv"],
 			["coop_wait_file", "client_tv"],
+			["eval", TT + "._room._clicked('curtain0')"], ["wait", 5.0], ["shade", "drawn"], ["coop_signal", "host_drawn"],
+			["coop_wait_file", "client_opened"], ["wait", 1.0], ["shade", "open"],
 			# Something wakes them in the night (motel_night.gd: here the first step, a knock).
 			["eval", TT + ".set('debug_force_wake', 'knock')"],
 			["eval", TT + "._room._clicked('bed')"], ["wait", 2.5], ["motel_see", "lying_alone"], ["shot", "host_lying"],
@@ -120,6 +122,8 @@ func _ready() -> void:
 			["coop_wait_file", "host_in4"], ["wait", 1.0],
 			["eval", TT + "._room._clicked('door4')"], ["wait", 16.0], ["motel_see", "in_four"], ["coop_signal", "client_in4"],
 			["coop_wait_file", "host_tv"], ["wait", 1.5], ["motel_see", "set_on"], ["shot", "client_tv"], ["coop_signal", "client_tv"],
+			["coop_wait_file", "host_drawn"], ["wait", 1.0], ["shade", "drawn"], ["shot", "client_drawn"],
+			["eval", TT + "._room._clicked('curtain0')"], ["wait", 5.0], ["shade", "open"], ["coop_signal", "client_opened"],
 			["coop_wait_file", "host_bed"], ["wait", 3.0],
 			["look_at_bed"], ["wait", 4.5],
 			["motel_see", "mate_asleep"], ["shot", "client_mate_asleep"],
@@ -141,6 +145,11 @@ func _run_step(step: Array) -> void:
 		"shot":
 			if DisplayServer.get_name() != "headless":
 				super._run_step(step)
+		"shade":
+			var room = _main._interior_manager.town_trip().get("_room")
+			if room != null and room.place == "motel_room":
+				var v = room._view
+				print("MOTEL_SHADE %s %.3f %.3f" % [step[1], v.windows[0].curtain_open(), v.lights.day0.light_energy])
 		"look_at_bed":
 			var room = _main._interior_manager.town_trip().get("_room")
 			if room != null and room.walker != null:

@@ -296,6 +296,12 @@ func curtain_open() -> float:
 	return 1.0 if curtain == null else float(curtain.open)
 
 
+## Share the target even when the cloth has not crossed halfway yet.
+## Light and visibility still follow the moving fabric (curtain_open).
+func curtain_is_open() -> bool:
+	return curtain == null or curtain.is_open()
+
+
 func set_curtain(open: bool, instant := false) -> void:
 	if curtain != null and curtain.is_open() != open:
 		curtain.set_open(open, instant)
@@ -320,6 +326,8 @@ func facing(room: Node3D, eye: Camera3D) -> float:
 
 
 func free_all() -> void:
+	if curtain != null:
+		curtain.free_audio()
 	# (The shared view stays with its room for the next windows.)
 	if vp != null and is_instance_valid(vp):
 		vp.queue_free()

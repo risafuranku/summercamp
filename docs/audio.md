@@ -6,6 +6,11 @@ Buses, 3D sound, the mixer and the sounds' own rules.
 
 ## Traps
 
+- For the village, hamlet and motel, use `scripts/audio/loop_player.gd` on
+  a dedicated ambience player. Calling `play()` on each frame, door update
+  or packet restarts the sample. Local loop copies lose `resource_path`,
+  so keep their source on the copy. Run `village_sound_check` with
+  `-- --listen` in real time to check the SFX mix, including silence on return.
 - When a camp changes, the old lamps and other sources leave the tree before
   Godot frees them. In `world_sounds.gd` use `_in_camp` on cached sources before
   looking up their position or starting a sound. `radio_game_check` polls a lit

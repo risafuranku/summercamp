@@ -29,6 +29,7 @@ extends RefCounted
 ## switched in a room is switched for both (_state, take_state), and you see the other
 ## warden walk (room_mates.gd).
 
+const LOOP = preload("res://scripts/audio/loop_player.gd")
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const PLAN = preload("res://scripts/town/motel_plan.gd")
 const ROOMS = preload("res://scripts/town/motel_rooms.gd")
@@ -89,6 +90,8 @@ var lying := false
 var asleep := false
 var bath_on := false
 var bath_open := false
+var _bath_target := false
+var _bath_swing: Tween
 var tap_on := false
 var shower_drawn := false
 var wardrobe_open := false
@@ -116,6 +119,7 @@ var _players: Array = []
 var _amb: AudioStreamPlayer
 var _amb2: AudioStreamPlayer
 var _wall_snd: AudioStreamPlayer
+var _after_dark := false
 var _tap_snd: AudioStreamPlayer
 var _fan_snd: AudioStreamPlayer
 var _fx: AudioStreamPlayer
@@ -674,9 +678,12 @@ func _apply_bath() -> void:
 	if parts.get("gap") != null:
 		(parts["gap"] as Node3D).visible = bath_on and not bath_open
 		(parts["gap_light"] as Node3D).visible = bath_on and not bath_open
-	if parts.get("bath_door") != null:
-		var tw: Tween = room.create_tween()
-		tw.tween_property(parts["bath_door"], "rotation:y", deg_to_rad(95.0) if bath_open else 0.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if parts.get("bath_door") != null and bath_open != _bath_target:
+		_bath_target = bath_open
+		if _bath_swing != null and _bath_swing.is_valid():
+			_bath_swing.kill()
+		_bath_swing = room.create_tween()
+		_bath_swing.tween_property(parts["bath_door"], "rotation:y", deg_to_rad(95.0) if bath_open else 0.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if parts.get("shower_curtain") != null:
 		var sc: Node3D = parts["shower_curtain"]
 		var span: Vector2 = parts["shower_span"]
@@ -702,20 +709,7 @@ func _player(db: float) -> AudioStreamPlayer:
 
 
 func _loop_on(p: AudioStreamPlayer, path: String, db: float) -> void:
-	if not ResourceLoader.exists(SFX + path):
-		return
-	if p.stream == null or p.stream.resource_path != SFX + path:
-		var s = load(SFX + path)
-		if s is AudioStreamMP3:
-			s = (s as AudioStreamMP3).duplicate()
-			s.loop = true
-		elif s is AudioStreamOggVorbis:
-			s = (s as AudioStreamOggVorbis).duplicate()
-			s.loop = true
-		p.stream = s
-	p.volume_db = db
-	if not p.playing:
-		p.play()
+	LOOP.play(p, SFX + path, db)
 
 
 func _sounds(hour: float) -> void:
@@ -730,16 +724,32 @@ func _sounds(hour: float) -> void:
 		_loop_on(_amb, "motel/lobby_fan.ogg", -21.0)
 		_loop_on(_amb2, "motel/flies.ogg", -27.0)
 		return
-	if _night(hour):
+	_room_sounds(_night(hour))
+	_tap_mix()
+
+
+func _restore_sign() -> void:
+	if _after_dark:
+		_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
+	else:
+		_amb2.stop()
+
+
+func _room_sounds(night: bool) -> void:
+	_after_dark = night
+	if night:
 		_loop_on(_amb, "motel/room_night.ogg", -21.0)
 		_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
 		# Somebody's music through the wall (the user, 4. 11.): next door when next door is
 		# taken tonight, else from further along the floor.
-		_wall_snd = _player(-40.0)
+		if _wall_snd == null:
+			_wall_snd = _player(-40.0)
 		_loop_on(_wall_snd, "motel/wall_music.ogg", -19.0 if _neighbours() else -27.0)
 	else:
 		_loop_on(_amb, "motel/flies.ogg", -26.0)
-	_tap_mix()
+		_amb2.stop()
+		if _wall_snd != null:
+			_wall_snd.stop()
 
 
 ## The tap and the fan as loud as the bathroom's door lets them be.
@@ -783,7 +793,10 @@ func tick(delta: float) -> void:
 	_sky_tick -= delta
 	if _sky_tick <= 0.0:
 		_sky_tick = 1.0 / 15.0
-		_daylight(_now())
+		var hour := _now()
+		_daylight(hour)
+		if n != 0 and not asleep and event == "" and _after_dark != _night(hour):
+			_room_sounds(_night(hour))
 	_tick_tv()
 	if _knock_back > 0.0:
 		_knock_back -= delta
@@ -961,9 +974,8 @@ func woken(kind: String) -> void:
 		lamps_on = false
 		ceiling_on = false
 		_apply_switches()
-	if _night(_now()):
-		_loop_on(_amb, "motel/room_night.ogg", -21.0)
-		_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
+	if _night(_now()) and not _after_dark:
+		_room_sounds(true)
 	if kind == "" or kind == event:
 		return
 	event = kind
@@ -1041,8 +1053,9 @@ func _tick_event(delta: float) -> void:
 			elif _ev_n == 2 and _ev_t >= 14.0 and side and _rng.randf() < 0.5:
 				_ev_n = 3
 				_fx_play("motel/neighbours_argue.mp3", -12.0)
-			elif _ev_t >= 26.0 and side:
-				_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
+			elif _ev_t >= 26.0 and side and _ev_n != 10:
+				_ev_n = 10
+				_restore_sign()
 		"radiator":
 			for k in 3:
 				if _ev_n == k and _ev_t >= 1.0 + 1.1 * float(k):
@@ -1478,9 +1491,8 @@ func _curtain(i: int) -> void:
 	if i < 0 or i >= windows.size():
 		return
 	var w = windows[i]
-	var opening: bool = w.curtain_open() < 0.5
+	var opening: bool = not w.curtain_is_open()
 	w.toggle_curtain()
-	_play("backroom/curtain_open.mp3" if opening else "backroom/curtain_shut.mp3", -8.0)
 	# Whoever stood under the window on the set is not there when you look.
 	if opening and _tv_fig != null and is_instance_valid(_tv_fig):
 		_tv_fig.queue_free()
@@ -1512,7 +1524,8 @@ func _toggle_tv(hour: float) -> void:
 			if event == "tv":
 				event = ""
 			_play("backroom/tv_off.mp3", -8.0)
-			_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
+			if event != "wall":
+				_restore_sign()
 			_apply_switches()
 			return
 		tv_channel += 1
@@ -1796,8 +1809,9 @@ func _end_event() -> void:
 			if tv_on:
 				tv_on = false
 				_apply_switches()
+			_restore_sign()
 		"wall":
-			_loop_on(_amb2, "motel/neon_buzz.ogg", -31.0)
+			_restore_sign()
 		"phone":
 			_ringing = 0
 	if _peep_fig != null and is_instance_valid(_peep_fig):
@@ -1852,9 +1866,7 @@ func morning(hour: float) -> void:
 	if block != null and is_instance_valid(block) and block.get("marks") != null:
 		var bm: Dictionary = block.get("marks")
 		bm[n] = {"painting": int(mk["painting"]), "stain": int(mk["stain"])}
-	_loop_on(_amb, "motel/flies.ogg", -26.0)
-	if _amb2 != null:
-		_amb2.stop()
+	_room_sounds(false)
 	_daylight(hour)
 	_apply_switches()
 	if bool(parts.get("digits", false)):
@@ -2249,7 +2261,7 @@ func mate_leaves(id: int, fig: Node, where: String) -> bool:
 func _state() -> Dictionary:
 	var cur: Array = []
 	for w in windows:
-		cur.append(float(w.curtain_open()) >= 0.5)
+		cur.append(w.curtain_is_open())
 	return {"l": lamps_on, "c": ceiling_on, "t": tv_on and not _taped, "h": tv_channel, "b": bath_on, "d": bath_open,
 		"p": tap_on, "s": shower_drawn, "w": wardrobe_open, "k": turns, "n": chain_on, "u": cur,
 		"q": quirk.state() if quirk != null else [], "r": radio.state() if radio != null else []}
@@ -2323,10 +2335,7 @@ func take_state(d: Dictionary, quiet := false) -> void:
 			_tv_cam_off()
 	var cur: Array = d.get("u", [])
 	for i in mini(cur.size(), windows.size()):
-		var w = windows[i]
-		if bool(cur[i]) != (float(w.curtain_open()) >= 0.5):
-			w.set_curtain(bool(cur[i]), quiet)
-			snd.call("backroom/curtain_open.mp3" if bool(cur[i]) else "backroom/curtain_shut.mp3", -9.0)
+		windows[i].set_curtain(bool(cur[i]), quiet)
 	if quirk != null:
 		quirk.take(d.get("q", []), quiet)
 	if radio != null:

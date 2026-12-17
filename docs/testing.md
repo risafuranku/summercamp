@@ -336,6 +336,9 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
   in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
   `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.
+- `village_sound_check` keeps one voice per audible loop when a level changes.
+  With `-- --listen` it also samples the game's effects bus under the Dummy
+  driver and checks for silence back at the camp and after leaving a room.
 - `motel_visit_check` checks the lifetime of the hall, lobby, all four bookable
   rooms, a second visit to number four and quitting with a room open. The walker's
   callback, the room quirks and its radio can keep their parent view alive.
@@ -345,7 +348,8 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   rotated rooms, including a return before the outgoing warden reaches the door.
 - For two rendered instances use `godot/tools/motel_coop.py`. It checks the street,
   timetable, sight of the other player in all three shops, separation at the desk,
-  corridor and room, and a sleeper with no upright double. The headless camera check
+  corridor and room, light with both wardens drawing the curtain in turn,
+  and a sleeper with no upright double. The headless camera check
   uses the same 16:9 view as the windows. Inspect the shop shots for clear tills.
   The player’s PDA and waypoint stay local. Purchases, keys and doors use the
   existing shared simulation.

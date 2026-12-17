@@ -63,6 +63,13 @@ func build(parent: Node3D, center: Vector3, width: float, height: float, yaw_deg
 	_layout()
 
 
+## Sound lives on the host viewport, which outlasts the panes.
+func free_audio() -> void:
+	if is_instance_valid(_sfx):
+		_sfx.queue_free()
+	_sfx = null
+
+
 func is_open() -> bool:
 	return target > 0.5
 

@@ -90,19 +90,8 @@ func set_on(v: bool, by_itself := false) -> void:
 
 func _under_on() -> void:
 	var path := str(voice["under"])
-	if path == "" or not ResourceLoader.exists(SFX + path):
-		return
-	if _under.stream == null:
-		var s = load(SFX + path)
-		if s is AudioStreamMP3:
-			s = (s as AudioStreamMP3).duplicate()
-			s.loop = true
-		elif s is AudioStreamOggVorbis:
-			s = (s as AudioStreamOggVorbis).duplicate()
-			s.loop = true
-		_under.stream = s
-	if not _under.playing:
-		_under.play()
+	if path != "":
+		view._loop_on(_under, path, float(voice["under_db"]))
 
 
 func tick(delta: float) -> void:

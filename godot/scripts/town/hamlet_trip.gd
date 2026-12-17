@@ -17,6 +17,7 @@ extends Node
 ## merged so nothing goes backwards); the bus pulls in for whichever warden waits by the
 ## pole and stands for one getting on (town_trip._line_keep).
 
+const LOOP = preload("res://scripts/audio/loop_player.gd")
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const PLACE = preload("res://scripts/town/hamlet_podlesi.gd")
 const BUS_MODEL = preload("res://scripts/town/bus_model.gd")
@@ -104,14 +105,8 @@ func _update_sound() -> void:
 	var p: Node3D = trip._player()
 	var close: bool = p != null and p.global_position.distance_to(place.w(Vector3(0, 0, 122))) < 70.0 and not trip.is_open()
 	var want := SFX + ("hamlet_night.mp3" if _night else "hamlet_day.mp3")
-	if close and ResourceLoader.exists(want):
-		if not _amb.playing or _amb.stream == null or _amb.stream.resource_path != want:
-			var st: AudioStream = load(want)
-			if st is AudioStreamMP3:
-				(st as AudioStreamMP3).loop = true
-			_amb.stream = st
-			_amb.volume_db = -12.0
-			_amb.play()
+	if close:
+		LOOP.play(_amb, want, -12.0)
 	elif _amb.playing:
 		_amb.stop()
 
