@@ -40,6 +40,7 @@
 
 ## DONE
 
+- [x] Převod na Godot 4.8 (.NET build): výchozí cesta v `checks.py` a testech pro dva, spouštěče `.cmd`, `project.godot`, AGENTS.md a docs; kontroly 66/66 na 4.8 (26d5f65f).
 - [x] Hvězdy nad obslouženým hostem se už nekreslí přes název na kartičce hodnocení (ledový čaj u stánku): objeví se rovnou vedle ní (031672e7).
 - [x] Čeština: misky u obalování („Obalit: egg“ → „Do vajíčka“) a chatka u zapomenutých věcí v bazaru a v hlášení („Cabin Lv 1“ → „Chatka úr. 1“) (515e26f9).
 - [x] Snímky bistra a test bistra pro dva kupují menu (smažák až po hranolkách), jinak byl sporák, hrnec, škrabka i obalování zavřené (927f82e7).
