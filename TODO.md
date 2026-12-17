@@ -6,11 +6,11 @@
 - [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
 - [ ] Sandbox: mixy nepřátel podle týdnů (později).
-- [ ] Atmosféra: obloha za soumraku, vítr ve stromech přes den, v noci psi nebo vlak v dálce, ranní mlha, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
+- [ ] Atmosféra: v noci psi nebo vlak v dálce, místo v hlubokém lese, kam hosté chodí; den a noc projít poslechem a smíchat.
 - [ ] Potrubí: tempo tvora vyzkoušet člověkem, čárky na zdi jako obrázek (ne „IIII“), druhý styl mapy (roztržená, částečně špatně).
 - [ ] Plátno stanu zevnitř: Grok textura s osnovou a švem, bez záhybů.
 - [ ] Pohyb a kamera z 21. 10.: 3b (místnost pod věcmi venku), 4b (klidný pohyb korun).
-- [ ] Postavy: vadné listy (warden_c run3, host2 run4 a sit, host3 run3, opilcův run 4 a sit, holčin run 3, Janin run 3) jen pokud je hraní ukáže, znamená to přegenerovat celou sadu postavy; hosté u atrakcí otočení k atrakci.
+- [ ] Postavy: vadné listy (warden_c run3, host2 run4 a sit, host3 run3, opilcův run 4 a sit, holčin run 3, Janin run 3) jen pokud je hraní ukáže, znamená to přegenerovat celou sadu postavy.
 - [ ] Ruce: druhá varianta každého snímku ruky, víc snímků na pohyb, pohled na hodinky.
 - [ ] Herní internet (P12): vlastní titulky her, zvuky, nemožné rekordy; výdělek navázaný na kemp.
 - [ ] Builder 98: druhé Grok varianty, nápověda k cheatům někde v PC, ikony nových programů, karta pro cesty a lampy, víc stránek Bohemia Online.
@@ -20,9 +20,6 @@
 - [ ] Čeština celá: den a noc hrát česky (`--lang-audit`), obrázky s nápisy (cedule, plakáty, web, splash Builderu).
 - [ ] Úklid kódu: `main.gd` (~3,7k řádků) jen na průběh hry, `BuildingManager` jako čistý pohled na `GridModel`, pryč `GameActions.end_day()`, mrtvý kód a nepoužité assety.
 - [ ] Nahradit vykradené textury z Redneck Rampage vygenerovanými (docs/art.md).
-- [ ] Co-op: konec měsíce (týdenní report, inspekce) jen u hostitele, má být u všech.
-- [ ] HUD: u druhého hráče v co-opu sahají šesticiferné peníze s „Kč“ až k okraji rámečku, hostitel „Kč“ nemá (snímek site_coop sc2).
-- [ ] Co-op: v Lesné se správci občas nevidí (viděno jednou).
 - [ ] Co-op: boží kurzor na dvou kopiích v noci a v mlze, tempo podle pocitu.
 - [ ] Co-op: okna zvenku ukazují na PC poslední vlastní snímek; okna chatek, karavanů a podniků jen interior mapping, ne skutečnou místnost.
 - [ ] Co-op playtest dvou lidí na dvou PC, poznámky sem.
@@ -34,7 +31,6 @@
 - [ ] Nápad: lore chatky elektrikářů, zima, skryté stránky
 - [ ] Nápad: hlídka po kempu, viditelné cesty ven z kempu
 - [ ] Nápad: velká parta (zájezd 8–15, lákavá 7–10) se kreslí jen jako 4 postavy (guest_agents MAX_MEMBERS_PER_PARTY); víc postav chce jiné rozestavení při chůzi.
-- [ ] Test checkin_check občas selže při plném běhu `tools/checks.py` („checked_in is emitted“), samostatně projde: časování pod zátěží (1. 12.).
 - [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
 - [ ] Dohledat původ varování o 7 texturách při ukončení hry v Direct3D 12, při místním co-opu o 14 (odloženo).
 - [ ] Ve starším testu oken `y_check --y=curtains2` opravit odkaz na chybějící `HandCursor._shown` v `onesun_check.gd:880` (odloženo).
@@ -44,6 +40,31 @@
 
 ## DONE
 
+- [x] Co-op: druhý správce vidí a slyší rozdělanou práci u stanic hospody a bistra (hrnek a talíř v dřezu, lahev nad sklenkou, sud, šipky, karty, škrabka, obalování, polévka). Zvuky práce hrají od stanice, škrabku, plyn a fritézu slyší celá místnost. Test bistra pro dva zase prochází (a4b702a7).
+- [x] Co-op: druhý správce vidí rozdělanou práci u skladu Jednoty, regálů a pokladny (karton na stole, krabice v ruce, donesené cigarety) (e36257fa).
+- [x] Lahůdky v Jednotě. Klik ukrojí plátek, držení zastaví v zeleném pásmu, plátek jde vrátit, balíček s chybějící nebo přebytečnou váhou se rozbalí. Zákazník čeká u váhy, k pokladně jde až s balíčkem. Druhý správce vidí váhu i balíček (8a6f827c).
+- [x] PDA. Deník pobírá uzávěrky a účtenky, otevírá trasu ke stánku nebo kanceláři, Hlášení vrací na původní zprávu. Číslo i měna na jednom řádku (ef554f56).
+- [x] Motel. Fasáda se už nekryje s tapetou u oken a v rozích. Průchod dvěma správci od příjezdu do rána i zkouška ve 3 úhlech ve 4, 12 a na recepci (7c9aefde).
+- [x] Kooperace. Jediná platba a doprava i při zpoždění mezi správci, potvrzení přes PDA, odmítnutá objednávka zůstává rozepsaná (8ce397bf).
+- [x] Šéf 98 a kniha podniku. Rozpis zásob v dodávce a v krabicích, filtry a zachování nákupu po změně skladu. Ověřený souběh s AutoRestockem bez přeplatku (6b048f98).
+- [x] Pokladna Jednoty. Přesný výběr v košíku, živá účtenka v Kč, podržení a přetažení, zákazník u pultu čelem i po otočení stavby (c32e8ca6).
+- [x] Ruchy vesnice, kamna, ventilátor a rádio bez přetáčení, návrat do ticha, závěsy v páru i při otočení uprostřed pohybu (f27c5c58).
+- [x] Od západu do rána světlo dopadá od okna na postele podle času a závěsů. Při probuzení zůstávají stejné lampy (4b89d3e1).
+- [x] Dva kliky i tažení bez poskoku na recepci, čtení dokladů a popisků klíčů, oddělené zásahy na desce a v zásuvce (46d8bb63).
+- [x] Odchod z Liblic uvolní i skripty a obrazy pokojů, otestováno po sedmi návštěvách a odchodu do menu (d464fe30).
+- [x] Odchod hosta je potvrzen i při rychlém zavření recepce a příchodu další skupiny. Stálý krok testu a čas těsně před koncem (52a6baf3).
+- [x] Spoluhráči v Liblicích drží místo u pultu, vidí se při čtení řádu, uvolní místo v motelu a v posteli nemají dvojníka (534eea1b).
+- [x] Rozlišení lístků a čárky za pivo, listování ve špičce. Páka je dosažitelná i s dvanácti hosty, pohled se po příchodu samovolně neotočí (efe67909).
+- [x] Vstup do budovy spustí druhý obraz až u prahu. Bowling si připraví pulty postupně. Měření průchodů bez focení (e52c71e3).
+- [x] Směr pohledu hostů na lavičce, u stolu, ve frontě i na hřišti podle místa, pultu a míče (454700dc).
+- [x] Nový výčep nezamkne prázdný sud po předčasném pohledu na zásoby, obnova při připojení (4ad78b6b).
+- [x] Automatické ukládání střídá pozice podle hlaviček, kontroluje přepisovaný soubor a chrání ruční uložení (a06f98e2).
+- [x] Rozednění a soumrak ve směru podle kompasu, ranní mlha nad zemí a souvislý vítr ve větvích, trávě a prádle (3362a6e2, 0f8f36d7).
+- [x] Hlášení zůstávají v PDA, nahoře je jeden kompas a směr se bez volby správce nemění (c4ece52a).
+- [x] Vyúčtování vidí každý správce ve svém jazyce včetně pozdního připojení a společného návratu do hry (fada5a7a).
+- [x] Kamera při zastavení má stejný dojezd při 30, 60 i 144 Hz a při předání pohledu (172d3b95).
+- [x] Mapa na PDA ukáže cestu s okolím, listuje živými hlášeními a dovede na dostupnou stranu cíle (96e3ec02).
+- [x] HUD u obou správců ukáže i dlouhé částky a poslední změnu po úpravě rozlišení (4cfd8cc3).
 - [x] Stojan má stupnici s přesným pásmem, čitelné bubny a rozpis výplaty. Pět typů zakázek ověřeno až po změnu peněz (9527f897).
 - [x] Účtenka v Jednotě a kiosku počítá jen zboží, které se vejde do vlastního batohu. Platba přijme i rychlé kliknutí a dopočítá zbytek (2a11ef56).
 - [x] V motelu se kamera plynule otáčí k cíli, malé předměty drží výběr a klíče na recepci zůstávají na místě. Zkouška třiceti tras ve čtyřce při třech časových krocích (e0bd25c3).
