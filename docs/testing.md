@@ -36,6 +36,7 @@ godot --headless --path godot res://tools/nightjobs_check.tscn
 godot --headless --path godot res://tools/dayevents_check.tscn
 godot --headless --path godot res://tools/os98_check.tscn      # add -- --shots=<dir> (windowed) for screenshots
 godot --headless --path godot --script res://tools/weather_check.gd
+godot --headless --path godot --script res://tools/retention_check.gd  # optional -- --sample=TEST_SAVE, rotating a full folder
 godot --headless --path godot --script res://tools/week_check.gd
 godot --headless --path godot --script res://tools/omens_check.gd
 godot --headless --path godot --script res://tools/corn_check.gd

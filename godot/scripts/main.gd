@@ -3752,6 +3752,10 @@ func _write_autosave(slot_name: String) -> void:
 ## The camp's card and picture for its tile on LOAD CAMP (scripts/profiles.gd).
 func _after_save(snapshot: Dictionary) -> void:
 	PROFILES.after_save(snapshot)
+	# A detached camp has nowhere to put the image. Avoid the GPU
+	# readback in that case, and in headless co-op checks.
+	if PROFILES.camp_id.is_empty() or DisplayServer.get_name() == "headless":
+		return
 	var vp := _sub_viewport_container.get_child(0) as SubViewport if _sub_viewport_container != null and _sub_viewport_container.get_child_count() > 0 else null
 	if vp != null and not _is_any_interior_open():
 		PROFILES.save_thumbnail(vp.get_texture().get_image())

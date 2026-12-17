@@ -13,6 +13,10 @@ const MAX_MORNINGS := 3
 
 ## The active camp's saves (scripts/profiles.gd activate_camp); "" = none chosen.
 var save_dir := ""
+## Just the kind and date of each known position in this camp. The load
+## menu still reads each save. Only the minute-by-minute rotation uses
+## this index. A candidate for removal is always checked on disk as well.
+var _rotation := {}
 
 
 func _ready() -> void:
@@ -20,6 +24,8 @@ func _ready() -> void:
 
 
 func set_save_dir(dir: String) -> void:
+	if save_dir != dir:
+		_rotation.clear()
 	save_dir = dir
 
 
@@ -58,7 +64,10 @@ func list_saves(in_dir: String = "") -> Array[Dictionary]:
 		var parsed := _read_json_file(path)
 		if parsed.is_empty():
 			continue
-		saves.append(_extract_meta(parsed, path, file_name))
+		var item := _extract_meta(parsed, path, file_name)
+		saves.append(item)
+		if folder == _dir():
+			_remember(path, item)
 	dir.list_dir_end()
 
 	saves.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -103,6 +112,7 @@ func delete_save(path: String) -> bool:
 	if err != OK:
 		return false
 
+	_rotation.erase(normalized)
 	if manifest_latest == normalized:
 		_write_manifest_latest("")
 	return true
@@ -116,7 +126,8 @@ func write_save(snapshot: Dictionary, slot_name: String = "", kind: String = "ma
 	if safe_kind.is_empty():
 		safe_kind = "manual"
 
-	var out := snapshot.duplicate(true)
+	# Only the envelope and the metadata are written to here.
+	var out := snapshot.duplicate()
 	out["save_version"] = SAVE_VERSION
 
 	var meta := {}
@@ -137,15 +148,19 @@ func write_save(snapshot: Dictionary, slot_name: String = "", kind: String = "ma
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return ""
-	file.store_string(json)
+	var stored := file.store_string(json)
 	file.flush()
+	var err := file.get_error()
 	file.close()
+	if not stored or err != OK:
+		return ""
 
 	_write_manifest_latest(path)
+	_remember(path, meta)
 	if safe_kind == "autosave":
-		_prune_kind("autosave", MAX_AUTOSAVES)
+		_prune_kind("autosave", MAX_AUTOSAVES, path)
 	elif safe_kind == "morning":
-		_prune_kind("morning", MAX_MORNINGS)
+		_prune_kind("morning", MAX_MORNINGS, path)
 	return path
 
 
@@ -199,21 +214,50 @@ func latest_coop_save() -> Dictionary:
 	return {}
 
 
-## Saves of `kind` beyond the newest `keep` thrown away.
-func _prune_kind(kind: String, keep: int) -> void:
-	var autos: Array[Dictionary] = []
-	for item in list_saves():
-		if str(item.get("kind", "")) == kind:
-			autos.append(item)
-	if autos.size() <= keep:
+func _remember(path: String, meta: Dictionary) -> void:
+	_rotation[path] = {
+		"path": path,
+		"stamp": FileAccess.get_modified_time(path),
+		"kind": meta.kind,
+		"updated": meta.updated_unix,
+	}
+
+
+## Rotate just this kind. Read unknown and externally changed files once.
+## Newest is already in the manifest, even on a clock that went backwards.
+func _prune_kind(kind: String, keep: int, newest: String) -> void:
+	if save_dir == "" and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://profiles")):
 		return
-	for i in range(keep, autos.size()):
-		var path := str(autos[i].get("path", ""))
-		if path.is_empty():
+	var folder := _dir()
+	var older: Array[Dictionary] = []
+	for name in DirAccess.get_files_at(folder):
+		if not name.ends_with(SAVE_FILE_SUFFIX):
 			continue
-		var abs_path := ProjectSettings.globalize_path(path)
-		if FileAccess.file_exists(abs_path):
-			DirAccess.remove_absolute(abs_path)
+		var path := folder.path_join(name)
+		if path == newest:
+			continue
+		if not _rotation.has(path) or _rotation[path].stamp != FileAccess.get_modified_time(path):
+			var parsed := _read_json_file(path)
+			if parsed.is_empty():
+				_rotation.erase(path)
+				continue
+			_remember(path, _extract_meta(parsed, path, name))
+		if _rotation[path].kind == kind:
+			older.append(_rotation[path])
+	if older.size() < keep:
+		return
+	older.sort_custom(func(a, b): return a.updated > b.updated)
+	for i in range(keep - 1, older.size()):
+		var path: String = older[i].path
+		# Timestamps have second precision. A manual save could have
+		# replaced this file within that same second.
+		var parsed := _read_json_file(path)
+		_rotation.erase(path)
+		if parsed.is_empty():
+			continue
+		var item := _extract_meta(parsed, path, path.get_file())
+		if item.kind == kind and item.updated_unix == older[i].updated:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _read_json_file(path: String) -> Dictionary:
