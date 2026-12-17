@@ -12373,9 +12373,17 @@ msgstr "Uříznout plátek sýra (ve sklepě %d)"
 msgid "bowl:%d"
 msgstr "bowl:%d"
 
-#: scripts/bistro/breading_station.gd:95
-msgid "Into the %s"
-msgstr "Obalit: %s"
+#: scripts/bistro/breading_station.gd:96
+msgid "Into the flour"
+msgstr "Do mouky"
+
+#: scripts/bistro/breading_station.gd:96
+msgid "Into the egg"
+msgstr "Do vajíčka"
+
+#: scripts/bistro/breading_station.gd:96
+msgid "Into the crumbs"
+msgstr "Do strouhanky"
 
 #: scripts/bistro/breading_station.gd:96
 msgid "Onto the tray"

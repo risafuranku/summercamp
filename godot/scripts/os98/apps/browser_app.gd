@@ -18,6 +18,7 @@ extends Control
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const T = preload("res://scripts/os98/os_theme.gd")
 const LANG = preload("res://scripts/lang.gd")
+const BAZAAR = preload("res://scripts/bazaar.gd")
 const OS_KEYS = preload("res://scripts/os98/os_keys.gd")
 const WEB = preload("res://scripts/os98/web_pages.gd")
 const SPONSOR = preload("res://core/systems/sponsor_rules.gd")
@@ -1580,7 +1581,7 @@ func _bazaar() -> String:
 	for it in box:
 		var src := LANG.f("nobody left it, found %s", [_date(int(it["found_day"]))])
 		if str(it["from"]) != "" and str(it["where"]) != "":
-			src = LANG.f("left by %s in %s, %s", [str(it["from"]), tr(str(it["where"])), _date(int(it["found_day"]))])
+			src = LANG.f("left by %s in %s, %s", [str(it["from"]), BAZAAR.where_shown(str(it["where"])), _date(int(it["found_day"]))])
 		elif str(it["from"]) != "":
 			src = LANG.f("left by %s, %s", [str(it["from"]), _date(int(it["found_day"]))])
 		t += "[b]%s[/b] - %s [color=#666666](%s)[/color]   {bazaar://list/%d|%s}\n" % [tr(str(it["short"])), tr(str(it["name"])), src, int(it["id"]), LANG.f("put it up for $%d", [int(it["value"])])]

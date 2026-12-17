@@ -54,6 +54,17 @@ func _init(seed_value: int = 0) -> void:
 		_rng.randomize()
 
 
+## Where a thing was left, as the player reads it: the lodging's own name in their language
+## and its square ("Chatka úr. 1 6:11"). Kept as "<the building's name>|<x>:<y>" (camp_online);
+## an older save's "Cabin Lv 1 6:11" is shown as it was.
+static func where_shown(where: String) -> String:
+	var lang = load("res://scripts/lang.gd")
+	var at := where.find("|")
+	if at < 0:
+		return lang.t(where)
+	return "%s %s" % [lang.t(where.left(at)).split(" (")[0], where.substr(at + 1)]
+
+
 ## A party checked out of `where`: maybe something stayed behind. The thing, or {}.
 func on_checkout(guest_name: String, where: String, day: int, archetype: String = "") -> Dictionary:
 	var chance := LEAVE_CHANCE_FAMILY if archetype == "family" else LEAVE_CHANCE

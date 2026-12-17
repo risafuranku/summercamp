@@ -9,6 +9,7 @@ extends RefCounted
 ## bazaar_list.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+const BAZAAR = preload("res://scripts/bazaar.gd")
 var main: Node
 
 
@@ -27,8 +28,10 @@ func on_guest_state(guest_id: int, _old: String, new_state: String) -> void:
 			if main._day_events != null:
 				var c: Vector2i = main._day_events._lodging_of(g)
 				if c.x >= 0:
-					where = "%s %d:%d" % [main._day_events._label_at(c).capitalize(), c.x, c.y]
-					where_shown = "%s %d:%d" % [tr(main._day_events._label_at(c).capitalize()), c.x, c.y]
+					# The building's own name, put in the reader's language when shown
+					# (capitalize() made "Cabin Lv 1", which had no Czech: bazaar.where_shown).
+					where = "%s|%d:%d" % [_building_name(c), c.x, c.y]
+					where_shown = BAZAAR.where_shown(where)
 			var it: Dictionary = main._bazaar.on_checkout(str(g.get("name", "")), where, main._day_index, str(g.get("archetype", "")))
 			if not it.is_empty() and main._hud_manager != null:
 				# (" in " + the place went into the line English, 4. 11.)
@@ -37,6 +40,16 @@ func on_guest_state(guest_id: int, _old: String, new_state: String) -> void:
 				else:
 					main._hud_manager.push_status(main.LANG.f("Left behind by %s: %s.", [str(it["from"]), tr(str(it["name"]))]))
 			return
+
+
+## The building on a square by its catalogue name ("Cabin Lv1 (2x2)"), else its type.
+func _building_name(c: Vector2i) -> String:
+	var state = INSTANCE.core(main).get_state()
+	if state == null or not state.grid.cells.has(c):
+		return "Path"
+	var type := str(state.grid.cells[c].get("type", ""))
+	var def = INSTANCE.core(main).registry.get_def(StringName(type))
+	return str(def.display_name) if def != null else type.capitalize()
 
 
 ## The morning: what sold on the bazaar is paid; the lost and found has its say.

@@ -151,3 +151,13 @@ func _run() -> void:
 		nxt = b2.on_checkout("Mirek", "Tent 16:6", 5)
 	_expect(int(nxt["id"]) > int(c["id"]), "ids started again after a save")
 	_expect(b2.list(int(c["id"]), 5), "a loaded thing could not be put up (id type after JSON)")
+
+	# Where a thing was left, in the reader's language (17. 12.: kept as "Cabin Lv 1 6:11",
+	# which had no Czech, in the status line and on the bazaar's page).
+	var lang = load("res://scripts/lang.gd")
+	var w := "Cabin Lv1 (2x2)|6:11"
+	_expect(BAZAAR.where_shown(w) == "Cabin Lv1 6:11", "where in English: " + BAZAAR.where_shown(w))
+	lang.apply("cs")
+	_expect(BAZAAR.where_shown(w) == "Chatka úr. 1 6:11", "where in Czech: " + BAZAAR.where_shown(w))
+	_expect(BAZAAR.where_shown("Cabin 13:6").ends_with(" 13:6"), "an older save's place lost its square: " + BAZAAR.where_shown("Cabin 13:6"))
+	lang.apply("en")

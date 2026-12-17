@@ -90,9 +90,10 @@ func _spots() -> Array:
 		if stock > 0:
 			out.append({"id": "block", "rect": BLOCK, "verb": "Cut a slice of cheese (%d in the cellar)" % stock})
 	elif _dip < 0.0:
-		var names := ["flour", "egg", "crumbs"]
+		# Whole sentences, each its own Czech ("Into the %s" left the bowl's name in English).
+		var names := ["Into the flour", "Into the egg", "Into the crumbs"]
 		for i in 3:
-			out.append({"id": "bowl:%d" % i, "rect": BOWLS[i], "verb": "Into the %s" % names[i]})
+			out.append({"id": "bowl:%d" % i, "rect": BOWLS[i], "verb": names[i]})
 		out.append({"id": "tray", "rect": TRAY, "verb": "Onto the tray" + ("" if _good() else " (badly breaded)")})
 		out.append({"id": "slice", "node": _slice_spr, "verb": "Take the slice"})
 	return out
