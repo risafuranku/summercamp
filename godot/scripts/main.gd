@@ -991,23 +991,6 @@ func _update_corn_wading(delta: float) -> void:
 		_corn_rustle.play()
 
 
-## For the HUD waypoint: the nearest open night job.
-func night_job_waypoint() -> Dictionary:
-	if _player == null or not is_instance_valid(_player):
-		return {}
-	var best: Dictionary = _night_jobs.waypoint(_player.global_position) if _night_jobs != null else {}
-	var day: Dictionary = _day_events.waypoint(_player.global_position) if _day_events != null else {}
-	# Somebody waiting to be served in a business: pointed to like the day's jobs.
-	var biz = _interior_manager.get("business") if _interior_manager != null else null
-	if day.is_empty() and biz != null and biz.has_method("waypoint"):
-		day = biz.waypoint(_player.global_position, grid_manager)
-	if best.is_empty():
-		return day
-	if not day.is_empty() and _player.global_position.distance_to(day["position"]) < _player.global_position.distance_to(best["position"]):
-		return day
-	return best
-
-
 func _setup_maintenance() -> void:
 	if _maintenance == null or not is_instance_valid(_maintenance):
 		_maintenance = MAINTENANCE_CONTROLLER_SCRIPT.new()

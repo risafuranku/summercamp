@@ -643,8 +643,7 @@ func _push_tracker() -> void:
 		_show_waypoint(wp)
 
 
-## The marker itself is drawn by the HUD in screen space (constant size, clamps to the
-## screen edge); this only tracks which place it points at.
+## The checklist can lend the compass its destination until the warden chooses one.
 func _show_waypoint(kind: String) -> void:
 	_waypoint_kind = kind
 	_sync_waypoint()
@@ -662,22 +661,11 @@ func _sync_waypoint() -> void:
 	var hud := _hud()
 	if hud == null or not hud.has_method("set_waypoint"):
 		return
-	var job: Dictionary = _night_job_waypoint()
-	if not job.is_empty():
-		hud.set_waypoint(job["position"], str(job["label"]))
-		return
 	if _waypoint_kind.is_empty():
 		hud.clear_waypoint()
 		return
 	var pos := _waypoint_position(_waypoint_kind)
 	hud.set_waypoint(pos, WAYPOINT_LABELS.get(_waypoint_kind, ""))
-
-
-## A night job outranks the checklist: it is happening now.
-func _night_job_waypoint() -> Dictionary:
-	if _main != null and _main.has_method("night_job_waypoint"):
-		return _main.night_job_waypoint()
-	return {}
 
 
 func _waypoint_position(kind: String) -> Vector3:

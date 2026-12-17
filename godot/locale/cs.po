@@ -35316,3 +35316,6 @@ msgstr "PENÍZE Kč"
 
 msgid "WAITING FOR THE HOST"
 msgstr "ČEKÁ SE NA ZAKLADATELE HRY"
+
+msgid "%s: broken down"
+msgstr "%s mimo provoz"

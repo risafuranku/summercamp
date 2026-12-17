@@ -223,6 +223,10 @@ func _check_return() -> void:
 func _guide_checks() -> void:
 	var os = _main._pda._os
 	var guide = os.guide
+	var hud = _main._hud_manager
+	var compass = hud._hint_root.get_node("Compass")
+	if hud._hint_root.has_node("ObjectiveMarker") or compass._caption != str(guide.target.title).to_upper():
+		push_error("FIELD duplicate marker or missing compass label")
 	if guide.target.is_empty() or os.app != "map" or guide.route.size() < 2:
 		push_error("FIELD no pin after live card")
 	var fixture = load("res://scripts/pda/field_guide.gd").new()
@@ -243,7 +247,20 @@ func _guide_checks() -> void:
 	_main._pda.reset_notices()
 	if not guide.target.is_empty() or not guide.live.is_empty() or os.app_node("inbox").unread() != 0:
 		push_error("FIELD notifications survived reset")
-	print("FIELD checked live, moving, resolved, manual pins and reset")
+	# With the PDA clear, only Vera's current step can point us somewhere.
+	var saved: Array = [hud._objective, hud._waypoint_pos, hud._waypoint_label]
+	hud.set_objective({"title": "Vera", "text": "Old cabin"})
+	hud.set_waypoint(hud._active_camera().global_position + Vector3(12, 4, 5), "Old cabin")
+	compass._process(0.0)
+	if compass._distance != 13 or compass._caption != tr("Old cabin").to_upper():
+		push_error("FIELD checklist did not return after clearing the map")
+	hud.clear_waypoint()
+	compass._process(0.0)
+	if compass._distance != -1:
+		push_error("FIELD stray call on the compass")
+	hud.set_objective(saved[0])
+	hud.set_waypoint(saved[1], saved[2])
+	print("FIELD checked live, moving, resolved, manual pins, checklist and reset")
 
 
 func _room():

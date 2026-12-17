@@ -198,23 +198,6 @@ func _seen_to(job: Dictionary) -> bool:
 	return st is Dictionary and STAFF_RULES.covered(st, "repairs", float(posmod(_last_minute, 1440)) / 60.0, INSTANCE.core(self).get_day())
 
 
-## Where the nearest open job is (for the waypoint), or Vector3.INF.
-func waypoint(from: Vector3) -> Dictionary:
-	var best := {}
-	var best_d := INF
-	for job in _jobs:
-		if str(job["state"]) != "open" or _seen_to(job):
-			continue
-		var p := _world_pos(job)
-		if p == Vector3.INF:
-			continue
-		var d := from.distance_to(p)
-		if d < best_d:
-			best_d = d
-			best = {"position": p + Vector3(0, 2.4, 0), "label": str(job["short"])}
-	return best
-
-
 func breaker_fault() -> int:
 	return _fault
 

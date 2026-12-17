@@ -216,6 +216,8 @@ tlačítko Hlášení vyhledá právě sledovanou položku. Vlastní cíl lze po
 i kliknutím do plánku. Kolečko nebo + a − mění měřítko, přiblíženou mapu posuneš
 tažením. Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
 Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdálenost k cíli.
+Bez zvoleného cíle se na něm může ukázat místo z Věřina seznamu. Nová práce
+se ohlásí přes PDA, směr nezmění. Po zrušení značky se seznam zase uplatní.
 Sever je −Z. Cesta v kempu využívá průchozí políčka personálu bez ukládání tras
 hráče do jeho mezipaměti. Mimo kemp se orientuje podle silnice a brány.
 

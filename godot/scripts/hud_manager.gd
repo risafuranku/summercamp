@@ -55,8 +55,6 @@ const FEED_FADE_SEC := 0.8
 const CARD_HOLD_SEC := 7.0
 const TRACKER_WIDTH_VP := 150
 const CARD_WIDTH_VP := 132
-const WAYPOINT_HIDE_DISTANCE := 4.5
-const WAYPOINT_EDGE_VP := 14.0
 
 # Cell rows (baselines in vp from the cell top).
 const ROW_CAPTION := 8
@@ -150,7 +148,6 @@ var _work_label: Label
 var _work_bar: Control
 var _hint_label: Label
 var _crosshair: Control
-var _waypoint_marker: Control
 var _card_panel: Control
 var _card_name: Label
 var _card_sub: Label
@@ -491,12 +488,10 @@ func _work_hand_on(text: String) -> void:
 	_work_hand.start(verb, vp * 0.5 + Vector2(0, vp.y * 0.08))
 
 
-## Screen-space objective marker over a world position (Vector3.INF hides it).
+## A checklist destination for the compass when the warden has no personal pin.
 func set_waypoint(world_pos: Vector3, label: String = "") -> void:
 	_waypoint_pos = world_pos
 	_waypoint_label = label
-	if _waypoint_marker != null:
-		_waypoint_marker.queue_redraw()
 
 
 func clear_waypoint() -> void:
@@ -574,8 +569,6 @@ func _process(delta: float) -> void:
 	_stack_right_column()
 	_center_plate(_hint_plate)
 	_center_plate(_work_plate)
-	if _waypoint_marker != null and _hint_layer.visible:
-		_waypoint_marker.queue_redraw()
 	if _mail_cell != null:
 		_mail_value.modulate = Color(1, 1, 1, 1) if _unread == 0 or fmod(_blink_t, 1.0) < 0.6 else Color(1, 1, 1, 0.35)
 
@@ -655,7 +648,7 @@ func _rebuild_layout() -> void:
 	_build_card()
 	_build_banner()
 	_build_crosshair_and_hint()
-	_build_waypoint_marker()
+	_build_compass()
 
 	_refresh_all()
 
@@ -1083,18 +1076,11 @@ func _crosshair_center() -> Vector2:
 	return Vector2(_built_for_size.x * 0.5, (_built_for_size.y - get_bar_height_px()) * 0.5)
 
 
-func _build_waypoint_marker() -> void:
-	_waypoint_marker = Control.new()
-	_waypoint_marker.name = "ObjectiveMarker"
-	_waypoint_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_waypoint_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_waypoint_marker.draw.connect(_draw_waypoint)
+func _build_compass() -> void:
 	var compass = preload("res://scripts/ui/bearing_strip.gd").new()
 	compass.name = "Compass"
 	compass.hud = self
 	_hint_root.add_child(compass)
-	_hint_root.add_child(_waypoint_marker)
-	_hint_root.move_child(_waypoint_marker, 0)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1523,90 +1509,6 @@ func _active_camera() -> Camera3D:
 	if _camera_provider.is_valid():
 		return _camera_provider.call() as Camera3D
 	return null
-
-
-## A pixel chevron over the target with the distance under it. When the target is off
-## screen the marker clamps to the nearest edge and the chevron points the way; when it
-## is behind the player it sits on the left or right edge, whichever way is the shorter
-## turn.
-func _draw_waypoint() -> void:
-	if _waypoint_pos == Vector3.INF or _objective.is_empty():
-		return
-	var pda := _pda()
-	if pda != null and not pda._os.guide.target.is_empty():
-		return
-	var cam := _active_camera()
-	if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree():
-		return
-	var dist := cam.global_position.distance_to(_waypoint_pos)
-	if dist < WAYPOINT_HIDE_DISTANCE:
-		return
-	var cam_vp := cam.get_viewport()
-	var src_size := cam_vp.get_visible_rect().size if cam_vp != null else _built_for_size
-	if src_size.x <= 0.0 or src_size.y <= 0.0:
-		return
-	var s := float(_scale)
-	var screen := _built_for_size
-	var world_h := screen.y - get_bar_height_px()
-	var margin := _vp(WAYPOINT_EDGE_VP)
-	var local := cam.global_transform.affine_inverse() * _waypoint_pos
-	var at := Vector2.ZERO
-	var dir := Vector2.DOWN
-	var on_screen := false
-	if local.z < -0.1:
-		var p := cam.unproject_position(_waypoint_pos) / src_size * screen
-		var clamped := Vector2(clampf(p.x, margin, screen.x - margin), clampf(p.y, margin, world_h - margin))
-		on_screen = clamped.is_equal_approx(p)
-		at = clamped
-		if not on_screen:
-			var off := p - clamped
-			dir = Vector2(signf(off.x), 0.0) if absf(off.x) >= absf(off.y) else Vector2(0.0, signf(off.y))
-	else:
-		var right := local.x >= 0.0
-		at = Vector2(screen.x - margin if right else margin, world_h * 0.5)
-		dir = Vector2.RIGHT if right else Vector2.LEFT
-	at = (at / s).floor() * s
-	var text := "%dM" % int(round(dist))
-	if not _waypoint_label.is_empty():
-		text = "%s %s" % [tr(_waypoint_label).to_upper(), text]
-	var font := RETRO_UI.FONT_LABEL
-	var fsize := RETRO_UI.SIZE_LABEL * _scale
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
-	var bob := floorf(sin(_blink_t * 4.0) * 1.5 + 0.5) * s
-	var c := RETRO_UI.C_AMBER
-	var dark := RETRO_UI.C_OUTLINE
-	if on_screen:
-		_draw_chevron(at + Vector2(0.0, -_vp(8) + bob), Vector2.DOWN, c, dark)
-	else:
-		_draw_chevron(at + dir * (absf(bob) + s), dir, c, dark)
-	var tx := floorf(clampf(at.x - w * 0.5, s * 2.0, screen.x - w - s * 2.0) / s) * s
-	var ty := at.y + (_vp(4) if on_screen else _vp(12))
-	if not on_screen and dir.y < 0.0:
-		ty = at.y + _vp(14)
-	elif not on_screen and dir.y > 0.0:
-		ty = at.y - _vp(8)
-	# (On the feed's plate: amber over the sky's bright clouds could not be read.)
-	var asc := font.get_ascent(fsize)
-	_waypoint_marker.draw_rect(Rect2(tx - s * 2.0, ty - asc - s, w + s * 4.0, asc + font.get_descent(fsize) + s * 2.0), Color(0.03, 0.026, 0.02, 0.6))
-	_waypoint_marker.draw_string(font, Vector2(tx + s, ty + s), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, RETRO_UI.C_SHADOW)
-	_waypoint_marker.draw_string(font, Vector2(tx, ty), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, c)
-
-
-## A 7-pixel-wide chevron whose tip is at `tip`, pointing along a cardinal `dir`, with a
-## one-pixel dark outline.
-func _draw_chevron(tip: Vector2, dir: Vector2, c: Color, dark: Color) -> void:
-	var s := float(_scale)
-	var back := -dir
-	var side := Vector2(-dir.y, dir.x)
-	var cells: Array[Vector2] = []
-	for row in 4:
-		var half := row
-		for k in range(-half, half + 1):
-			cells.append(back * float(row) + side * float(k))
-	for cell in cells:
-		_waypoint_marker.draw_rect(Rect2(tip + cell * s - Vector2(s, s), Vector2(3.0 * s, 3.0 * s)), dark)
-	for cell in cells:
-		_waypoint_marker.draw_rect(Rect2(tip + cell * s, Vector2(s, s)), c)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

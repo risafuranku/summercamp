@@ -44,6 +44,13 @@ func _process(_delta: float) -> void:
 		distance = roundi(GUIDE.flat(eye).distance_to(GUIDE.flat(goal)))
 		turn = wrapf(rad_to_deg(GUIDE.bearing(guide.aim(eye) - eye)) - face, -180.0, 180.0)
 		caption = str(guide.target.title).to_upper()
+	elif hud._waypoint_pos != Vector3.INF and not hud._objective.is_empty():
+		# The old cabin may still be on Vera's list. Calls never steer the
+		# compass on their own. They go in the PDA until we pick one.
+		var offset: Vector3 = hud._waypoint_pos - camera.global_position
+		distance = roundi(GUIDE.flat(offset).length())
+		turn = wrapf(rad_to_deg(GUIDE.bearing(offset)) - face, -180.0, 180.0)
+		caption = tr(hud._waypoint_label).to_upper()
 	var s := float(maxi(1, floori(size.y / 360.0)))
 	if s == _scale and distance == _distance and _caption == caption and absf(face - _heading) < 0.12 and absf(turn - _turn) < 0.12:
 		return

@@ -360,23 +360,6 @@ func _office_pos() -> Vector3:
 	return office.global_position if office != null else Vector3.INF
 
 
-func waypoint(from: Vector3) -> Dictionary:
-	var best := {}
-	var best_d := INF
-	for ev in _events:
-		if str(ev["state"]) != "open" or seen_to(ev):
-			continue
-		# The van's note waits at the reception: the mark is there, not at the van.
-		var p := _office_pos() if str(ev["kind"]) == "delivery" else _event_pos(ev)
-		if p == Vector3.INF:
-			continue
-		var d := from.distance_to(p)
-		if d < best_d:
-			best_d = d
-			best = {"position": p + Vector3(0, 2.4, 0), "label": str(ev["short"])}
-	return best
-
-
 ## Hint for the thing in front of the player ("" when nothing).
 func hint() -> String:
 	var ev := _event_by_id(_target_id)
