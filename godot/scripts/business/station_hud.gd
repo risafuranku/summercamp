@@ -51,6 +51,8 @@ const BAR_H := 24
 const BIG := Vector2(92, 118)
 const CARD_SEC := 2.4
 const CARD := Vector2(144, 92)
+## Where the score slip stops, under the rail at the left.
+const CARD_AT := Vector2(8, 92)
 const POP_SEC := 1.7
 ## How far a pop rises, and the bottom of the order rail over the view (the rail is the
 ## room's own: 52 of its 240 lines, ticket_rail.gd): a pop over a guest near the top rose
@@ -191,6 +193,12 @@ func serve_pop(v: Dictionary, at: Vector2, _tid := "") -> void:
 		ui = to_ui(_view_to_screen(at))
 	# Kept on the view, under the rail all the way up its rise, and clear of the big ticket.
 	ui = Vector2(clampf(ui.x, 50.0, W - BIG.x - 60.0), clampf(ui.y, RAIL_CLEAR + POP_RISE + POP_BLOCK, H - BAR_H - 40.0))
+	# Clear of the score slip that comes with it: a guest at the left had their stars over
+	# its title (the corn stand's iced tea, 17. 12.). Placed once, so nothing jumps aside.
+	var half := _pop_half(v)
+	var slip := Rect2(CARD_AT, CARD).grow(4.0)
+	if ui.y + 8.0 > slip.position.y and ui.y - POP_RISE - POP_BLOCK < slip.end.y:
+		ui.x = maxf(ui.x, slip.end.x + 2.0 + half)
 	_pops.append({"v": v.duplicate(), "at": ui, "t": 0.0})
 
 
@@ -778,19 +786,25 @@ func _draw_hint() -> void:
 	_c.draw_texture_rect(tex, Rect2((at - Vector2(sz.x * 0.35, 2)).floor(), sz.floor()), false, Color(1, 1, 1, 0.42))
 
 
-## The score slip: drops in from the top (smooth), hangs a moment, goes.
-func _draw_card() -> void:
+## Where the score slip is now (Rect2() while none is shown): at the left under the rail, it
+## slides in from the edge, smooth, and back out.
+func _card_rect() -> Rect2:
 	if _card.is_empty() or _card_t > CARD_SEC:
-		return
-	# At the left under the rail (what flies up over the guest is in the middle): it slides
-	# in from the edge, smooth, and back out.
+		return Rect2()
 	var k_in := clampf(_card_t / 0.25, 0.0, 1.0)
 	k_in = 1.0 - pow(1.0 - k_in, 3.0)
-	var x0 := -CARD.x + (CARD.x + 8.0) * k_in
+	var x0 := -CARD.x + (CARD.x + CARD_AT.x) * k_in
 	if _card_t > CARD_SEC - 0.3:
 		var k_out := clampf((_card_t - (CARD_SEC - 0.3)) / 0.3, 0.0, 1.0)
-		x0 -= k_out * k_out * (CARD.x + 8.0)
-	var r := Rect2(floorf(x0), 92, CARD.x, CARD.y)
+		x0 -= k_out * k_out * (CARD.x + CARD_AT.x)
+	return Rect2(floorf(x0), CARD_AT.y, CARD.x, CARD.y)
+
+
+## The score slip: slides in from the left (smooth), hangs a moment, goes.
+func _draw_card() -> void:
+	var r := _card_rect()
+	if r.size == Vector2.ZERO:
+		return
 	_c.draw_rect(r.grow(1.0), Color(0.05, 0.04, 0.03, 0.9))
 	if _paper != null:
 		_c.draw_texture_rect(_paper, r, false)
@@ -864,13 +878,7 @@ func _draw_pops() -> void:
 		var a := 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3
 		var at: Vector2 = (p["at"] as Vector2) - Vector2(0, rise)
 		var ok := bool(v.get("ok", true))
-		var lines: Array = []
-		if not ok:
-			lines.append([tr("SENT BACK"), RETRO_UI.C_RED, RETRO_UI.FONT_LABEL])
-		else:
-			var run := int(v.get("combo", 0))
-			if run >= RULES.COMBO_FROM:
-				lines.append([LANG.f("x%d IN A ROW", run), Color(1.0, 0.86, 0.36), RETRO_UI.FONT_LABEL])
+		var lines := _pop_lines(v)
 		# The stars over it all.
 		var stars := int(v.get("stars", 0)) if ok else 0
 		var sw := 3 * 13
@@ -892,6 +900,26 @@ func _draw_pops() -> void:
 			_c.draw_string(f, Vector2(x + 1, y + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, 0.85 * a))
 			_c.draw_string(f, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
 			y += 12
+
+
+## The words under a pop's stars: [text, colour, font] each.
+func _pop_lines(v: Dictionary) -> Array:
+	var lines: Array = []
+	if not bool(v.get("ok", true)):
+		lines.append([tr("SENT BACK"), RETRO_UI.C_RED, RETRO_UI.FONT_LABEL])
+	else:
+		var run := int(v.get("combo", 0))
+		if run >= RULES.COMBO_FROM:
+			lines.append([LANG.f("x%d IN A ROW", run), Color(1.0, 0.86, 0.36), RETRO_UI.FONT_LABEL])
+	return lines
+
+
+## Half a pop's width: its three stars or its widest line.
+func _pop_half(v: Dictionary) -> float:
+	var half := 3 * 13 * 0.5
+	for ln in _pop_lines(v):
+		half = maxf(half, (ln[2] as Font).get_string_size(str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5)
+	return half
 
 
 func _draw_banner() -> void:
