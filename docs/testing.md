@@ -95,6 +95,7 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
 #   --part=shore [--morning|--evening]    seed 98, both bearings, sunrise and sunset, fog and rain (daylight_check runs headless)
 # Playtest 4. 11. checks (windowed, --audio-driver Dummy, -- --out=DIR):
 #   res://tools/dvere_check.tscn     every building's door in and out on foot (pictures of the doorway, frame times)
+#   --timings [--part=cabin_1,tent_1]  seed 98, no screen readbacks, real frame time, pipeline and approach draw counts
 #   res://tools/okna_check.tscn      the cabins'/caravans' windows from afar (the baked room cubes) against the live view; --part=dump|debug
 #   res://tools/hlasky_check.tscn    the pager's and feed's lines as the player reads them, "EN" for any still English (-- --lang=cs --lang-audit)
 #   res://tools/hover_check.tscn     the reception's glints from behind the counter and from the bench (run alone: it moves the real pointer)

@@ -69,9 +69,8 @@ var _done: Callable
 ## The room's eye as the room had it (it goes with yours on the way in).
 var _stand: Array = []
 var _ticked := Transform3D()
-## The room's own picture is drawn all the way up to its door, its eye with yours: the
-## first frame it is on the screen is ready, not its clear colour (a tent's came up grey for
-## a frame). Its update mode as it had it.
+## The camp and the room share one world. The camp's eye draws the room
+## as well. Prime the other viewport only just before its first visible frame.
 var _vp: SubViewport
 var _vp_mode := -1
 
@@ -89,7 +88,7 @@ func approach(room: Object, structure: Node3D, way: Dictionary, camp: Node3D) ->
 	_vp = room.get("_viewport") as SubViewport
 	if _vp != null:
 		_vp_mode = _vp.render_target_update_mode
-		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# Its walls are real round a real doorway: nothing of it is left out.
 	_clear_doorway()
 	for n in _spec.get("leaf", []):
@@ -102,6 +101,14 @@ func approach(room: Object, structure: Node3D, way: Dictionary, camp: Node3D) ->
 ## On the way to this room's door (interior_manager opens the room when the walk ends).
 func coming_to(room: Object) -> bool:
 	return _state == "approach" and _room == room
+
+
+## Keep its camera in step throughout the walk, even while the target
+## sleeps. A few rendered frames before the handoff avoid a grey first frame
+## in the tent. An interrupted or superseded walk cannot wake another room.
+func prime(room: Object) -> void:
+	if coming_to(room) and is_instance_valid(_vp):
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 ## The room has just opened, its eye where you stand in it: the eye goes back to where the

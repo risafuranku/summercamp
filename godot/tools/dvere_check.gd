@@ -6,6 +6,8 @@ extends "res://tools/shot_driver.gd"
 ## looked at from outside after, unzipped and zipped. Prints the frame times of each walk
 ## against standing still ("DVERE ... median / p95 / spikes", each spike with what was going
 ## on), with --out=DIR the pictures (and the door's view of the camp on the way out).
+## --timings for frame measurements: skip the pictures and the door
+## probes. A PNG readback would stall the very frames we want to measure.
 ## --part=<type>[,<type>...] some of them ("cabin_1", "pub", ...).
 ##   godot --path godot --audio-driver Dummy --resolution 1280x720 res://tools/dvere_check.tscn -- --out=DIR
 
@@ -23,7 +25,12 @@ const SPOTS := {
 
 var _worst := 0.0
 var _deltas: Array = []
-var _last_ms := 0
+var _last_us := 0
+var _compiles := 0
+var _approach_draws: Array[int] = []
+var _draw_cache: Node
+var _primed_frames := 0
+var _capture_first := false
 var _watch := false
 var _structure: Node3D
 
@@ -31,12 +38,23 @@ var _structure: Node3D
 func _process(delta: float) -> void:
 	super._process(delta)
 	if _watch:
-		_worst = maxf(_worst, delta)
-		_deltas.append(delta)
-		if delta > 0.045 and _main != null:
+		var now := Time.get_ticks_usec()
+		var elapsed := float(now - _last_us) * 0.000001
+		_last_us = now
+		_worst = maxf(_worst, elapsed)
+		_deltas.append(elapsed)
+		if _draw_cache != null and _draw_cache.get("_state") == "approach":
+			_approach_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+			var vp = _draw_cache.get("_vp")
+			if vp != null and vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+				_primed_frames += 1
+		elif _capture_first and not _approach_draws.is_empty() and _main._is_any_interior_open():
+			_capture_first = false
+			_run_step(["shot", "%s_handoff" % _structure.get_meta("building_type")])
+		if elapsed > 0.045 and _main != null:
 			var im = _main.get("_interior_manager")
 			var th = im.get("through") if im != null else null
-			print("DVERE spike %d ms frame=%d state=%s open=%s process=%.1f ms physics=%.1f ms objects=%d draws=%d" % [int(delta * 1000.0), _deltas.size(), th.get("_state") if th != null else "?", _main.call("_is_any_interior_open"), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+			print("DVERE spike %d ms frame=%d state=%s open=%s process=%.1f ms physics=%.1f ms objects=%d draws=%d" % [int(elapsed * 1000.0), _deltas.size(), th.get("_state") if th != null else "?", _main.call("_is_any_interior_open"), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 
 
 func stand_before(kind: String) -> String:
@@ -46,6 +64,12 @@ func stand_before(kind: String) -> String:
 		if str(c.get_meta("building_type", "")) == kind:
 			s = c
 	_structure = s
+	if kind == "bowling":
+		var cold := PackedStringArray()
+		for path in _main._interior_manager._bowling_interior.STATION_SCRIPTS.values():
+			if not ResourceLoader.has_cached(path):
+				cold.append(path)
+		print("DVERE bowling cold scripts ", cold)
 	if s == null:
 		return "no " + kind
 	var door_anim = load("res://scripts/attractions/door_anim.gd")
@@ -59,8 +83,7 @@ func stand_before(kind: String) -> String:
 
 
 func interact() -> String:
-	_worst = 0.0
-	_watch = true
+	watch()
 	var im = _main.get("_interior_manager")
 	im.call("handle_structure_interact", _structure)
 	return "interact"
@@ -153,7 +176,22 @@ func toggle(path: String, on: bool) -> String:
 	return "%s process=%s" % [path, on]
 
 
+func _pipeline_count() -> int:
+	var count := 0
+	for monitor in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+			Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW,
+			Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		count += int(Performance.get_monitor(monitor))
+	return count
+
+
 func watch() -> String:
+	_last_us = Time.get_ticks_usec()
+	_compiles = _pipeline_count()
+	_approach_draws.clear()
+	_primed_frames = 0
+	_capture_first = not "--timings" in OS.get_cmdline_user_args()
+	_draw_cache = _main._interior_manager.through
 	_worst = 0.0
 	_deltas.clear()
 	_watch = true
@@ -171,7 +209,16 @@ func report(kind: String, what: String) -> String:
 		if float(x) > med * 2.5 and float(x) > 0.04:
 			spikes += 1
 	var line := "DVERE %s %s: open=%s worst_frame=%d ms median=%d p95=%d spikes=%d frames=%d" % [kind, what, open, int(_worst * 1000.0), int(med * 1000.0), int(p95 * 1000.0), spikes, _deltas.size()]
+	line += " pipelines=%d" % (_pipeline_count() - _compiles)
+	if _approach_draws.size() >= 3:
+		_approach_draws.sort()
+		line += " approach_draws=%d warm=%d/%d" % [_approach_draws[_approach_draws.size() / 2], _primed_frames, _approach_draws.size()]
+		if _primed_frames == 0 or _primed_frames == _approach_draws.size():
+			push_error("DVERE check handoff " + line)
 	print(line)
+	_watch = false
+	if what in ["in", "out"] and open != (what == "in"):
+		push_error("DVERE did not finish " + kind + " " + what)
 	_worst = 0.0
 	_deltas.clear()
 	return line
@@ -212,7 +259,7 @@ func _ready() -> void:
 			["wait", 0.25], ["eval", C + ".st('5_in')"], ["shot", "%s_5_in" % k],
 			["wait", 0.4], ["shot", "%s_6_in" % k],
 			["wait", 2.2], ["shot", "%s_7_room" % k], ["eval", C + ".report('%s', 'in')" % k],
-			["key", "Escape"], ["wait", 0.6], ["eval", C + ".esc_again()"],
+			["eval", C + ".watch()"], ["key", "Escape"], ["wait", 0.6], ["eval", C + ".esc_again()"],
 			["wait", 0.15], ["eval", C + ".probe('o1')"], ["shot", "%s_7a_out" % k],
 			["wait", 0.15], ["eval", C + ".probe('o2')"], ["shot", "%s_7b_out" % k],
 			["wait", 0.2], ["eval", C + ".probe('o3')"], ["shot", "%s_8_out" % k],
@@ -227,4 +274,14 @@ func _ready() -> void:
 				["eval", C + ".look_back('%s')" % k], ["wait", 1.2], ["shot", "%s_d_open_seen" % k],
 				["eval", C + ".zip(false)"], ["wait", 0.6], ["shot", "%s_e_zipped" % k],
 			])
+	if "--timings" in OS.get_cmdline_user_args():
+		print("DVERE timing only, no readbacks")
+		steps[1] = ["eval", C + ".begin_camp()"]
+		steps = steps.filter(func(step: Array) -> bool:
+			return step[0] != "shot" and (step[0] != "eval" or (not ".probe(" in step[1] and not ".st(" in step[1])))
 	_steps = steps
+
+
+func begin_camp() -> void:
+	preload("res://scripts/profiles.gd").detach()
+	_main.call("_on_menu_new_camp", "", 98, false, false, {})

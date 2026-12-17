@@ -65,7 +65,10 @@ Interiors, the one-world rooms, doorways and windows.
  the toilets, showers, generator shed and sewer, came into the one world and the portal code
  went): the eye goes on where it is, the doorway's dark (`<leaf>Way`) and the room's own shut
  leaf are hidden while you come through, and `door_ready` binds the room into that building
- at once. The room hides its host's darks while it stands there (`one_world_room.doorways` /
+ at once. While approaching, only the camp eye draws the shared world. The room
+ camera follows it all the way but starts drawing 0.16 s before the handoff, so
+ the first frame in the tent is ready. The bowling alley prepares one counter
+ per frame during the walk. It can still open directly with no walk. The room hides its host's darks while it stands there (`one_world_room.doorways` /
  `hide_ways`, given back when it leaves). Every model's doorway must be a real hole: no
  board behind the leaf (the cabin's `DoorFrame` is a ring, `_frame`), a painted front has its
  door cut out (`_door_cut_face`), a solid box is a shell with the doorway through it

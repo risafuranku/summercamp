@@ -291,6 +291,7 @@ func _apply_light() -> void:
 ## The way through the door (scripts/ui/door_through.gd): the hall as the alley's, the
 ## door in its front wall where the building has it.
 var door_walking := false
+var _preparing := false
 
 
 func door_ready(structure: Node3D) -> void:
@@ -304,6 +305,7 @@ func door_ready(structure: Node3D) -> void:
 	if origin is Vector2i:
 		key = "%d:%d" % [origin.x, origin.y]
 	_bowling = BOWLING.of(get_tree())
+	_preparing = true
 	_go("hall", true)
 	_apply_light()
 
@@ -338,6 +340,7 @@ func open_bowling(p_key: String) -> void:
 	key = p_key
 	if _is_open:
 		return
+	_preparing = false
 	_is_open = true
 	visible = true
 	_bowling = BOWLING.of(get_tree())
@@ -407,6 +410,14 @@ func close_bowling() -> void:
 
 func _process(delta: float) -> void:
 	if not _is_open:
+		# Five counters and the frame used to be made in a single frame
+		# at the threshold. Only set out the furniture on the way in.
+		if _preparing:
+			if not _root.visible or not is_instance_valid(_anchor):
+				_preparing = false
+			elif _make_stations(true):
+				_hud()
+				_preparing = false
 		return
 	_bind_one_world()
 	_own_t -= delta
@@ -830,9 +841,11 @@ func _cross_to(room: String) -> void:
 
 ## Every station of the hall, made once the building is known, standing where it is worked
 ## (the layout's SURFACES), the alley's record as its state.
-func _make_stations() -> void:
+## Limit the work to one counter per frame during the walk. A direct
+## entry or a short walk still finishes the set when opening the room.
+func _make_stations(one := false) -> bool:
 	if key == "":
-		return
+		return true
 	for id in STATION_SCRIPTS:
 		var have = _stations.get(id, null)
 		if have != null and is_instance_valid(have) and str(have.get("building_key")) == key:
@@ -871,6 +884,9 @@ func _make_stations() -> void:
 		v.connect("closed", _on_station_closed)
 		v.connect("switch_to", _switch_station)
 		_stations[id] = v
+		if one:
+			return false
+	return true
 
 
 ## Steps up to the station `id`: the hall's camera glides over it, the station takes the

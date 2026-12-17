@@ -10,7 +10,11 @@ extends "res://scripts/asset_warmup.gd"
 ## step into the restaurant froze for 1.3 s, the pub's 0.8 s, the Jednota's 0.5 s, built again
 ## warm 70-270 ms, nearly all of it compiling their scripts (tools/trhnuti_check --part=bizrooms).
 
-const ROOTS := ["res://assets/sfx/pub/", "res://assets/sfx/bistro/", "res://assets/textury/closeup/food/",
+# First entry assembles every station, including the two pits and the
+# cellar. Without the bowling scripts that first step stopped for 0.45-0.93 s.
+const ROOTS := ["res://assets/sfx/bowling/", "res://assets/textury/bowling/", "res://scripts/bowling/",
+	"res://assets/sfx/corn/", "res://assets/textury/corn/", "res://scripts/corn/",
+	"res://assets/sfx/jednota/", "res://assets/sfx/pub/", "res://assets/sfx/bistro/", "res://assets/textury/closeup/food/",
 	"res://assets/textury/jednota/", "res://assets/textury/pub/", "res://assets/textury/bistro/",
 	"res://scripts/jednota/", "res://scripts/pub/", "res://scripts/bistro/",
 	"res://assets/textury/town/", "res://assets/sfx/bus/", "res://assets/sfx/town/",
@@ -19,7 +23,10 @@ const ROOTS := ["res://assets/sfx/pub/", "res://assets/sfx/bistro/", "res://asse
 	# The motel's inside, its sounds (12. 11.: the corridor's long loops took 57 ms the first
 	# time it was made up behind its door; the doors' and the steps' with them).
 	"res://assets/sfx/motel/", "res://assets/sfx/backroom/", "res://assets/sfx/rooms/"]
-const FILES := ["res://assets/textury/npc/town_pumpar.png", "res://assets/fonts/jersey10.fnt"]
+const FILES := ["res://assets/textury/npc/town_pumpar.png", "res://assets/fonts/jersey10.fnt",
+	"res://scripts/business/station_hands.gd", "res://assets/textury/camp/steel_brushed.png",
+	"res://assets/textury/ui/mark_bell.png", "res://assets/textury/hands_lo/st_press.png",
+	"res://assets/textury/hands_lo/st_open.png", "res://assets/textury/hands_lo/st_grab.png"]
 ## The motel's inside (the camp's pictures only it uses; its sounds are in ROOTS): since 12. 11.
 ## the corridor and a room are made up behind their doors as you click them
 ## (town_room.ready_next), and the first of each froze longer than the rest reading these. The

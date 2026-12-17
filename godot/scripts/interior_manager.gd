@@ -1222,6 +1222,7 @@ func _walk_up_first(structure: Node3D, again: Callable, room: Object = null) -> 
 	tw.parallel().tween_property(body, "rotation:y", yaw, dur * 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if room != null:
 		tw.parallel().tween_property(body, "torch_fade", 0.0, dur * 0.6)
+		tw.parallel().tween_callback(through.prime.bind(room)).set_delay(dur - 0.16)
 	var id := structure.get_instance_id()
 	tw.tween_callback(func() -> void:
 		_gait_still(body)
