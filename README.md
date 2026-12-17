@@ -8,7 +8,7 @@ and you go outside in first person with a flashlight, to find out what your book
 It is played straight, like a serious product of its time. Now and then it is wrong in a
 way nobody would have made on purpose.
 
-Built in **Godot 4.7.1**. The project root is [`godot/`](godot/).
+Built in **Godot 4.8**. The project root is [`godot/`](godot/).
 (The project's internal `config/name` is still "icloud ccs2": it names the folder that holds
 players' saves and settings, so it must not change.)
 

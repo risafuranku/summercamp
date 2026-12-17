@@ -5,8 +5,9 @@ Every harness, the screenshot driver, co-op runners and how to keep out of the u
 *Moved out of AGENTS.md on 23. 11. 2026 (one file an area: add what you learn here, not to AGENTS.md).*
 
 
-Godot **4.7.1**. Portable binary on the dev PC:
-`C:\Users\arnold\Downloads\Godot_v4.7.1-stable_win64.exe\` (use the `_console.exe` headless).
+Godot **4.8** since 17. 12. 2026 (the .NET build, export templates `4.8.stable.mono`). Portable
+binary on the dev PC: `C:\Users\arnold\Downloads\Godot_v4.8-stable_mono_win64\`
+(`Godot_v4.8-stable_mono_win64_console.exe` headless: the tools' default, `GODOT` overrides it).
 
 ```bash
 godot --headless --path godot --quit-after 400            # smoke

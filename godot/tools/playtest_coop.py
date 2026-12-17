@@ -15,7 +15,7 @@ PROJECT = os.path.dirname(HERE)
 # The windows on a desktop of their own: never the user's mouse (tools/hidden_desktop.py).
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
-GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.7.1-stable_win64.exe/Godot_v4.7.1-stable_win64_console.exe")
+GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "playtest_coop")
 
 

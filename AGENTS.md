@@ -3,7 +3,7 @@
 A mid-90s Build-engine game found on an unlabeled CD: by day you run a run-down summer camp
 from the office PC like RollerCoaster Tycoon, at night you go out in first person with a torch
 to meet what your bookings let in. Played straight, wrong in ways nobody made on purpose.
-Godot 4.7.1, project root `godot/`, English and Czech, a PC game for one to four wardens.
+Godot 4.8, project root `godot/`, English and Czech, a PC game for one to four wardens.
 
 Read this file whole before the first command (Claude reads it through CLAUDE.md, Codex
 directly). It is the entry: the rules, the focus, how to run and check. The detail lives in
@@ -148,8 +148,9 @@ Autoloads (order matters): `SaveManager`, `GameSettings`, `EventBus`, `CoreRoot`
 
 ## 3. Run and verify
 
-Godot **4.7.1**: `C:\Users\arnold\Downloads\Godot_v4.7.1-stable_win64.exe\` (the
-`_console.exe` for headless runs). The checks run muted and on their own APPDATA.
+Godot **4.8** (the .NET build, the game is GDScript): `C:\Users\arnold\Downloads\Godot_v4.8-stable_mono_win64\`
+(`Godot_v4.8-stable_mono_win64.exe`, the `_console.exe` for headless runs; the tools' default
+path, `GODOT` overrides it; 4.7.1 is gone since 17. 12.). The checks run muted and on their own APPDATA.
 
 ```bash
 python tools/checks.py                      # every headless check (smoke + ~40 harnesses): CHECKS: PASS
