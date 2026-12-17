@@ -128,6 +128,15 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   (0.86, 0.52): the meadow under the red sky after sunset is dim, not black. At full night the haze separates the far trees while
   the foreground still needs the torch.
 
+## Wind through the camp
+
+The grass, the tree crowns and the washing in the village share one wind
+clock (`ambient/wind_clock.gd`). Each frame adds just that frame's travel.
+The front moves across the land on the prevailing bearing while the actual
+lean follows a gust. Shader rates must be multiples of 0.1 so both phases
+wrap without a jump. Grass and washing hold a pose for 1/12 s. Check the
+seam and the strength change with `weather_check.gd`.
+
 ## Finding the way from line 380
 
 `scripts/town/fingerpost.gd` places enamel directions at the junction, Přistoupim

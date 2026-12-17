@@ -19,6 +19,8 @@ uniform float ground_match = 0.0;
 // How far it gives way to feet walking through it (0 for stones, stumps, mushrooms).
 uniform float push = 1.0;
 global uniform float wind_strength;
+// wind_clock.gd: seconds and wind travel, continuous (xy) and stepped (zw).
+global uniform vec4 wind_phase;
 global uniform vec2 wind_dir;
 global uniform vec3 season_leaf_tint;
 global uniform float season_snow;
@@ -52,12 +54,11 @@ vec2 body_push(vec3 o) {
 	return total;
 }
 
-// A gust's front running over the ground with the wind (the user 21. 10.: "polishnout vitr
-// huste"): bands some forty metres apart, bent a little, going downwind faster the
-// harder it blows; 0 between them, 1 in one.
-float gust_front(vec2 p, float t) {
-	vec2 side = vec2(-wind_dir.y, wind_dir.x);
-	float s = dot(p, wind_dir) * 0.16 - t * (1.4 + wind_strength * 1.6) + sin(dot(p, side) * 0.05) * 1.5;
+// The front travels over the land on the prevailing bearing. A gust can
+// twist a branch, but must not spin the entire field around the camp.
+float gust_front(vec2 p, vec2 clock) {
+	float s = dot(p, vec2(0.94, 0.34)) * 0.16 - dot(clock, vec2(1.4, 1.6));
+	s += sin(dot(p, vec2(-0.34, 0.94)) * 0.05) * 1.5;
 	float band = 0.5 + 0.5 * sin(s);
 	return band * band * band;
 }
@@ -73,13 +74,13 @@ void vertex() {
 	float sy = length(MODEL_MATRIX[1].xyz);
 	vec3 world = origin + right * VERTEX.x * sx + vec3(0.0, VERTEX.y * sy, 0.0);
 	// The wind, in steps, on the top of the tuft only.
-	float t = floor(TIME * 12.0) / 12.0;
+	vec2 clock = wind_phase.zw;
 	float phase = origin.x * 0.37 + origin.z * 0.23;
-	float gust = sin(t * (1.6 + wind_strength * 2.4) + phase) * 0.6 + sin(t * 3.7 + phase * 1.7) * 0.25;
-	float lean = (0.25 + wind_strength * 1.2) * (0.6 + 0.4 * gust);
+	float gust = sin(dot(clock, vec2(1.6, 2.4)) + phase) * 0.6 + sin(clock.x * 3.7 + phase * 1.7) * 0.25;
+	float lean = (0.25 * smoothstep(0.0, 0.15, wind_strength) + wind_strength * 1.2) * (0.6 + 0.4 * gust);
 	// A gust's front going over: flattened further, its pale side up (the meadow shows the
 	// gusts running across it).
-	float front = gust_front(origin.xz, t) * clamp(wind_strength, 0.0, 1.4);
+	float front = gust_front(origin.xz, clock) * clamp(wind_strength, 0.0, 1.4);
 	lean *= 0.7 + 0.9 * front;
 	v_front = front;
 	float top = clamp(VERTEX.y, 0.0, 1.0);

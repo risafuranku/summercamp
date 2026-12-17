@@ -23,6 +23,8 @@ uniform bool alpha_cut = false;
 uniform bool own_normal = false;
 
 global uniform float wind_strength;
+// wind_clock.gd: seconds and wind travel, continuous (xy) and stepped (zw).
+global uniform vec4 wind_phase;
 global uniform vec2 wind_dir;
 // The autumn (scripts/season_look.gd): the leaves' colour, how many are left (1 all,
 // 0 bare), the snow lying on top of everything.
@@ -36,12 +38,11 @@ varying vec3 v_wpos;
 varying float v_up;
 varying vec3 v_normal;
 
-// A gust's front running over the ground with the wind (the user 21. 10.: "polishnout vitr
-// huste"): bands some forty metres apart, bent a little, going downwind faster the
-// harder it blows; 0 between them, 1 in one.
-float gust_front(vec2 p, float t) {
-	vec2 side = vec2(-wind_dir.y, wind_dir.x);
-	float s = dot(p, wind_dir) * 0.16 - t * (1.4 + wind_strength * 1.6) + sin(dot(p, side) * 0.05) * 1.5;
+// The front travels over the land on the prevailing bearing. A gust can
+// twist a branch, but must not spin the entire field around the camp.
+float gust_front(vec2 p, vec2 clock) {
+	float s = dot(p, vec2(0.94, 0.34)) * 0.16 - dot(clock, vec2(1.4, 1.6));
+	s += sin(dot(p, vec2(-0.34, 0.94)) * 0.05) * 1.5;
 	float band = 0.5 + 0.5 * sin(s);
 	return band * band * band;
 }
@@ -49,15 +50,17 @@ float gust_front(vec2 p, float t) {
 vec3 wind_offset(vec3 origin, vec3 wp, float y) {
 	float h = clamp(y / height, 0.0, 1.6);
 	float phase = origin.x * 0.37 + origin.z * 0.29;
-	float gust = 0.55 + 0.45 * sin(TIME * 0.6 + phase * 0.5);
+	float gust = 0.55 + 0.45 * sin(wind_phase.x * 0.6 + phase * 0.5);
 	// (Calmer from 21. 10.: the trees' play in the wind was too much; a little over half
 	// the bend, slower to and fro, the crowns' flutter smaller.)
-	float wave = sin(TIME * (0.8 + wind_strength * 0.5) + phase);
+	float wave = sin(dot(wind_phase.xy, vec2(0.8, 0.5)) + phase);
 	float lean = wind_strength * (0.55 + 0.45 * gust) * 0.28;
 	float bend = (lean + wave * wind_strength * gust * 0.12) * h * h * sway;
 	// A gust's front going through the wood: the trees it reaches bow further.
-	bend += gust_front(origin.xz, TIME) * wind_strength * 0.12 * h * h * sway;
-	float f = flutter * wind_strength * sin(TIME * 6.0 + wp.x * 3.1 + wp.y * 2.3 + wp.z * 2.7) * 0.05 * h;
+	bend += gust_front(origin.xz, wind_phase.xy) * wind_strength * 0.12 * h * h * sway;
+	// Even a gale must stay inside the 2 m margin of the tree batch.
+	bend = min(bend, 1.45);
+	float f = flutter * wind_strength * sin(wind_phase.x * 6.0 + wp.x * 3.1 + wp.y * 2.3 + wp.z * 2.7) * 0.035 * h;
 	return vec3(wind_dir.x * bend + f, -abs(bend) * 0.12, wind_dir.y * bend + f * 0.6);
 }
 

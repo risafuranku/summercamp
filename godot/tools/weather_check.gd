@@ -18,6 +18,7 @@ const WEEKS := 50
 
 func _init() -> void:
 	var failures: Array[String] = []
+	_check_wind(failures)
 	var minutes_in := {}
 	var changes := 0
 	var anomalies := 0
@@ -82,3 +83,30 @@ func _init() -> void:
 		for f in failures:
 			print("  - " + f)
 		quit(1)
+
+
+func _check_wind(failures: Array[String]) -> void:
+	var clock := preload("res://scripts/ambient/wind_clock.gd").new()
+	# Same gust after 40 minutes as on the first frame, including a clock wrap.
+	clock.advance(2400.0, 0.15)
+	var expected := 360.0
+	var elapsed := 2400.0
+	var worst := 0.0
+	var old := Vector4.ZERO
+	var ticks := 0
+	for i in 1440:
+		var strength := 0.15 + 3.25 * smoothstep(0.0, 0.6, i / 144.0)
+		var pose := clock.advance(1.0 / 144.0, strength)
+		elapsed += 1.0 / 144.0
+		expected += strength / 144.0
+		var wave := sin(0.8 * pose.x + 0.5 * pose.y)
+		worst = maxf(worst, absf(wave - sin(0.8 * elapsed + 0.5 * expected)))
+		if i and pose.z != old.z:
+			ticks += 1
+			if absf(angle_difference(1.4 * old.z + 1.6 * old.w, 1.4 * pose.z + 1.6 * pose.w)) > 0.58:
+				failures.append("wind front skipped across the meadow")
+				break
+		old = pose
+	if worst > 0.00002 or absi(ticks - 120) > 1:
+		failures.append("wind clock drift %.7f, ticks %d" % [worst, ticks])
+	print("WIND 40 min + gust: wave error %.7f, %d ticks" % [worst, ticks])

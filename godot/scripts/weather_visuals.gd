@@ -780,6 +780,7 @@ var _gust_peak := 0.0
 var _gust_twist := 0.0
 var _gust_wait := 6.0
 var _wind_base := 0.15
+var _wind_clock := preload("res://scripts/ambient/wind_clock.gd").new()
 
 
 ## Wind for the trees (global shader parameters, see materials/tree_wind.gdshader).
@@ -829,6 +830,7 @@ func _update_wind(delta: float) -> void:
 	_wind_now = _wind_base + wind_gust * gain
 	var dir := Vector2(0.94, 0.34).rotated(sin(_sky_anim_time * 0.05) * 0.35 + _gust_twist * wind_gust).normalized()
 	wind_dir = dir
+	RenderingServer.global_shader_parameter_set("wind_phase", _wind_clock.advance(delta, _wind_now))
 	RenderingServer.global_shader_parameter_set("wind_strength", _wind_now)
 	RenderingServer.global_shader_parameter_set("wind_dir", dir)
 
