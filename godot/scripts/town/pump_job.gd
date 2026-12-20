@@ -34,7 +34,9 @@ var _cars: Array = []            # {node, pump, state: in|wait|out, t, path, ord
 var _next := 4.0
 var _rng := RandomNumberGenerator.new()
 var _closeup
-var _serving := -1
+# Keep the driver's record. Earlier departures change the indices during service.
+var _serving: Dictionary = {}
+var finishing := false
 var _mats: Dictionary = {}
 ## Called when the close-up shuts (town_trip gives the controls back).
 var _closeup_closed_hook: Callable
@@ -49,6 +51,7 @@ func setup(stops: Array, ins: Array, outs: Array) -> void:
 
 func start_shift() -> void:
 	on = true
+	finishing = false
 	earned = 0
 	_next = 3.0
 
@@ -56,11 +59,17 @@ func start_shift() -> void:
 func end_shift() -> String:
 	if not on:
 		return ""
+	# Let the last driver settle. TownTrip asks again once the nozzle is back.
+	if is_open():
+		finishing = true
+		return ""
 	on = false
-	# Whoever is still waiting gives up and drives on.
+	finishing = false
 	for c in _cars:
 		if c["state"] == "wait":
 			_send_off(c, 0.6)
+		elif c["state"] == "in":
+			c["passing"] = true
 	return "That's you done. %d dollars today." % earned if earned > 0 else "Done already? You didn't earn your boots."
 
 
@@ -74,7 +83,7 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
-	if on or (self_service and traffic):
+	if (on and not finishing) or (self_service and traffic):
 		_next -= delta
 		if _next <= 0.0:
 			_next = _rng.randf_range(16.0, 30.0) if on else _rng.randf_range(40.0, 95.0)
@@ -86,22 +95,31 @@ func _process(delta: float) -> void:
 			c["t"] = float(c.get("t", 0.0)) - delta
 			if float(c["t"]) <= 0.0:
 				_send_off(c, 1.0)
-	_cars = _cars.filter(func(c): return c["state"] != "gone")
+	for i in range(_cars.size() - 1, -1, -1):
+		if _cars[i]["state"] == "gone":
+			_cars.remove_at(i)
+
+
+func _waiting_driver(pump: int) -> Dictionary:
+	if not on or finishing:
+		return {}
+	for c in _cars:
+		if int(c["pump"]) == pump and c["state"] == "wait" and not bool(c.get("self", false)):
+			return c
+	return {}
 
 
 func waiting_at(pump: int) -> bool:
-	for c in _cars:
-		if int(c["pump"]) == pump and c["state"] == "wait" and not bool(c.get("self", false)):
-			return true
-	return false
+	return not _waiting_driver(pump).is_empty()
 
 
 func _free_pump() -> int:
 	for i in pump_spots.size():
 		var used := false
 		for c in _cars:
-			if int(c["pump"]) == i and c["state"] != "out":
+			if int(c["pump"]) == i and (c.state != "out" or int(c.i) == 0):
 				used = true
+				break
 		if not used:
 			return i
 	return -1
@@ -134,18 +152,27 @@ func _spawn() -> void:
 		order.tank = maxf(float(order.tank), litres + 0.5)
 	_cars.append({"node": car, "pump": pump, "state": "in", "path": path, "i": 1, "order": order,
 		"self": not on, "t": _rng.randf_range(14.0, 26.0)})
-	_sound(SFX + "car_in.mp3", car.global_position)
 
 
 func _drive(c: Dictionary, delta: float) -> void:
 	var node: Node3D = c["node"]
 	if c["state"] == "wait":
 		return
+	if c.has("delay"):
+		c.delay = float(c.delay) - delta
+		if c.delay > 0.0:
+			return
+		delta = -float(c.delay)
+		c.erase("delay")
+		_sound(SFX + "car_out.mp3", node)
 	var path: Array = c["path"]
 	var i := int(c["i"])
 	if i >= path.size():
 		if c["state"] == "in":
-			c["state"] = "wait"
+			if c.get("passing", false):
+				_send_off(c, 0.0)
+			else:
+				c["state"] = "wait"
 		else:
 			c["state"] = "gone"
 			node.queue_free()
@@ -154,6 +181,9 @@ func _drive(c: Dictionary, delta: float) -> void:
 	var to := target - node.position
 	var speed := 9.0 if c["state"] == "out" else (7.0 if i < path.size() - 1 else 3.0)
 	if to.length() < 0.15:
+		# Spawning can be more than 100 m away, outside the sound's range.
+		if c.state == "in" and i == path.size() - 2:
+			_sound(SFX + "car_in.mp3", node)
 		c["i"] = i + 1
 		return
 	node.position += to.normalized() * minf(to.length(), speed * delta)
@@ -163,59 +193,67 @@ func _drive(c: Dictionary, delta: float) -> void:
 
 ## Serve the car at this pump (from the pump's click).
 func serve(pump: int) -> bool:
-	for k in _cars.size():
-		var c: Dictionary = _cars[k]
-		if int(c["pump"]) == pump and c["state"] == "wait":
-			if _closeup == null:
-				_closeup = PUMP_CLOSEUP.new()
-				add_child(_closeup)
-				_closeup.served.connect(_on_served)
-				_closeup.closed.connect(func():
-					if _closeup_closed_hook.is_valid():
-						_closeup_closed_hook.call()
-				)
-			_serving = k
-			_closeup.start(c["order"])
-			return true
-	return false
+	if is_open():
+		return false
+	var driver := _waiting_driver(pump)
+	if driver.is_empty():
+		return false
+	if _closeup == null:
+		_closeup = PUMP_CLOSEUP.new()
+		add_child(_closeup)
+		_closeup.served.connect(_on_served)
+		_closeup.closed.connect(_on_closed)
+	_serving = driver
+	_closeup.start(driver.order, driver.get("progress", {}))
+	return true
+
+
+func _on_closed() -> void:
+	if not _serving.is_empty():
+		_serving.progress = _closeup.progress()
+		_serving = {}
+	if _closeup_closed_hook.is_valid():
+		_closeup_closed_hook.call()
 
 
 func _on_served(result: Dictionary) -> void:
+	if _serving.is_empty():
+		return
+	_send_off(_serving, 1.4)
+	_serving = {}
+	_pay(result)
+
+
+func _pay(result: Dictionary) -> void:
+	var core = INSTANCE.core(self)
 	var money := int(result["fee"]) + int(result["tip"])
 	if money > 0:
-		INSTANCE.core(self).actions.add_money(money)
-		earned += money
-	if int(result["fine"]) > 0:
-		INSTANCE.core(self).actions.spend_money(mini(int(result["fine"]), INSTANCE.core(self).get_money()))
-		earned -= int(result["fine"])
-	paid.emit(money - int(result["fine"]), str(result["line"]))
-	if _serving >= 0 and _serving < _cars.size():
-		_send_off(_cars[_serving], 1.4)
-	_serving = -1
+		core.actions.add_money(money)
+	var debit := clampi(int(result["fine"]), 0, maxi(0, core.get_money()))
+	if debit > 0:
+		core.actions.spend_money(debit)
+	result["debit"] = debit
+	earned += money - debit
+	paid.emit(money - debit, str(result["line"]))
 
 
-## A car leaves its pump by the station's way out.
+## The engine and the car start together, after the handover.
 func _send_off(c: Dictionary, after: float) -> void:
 	c["state"] = "out"
 	var pump := int(c["pump"])
 	c["path"] = paths_out[pump] if pump < paths_out.size() else []
 	c["i"] = 0
-	var node: Node3D = c["node"]
-	get_tree().create_timer(after).timeout.connect(func():
-		if is_instance_valid(node):
-			_sound(SFX + "car_out.mp3", node.global_position)
-	)
+	c["delay"] = after
 
 
-func _sound(path: String, at: Vector3) -> void:
+func _sound(path: String, car: Node3D) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = load(path)
 	p.unit_size = 8.0
 	p.max_distance = 90.0
-	get_parent().add_child(p)
-	p.global_position = at
+	car.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
 

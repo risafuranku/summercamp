@@ -303,7 +303,11 @@ Interiors, the one-world rooms, doorways and windows.
   in the units the customer requested. Stopped drums round for display only.
   After release a completed or overfilled order offers to return the nozzle.
   Returning it emits one result through the existing job and shows the fee
-  and tip or the fine. The next customer owns a new close timer.
+  and tip or the fine and actual debit. Both drums show hundredths.
+  Leaving the close-up stops the trigger. Returning to the same driver restores
+  the nozzle and meter. A different driver has a separate meter and close timer.
+  When the kiosk shuts it accepts no further work. Finish the current car or
+  leave the close-up to let everyone drive away.
 
 ### Light in the motel
 

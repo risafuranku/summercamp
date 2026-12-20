@@ -23,7 +23,7 @@ func _pump() -> void:
 		_pump_wallet += amount
 		if CoreRoot.get_money() != _pump_wallet:
 			push_error("FIELD pump settlement did not match wallet"))
-	pump.served.connect(job._on_served)
+	pump.served.connect(job._pay)
 	pump.start({"fuel": "natural", "kind": "litres", "amount": 10, "tank": 28, "who": "Karel"})
 
 

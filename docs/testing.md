@@ -345,6 +345,10 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   Both presses on key 4 must use the same rectangle. FIELD CAMERA takes the real
   room's waypoints and steps 30 walks at each of 30, 60 and 120 Hz. Yaw and pitch
   are peak angular velocities in degrees per second, independent of render FPS.
+- `pump_check` removes an earlier car mid-fill and checks that the original
+  driver resumes at 3.20 litres, pays once and pulls out. The final customer
+  finishes at closing with little money in the wallet. In a rendered run pass
+  `-- --lang=cs --out=<dir>` to see the meter and receipt and exercise the timeout.
 - Run `res://tools/y_check.tscn` with `--y=wc` to see the left toilet and low stock
   in `wc_notices`. This scene inherits `onesun_check.gd`. Its hover probe reads the
   `HandCursor` attached to this warden's screen. `_shown` belongs to that instance.

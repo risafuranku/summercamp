@@ -472,9 +472,8 @@ func interact(structure: Node3D) -> void:
 			var pump := int(structure.get_meta("pump", 0))
 			if not _open("kiosk"):
 				_quote("Lojza", "Come back when I have got cars. Mornings are best, the Tatra is gone by then.")
-			elif job.waiting_at(pump):
+			elif job.serve(pump):
 				_set_player_controls(false)
-				job.serve(pump)
 			elif not job.on:
 				_start_job()
 			else:
@@ -1321,8 +1320,10 @@ func _watch_job(_h: float) -> void:
 		return
 	var p := _player()
 	var far: bool = p == null or p.global_position.distance_to(_geo.benzina_at) > 32.0
-	if far or not _open("kiosk"):
-		_quote("Lojza", job.end_shift())
+	if job.finishing or far or not _open("kiosk"):
+		var line: String = job.end_shift()
+		if line != "":
+			_quote("Lojza", line)
 
 
 func _stop_village_sound() -> void:

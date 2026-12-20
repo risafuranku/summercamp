@@ -12,9 +12,11 @@ extends "res://scripts/closeup/closeup_view.gd"
 
 signal served(result: Dictionary)
 
+const LOOP_PLAYER := preload("res://scripts/audio/loop_player.gd")
 const PIC := "res://assets/textury/town/closeup_pump.png"
 const HAND := "res://assets/textury/hands/nozzle.png"
 const SFX := "res://assets/sfx/town/"
+const PUMP_RUN := preload("res://assets/sfx/town/pump_run.mp3")
 const SFX_COINS := "res://assets/sfx/pub/coins_bar.mp3"
 const DRUMS := Rect2(90, 33, 110, 41)
 const ROW_Y := [33.0, 57.0]
@@ -49,20 +51,26 @@ func _ready() -> void:
 	picture = load(PIC) if ResourceLoader.exists(PIC) else null
 	_hand = load(HAND) if ResourceLoader.exists(HAND) else null
 	_loop = AudioStreamPlayer.new()
-	_loop.volume_db = -8.0
 	add_child(_loop)
 	_rng.randomize()
 
 
-func start(o: Dictionary) -> void:
+## Litres stay in this tank even if you leave to serve another pump.
+## Never restore a pressed trigger.
+func progress() -> Dictionary:
+	return {"held": _held, "litres": _litres, "full": _full}
+
+
+func start(o: Dictionary, previous: Dictionary = {}) -> void:
 	order = o
 	_trigger = false
 	_settled_fuel = ""
 	_result = {}
-	_held = ""
-	_litres = 0.0
+	_held = str(previous.get("held", ""))
+	_litres = float(previous.get("litres", 0.0))
+	_full = bool(previous.get("full", false))
+	_pump_t = 0.0
 	_pumping = false
-	_full = false
 	open_view()
 	say(str(o.get("who", "Driver")), _order_text())
 
@@ -134,11 +142,7 @@ func _tick(delta: float) -> void:
 	if want and not _pumping:
 		_pumping = true
 		_pump_t = 0.0
-		var st = load(SFX + "pump_run.mp3")
-		if st is AudioStreamMP3:
-			(st as AudioStreamMP3).loop = true
-		_loop.stream = st
-		_loop.play()
+		LOOP_PLAYER.play(_loop, PUMP_RUN.resource_path, -8.0)
 	elif not want and _pumping:
 		_stop_flow()
 	if _pumping:
@@ -244,6 +248,7 @@ func _finish() -> void:
 
 
 func _closing() -> void:
+	_trigger = false
 	_loop.stop()
 	_pumping = false
 
@@ -259,7 +264,7 @@ func _paint(c: Control) -> void:
 	var money := _money()
 	var display_money := money * LANG.CROWNS_PER_DOLLAR if LANG.current == "cs" else money
 	# Stopped drums settle on whole digits. Keep the unrounded bill for scoring.
-	_drums(c, ROW_Y[0], _litres * 10.0 if _pumping else roundf(_litres * 10.0), 1)
+	_drums(c, ROW_Y[0], _litres * 100.0 if _pumping else roundf(_litres * 100.0), 2)
 	_drums(c, ROW_Y[1], display_money * 100.0 if _pumping else roundf(display_money * 100.0), 2)
 	# The nozzles: the one in your hand is gone from its holster.
 	if _held != "":
@@ -338,7 +343,7 @@ func _docket(c: Control) -> void:
 		if not good:
 			state = tr("Wrong fuel")
 		elif close:
-			var matched := roundi(_litres * 10) == roundi(goal * 10)
+			var matched := roundi(_litres * 100) == roundi(goal * 100)
 			if order.kind == "money":
 				var units := 100.0 * (LANG.CROWNS_PER_DOLLAR if LANG.current == "cs" else 1)
 				matched = roundi(_money() * units) == roundi(float(order.amount) * units)
@@ -400,7 +405,10 @@ func _settlement(c: Control) -> void:
 	_tag(c, Rect2(82, 171, 120, 15), label + "   " + LANG.money("$%d" % (fine if fine > 0 else _result.fee)), bone, ink_color)
 	if fine == 0:
 		_tag(c, Rect2(82, 186, 120, 15), tr("Tip") + "   " + LANG.money("$%d" % int(_result.tip)), bone, ink_color)
-	var amount := LANG.money("-$%d" % fine) if fine > 0 else "+" + LANG.money("$%d" % int(_result.fee + _result.tip))
+	var debit := int(_result.get("debit", fine))
+	var amount := LANG.money("-$%d" % debit) if debit > 0 else LANG.money("$0")
+	if fine == 0:
+		amount = "+" + LANG.money("$%d" % int(_result.fee + _result.tip))
 	_tag(c, Rect2(82, 201 if fine == 0 else 186, 120, 17), amount, Color("ad3b23") if fine > 0 else Color("316540"), bone, true)
 
 
@@ -413,17 +421,14 @@ func _drums(c: Control, y: float, value: float, decimals: int) -> void:
 	var v := maxf(0.0, value)
 	# Each drum's digit; the last one turns all the time (in quarter steps), a drum only
 	# turns over while the one to its right is going from 9 to 0.
-	var digits: Array = []
-	var fracs: Array = []
-	for i in 6:
-		digits.append(int(floorf(fmod(v / pow(10.0, 5 - i), 10.0))))
-		fracs.append(0.0)
-	fracs[5] = floorf((fmod(v, 1.0)) * 4.0) / 4.0
-	for i in range(4, -1, -1):
-		fracs[i] = fracs[i + 1] if int(digits[i + 1]) == 9 else 0.0
-	for i in 6:
-		var digit: int = digits[i]
-		var frac: float = fracs[i]
+	var whole := floori(v)
+	var roll := floorf((v - whole) * 4.0) / 4.0
+	for i in range(5, -1, -1):
+		var digit := whole % 10
+		whole = floori(whole * 0.1)
+		var frac := roll
+		if digit != 9:
+			roll = 0.0
 		var x := DRUMS.position.x + float(i) * w
 		var cell := Rect2(x + 1, y, w - 2, DRUM_H)
 		var decimal := i >= 6 - decimals
