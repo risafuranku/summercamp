@@ -94,6 +94,10 @@ func _destinations() -> Array:
 			list.append(["rise", tr("Get up")])
 		elif here in ["bath", "bathin"]:
 			list.append(["bathdoor", tr("Back to room")])
+			if room._hot.has("bathswitch"):
+				list.append(["bathswitch", tr("Lights off") if view.bath_on else tr("Lights on")])
+			if room._hot.has("tap"):
+				list.append(["tap", tr("Turn tap off") if view.tap_on else tr("Turn tap on")])
 		else:
 			list.append(["stand:room", tr("Room %d") % int(view.n)])
 			if room.walker.spots.has("window"):
@@ -139,6 +143,8 @@ func _hint(id: String) -> String:
 					return tr("Unlock") if view.turns >= 2 else tr("Lock twice") if view.turns == 1 else tr("Lock")
 				"switch":
 					return tr("Lights off") if view.ceiling_on else tr("Lights on")
+				"bathswitch":
+					return tr("Lights off") if view.bath_on else tr("Lights on")
 				"lamps":
 					return tr("Lamp off") if view.lamps_on else tr("Lamp on")
 				"wardrobe":
@@ -223,6 +229,11 @@ func _draw() -> void:
 	var widths: Array = []
 	for choice in _options:
 		var w := UI.FONT_TEXT.get_string_size(str(choice[1]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 16
+		# Do not move neighbouring actions under a parked pointer.
+		if choice[0] in ["tap", "bathswitch"]:
+			var words := ["Lights on", "Lights off"] if choice[0] == "bathswitch" else ["Turn tap on", "Turn tap off"]
+			for word in words:
+				w = maxf(w, UI.FONT_TEXT.get_string_size(tr(word).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 16)
 		if choice.size() == 3:
 			w = maxf(w, UI.FONT_TEXT.get_string_size(tr("Rent").to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12) + 19
 		widths.append(w)

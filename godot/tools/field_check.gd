@@ -72,6 +72,9 @@ func _ready() -> void:
 		["eval", SELF + "._walk_checks()"], ["eval", SELF + "._room_test()"],
 		["wait", 3.0], ["shot", "tv"], ["eval", SELF + "._check_tv()"],
 		["eval", SELF + "._hit('bathdoor')"], ["wait", 5.2], ["shot", "bath"],
+		["eval", SELF + "._hit('bathswitch')"], ["wait", 2.4], ["shot", "lit"],
+		["eval", SELF + "._hit('tap')"], ["wait", 0.6],
+		["eval", SELF + "._bath_check()"], ["eval", SELF + "._hit('tap')"], ["wait", 0.6],
 		["eval", SELF + "._hit('bathdoor')"], ["wait", 1.9],
 		["eval", SELF + "._hit('door')"], ["wait", 5.5], ["shot", "back"],
 		["eval", ROOM + ".close()"], ["wait", 1.0],
@@ -445,6 +448,14 @@ func _room_test() -> void:
 		push_error("FIELD wrong TV action")
 	room._hover = "door"
 	room._input(click)
+
+
+func _bath_check() -> void:
+	var room = _room()
+	if room.place != "motel_room" or not room._view.bath_on or not room._view.tap_on or room.walker.here != "bath":
+		push_error("FIELD bathroom controls pulled us out of the room")
+	else:
+		print("FIELD back at basin with light and tap on")
 
 
 func _check_tv() -> void:

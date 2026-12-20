@@ -341,7 +341,10 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   nozzles, uses the trigger and checks the wallet through the real job handler for
   five orders. These cover litres, tank cutoff, wrong grade, overfill and money.
   The motel TV test deliberately leaves stale door
-  hover in place before clicking the set. Confirm the bathroom and corridor shots.
+  hover in place before clicking the set. Confirm the bathroom, light and corridor
+  shots. The light and tap shortcuts must leave the eye at the basin.
+  `motel_visit_check` measures the actual turn to bed and back after looking
+  around, then interrupts the bathroom door on the way in.
   Both presses on key 4 must use the same rectangle. FIELD CAMERA takes the real
   room's waypoints and steps 30 walks at each of 30, 60 and 120 Hz. Yaw and pitch
   are peak angular velocities in degrees per second, independent of render FPS.

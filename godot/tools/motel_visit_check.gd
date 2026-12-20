@@ -30,6 +30,7 @@ func _ready() -> void:
 		_note(room._view, "%d%s" % [i, " again" if _retired.has(str(i)) else ""])
 		if i == 4 and not _retired.has("4 again"):
 			await _stay(room)
+			await _room_moves(room)
 		room.close()
 		await get_tree().process_frame
 	await _facing_street(room, block)
@@ -153,6 +154,72 @@ func _stay(room) -> void:
 	room.morning_now(7.5)
 	if v.lights.ceiling.get_instance_id() != first:
 		_errors.append("waking up replaced the light")
+
+
+## Exercise the same room and animations as play. The view and its walker
+## are freed on this visit too, including a door interrupted during its swing.
+func _room_moves(room) -> void:
+	var v = room._view
+	var walker = v._walker
+	room.hour = 12.0
+	room._look.reset()
+	walker.put("bedfoot")
+	var from: float = room._base_rot.y
+	v.lie_down(room.hour)
+	var target: Vector3 = v.parts.get("lie", {"rot": Vector3(deg_to_rad(6.0), deg_to_rad(-25.0), 0.0)}).rot
+	var limit := absf(rad_to_deg(angle_difference(from, target.y)))
+	var arc := await _travel(room, 1.15)
+	print("MOTEL lie %.1f shortest %.1f" % [arc, limit])
+	if absf(arc - limit) > 1.0:
+		_errors.append("long turn onto bed")
+	room._look.yaw_deg = 17.0
+	from = room._base_rot.y + deg_to_rad(17.0)
+	v.get_up()
+	limit = absf(rad_to_deg(angle_difference(from, walker.at_rot("bedfoot").y)))
+	arc = await _travel(room, 1.15)
+	print("MOTEL rise %.1f shortest %.1f" % [arc, limit])
+	if absf(arc - limit) > 1.0 or absf(room._look.yaw_deg) > 0.01 or walker.busy:
+		_errors.append("rise lost facing")
+	# Cancel a closer look with a click on empty space, before it settles.
+	var lens: float = room._cam.fov
+	var yaw: float = room._base_rot.y
+	v._look_at("print")
+	await _travel(room, 0.2)
+	if v._looking != "print" or is_equal_approx(room._cam.fov, lens):
+		_errors.append("zoom did not start")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(2, 2)
+	room._input(press)
+	await _travel(room, 1.1)
+	if v._looking != "" or not is_equal_approx(room._cam.fov, lens) or absf(angle_difference(yaw, room._base_rot.y)) > 0.01:
+		_errors.append("cancelled zoom kept turning")
+	room._look.reset()
+	walker.put("bathdoor")
+	v.bath_open = false
+	room._clicked("bathdoor")
+	var timeout := 1.5
+	while timeout > 0.0 and not v.bath_open:
+		await get_tree().process_frame
+		timeout -= get_process_delta_time()
+	if not v.bath_open or not walker.busy:
+		_errors.append("control gap while door swings")
+	room._clicked("stand:window")
+	if room._queued != "stand:window" or walker.here != "bathdoor":
+		_errors.append("next click stole the doorway")
+	room._queued = ""
+
+
+func _travel(room, seconds: float) -> float:
+	var travel := 0.0
+	var last: float = room._base_rot.y
+	while seconds > 0.0:
+		await get_tree().process_frame
+		travel += absf(rad_to_deg(angle_difference(last, room._base_rot.y)))
+		last = room._base_rot.y
+		seconds -= get_process_delta_time()
+	return travel
 
 
 func _note(view, tag: String) -> void:

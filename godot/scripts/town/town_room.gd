@@ -475,6 +475,14 @@ func close() -> void:
 ## Out: back through the door on foot when you came in by it (town_trip.leave_on_foot: the walk
 ## to the doorway, the leaf opening on the street, the step out), else as it always did.
 func leave() -> void:
+	# here already names the destination during a walk. Cutting it short
+	# would start the return route on the wrong side of a wall.
+	if place == "motel_room" and _view != null and _view.back_from_detail():
+		_queued = ""
+		return
+	if place in ["motel_room", "motel_hall"] and walker != null and walker.busy:
+		_clicked("lobby" if place == "motel_hall" else "door")
+		return
 	if _view != null and not _view.wants_out():
 		return
 	var trip = get_parent()
@@ -877,7 +885,10 @@ func _process(delta: float) -> void:
 			cursor.x = clampf(cursor.x, 0.125, 0.875)
 		var offset: Vector3 = _look.update(delta, cursor, INTERIOR_LOOK.turn_axis(self), self)
 		_cam.rotation = _base_rot + offset
-		_hover = _hover_at(mouse) if link == "" and not bill else ""
+		# Do not flash every handle and label we walk past under a parked
+		# cursor. A click still picks the actual object in the current frame.
+		var passing: bool = walking and place.begins_with("motel")
+		_hover = _hover_at(mouse) if not passing and link == "" and not bill else ""
 		_controls.update_hint(mouse, _hover)
 		if link != "" or (bill and _counter.bill_action(mouse) != ""):
 			HandCursor.want(HandCursor.POINT, self)
@@ -888,7 +899,7 @@ func _process(delta: float) -> void:
 			_glint.show_on(_hot[_hover]["meshes"])
 		else:
 			_glint.clear()
-			if INTERIOR_LOOK.in_exit_zone(get_viewport()):
+			if not passing and INTERIOR_LOOK.in_exit_zone(get_viewport()):
 				HandCursor.want(HandCursor.WALK, self)
 	else:
 		_new_view = true
@@ -954,6 +965,10 @@ func _input(event: InputEvent) -> void:
 		return
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if place == "motel_room" and _view != null and _view.back_from_detail():
+			get_viewport().set_input_as_handled()
+			_queued = ""
+			return
 		var link: String = _controls.hit(mb.position)
 		if link != "":
 			get_viewport().set_input_as_handled()

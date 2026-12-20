@@ -113,6 +113,7 @@ var _stand_rot := Vector3.ZERO
 var _walker
 var _rng := RandomNumberGenerator.new()
 var _sanity := 100.0
+var _glance: Tween
 var _looking := ""
 var _look_back := {}
 var _players: Array = []
@@ -989,11 +990,14 @@ func woken(kind: String) -> void:
 	var clock: Node3D = parts.get("clock")
 	if lying and clock != null:
 		var d: Vector3 = clock.position + Vector3(0, 0.05, 0) - room._cam.position
+		_stop_glance()
 		var back: Vector3 = room._base_rot
-		var tw: Tween = room.create_tween()
-		tw.tween_property(room, "_base_rot", Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0.0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_interval(1.4)
-		tw.tween_property(room, "_base_rot", back, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var yaw := back.y + angle_difference(back.y, atan2(-d.x, -d.z))
+		var at_clock := Vector3(atan2(d.y, Vector2(d.x, d.z).length()), yaw, 0.0)
+		_glance = room.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_glance.tween_property(room, "_base_rot", at_clock, 0.7)
+		_glance.tween_interval(1.4)
+		_glance.tween_property(room, "_base_rot", back, 0.9)
 	match kind:
 		"bath":
 			_had_bath_night = true
@@ -1290,13 +1294,7 @@ func _key_click(k: int) -> void:
 func _room_click(id: String, _hour: float) -> bool:
 	if _walker == null:
 		return false
-	if _walker.busy:
-		return true
-	if _peeping:
-		_close_peephole()
-		return true
-	if _looking != "":
-		_unlook()
+	if back_from_detail() or _walker.busy:
 		return true
 	if id == "rise":
 		if lying:
@@ -1384,12 +1382,16 @@ func _do(id: String) -> void:
 			else:
 				_to_bath(Callable())
 		"bathswitch":
-			_walker.go("bathdoor", func():
+			# From the basin, reach round the open door and step back.
+			var inside: bool = _walker.here in ["bath", "bathin"] and bath_open
+			_walker.go("bathin" if inside else "bathdoor", func():
 				bath_on = not bath_on
 				_play("bistro/switch.mp3", -8.0)
 				if bath_on:
 					_fx_play("motel/tube_flicker.mp3", -14.0)
-				_apply_bath())
+				_apply_bath()
+				if inside:
+					_walker.go("bath"))
 		"tap":
 			_to_bath(func():
 				tap_on = not tap_on
@@ -1454,9 +1456,7 @@ func _to_bath(then: Callable) -> void:
 			_went_in = true
 			_play("backroom/room_door_open.mp3", -9.0)
 			_apply_bath()
-			room.get_tree().create_timer(0.5).timeout.connect(func():
-				if _alive():
-					_walker.go("bath", then)))
+			_walker.wait_at_door(0.5, func(): _walker.go("bath", then)))
 		return
 	_went_in = true
 	_walker.go("bath", then)
@@ -1611,26 +1611,12 @@ func door_spec() -> Dictionary:
 func wants_out() -> bool:
 	if n == 0:
 		return true
-	if _peeping:
-		_close_peephole()
-		return false
-	if _looking != "":
-		_unlook()
+	if back_from_detail():
 		return false
 	if lying:
 		get_up()
 		return false
-	if _busy_door:
-		return false
-	if _walker != null:
-		_walker.stop()
-	# On foot to the door and through it (as the door's click: walk_out).
-	_ready_hall()
-	_walker.go("door", func():
-		var wait := 0.7 if turns > 0 else 0.3
-		room.get_tree().create_timer(wait).timeout.connect(func():
-			if _alive():
-				_into_hall()))
+	walk_out()
 	return false
 
 
@@ -1683,11 +1669,7 @@ func walk_out() -> void:
 				_play("dvereotevrit.mp3", -8.0)
 			room.leave(), Vector3(deg_to_rad(-5.0), 0.0, 0.0))
 		return
-	if _peeping:
-		_close_peephole()
-		return
-	if _looking != "":
-		_unlook()
+	if back_from_detail():
 		return
 	if lying:
 		get_up(func(): walk_out())
@@ -1696,13 +1678,26 @@ func walk_out() -> void:
 		return
 	_ready_hall()
 	_walker.go("door", func():
-		var wait := 0.7 if turns > 0 else 0.3
-		room.get_tree().create_timer(wait).timeout.connect(func():
-			if _alive():
-				_into_hall()))
+		_walker.wait_at_door(0.7 if turns > 0 else 0.3, _into_hall))
 
 
-## The eye goes to the thing (narrower, turned to it); any click lets it go.
+func _stop_glance() -> void:
+	if _glance != null and _glance.is_valid():
+		_glance.kill()
+	_glance = null
+
+
+func back_from_detail() -> bool:
+	if _peeping:
+		_close_peephole()
+		return true
+	if _looking != "":
+		_unlook()
+		return true
+	return false
+
+
+## Narrow the field of view towards the object. Any click returns.
 func _look_at(id: String) -> void:
 	var body = room._hot.get(id, {}).get("body")
 	if body == null:
@@ -1710,11 +1705,13 @@ func _look_at(id: String) -> void:
 	var target: Vector3 = (body as Node3D).position
 	var eye: Vector3 = room._cam.position
 	var d := target - eye
+	_stop_glance()
 	_looking = id
+	_walker._take_look()
 	_look_back = {"rot": room._base_rot, "fov": room._cam.fov}
-	var tw: Tween = room.create_tween().set_parallel(true)
-	tw.tween_property(room, "_base_rot", Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0.0), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(room._cam, "fov", clampf(66.0 * 1.2 / maxf(1.2, d.length()), 24.0, 58.0), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var rot := Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0.0)
+	var lens := clampf(66.0 * 1.2 / maxf(1.2, d.length()), 24.0, 58.0)
+	_walker.pose({"rot": rot, "fov": lens}, 0.55)
 	if id == "mirror":
 		# Somebody behind you in it, the worse you are (and gone when you turn).
 		if (event == "bath" and _ghost) or (_night(_now()) and _rng.randf() < 0.06 + 0.3 * _low()):
@@ -1727,9 +1724,7 @@ func _unlook() -> void:
 	if _looking == "mirror":
 		_mirror_ghost(false)
 	_looking = ""
-	var tw: Tween = room.create_tween().set_parallel(true)
-	tw.tween_property(room, "_base_rot", _look_back.get("rot", Vector3.ZERO), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(room._cam, "fov", float(_look_back.get("fov", 66.0)), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_walker.pose(_look_back, 0.45)
 
 
 # ── the bed ──────────────────────────────────────────────────────────────────
@@ -1755,9 +1750,7 @@ func lie_down(hour: float) -> void:
 		room.get_tree().create_timer(0.7).timeout.connect(func(): _play("backroom/lamp_click.mp3", -8.0))
 		_apply_switches()
 	var lie: Dictionary = parts.get("lie", {"at": PLAN.LIE, "rot": Vector3(deg_to_rad(6.0), deg_to_rad(-25.0), 0.0)})
-	var tw: Tween = room.create_tween().set_parallel(true)
-	tw.tween_property(room._cam, "position", lie["at"], 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(room, "_base_rot", lie["rot"], 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_walker.pose(lie, 0.9)
 	room._look.yaw_limit_deg = 180.0
 	room._look.pitch_down_deg = 30.0
 	room._look.pitch_up_deg = 50.0
@@ -1784,22 +1777,13 @@ func get_up(then := Callable()) -> void:
 	lying = false
 	asleep = false
 	_fx_play("motel/bed_springs.mp3", -10.0)
-	var spot: Dictionary = _spots()["bedfoot"]
-	var tw: Tween = room.create_tween().set_parallel(true)
-	tw.tween_property(room._cam, "position", spot["at"], 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(room, "_base_rot", spot["rot"], 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_stop_glance()
+	var spot: Dictionary = _walker.spots["bedfoot"]
 	room._look.yaw_limit_deg = 180.0
 	room._look.pitch_down_deg = 45.0
 	room._look.pitch_up_deg = 40.0
-	if _walker != null:
-		_walker.here = "bedfoot"
-		_walker.busy = true
-	room.get_tree().create_timer(0.85).timeout.connect(func():
-		if not _alive():
-			return
-		_walker.busy = false
-		if then.is_valid():
-			then.call())
+	_walker.here = "bedfoot"
+	_walker.pose(spot, 0.8, then)
 
 
 ## What woke you is over (you lay down again): its sounds stop, the set's snow, the bell.
@@ -2380,6 +2364,7 @@ func _alive() -> bool:
 
 func close() -> void:
 	_closed = true
+	_stop_glance()
 	if n != 0:
 		kept[n] = {"night": _night_no(), "s": _state()}
 	if quirk != null:

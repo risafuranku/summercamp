@@ -284,7 +284,14 @@ Interiors, the one-world rooms, doorways and windows.
   the room number takes you there via the real corridor. The shared door and key checks
   still apply. The selected key keeps its rectangle for confirmation. In the room,
   By the door brings the lock into reach and Corridor takes you out. The amber line
-  tracks the walk. A pale line marks the next action.
+  tracks the walk. A pale line marks the next action. The walker owns the
+  pause at the bathroom door, so a click during the swing cannot steal
+  the second leg. At the basin the light and tap actions stay in place as
+  their labels change. The light takes a step to the jamb and back.
+- Keep the pointer still during a walk and passing handles will not flash.
+  The bed and closer views use the same shortest turn as a walk. A click
+  anywhere backs out of a close look, including while it is still zooming.
+  Leaving the room cancels any unfinished camera movement.
 - Short indoor walks in rooms and reception use a single turn towards the destination.
   The corridor keeps its bends. Capture the start of the final turn once. Repeating
   the shortest-angle calculation against a moving start could flip the camera by

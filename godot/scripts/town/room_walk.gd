@@ -183,25 +183,52 @@ static func _turn_time(a: Vector3, b: Vector3) -> float:
 	return maxf(0.14, 1.5 * degrees / FACE_RATE)
 
 
+## A change of posture or a closer look. Keep the same turn limit as walking
+## and let stop() retire the whole movement when a room goes away.
+func pose(target: Dictionary, seconds: float, then := Callable()) -> void:
+	stop()
+	_take_look()
+	_turn(target.rot, then, seconds, target)
+
+
+## A door swing between two legs belongs to the walk. While it is moving
+## the next click must queue, not start a walk from the middle of the door.
+func wait_at_door(seconds: float, then: Callable) -> void:
+	busy = true
+	room._look.hold = true
+	_tw = room.create_tween()
+	_tw.tween_interval(seconds)
+	_tw.tween_callback(_finish_turn.bind(then))
+
+
+func _finish_turn(then: Callable) -> void:
+	busy = false
+	room._look.hold = false
+	if then.is_valid():
+		then.call()
+
+
 ## Just turned where you stand (to what you clicked), the short way round.
-func _turn(rot: Vector3, then: Callable) -> void:
+func _turn(rot: Vector3, then: Callable, minimum := 0.0, target := {}) -> void:
 	busy = true
 	room._look.hold = true
 	_t = 0.0
 	var from: Vector3 = room._base_rot
+	var eye: Vector3 = room._cam.position
+	var lens: float = room._cam.fov if target.has("fov") else 0.0
 	var seconds := 0.45
 	if str(room.place).begins_with("motel"):
-		seconds = _turn_time(from, rot)
+		seconds = maxf(minimum, _turn_time(from, rot))
 	_tw = room.create_tween()
 	_tw.tween_method(func(k: float):
 		_t = k
 		var e := k * k * (3.0 - 2.0 * k)
+		if target.has("at"):
+			room._cam.position = eye.lerp(target.at, e)
+		if target.has("fov"):
+			room._cam.fov = lerpf(lens, target.fov, e)
 		room._base_rot = Vector3(lerpf(from.x, rot.x, e), lerp_angle(from.y, rot.y, e), 0.0), 0.0, 1.0, seconds)
-	_tw.tween_callback(func():
-		busy = false
-		room._look.hold = false
-		if then.is_valid():
-			then.call())
+	_tw.tween_callback(_finish_turn.bind(then))
 
 
 ## The head's own turn taken into where you face: the picture does not move.
