@@ -111,6 +111,9 @@ def main():
     hw, cw = scale(h.get("deli_wrap")), scale(c.get("deli_wrap"))
     if not hw.get("wrapped") or not cw.get("wrapped") or not cw.get("parcel") or cw.get("pile"):
         failures.append("the joining machine does not see the parcel wrapped (host %s, client %s)" % (h.get("deli_wrap"), c.get("deli_wrap")))
+    grams = re.findall(r'"deli:\w+:(\d+)"', h.get("deli_basket", ""))
+    if grams != [str(hw.get("grams"))] or h.get("deli_basket") != c.get("deli_basket"):
+        failures.append("the buyer's basket must contain exactly the weighed parcel on both machines (host %s, client %s)" % (h.get("deli_basket"), c.get("deli_basket")))
     if scale(c.get("deli_left")).get("slices") or scale(c.get("deli_left")).get("parcel"):
         failures.append("the scale stays full on the joining machine after the host left: %s" % c.get("deli_left"))
     print("JEDNOTA COOP: %s" % ("PASS" if not failures else "FAIL"))

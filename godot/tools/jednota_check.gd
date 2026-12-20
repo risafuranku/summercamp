@@ -13,6 +13,7 @@ extends Node
 ## - the guests: looked round, they take their baskets off the rack and queue in order;
 ##   kept in the shop while they queue (the visit holds); too long in the queue and they
 ##   give up, their things back on the rack;
+## - deli-only baskets, the wait at an empty rack and crossed messages from the two counters;
 ## - the till: the right change (Papa's score, the tip, three stars, the money, the
 ##   goods off the books), short and they stay, too much and it costs;
 ## - the storeroom and the rack: a box made up off the stock onto the trolley, onto its
@@ -302,6 +303,7 @@ func _ready() -> void:
 		var up: int = st["shelves"].debug_shelve(g1)
 		_expect(up > 0, "the shelves: the box onto its place (%d)" % up)
 	_expect(RULES.gear_list("vecerka").has("till2") and RULES.gear_list("vecerka").has("racks"), "the Jednota's gear")
+	_check_parcels(j)
 
 	# It pays.
 	var def = CoreRoot.registry.get_def(&"vecerka") if CoreRoot.registry != null else null
@@ -335,6 +337,62 @@ func _ready() -> void:
 		for f in _failures:
 			print("  - " + f)
 		get_tree().quit(1)
+
+
+func _check_parcels(j: JEDNOTA) -> void:
+	var key := "12:12"
+	var state = CoreRoot.get_state()
+	var books: Dictionary = CoreRoot.actions.biz_site(key, "vecerka")
+	var now := JEDNOTA.now_min()
+	var start := now - JRULES.BROWSE
+	for good in JRULES.all_goods():
+		j.debug_set_shelf(key, good, 0)
+	# Two customers find nothing on the rack. Only one gets their parcel in time.
+	for id in [801, 802]:
+		state.guests.append({"id": id, "name": "Deli%d Test" % id, "archetype": "picker", "status": "active", "party_size": 1,
+			"mood": 60.0, "needs": {}, "activity": {"kind": "visit", "target_key": key, "start": start, "arrive": start, "end": now + 300}})
+		j.act(key, "deli", ["%d@%d" % [id, start], {"good": "cheese", "since": start + 2, "want": 150, "done": 0}])
+	var s := j.site(key)
+	var first := "801@%d" % start
+	var last := "802@%d" % start
+	j._host_second(key)
+	_expect(j.deli_tickets(key).size() == 2 and j.tickets(key).is_empty() and j._holds[key].size() == 2, "both wait at the deli even when the rack is empty")
+	var cheese := int(books.stock.deli_cheese)
+	var slip := j.deli_tickets(key).filter(func(t): return t.visit == first)
+	if not slip.is_empty():
+		var cut := j.cut_slice(key, "cheese", 150.0)
+		_expect(j.deli_serve(key, slip[0], cut, true).get("ok", false), "deli-only parcel accepted")
+	var q := j.tickets(key)
+	_expect(q.size() == 1 and q[0].items == ["deli:cheese:150"] and q[0].total == 3, "one parcel and nothing else at the till")
+	if q.size() == 1:
+		var cash := int(state.money)
+		var v := j.serve(key, q[0], q[0].due)
+		_expect(v.get("ok", false) and state.money == cash + 3 + v.tip and int(books.stock.deli_cheese) == cheese - 1, "charged once, only one kilo opened")
+	s.deli[last].since = now - JRULES.DELI_WAIT
+	j._host_second(key)
+	j._host_second(key)
+	_expect(s.gone.has(last) and j._holds[key].is_empty() and j.tickets(key).is_empty() and j.deli_tickets(key).is_empty(), "a missed parcel and nothing else: no invisible queue")
+	_expect(state.guests.back().mood == 59.0, "one disappointment for the missed parcel")
+
+	# The host picks a basket while the other warden finishes a parcel.
+	# Each receives the other operation after its own, in opposite orders.
+	j.debug_set_shelf(key, "bread", 2)
+	for id in [803, 804]:
+		var visit := "%d@%d" % [id, start]
+		var picked := [visit, ["bread"], 0, "Test", now - 4]
+		var finished := [visit, {"good": "salami", "since": start + 2, "want": 150, "done": 146, "finished_at": now - 2}]
+		j.coop_place(key, "deli", [visit, {"good": "salami", "since": start + 2, "want": 150, "done": 0}])
+		if id == 803:
+			j.coop_place(key, "picked", picked)
+			j.coop_place(key, "deli", finished)
+		else:
+			j.coop_place(key, "deli", finished)
+			j.coop_place(key, "picked", picked)
+		j.coop_place(key, "deli", finished)
+		var bills := j.tickets(key).filter(func(t): return t.visit == visit)
+		_expect(bills.size() == 1 and bills[0].items == ["bread", "deli:salami:146"] and bills[0].total == 10, "one parcel with the bread after crossed operations (%d)" % id)
+		_expect(int(s.picked[visit].at) == now - 2, "queue age starts when the last item was ready (%d)" % id)
+	_expect(j.shelf(key).bread == 0, "two loaves off the rack")
 
 
 func _expect(ok: bool, what: String) -> void:

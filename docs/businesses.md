@@ -90,7 +90,13 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   jednomu lístku, jiný lístek ho nepřebere.
 - Kdo čeká na balíček, stojí u váhy (`jednota_layout.DELI_QUEUE`) a k pokladně
   jde až s balíčkem v košíku (`jednota.waits_for_parcel`), takže mu pokladní
-  nemůže naúčtovat půlku nákupu. Propadlá objednávka ho pustí k pokladně taky.
+  nemůže naúčtovat půlku nákupu. Čeká i s prázdným košíkem, když je v regálu
+  vyprodáno. Po vypršení objednávky jde k pokladně jen se zbytkem nákupu.
+  Pokud už nemá co platit, odejde a zklamání se započítá jen jednou.
+- Balíček nese celý záznam `deli`. Vyzvednutí zboží z regálu (`picked`)
+  a předání z váhy mohou od dvou správců přijít v opačném pořadí.
+  `jednota._finish_basket` na obou stranách zařadí balíček právě jednou.
+  Čekání u pokladny začíná pozdějším z obou časů.
 - Co-op: plátky na váze, údaj váhy a balíček vidí ostatní v obchodě
   (`deli_station._coop_vars`, „sview“). Krájí a váží jen ten u pultu.
   Stejně se přenáší krabice na stole ve skladu (`store_station._work`, kdo
@@ -99,9 +105,10 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   vyndané na pult u pokladny (`till_station._fetched`). Zbytek pokladny je
   sdílený stav obchodu.
 - Testy `deli_check` (skutečný obchod, klik, podržení, vrácení, dva lístky),
-  `jednota_check` a `jednota_coop` (hostitel vidí krabici druhého ve skladu
-  a v ruce, na konci hostitel krájí a balí, druhý správce to vidí a po odchodu
-  je váha prázdná; `--headless`, když PC nemá paměť).
+  `jednota_check` (prázdný regál, vypršení objednávky, obě pořadí zpráv)
+  a `jednota_coop` (hostitel vidí krabici druhého ve skladu a v ruce, druhý
+  správce vidí krájení i balení a oba stejnou porci v nákupu po předání).
+  Na PC s málem paměti lze dvojici spustit s `--headless`.
 
 ## Traps
 

@@ -5,7 +5,7 @@ extends Node
 ## game, made with the businesses (business_runtime), a record per shop ("x:y" key):
 ##   shelf    what is on the rack, a place each good (units)
 ##   trolley  what is made up in boxes on the cage trolley, waiting for the rack (units)
-##   picked   who has taken their basket off the rack and is in the queue for the till:
+##   picked   who has finished browsing, including those still waiting for a parcel:
 ##            visit -> {items, at (game minute), short (what they found gone)}
 ##   served   who went out with their bag: visit -> {at, stars, amount}
 ##   gone     who gave up in the queue (their things back on the rack): visit -> true
@@ -186,7 +186,7 @@ func tickets(key: String) -> Array:
 ## Do `op` here and tell the others. ops:
 ##   shelf [good, delta]            the rack
 ##   trolley [good, delta]          the trolley
-##   picked [visit, items, short, name]  a basket taken off the rack (the rack less it)
+##   picked [visit, items, short, name, at]  a basket taken off the rack (the rack less it)
 ##   gone [visit]                   gave up: their things back on the rack
 ##   served [visit, rec]            paid and out
 ##   ring [visit, index]            a thing of their basket rung up
@@ -194,7 +194,6 @@ func tickets(key: String) -> Array:
 ##   till [who, on]                 a warden stepped up to the till or away
 ##   deli [visit, rec]              a deli order as it stands now
 ##   cut [good, grams]              what is left of the piece being cut
-##   parcel [visit, item]           a parcel from the deli into a basket already picked
 func act(key: String, op: String, args: Array) -> void:
 	_apply(key, op, args)
 	if INSTANCE.coop(self).is_active() and INSTANCE.coop(self).has_method("send_place"):
@@ -211,12 +210,14 @@ func _apply(key: String, op: String, args: Array) -> void:
 			s["trolley"][str(args[0])] = maxi(0, int(s["trolley"].get(str(args[0]), 0)) + int(args[1]))
 			_save_due[key] = true
 		"picked":
+			var buyer := str(args[0])
 			var items: Array = (args[1] as Array).duplicate()
-			s["picked"][str(args[0])] = {"items": items, "at": now_min(), "short": int(args[2]), "name": str(args[3]) if args.size() > 3 else ""}
+			s["picked"][buyer] = {"items": items, "at": int(args[4]) if args.size() > 4 else now_min(), "short": int(args[2]), "name": str(args[3]) if args.size() > 3 else ""}
 			for g in items:
-				# Off the rack (a parcel was cut, the cigarettes are behind the till).
+				# Off the rack (the cigarettes are behind the till).
 				if s["shelf"].has(str(g)):
 					s["shelf"][str(g)] = maxi(0, int(s["shelf"][str(g)]) - 1)
+			_finish_basket(s, buyer)
 			_save_due[key] = true
 		"gone":
 			var visit := str(args[0])
@@ -241,17 +242,11 @@ func _apply(key: String, op: String, args: Array) -> void:
 			s["mat"][str(args[0])] = (args[1] as Array).duplicate()
 		"deli":
 			var buyer := str(args[0])
-			var waiting := waits_for_parcel(s, buyer)
 			s["deli"][buyer] = (args[1] as Dictionary).duplicate(true)
-			if waiting and not waits_for_parcel(s, buyer) and s["picked"].has(buyer):
-				s["picked"][buyer]["at"] = now_min()
+			_finish_basket(s, buyer)
 		"cut":
 			s["cut"][str(args[0])] = float(args[1])
 			_save_due[key] = true
-		"parcel":
-			var pv := str(args[0])
-			if s["picked"].has(pv) and not s["served"].has(pv):
-				(s["picked"][pv]["items"] as Array).append(str(args[1]))
 		"till":
 			if bool(args[1]):
 				s["till_by"][str(args[0])] = Time.get_ticks_msec()
@@ -287,6 +282,20 @@ func _snapshot(key: String) -> Dictionary:
 func waits_for_parcel(s: Dictionary, visit: String) -> bool:
 	var order: Dictionary = s["deli"].get(visit, {})
 	return not order.is_empty() and not bool(order.get("gone", false)) and int(order.get("done", 0)) == 0
+
+
+## Picking the basket on the host can cross the other warden's handover.
+## Whichever arrives last completes the same basket before the till sees it.
+func _finish_basket(s: Dictionary, visit: String) -> void:
+	if not s["picked"].has(visit) or not s["deli"].has(visit) or s["served"].has(visit) or s["gone"].has(visit):
+		return
+	var order: Dictionary = s["deli"][visit]
+	var basket: Dictionary = s["picked"][visit]
+	basket["at"] = maxi(int(basket["at"]), int(order.get("finished_at", 0)))
+	if int(order.get("done", 0)) > 0:
+		var parcel := RULES.parcel(str(order["good"]), int(order["done"]))
+		if not basket["items"].has(parcel):
+			basket["items"].append(parcel)
 
 
 ## The deli orders waiting, the oldest first: [{id (visit), visit, guest_id, name, good,
@@ -359,10 +368,8 @@ func deli_serve(key: String, t: Dictionary, grams: float, wrapped: bool, by_hand
 	v["build"] = float(v["accuracy"])
 	rec = rec.duplicate()
 	rec["done"] = int(round(grams))
+	rec["finished_at"] = now_min()
 	act(key, "deli", [visit, rec])
-	var item := RULES.parcel(str(t["good"]), int(round(grams)))
-	if site(key)["picked"].has(visit):
-		act(key, "parcel", [visit, item])
 	ORDERS.mood(int(t["guest_id"]), float(r["mood"]) * 0.5 + (BUSINESS.hand_mood(key, "deli") if by_hand else 0.0), "")
 	if CoreRoot != null and INSTANCE.core(self).actions != null and INSTANCE.core(self).actions.has_method("biz_score"):
 		INSTANCE.core(self).actions.biz_score(key, {"score": pts, "tip": 0, "what": str(RULES.DELI[str(t["good"])]["label"]), "who": str(t.get("name", "")), "hand": by_hand})
@@ -518,7 +525,6 @@ func _host_second(key: String) -> void:
 			w["since"] = int(v.get("arrive", now)) + 2
 			w["done"] = 0
 			act(key, "deli", [visit, w])
-		var dl: Dictionary = s["deli"].get(visit, {})
 		if now < int(v.get("arrive", now)) + RULES.BROWSE:
 			continue
 		# Off the rack into the basket: what is there of what they came for (and on sale:
@@ -543,13 +549,7 @@ func _host_second(key: String) -> void:
 				got.append(str(g))
 			else:
 				short += 1
-		if int(dl.get("done", 0)) > 0:
-			got.append(RULES.parcel(str(dl["good"]), int(dl["done"])))
-		act(key, "picked", [visit, got, short, str(v.get("name", ""))])
-		if got.is_empty():
-			# Nothing they wanted on the rack: out with nothing.
-			act(key, "gone", [visit])
-			ORDERS.mood(int(v["id"]), -2.0, "The camp's Jednota had nothing on its shelves.")
+		act(key, "picked", [visit, got, short, str(v.get("name", "")), now])
 	# Deli orders nobody cut in time, or of those who have paid and gone: off the rail.
 	for visit in (s["deli"] as Dictionary).keys():
 		var d: Dictionary = s["deli"][visit]
@@ -558,6 +558,7 @@ func _host_second(key: String) -> void:
 		if now - int(d["since"]) >= RULES.DELI_WAIT or s["served"].has(visit) or s["gone"].has(visit) or not here.has(visit):
 			var gone := d.duplicate()
 			gone["gone"] = true
+			gone["finished_at"] = now
 			act(key, "deli", [visit, gone])
 			if here.has(visit) and not s["served"].has(visit):
 				ORDERS.mood(int(str(visit).get_slice("@", 0)), -1.0, "Nobody at the deli counter in the Jednota.")
@@ -569,6 +570,11 @@ func _host_second(key: String) -> void:
 			# Their things back on the rack; the books count them lost and they grumble
 			# as they go (business_runtime._watch_visits: nobody served them).
 			act(key, "gone", [visit])
+		elif p["items"].is_empty() and not waits_for_parcel(s, str(visit)):
+			# The parcel can be the whole purchase. A missed one was counted above.
+			act(key, "gone", [visit])
+			if not s["deli"].has(visit):
+				ORDERS.mood(int(str(visit).get_slice("@", 0)), -2.0, "The camp's Jednota had nothing on its shelves.")
 	var crew: Array = BUSINESS.crew_now(key)
 	if not crew.is_empty():
 		_crew_work(key, crew)

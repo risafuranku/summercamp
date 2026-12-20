@@ -6,13 +6,15 @@ extends "res://tools/coop_check.gd"
 ## too, sees the host at the till and is refused it. The other warden goes into the
 ## storeroom, makes up a box onto the trolley and shelves it in the shop: the host's
 ## trolley and rack have it. Then the host steps away and the other warden serves the next
-## one at the till: the host has them served.
+## one at the till: the host has them served. Both see the same weighed parcel in the basket.
 ## Each side's evals are tagged ["JED <role> <tag>", ...] in its log for the runner.
 ##   godot --path godot res://tools/jednota_coop.tscn -- --role=host --out=DIR
 
 const SI := "_interior_manager._service_interior"
 const J := "get_tree().get_first_node_in_group('jednotas')"
 const KEY := SI + "._upkeep_key"
+const REMEMBER_BUYER := "set_meta('deli_visit', " + SI + "._stations['deli']._on.get('visit', ''))"
+const BASKET := "get_meta('deli_visit'), " + J + ".site(" + KEY + ")['picked'].get(get_meta('deli_visit'), {}).get('items', [])"
 
 
 func _ready() -> void:
@@ -55,6 +57,7 @@ func _ready() -> void:
 			# The deli: the host cuts and wraps at the scale, the other warden in the shop sees it.
 			["eval", "debug_send_guests_to('vecerka', 300)"], ["wait", 2.0],
 			["until", J + ".deli_tickets(" + KEY + ").size() > 0 or " + J + ".debug_deli_order(" + KEY + ", 'salami', 150)", 10.0],
+			["eval", J + ".debug_pick_all(" + KEY + ")"],
 			["eval", "['JED host deli_order', " + J + ".deli_tickets(" + KEY + ")]"],
 			["eval", SI + "._open_station('deli')"], ["wait", 1.5],
 			["eval", SI + "._stations['deli'].debug_click('cut')"], ["wait", 0.4],
@@ -64,7 +67,10 @@ func _ready() -> void:
 			["coop_signal", "host_cut"], ["coop_wait_file", "client_saw_cut"],
 			["eval", SI + "._stations['deli'].debug_cut_to_want()"], ["eval", SI + "._stations['deli'].debug_click('wrap')"], ["wait", 1.0],
 			["eval", "['JED host deli_wrap', " + SI + "._stations['deli'].debug_scale()]"], ["shot", "jh3_deli"],
+			["eval", REMEMBER_BUYER],
 			["coop_signal", "host_wrapped"], ["coop_wait_file", "client_saw_wrap"],
+			["eval", SI + "._stations['deli'].serve_now()"],
+			["eval", "['JED host deli_basket', " + BASKET + "]"],
 			["eval", SI + "._stations['deli'].close_station()"], ["wait", 1.0],
 			["coop_signal", "host_done"], ["wait", 2.0], ["eval", "get_tree().quit()"],
 		]
@@ -117,7 +123,9 @@ func _ready() -> void:
 			["eval", "['JED client deli_cut', " + SI + "._stations['deli'].debug_scale()]"],
 			["coop_signal", "client_saw_cut"], ["coop_wait_file", "host_wrapped"], ["wait", 1.5],
 			["eval", "['JED client deli_wrap', " + SI + "._stations['deli'].debug_scale()]"], ["shot", "jc5_deli_seen"],
+			["eval", REMEMBER_BUYER],
 			["coop_signal", "client_saw_wrap"], ["coop_wait_file", "host_done"], ["wait", 1.0],
+			["eval", "['JED client deli_basket', " + BASKET + "]"],
 			["eval", "['JED client deli_left', " + SI + "._stations['deli'].debug_scale()]"],
 			["eval", "get_tree().quit()"],
 		]
