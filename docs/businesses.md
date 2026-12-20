@@ -84,6 +84,15 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   (`site.cut`), nové kilo ubere ze skladu jedno balení. Plátek z váhy jde
   zpátky do kila (`jednota.put_back_slices`), stejně jako rozdělaný balíček
   při odchodu od pultu.
+- Ukazatel zásob sčítá zavřená kila a načatý kus (`jednota.deli_available`).
+  Celá kila ukazuje v kg, zbytek přesně v g. Červeně je označená surovina,
+  která došla nebo už nevystačí na některou objednávku. Pro daný lístek se
+  počítají i jeho plátky na váze. Společnou mez pro zabalení i přijetí
+  objednávky určuje `jednota_rules.enough_for_parcel`.
+- Obsluha i výchozí výběr hráče přeskočí nedostupné zboží a vezmou nejstarší
+  splnitelnou objednávku. Původní lístek zůstane na liště s červenou gramáží.
+  Ručně ho lze vybrat a zkontrolovat. Dokud zboží nestačí, nůž nezačne řezat.
+  `jednota_check` ověřuje hranici 134 a 135 gramů u požadovaných patnácti deka.
 - Váha, lístek i pokladna počítají celé gramy (`deli_difference`,
   `deli_price`). Balit jde až od −10 %, kratší balíček zákazník vrátí
   rozbalený. ROZBALIT vrátí papír bez nového krájení. Rozdělaný balíček patří

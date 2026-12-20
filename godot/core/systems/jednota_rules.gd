@@ -134,13 +134,18 @@ static func deli_difference(made: float, want: int) -> float:
 	return (roundf(made) - float(want)) / float(maxi(want, 1))
 
 
+## The same minimum for the knife, the staff planning a parcel and its buyer.
+static func enough_for_parcel(grams: float, want: int) -> bool:
+	return deli_difference(grams, want) >= -DELI_SHORT
+
+
 static func judge_deli(made: float, want: int, wrapped: bool, age: int) -> Dictionary:
 	var speed := speed_of(age)
 	if not wrapped:
 		return {"ok": false, "accuracy": 0.0, "speed": speed, "notes": ["Wrap it, please."]}
-	var d := deli_difference(made, want)
-	if d < -DELI_SHORT:
+	if not enough_for_parcel(made, want):
 		return {"ok": false, "accuracy": 0.0, "speed": speed, "notes": ["That's not %d deka." % int(want / 10)]}
+	var d := deli_difference(made, want)
 	var acc := 1.0 if absf(d) <= DELI_GREEN else clampf(1.0 - (absf(d) - DELI_GREEN) * 2.0, 0.3, 0.95)
 	var notes: Array = []
 	if d > DELI_OVER:

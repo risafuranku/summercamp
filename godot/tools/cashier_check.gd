@@ -20,6 +20,17 @@ func _ready() -> void:
 			LANG.apply(arg.trim_prefix("--lang="))
 		if arg.begins_with("--out=") and DisplayServer.get_name() != "headless":
 			_out = arg.trim_prefix("--out=")
+	if "--full-hd" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		# A hidden desktop can clamp the launcher's --resolution to 720p.
+		get_window().mode = Window.MODE_WINDOWED
+		await get_tree().process_frame
+		get_window().borderless = true
+		get_window().size = Vector2i(1920, 1080)
+		# Standalone shop lacks Main._apply_integer_canvas_scale.
+		get_window().content_scale_size = Vector2i(1920, 1080)
+		for frame in 8:
+			await get_tree().process_frame
+		_expect(get_viewport().get_visible_rect().size == Vector2(1920, 1080), "Full HD canvas")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	GuestManager._last_known_day = 3

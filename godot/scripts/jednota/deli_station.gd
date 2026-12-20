@@ -80,6 +80,11 @@ func tickets() -> Array:
 	return shop.deli_tickets(building_key) if shop != null and building_key != "" else []
 
 
+func _enough(t: Dictionary) -> bool:
+	var weighed := grams() if str(_on.get("visit", "")) == str(t.visit) else 0.0
+	return RULES.enough_for_parcel(weighed + shop.deli_available(building_key, t.good), t.want)
+
+
 func rail_tickets() -> Array:
 	var out: Array = []
 	for t in tickets():
@@ -87,13 +92,14 @@ func rail_tickets() -> Array:
 		var age := int(t.get("age", 0))
 		d["band"] = 0 if age < RULES.DELI_WAIT / 2 else (1 if age < RULES.DELI_WAIT - 5 else 2)
 		d["left"] = 1.0 - clampf(float(age) / float(RULES.DELI_WAIT), 0.0, 1.0)
-		d["sig"] = str(int(float(d["left"]) * 12.0))
+		d["shortage"] = not _enough(t)
+		d["sig"] = str(int(float(d["left"]) * 12.0)) + ("!" if d.shortage else "")
 		out.append(d)
 	return out
 
 
 func picked_ticket() -> String:
-	return picked
+	return str(current().get("id", ""))
 
 
 func rail_clicked(id: String) -> void:
@@ -109,9 +115,14 @@ func rail_clicked(id: String) -> void:
 func current() -> Dictionary:
 	var tix := tickets()
 	var wanted := str(_on.get("visit", picked))
+	var possible: Dictionary = {}
 	for t in tix:
 		if str(t.id) == wanted:
 			return t
+		if _on.is_empty() and possible.is_empty() and _enough(t):
+			possible = t
+	if not possible.is_empty():
+		return possible
 	return tix[0] if not tix.is_empty() and _on.is_empty() else {}
 
 
@@ -141,9 +152,10 @@ func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 	if ic != null:
 		var sc := minf(1.0, 14.0 / maxf(ic.get_width(), ic.get_height()))
 		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - ic.get_width() * sc) * 0.5), 13), (ic.get_size() * sc).floor()), false)
-	var w := LANG.f("%dDK", int(int(t.get("want", 0)) / 10))
+	var w := LANG.f("%d g", int(t.get("want", 0)))
 	var ww := f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	c.draw_string(f, Vector2(floorf((size.x - ww) * 0.5), size.y - 6), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.16, 0.12, 0.1))
+	var ink := Color(0.65, 0.08, 0.03) if bool(t.get("shortage", false)) else Color(0.16, 0.12, 0.1)
+	c.draw_string(f, Vector2(floorf((size.x - ww) * 0.5), size.y - 6), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 	var band := int(t.get("band", 0))
 	var bar := Rect2(3, size.y - 3, size.x - 6, 2)
 	c.draw_rect(bar, Color(0.1, 0.08, 0.06))
@@ -187,7 +199,10 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	c.draw_rect(Rect2(track.position + Vector2(cursor - 1, -2), Vector2(2, 11)), ink)
 	c.draw_rect(Rect2(track.position + Vector2(cursor - 1, 1), Vector2(2, 5)), Color(1.0, 0.95, 0.84))
 	var note := tr("WRAPPED") if bool(_on.get("wrapped", false)) else tr("WRAP IT")
-	if not on_mark:
+	if not _enough(t):
+		note = tr("SHORTAGE")
+		col = red
+	elif not on_mark:
 		note = LANG.f("%d G SHORT" if d < 0 else "%d G OVER", absi(wanted - g))
 	c.draw_string(text, Vector2(x, y + 76), note, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 8, col)
 	var band := 0 if int(t.get("age", 0)) < RULES.DELI_WAIT / 2 else (1 if int(t.get("age", 0)) < RULES.DELI_WAIT - 5 else 2)
@@ -275,7 +290,7 @@ func _press(id: String) -> void:
 		"wrap":
 			if _on.is_empty():
 				return
-			if RULES.deli_difference(grams(), t.want) < -RULES.DELI_SHORT:
+			if not RULES.enough_for_parcel(grams(), t.want):
 				say("", LANG.f("Another %d g.", int(t.want) - roundi(grams())))
 				sfx("tick", -12.0, 0.8)
 				return
@@ -324,7 +339,12 @@ func _pass_slice(good: String, onto: bool) -> void:
 func _cut(t: Dictionary, repeat := false) -> bool:
 	if t.is_empty() or bool(_on.get("wrapped", false)):
 		return false
+	if not _enough(t):
+		say("", "SHORTAGE")
+		return false
 	var good := str(t.good)
+	if repeat and shop.deli_available(building_key, good) == 0:
+		return false
 	var slice := roundf(float(RULES.DELI[good]["slice"]) * _rng.randf_range(0.75, 1.3))
 	if repeat:
 		slice = minf(slice, float(t.want) - grams())
@@ -392,22 +412,35 @@ func bar_button(id: String) -> void:
 		sfx("bin", -10.0)
 
 
+static func _stock_label(available: int) -> String:
+	return LANG.f("%d kg", available / 1000) if available > 0 and available % 1000 == 0 else LANG.f("%d g", available)
+
+
 func bar_text() -> String:
-	if building_key == "":
+	if building_key == "" or shop == null:
 		return ""
 	var parts: Array = []
 	for g in RULES.DELI:
-		parts.append("%s %d" % [tr(str(RULES.DELI[g]["label"])).to_upper(), maxi(0, BIZ.stock_of(building_key, str(RULES.DELI[g]["good"])))])
+		parts.append("%s %s" % [tr(str(RULES.DELI[g]["label"])).to_upper(), _stock_label(shop.deli_available(building_key, g))])
 	return "  ".join(parts)
 
 
 func bar_counts() -> Array:
-	if building_key == "":
+	if building_key == "" or shop == null:
 		return []
 	var out: Array = []
+	var orders: Variant
 	for g in RULES.DELI:
-		var n := maxi(0, BIZ.stock_of(building_key, str(RULES.DELI[g]["good"])))
-		out.append({"icon": pic(JTEX + "deli_%s.png" % str(g)), "n": "%d" % n, "warn": n == 0})
+		var left: int = shop.deli_available(building_key, g)
+		var warn := left == 0
+		if not warn and left < int(RULES.DELI[g].asks.max()):
+			if orders == null:
+				orders = tickets()
+			for order in orders:
+				if order.good == g and not _enough(order):
+					warn = true
+					break
+		out.append({"icon": pic(JTEX + str(SLICE_TEX[g]) + ".png"), "n": _stock_label(left), "warn": warn})
 	return out
 
 
@@ -464,7 +497,7 @@ func serve_now() -> void:
 ## back when it is over, wrapped, SERVE.
 func next_hint() -> Dictionary:
 	var t := current()
-	if t.is_empty():
+	if t.is_empty() or not _enough(t):
 		return {}
 	if not _on.is_empty() and bool(_on.get("wrapped", false)):
 		return {"ui": "serve"}
@@ -473,7 +506,7 @@ func next_hint() -> Dictionary:
 	var diff := RULES.deli_difference(g, int(want))
 	if diff > RULES.DELI_GREEN and not _on.is_empty() and (_on.grams as Array).size() > 1:
 		return {"rect": SCALE, "gesture": "click"}
-	if diff >= -RULES.DELI_GREEN:
+	if diff >= -RULES.DELI_GREEN or shop.deli_available(building_key, t.good) == 0:
 		return {"rect": PAPER, "gesture": "click"}
 	return {"rect": BOARD, "gesture": "hold"}
 

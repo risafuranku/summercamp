@@ -298,9 +298,14 @@ func _finish_basket(s: Dictionary, visit: String) -> void:
 			basket["items"].append(parcel)
 
 
-## The deli orders waiting, the oldest first: [{id (visit), visit, guest_id, name, good,
-## want, since, age}].
-func deli_tickets(key: String) -> Array:
+## Grams left to cut. An opened kilo is already off the books.
+func deli_available(key: String, good: String) -> int:
+	var sealed := maxi(0, BUSINESS.stock_of(key, str(RULES.DELI[good]["good"])))
+	return 1000 * sealed + maxi(0, roundi(float(site(key)["cut"].get(good, 0.0))))
+
+
+## All waiting orders stay on the rail. Hands skip ones they cannot fill yet.
+func deli_tickets(key: String, stocked_only := false) -> Array:
 	var out: Array = []
 	var s := site(key)
 	var now := now_min()
@@ -310,6 +315,8 @@ func deli_tickets(key: String) -> Array:
 	for visit in s["deli"]:
 		var d: Dictionary = s["deli"][visit]
 		if int(d.get("done", 0)) > 0 or bool(d.get("gone", false)) or not names.has(visit) or s["served"].has(visit) or s["gone"].has(visit):
+			continue
+		if stocked_only and not RULES.enough_for_parcel(deli_available(key, str(d["good"])), int(d["want"])):
 			continue
 		var v: Dictionary = names[visit]
 		out.append({"id": str(visit), "visit": str(visit), "guest_id": int(v["id"]), "name": str(v["name"]), "arch": str(v["archetype"]),
@@ -650,7 +657,7 @@ func station_need(key: String, st: String) -> float:
 			var q2 := tickets(key).size()
 			return 0.5 + 0.25 * float(q2 - 1) if BUSINESS.has_gear(key, "till2") and q2 >= 2 else 0.0
 		"deli":
-			var n := deli_tickets(key).size()
+			var n := deli_tickets(key, true).size()
 			return 0.0 if n == 0 else 0.6 + 0.3 * float(n)
 		"shelves":
 			var places_with_room := 0
@@ -707,7 +714,7 @@ func _crew_work(key: String, crew: Array) -> void:
 
 ## The deli's hand cuts the oldest order: a little over, mostly; well off now and then.
 func _crew_deli(key: String, slip: bool) -> bool:
-	var open := deli_tickets(key)
+	var open := deli_tickets(key, true)
 	if open.is_empty():
 		return false
 	var t: Dictionary = open[0]

@@ -304,6 +304,7 @@ func _ready() -> void:
 		_expect(up > 0, "the shelves: the box onto its place (%d)" % up)
 	_expect(RULES.gear_list("vecerka").has("till2") and RULES.gear_list("vecerka").has("racks"), "the Jednota's gear")
 	_check_parcels(j)
+	_check_deli_stock(j)
 
 	# It pays.
 	var def = CoreRoot.registry.get_def(&"vecerka") if CoreRoot.registry != null else null
@@ -393,6 +394,28 @@ func _check_parcels(j: JEDNOTA) -> void:
 		_expect(bills.size() == 1 and bills[0].items == ["bread", "deli:salami:146"] and bills[0].total == 10, "one parcel with the bread after crossed operations (%d)" % id)
 		_expect(int(s.picked[visit].at) == now - 2, "queue age starts when the last item was ready (%d)" % id)
 	_expect(j.shelf(key).bread == 0, "two loaves off the rack")
+
+
+func _check_deli_stock(j: JEDNOTA) -> void:
+	var key := "15:15"
+	var books: Dictionary = CoreRoot.actions.biz_site(key, "vecerka")
+	var now := JEDNOTA.now_min()
+	# Only ends left. 134 g is short, but 135 g meets the minimum for a 150 g order.
+	for i in 2:
+		var id := 810 + i
+		var good := "salami" if i == 0 else "cheese"
+		var stock := "deli_" + good
+		var since := now - 11 + i
+		CoreRoot.get_state().guests.append({"id": id, "name": good, "archetype": "picker", "status": "active", "party_size": 1,
+			"mood": 60.0, "needs": {}, "activity": {"kind": "visit", "target_key": key, "start": since, "arrive": since, "end": now + 300}})
+		CoreRoot.actions.biz_take(key, {stock: int(books.stock[stock]) - 1})
+		j.cut_slice(key, good, 866.0 - i)
+		j.act(key, "deli", ["%d@%d" % [id, since], {"good": good, "since": since, "want": 150, "done": 0}])
+	_expect(j._crew_deli(key, false), "the hand skips the short salami and serves the cheese")
+	_expect(j.site(key).cut.cheese == 0.0 and j.site(key).cut.salami == 134.0, "only the requested 135 g of cheese cut")
+	_expect(j.deli_tickets(key).size() == 1 and j.station_need(key, "deli") == 0.0, "no hand tied up by a parcel nobody can fill")
+	j.put_back_slices(key, "salami", 1.0)
+	_expect(j.station_need(key, "deli") > 0.0 and j._crew_deli(key, false) and j.deli_tickets(key).is_empty(), "a returned slice makes the first slip possible again")
 
 
 func _expect(ok: bool, what: String) -> void:

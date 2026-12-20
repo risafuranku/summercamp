@@ -25,7 +25,24 @@ func _round(shop) -> void:
 	var visit := str(first.visit)
 	var bread: Dictionary = counter.tickets()[1]
 	var book: Dictionary = CoreRoot.get_state().biz.sites[KEY]
+	CoreRoot.actions.biz_take(KEY, {"deli_salami": int(book.stock.deli_salami) - 1})
 	var start := int(book.stock.deli_salami)
+	var salami := RULES.DELI.keys().find("salami")
+	shop.cut_slice(KEY, "salami", 866.0)
+	var short_cell: Dictionary = counter.bar_counts()[salami]
+	_expect(short_cell.n == "134 g" and short_cell.warn, "the ordered weight is unavailable even with the last open stick")
+	_expect(counter.current().id == bread.id, "guide the warden to the oldest possible order")
+	_expect(counter.picked_ticket() == bread.id, "selected clip follows the suggested order")
+	await get_tree().create_timer(0.35).timeout
+	await _photo("short_stock")
+	counter.rail_clicked(visit)
+	counter.debug_click("cut")
+	_expect(counter.current().id == first.id and counter.grams() == 0.0 and counter.next_hint().is_empty(), "a short order stays selectable without trapping the knife")
+	await get_tree().create_timer(0.25).timeout
+	await _photo("shortage")
+	counter.rail_clicked(visit)
+	shop.put_back_slices(KEY, "salami", 866.0)
+	_expect(counter.current().id == first.id, "the first order is possible again")
 	var board := _at(counter, counter.BOARD_AT)
 	var paper := _at(counter, counter.PAPER.get_center())
 	var scale := _at(counter, counter.PLATE_AT)
@@ -37,6 +54,7 @@ func _round(shop) -> void:
 			print("DELI queue ", person.state, " spot ", person.get("queue", -1), " sector ", face._sector if face != null else -1)
 			at_scale = person.state == "seat" and person.get("queue", -1) == _room._life.queue_spots.size() and face != null and face._sector == 0
 	_expect(at_scale, "customer faces the scale before paying")
+	await get_tree().create_timer(0.3).timeout
 	await _photo("order")
 	await _click(counter, board, "cut")
 	var one: float = counter.grams()
@@ -53,6 +71,8 @@ func _round(shop) -> void:
 	await _click(counter, board, "cut", 2.85)
 	var got: float = counter.grams()
 	print("DELI held ", got, " g, remainder ", shop.site(KEY).cut)
+	var cell: Dictionary = counter.bar_counts()[salami]
+	_expect(cell.n == "%d g" % roundi(1000.0 - got) and not cell.warn, "opened stock shown in grams even without any sealed kilos")
 	_expect(got >= 142.5 and got <= 157.5, "a held cut stops at the requested weight")
 	await _photo("weighed")
 	if got < 135.0:
