@@ -2,6 +2,7 @@
 
 ## TODO
 
+- [ ] Start na Intel UHD. Na volném PC zopakovat otevření kempu v Godotu 4.8 s Forward+ po rozložení kamer. Před úpravou dvakrát ztráta D3D12 (0x887a0005) a pád při startu přes Vulkan.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
@@ -40,6 +41,13 @@
 
 ## DONE
 
+- [x] Motel. U zrcadla je vidět celá hlava i kohoutek. Mimo záběr se odraz nevykresluje (6f82131c).
+- [x] Motel. Kratší otočení u postele, návrat z přiblížení, bez blikání při chůzi. V koupelně světlo i voda po ruce (c76b4fe1).
+- [x] Benzina. Obnovení dávky u konkrétního auta, setiny litru, jediné vyúčtování, motor při rozjezdu a poslední zákazník po zavíračce (057cecf5).
+- [x] PDA. Plynulé tažení mapy, souběžné příjezdy, obálka i pro opakované volání a návrat na původní zprávu po přestránkování (b0de7fb7).
+- [x] Lahůdky. Zásoba včetně načatého kila, červené označení chybějícího zboží a další splnitelná objednávka pro obsluhu i zaměstnance (41efb771).
+- [x] Kamery pokojů se připravují postupně. Po otevření kempu všech 54 pohledů do oken odpočívá (00a481a8).
+- [x] Jednota. I při vyprodaném regálu počká zákazník na váhu a obě pokladny naúčtují porci právě jednou (52e322cc).
 - [x] Převod na Godot 4.8 (.NET build): výchozí cesta v `checks.py` a testech pro dva, spouštěče `.cmd`, `project.godot`, AGENTS.md a docs; kontroly 66/66 na 4.8 (26d5f65f).
 - [x] Hvězdy nad obslouženým hostem se už nekreslí přes název na kartičce hodnocení (ledový čaj u stánku): objeví se rovnou vedle ní (031672e7).
 - [x] Čeština: misky u obalování („Obalit: egg“ → „Do vajíčka“) a chatka u zapomenutých věcí v bazaru a v hlášení („Cabin Lv 1“ → „Chatka úr. 1“) (515e26f9).
