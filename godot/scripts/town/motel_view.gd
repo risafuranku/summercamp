@@ -412,7 +412,8 @@ func _spots_common() -> Dictionary:
 		"entry": {"at": PLAN.STAND, "rot": r.call(-6.0, 0.0)},
 		"bathdoor": {"at": Vector3(1.05, 1.6, (PLAN.INNER_DOOR_Z.x + PLAN.INNER_DOOR_Z.y) * 0.5), "rot": r.call(-6.0, 90.0)},
 		"bathin": {"at": Vector3(0.05, 1.6, (PLAN.INNER_DOOR_Z.x + PLAN.INNER_DOOR_Z.y) * 0.5), "rot": r.call(-6.0, 90.0)},
-		"bath": {"at": Vector3(PLAN.BATH_X.x + 0.62, 1.6, PLAN.BACK_Z + ROOMS.MIRROR_Z_OFF), "rot": r.call(-6.0, 90.0)},
+		# Lean over the basin just enough to see the tap and our face.
+		"bath": {"at": Vector3(PLAN.BATH_X.x + 0.93, 1.49, PLAN.BACK_Z + ROOMS.MIRROR_Z_OFF), "rot": r.call(-16.0, 90.0)},
 		"room": {"at": Vector3(1.05, 1.6, 1.7), "rot": r.call(-6.0, 0.0)},
 	}
 
@@ -2061,6 +2062,17 @@ void fragment() {
 }"
 
 
+## Keep reflecting even when only a sliver of glass is visible. The
+## cabinet can be partly on screen long after its centre has left it.
+func _glass_in_view(mirror: MeshInstance3D) -> bool:
+	var center := mirror.global_position
+	var radius := mirror.get_aabb().size.length() * 0.5
+	for plane: Plane in room._cam.get_frustum():
+		if plane.distance_to(center) > radius:
+			return false
+	return true
+
+
 ## While you are in the bathroom the mirror shows it, from across its glass: the room
 ## behind you, the door, you (and, some nights, somebody else).
 func _tick_mirror() -> void:
@@ -2068,13 +2080,13 @@ func _tick_mirror() -> void:
 	if mirror == null:
 		return
 	var inside: bool = room._cam.position.z > PLAN.BACK_Z and room._cam.position.x < PLAN.HALL_X.x + 0.5
-	if not inside:
-		if _mir_vp != null:
+	if not inside or not _glass_in_view(mirror):
+		if _mir_vp != null and _mir_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 			_mir_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	if _mir_vp == null:
 		_mir_vp = SubViewport.new()
-		_mir_vp.size = Vector2i(480, 270)
+		_mir_vp.size = room._vp.size / 2
 		_mir_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		room._vp.add_child(_mir_vp)
 		_mir_vp.world_3d = room._vp.find_world_3d()
@@ -2099,7 +2111,8 @@ func _tick_mirror() -> void:
 	_mir_cam.fov = room._cam.fov
 	if _mir_vp.size != room._vp.size / 2:
 		_mir_vp.size = room._vp.size / 2
-	_mir_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _mir_vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_mir_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _mir_me != null:
 		_mir_me.position = Vector3(p.x, p.y - 1.6, p.z)
 

@@ -330,6 +330,9 @@ Interiors, the one-world rooms, doorways and windows.
 - `motel_visit_check.tscn -- --out=<dir>` keeps the eye at the foot of the
   beds through dusk, darkness, drawn curtains and morning. Check that the
   lamps survive waking up and the room releases them on departure.
+  Compare `basin_off` and `basin_on`. The basin view should frame the tap and
+  the reflection, including the top of the head. Turn around at the basin
+  to suspend the mirror camera and turn back to resume the same viewport.
 
 ## Check-in desk
 

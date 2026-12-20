@@ -31,6 +31,8 @@ func _ready() -> void:
 		if i == 4 and not _retired.has("4 again"):
 			await _stay(room)
 			await _room_moves(room)
+		elif i == 4:
+			await _basin(room)
 		room.close()
 		await get_tree().process_frame
 	await _facing_street(room, block)
@@ -220,6 +222,42 @@ func _travel(room, seconds: float) -> float:
 		last = room._base_rot.y
 		seconds -= get_process_delta_time()
 	return travel
+
+
+func _basin(room) -> void:
+	var v = room._view
+	var eye: Camera3D = room._cam
+	v._walker.put("bath")
+	eye.rotation = room._base_rot
+	room.hour = 19.25
+	v.bath_open = true
+	if _out != "":
+		room.visible = true
+		room._vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for on in [false, true]:
+		v.bath_on = on
+		v._apply_bath()
+		v.tick(0.15)
+		if _out != "":
+			for frame in 5:
+				await get_tree().process_frame
+				v.tick(0.1)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_out.path_join("basin_on.png" if on else "basin_off.png"))
+	if v._mir_vp == null:
+		_errors.append("mirror absent at basin")
+		return
+	var glass: SubViewport = v._mir_vp
+	if glass.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_errors.append("reflection frozen at basin")
+	eye.rotate_y(PI)
+	v._tick_mirror()
+	if glass.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		_errors.append("mirror still rendering behind us")
+	eye.rotation = room._base_rot
+	v._tick_mirror()
+	if v._mir_vp != glass or glass.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_errors.append("reflection not reused on turning back")
 
 
 func _note(view, tag: String) -> void:
