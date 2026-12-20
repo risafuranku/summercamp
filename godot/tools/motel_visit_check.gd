@@ -87,9 +87,30 @@ func _facing_street(room, block) -> void:
 		_errors.append("gap in the corridor window reveal")
 	if front < 0.008 or side < 0.008 or front > 0.09 or side > 0.065:
 		_errors.append("outside plaster meets the paper")
+	# A room inside the village has a different camera and lamp mask
+	# from the same room in its own world. Check the periodic refresh too.
+	room.motel_block = block
+	room.motel_n = 4
+	room._make_up("motel_room", 19.25)
+	room._open = true
+	await _basin(room, "village_")
+	var v = room._view
+	room._tick_world(1.2)
+	var lamp: Light3D = v.parts.bath_light
+	var glass: MeshInstance3D = v.parts.mirror
+	if not room._one or (lamp.light_cull_mask & glass.layers) == 0:
+		_errors.append("bathroom light misses the west wall")
+	if v._mir_me != null:
+		if (lamp.light_cull_mask & v._mir_me.layers) == 0:
+			_errors.append("reflection in darkness")
+		if (room._cam.cull_mask & v._mir_me.layers) != 0:
+			_errors.append("reflection visible outside glass")
+	if (lamp.light_cull_mask & 1) != 0:
+		_errors.append("bathroom light leaking into street")
+	room.close()
+	await get_tree().process_frame
 	if _out == "":
 		return
-	room.motel_block = block
 	for number in [4, 12, 0]:
 		room.motel_n = number
 		room._make_up("motel" if number == 0 else "motel_room", 21.75)
@@ -224,7 +245,7 @@ func _travel(room, seconds: float) -> float:
 	return travel
 
 
-func _basin(room) -> void:
+func _basin(room, prefix := "") -> void:
 	var v = room._view
 	var eye: Camera3D = room._cam
 	v._walker.put("bath")
@@ -243,7 +264,7 @@ func _basin(room) -> void:
 				await get_tree().process_frame
 				v.tick(0.1)
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(_out.path_join("basin_on.png" if on else "basin_off.png"))
+			get_viewport().get_texture().get_image().save_png(_out.path_join(prefix + ("basin_on.png" if on else "basin_off.png")))
 	if v._mir_vp == null:
 		_errors.append("mirror absent at basin")
 		return

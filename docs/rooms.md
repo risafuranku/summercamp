@@ -333,6 +333,10 @@ Interiors, the one-world rooms, doorways and windows.
   Compare `basin_off` and `basin_on`. The basin view should frame the tap and
   the reflection, including the top of the head. Turn around at the basin
   to suspend the mirror camera and turn back to resume the same viewport.
+  Also check `village_basin_on`. The wall, cabinet and reflection use
+  private layers. Each refresh of the shared world's lamp masks must
+  restore those two bits for the bathroom light. Putting room layer bits
+  on the geometry would expose the cutouts to the wrong camera.
 
 ## Check-in desk
 

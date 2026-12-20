@@ -486,7 +486,6 @@ func _room_things(hour: float) -> void:
 	room._look.yaw_limit_deg = 180.0
 	room._look.pitch_up_deg = 40.0
 	room._look.pitch_down_deg = 45.0
-	room._cam.cull_mask = 0xFFFFF & ~ROOMS.ONLY_MIRROR
 	if parts.has("drip_at"):
 		_make_leak()
 	_make_roach()
@@ -2060,6 +2059,15 @@ void fragment() {
 	vec3 c = texture(view, vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y)).rgb;
 	ALBEDO = c * vec3(0.84, 0.88, 0.86);
 }"
+
+
+## The shared world confines lights to the room layer once a second.
+## These private layers cannot also carry that bit: the two cameras
+## must never see each other's cutouts. Let only the bathroom lamp in.
+func light_mirror() -> void:
+	var lamp: Light3D = parts.get("bath_light")
+	if lamp != null:
+		lamp.light_cull_mask |= ROOMS.BEHIND_MIRROR | ROOMS.ONLY_MIRROR
 
 
 ## Keep reflecting even when only a sliver of glass is visible. The

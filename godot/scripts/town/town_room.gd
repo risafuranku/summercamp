@@ -361,6 +361,10 @@ func _make_up(p_place: String, p_hour: float) -> void:
 			_view.anchor = place_anchor
 			_view.build_inside(hour)
 	_enter_world()
+	# The world sets a fresh cull mask, including when it is a separate
+	# viewport. Only the mirror's camera should see the reflection.
+	if place == "motel_room":
+		_cam.cull_mask &= ~MOTEL_VIEW.ROOMS.ONLY_MIRROR
 	_look.reset()
 	_cam.rotation = _base_rot
 
@@ -736,7 +740,7 @@ func _enter_world() -> void:
 	_probe = ONE_WORLD_ROOM.probe(_root, "RoomLight")
 	_dry = ONE_WORLD_ROOM.dry(_root, "Dry")
 	ONE_WORLD_ROOM.fit(_probe, _dry, box.position, box.end)
-	ONE_WORLD_ROOM.own_lights(_root)
+	_assign_lights()
 	_lights_t = 1.0
 	_haze_t = 0.0
 	_tick_world(0.0)
@@ -785,11 +789,17 @@ func _tick_world(delta: float) -> void:
 	_lights_t -= delta
 	if _lights_t <= 0.0:
 		_lights_t = 1.0
-		ONE_WORLD_ROOM.own_lights(_root)
+		_assign_lights()
 	_haze_t -= delta
 	if _haze_t <= 0.0:
 		_haze_t = 2.0
 		_sync_haze()
+
+
+func _assign_lights() -> void:
+	ONE_WORLD_ROOM.own_lights(_root)
+	if place == "motel_room":
+		_view.light_mirror()
 
 
 ## The room's haze (the pub's smoke, set on `_env` by its view) over the camp's own sky and
