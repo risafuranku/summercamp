@@ -170,22 +170,21 @@ func town_trip() -> Node:
 func _process(delta: float) -> void:
 	_tick_tent_doors(delta)
 	_coop_rooms_from_camp(delta)
-	if _cubes_pending:
-		_tick_cubes()
-	if _eyes_frames >= 0:
+	if _warming_views:
 		_tick_eyes()
+	if _cubes_pending and not _warming_views:
+		_tick_cubes()
 
 
-## Give the rooms a few frames under the loading card to compile their views.
-## The office can spend minutes on the title before the other rooms even exist.
-## After this, opening the room or walking up to its door turns its view on.
-var _eyes_frames := -1
+## The office may have been running for minutes before the other rooms exist.
+## Only start the second pass at handoff, with the camp lighting in place.
+var _warming_views := false
+var _warm_eye: SubViewport
 var _warm_views: Array[SubViewport] = []
 
 
-## Draw each room once on creation. It used to keep rendering the entire world
-## on every subsequent furniture job. At handoff give all four views their
-## usual five warm frames with gameplay lighting, then _tick_eyes rests them.
+## A single draw on the room's own furniture step. Until the handoff the
+## following rooms can load without also drawing the world from this one.
 func _prime_view(room: Node) -> void:
 	var vp := room.get("_viewport") as SubViewport
 	if vp != null:
@@ -194,12 +193,22 @@ func _prime_view(room: Node) -> void:
 
 
 func _tick_eyes() -> void:
-	if _eyes_frames > 0:
-		_eyes_frames -= 1
-		return
+	# The renderer consumes UPDATE_ONCE but the viewport can keep reporting
+	# it. Retire our request explicitly. An opened door takes over with ALWAYS.
+	if is_instance_valid(_warm_eye) and _warm_eye.render_target_update_mode == SubViewport.UPDATE_ONCE:
+		_warm_eye.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_warm_eye = null
 	if through != null and through.get("_state") != "":
 		return
-	_eyes_frames = -1
+	# One fresh view a frame instead of keeping four whole-world views on
+	# together. The six cameras for the first window can start next frame.
+	while not _warm_views.is_empty():
+		var vp: SubViewport = _warm_views.pop_front()
+		if is_instance_valid(vp) and vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+			_warm_eye = vp
+			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return
+	_warming_views = false
 	for it in [_cabin_interior, _tent_interior, _caravan_interior] + _service_rooms.values():
 		if it == null or not is_instance_valid(it) or it.is_open():
 			continue
@@ -461,11 +470,11 @@ func setup_all() -> void:
 	_setup_bowling_interior()
 	_setup_building_upgrade_menu()
 	_setup_guest_dialog()
+	# Synchronous loads can create several rooms on this very frame.
 	for vp in _warm_views:
-		if is_instance_valid(vp):
-			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_warm_views.clear()
-	_eyes_frames = 5
+		if is_instance_valid(vp) and vp.render_target_update_mode == SubViewport.UPDATE_ONCE:
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_warming_views = true
 	_cubes_pending = DisplayServer.get_name() != "headless"
 
 

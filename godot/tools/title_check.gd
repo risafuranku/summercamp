@@ -244,13 +244,42 @@ func _check_resume() -> void:
 	await _main._on_menu_new_camp("U jezera", 81723, false, true, {})
 	var rooms = _main._interior_manager
 	var views := [rooms._cabin_interior, rooms._tent_interior, rooms._caravan_interior, rooms._service_interior]
-	_expect(rooms._warm_views.is_empty(), "the new rooms handed off their cameras")
-	for room in views:
-		_expect(room._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "warm view of " + str(room.name))
+	_expect(rooms._warm_views.size() == views.size(), "four room views at handoff")
+	var seen := {}
+	var peak := 0
+	for frame in 6:
+		if DisplayServer.get_name() == "headless":
+			await get_tree().process_frame
+		else:
+			await RenderingServer.frame_pre_draw
+		# Inspect the actual viewports before queued one-shot updates retire.
+		var drawing := 0
+		for room in views:
+			if room._viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+				seen[room.name] = true
+				drawing += 1
+		peak = maxi(peak, drawing)
+		if drawing > 0:
+			_expect(drawing == 1, "overlapping warm cameras")
+			_expect(rooms._cabin_interior.cubes.is_empty(), "warm view and window cube overlap")
+		if not rooms._warming_views:
+			break
+	print("TITLE handoff ", seen.keys(), " simultaneous room cameras ", peak)
+	_expect(seen.size() == views.size(), "every new room seen before the distant windows")
 	if not await _wait_play():
 		return
 	for room in views:
 		_expect(room._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closed view of " + str(room.name))
+	if DisplayServer.get_name() != "headless":
+		var faces := 0
+		for lodging in [rooms._cabin_interior, rooms._tent_interior, rooms._caravan_interior]:
+			for tier in [1, 2, 3]:
+				var baked: Array = lodging.cubes.get(tier, [])
+				for child in lodging.get_children():
+					if child is SubViewport and baked.has(child.get_texture()) and child.render_target_update_mode == SubViewport.UPDATE_DISABLED and child.positional_shadow_atlas_size == 0:
+						faces += 1
+		print("TITLE distant windows ", faces, "/54 resting")
+		_expect(faces == 54, "all window faces finished after handoff")
 	await _shot("desk")
 	_main._leave_everything(true)
 	await get_tree().create_timer(1.0).timeout

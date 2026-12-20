@@ -153,7 +153,7 @@ Interiors, the one-world rooms, doorways and windows.
  stall a frame on entry. Test with `trhnuti_check --part=firstrooms --rooms=caravan_1`.
  **A room nobody is in is not drawn**: `render_target_update_mode` ALWAYS in its open,
  DISABLED in its close (door_through opens it as you walk up), and interior_manager's
- `_tick_eyes` shuts unused views after five warm frames. Start counting in `setup_all`,
+ `_tick_eyes` shuts unused views after the warm pass. Start in `setup_all`,
  after the rooms exist. Counting from the office on the title screen left four views running
  all game after a long stay on the menu. The cabin, the tent, the
  van and the service room were left on: 3000 draws and a quarter of every frame for pictures
@@ -165,10 +165,13 @@ Interiors, the one-world rooms, doorways and windows.
  a business in a new folder goes on `land_warmup.ROOTS`. **Bake distant windows one lodging
  at a time** under the loading card. Keep their spots at `BAKE_UP` over 40 m apart.
  The first van picture picked up the previous cabin through its windows at a shared spot.
- A newly built room's normal camera draws once on creation. `setup_all` restarts
- the new views for the five warm frames before `_tick_eyes` stops them. This
- keeps early rooms from rendering throughout the later rooms' construction.
- The window baking cameras are separate.
+ A newly built room's camera draws once on creation. At handoff the cabin,
+ tent, caravan and first service room draw once each with gameplay lighting,
+ one per frame. Only then may the six window faces of a tier render together.
+ Starting all of these views at once made ten extra cameras compete in the
+ first frames of play. A real door transition takes priority over both passes.
+ Check the sequence with `title_check --resume`, then inspect all 54 finished
+ faces with `frame_cost --verify-rooms`.
  Each room needs three frames, six faces per tier. Make it visible even in an empty camp.
  After `frame_post_draw`, free each face's positional shadow atlas. Clearing it before
  drawing loses shadows. Keeping it after the one draw cost 288 MiB on D3D12 across the
