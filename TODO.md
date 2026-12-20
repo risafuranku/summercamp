@@ -41,6 +41,7 @@
 
 ## DONE
 
+- [x] Koupelnová lampa v motelu osvítí obklad i tvář v zrcadle, světlo neuniká na ulici (bd09386a).
 - [x] Motel. U zrcadla je vidět celá hlava i kohoutek. Mimo záběr se odraz nevykresluje (6f82131c).
 - [x] Motel. Kratší otočení u postele, návrat z přiblížení, bez blikání při chůzi. V koupelně světlo i voda po ruce (c76b4fe1).
 - [x] Benzina. Obnovení dávky u konkrétního auta, setiny litru, jediné vyúčtování, motor při rozjezdu a poslední zákazník po zavíračce (057cecf5).
