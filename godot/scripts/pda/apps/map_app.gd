@@ -36,7 +36,8 @@ var _marks := {}
 var _symbols: Array[Rect2] = []
 var _view := Rect2()
 var _grab := Vector2.ZERO
-var _center := Vector2.ZERO
+var _drag_from := Vector2.ZERO
+var _pressed_mark := ""
 var _dragged := false
 
 
@@ -407,26 +408,32 @@ func _footer(r: Rect2, eye: Vector3) -> void:
 func _select(entry: Dictionary) -> void:
 	if entry.is_empty() or not entry.pos.is_finite():
 		return
-	entry.read = true
+	os.app_node("inbox").mark_read(entry)
 	os.guide.pin(entry)
 	_frame_route()
 	_paper_if_needed()
+
+
+func _mark_at(p: Vector2) -> String:
+	var closest := 5.5
+	var key := ""
+	for q in _marks:
+		var distance := p.distance_to(q)
+		if distance < closest:
+			key = str(_marks[q].id)
+			closest = distance
+	return key
 
 
 func tap(p: Vector2) -> void:
 	if _area or not _view.has_point(p):
 		return
 	var guide = os.guide
-	var closest := 5.5
-	var entry := {}
-	for q in _marks:
-		var distance := p.distance_to(q)
-		if distance < closest:
-			entry = _marks[q]
-			closest = distance
-	if not entry.is_empty():
-		_select(entry)
+	var marker := _mark_at(p)
+	if marker != "":
+		_select(guide.resolve(marker))
 		return
+	var closest := 5.5
 	var grid = os.main.grid_manager
 	var c := Vector2i(((p - _plan.position) / _scale).floor()).clamp(Vector2i.ZERO, Vector2i(_tiles) - Vector2i.ONE)
 	var building := {}
@@ -471,14 +478,27 @@ func wheel(direction: int, p: Vector2) -> void:
 
 func start_drag(p: Vector2) -> void:
 	_grab = p
-	_center = (_view.get_center() - _plan.position) / _plan.size
+	_drag_from = p
+	_pressed_mark = _mark_at(p)
+	_focus = (_view.get_center() - _plan.position) / _plan.size
 	_dragged = false
 
 
 func drag(p: Vector2) -> void:
-	if _zoom and os._down == "paper" and (_dragged or p.distance_to(_grab) > 3):
-		_dragged = true
-		_focus = _center + (_grab - p) / _plan.size
+	if os._down != "paper" or (not _dragged and p.distance_to(_grab) <= 3):
+		return
+	_dragged = true
+	if not _zoom:
+		return
+	# Keep subpixel movement but discard overshoot. Reversing at an edge
+	# must move the map immediately, even after dragging outside the LCD.
+	var half := _view.size * 0.5
+	var center := _focus * _plan.size + _drag_from - p
+	_drag_from = p
+	var next := center.clamp(half, _plan.size - half) / _plan.size
+	if next != _focus:
+		_focus = next
+		os.queue_redraw()
 
 
 func press(id: String) -> void:
@@ -491,7 +511,10 @@ func press(id: String) -> void:
 	elif id.begins_with("area:"):
 		_roads.select(int(id.substr(5)))
 	elif id == "paper" and not _dragged:
-		tap(_grab)
+		# A disappearing call must not turn a tap into a manual pin
+		# or select another job which took its place.
+		if _pressed_mark == _mark_at(_grab):
+			tap(_grab)
 	elif id == "calls":
 		os.app_node("inbox").show_call(str(os.guide.target.get("message", os.guide.target.get("id", ""))))
 	elif id.begins_with("pick:"):

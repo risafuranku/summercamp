@@ -1159,7 +1159,7 @@ func client_interact() -> void:
 		if not guest_in_view.is_empty():
 			if str(guest_in_view.get("status", "")) == "waiting":
 				if main._hud_manager != null:
-					main._hud_manager.push_status("%s: \"We are waiting for the desk. Is anyone in there?\"" % str(guest_in_view.get("name", "Guest")), 0, "arrivals")
+					main._hud_manager.push_pager("%s: \"We are waiting for the desk. Is anyone in there?\"" % str(guest_in_view.get("name", "Guest")), 0, "arrivals", "guest:%d" % int(guest_in_view.id))
 			else:
 				main._talk_to_guest(guest_in_view)
 			return

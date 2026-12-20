@@ -28,7 +28,9 @@ func unread() -> int:
 		if not m.read:
 			n += 1
 	for m in messages:
-		if not m.read and not os.guide.live.has(m.link):
+		# Only an unread live row already counts this message. A new
+		# call can arrive after the warden has seen the row on the map.
+		if not m.read and os.guide.live_entry(m.link).get("read", true):
 			n += 1
 	return n
 
@@ -143,15 +145,28 @@ func draw(r: Rect2) -> void:
 		os.hline(3, r.end.x - 3, y - 3, os.mid())
 		if item.get("left", -1.0) >= 0.0:
 			os.fill(Rect2(3, y - 4, roundf((r.size.x - 6) * item.left), 2))
-		item.read = true
-		if not _history:
-			for m in messages:
-				if m.link == item.id:
-					m.read = true
+		if _history:
+			item.read = true
+			var live_item: Dictionary = os.guide.live_entry(item.link)
+			if not live_item.is_empty():
+				live_item.read = true
+		else:
+			mark_read(item)
 	y = r.end.y - 15
 	os.button(Rect2(1, y, 22, 14), "<", "prev", _page > 0)
 	os.button(Rect2(r.end.x - 23, y, 22, 14), ">", "next", _page < _count - 1)
 	os.text_c(Rect2(24, y, r.size.x - 48, 14), "%d / %d" % [_page + 1, _count], os.mid())
+
+
+## Both the map and the active board acknowledge this caller. The
+## journal itself only marks the messages that fit on its current page.
+func mark_read(entry: Dictionary) -> void:
+	entry.read = true
+	if entry.get("id", "") == "":
+		return
+	for m in messages:
+		if not m.read and os.guide.live_entry(m.link).get("id", "") == entry.id:
+			m.read = true
 
 
 func wheel(direction: int, _at: Vector2) -> void:
@@ -175,7 +190,5 @@ func press(id: String) -> void:
 					break
 		var entry: Dictionary = os.guide.resolve(key)
 		if not entry.is_empty() and entry.pos.is_finite():
-			if _history and entry.id == "":
-				entry["message"] = id.substr(5)
-			os.guide.pin(entry)
+			os.guide.pin(entry, id.substr(5) if _history else "")
 			os.open_app("map")

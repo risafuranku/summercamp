@@ -1798,12 +1798,12 @@ func _on_guest_at_desk(guest_id: int) -> void:
 
 func _on_guest_checked_in(guest: Dictionary) -> void:
 	if _hud_manager != null:
-		_hud_manager.push_status("%s checked in." % str(guest.get("name", "A guest")), 1, "arrivals")
+		_hud_manager.push_pager("%s checked in." % str(guest.get("name", "A guest")), 1)
 
 
 func _on_guest_gave_up(row: Dictionary) -> void:
 	if _hud_manager != null:
-		_hud_manager.push_pager("%s gave up waiting at reception and drove off." % str(row.get("name", "A guest")), 3, "arrivals")
+		_hud_manager.push_pager("%s gave up waiting at reception and drove off." % str(row.get("name", "A guest")), 3)
 
 
 func _on_room_prepared(key: String) -> void:
@@ -2710,7 +2710,7 @@ func _try_interact() -> void:
 		if str(guest_in_view.get("status", "")) == "waiting":
 			# Check-in is at the desk inside (scripts/reception/checkin_desk.gd).
 			if _hud_manager != null:
-				_hud_manager.push_status("%s: \"We are waiting for the desk. Is anyone in there?\"" % str(guest_in_view.get("name", "Guest")), 0, "arrivals")
+				_hud_manager.push_pager("%s: \"We are waiting for the desk. Is anyone in there?\"" % str(guest_in_view.get("name", "Guest")), 0, "arrivals", "guest:%d" % int(guest_in_view.id))
 		else:
 			_talk_to_guest(guest_in_view)
 		return

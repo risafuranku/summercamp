@@ -29,6 +29,10 @@ func _pump() -> void:
 
 func _ready() -> void:
 	super._ready()
+	if "--full-hd" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().borderless = true
+		get_window().size = Vector2i(1920, 1080)
 	_steps = [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 1.0],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.6],
@@ -79,6 +83,7 @@ func _ready() -> void:
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
 			["eval", "_pda._os.open_app('inbox')"], ["wait", 0.5], ["shot", "inbox"],
 			["eval", SELF + "._follow()"], ["wait", 0.6], ["eval", SELF + "._check_frame(false)"], ["shot", "map"],
+			["eval", SELF + "._check_pan()"], ["until", SELF + "._pan_done", 12], ["wait", 0.2], ["shot", "panned"],
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.65], ["shot", "detail"],
 			["eval", "_pda.set('force_open', false)"], ["wait", 0.8], ["shot", "compass"],
 			["eval", SELF + "._guide_checks()"], ["wait", 0.8],
@@ -90,8 +95,144 @@ func _ready() -> void:
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.6], ["shot", "close"],
 			["eval", "_pda._os.app_node('map').press('frame')"], ["wait", 0.3], ["eval", SELF + "._check_frame(true)"],
 			["eval", "_pda._os.app_node('map').press('calls')"], ["wait", 0.5], ["eval", SELF + "._check_return()"], ["shot", "return"],
+			["eval", SELF + "._arrivals()"], ["wait", 0.3], ["shot", "journal"],
+			["eval", SELF + "._pick_party()"], ["wait", 0.4], ["shot", "party"],
+			["eval", SELF + "._return_to_party()"], ["wait", 0.4], ["shot", "journal_back"],
+			["eval", SELF + "._room_keys()"],
 			["eval", "_pda.set('force_open', false)"], ["wait", 0.6],
 		])
+
+
+var _pan_done := false
+var _log_id := ""
+var _queue := [
+	{"id": 871, "name": "Novákovi", "party_size": 4, "at_gate": true, "patience_left": 25, "rooms": []},
+	{"id": 872, "name": "Veselí", "party_size": 2, "at_gate": true, "patience_left": 18, "rooms": []},
+]
+
+
+func _stylus(at: Vector2, down = null) -> void:
+	var os = _main._pda._os
+	if down == null:
+		var motion := InputEventMouseMotion.new()
+		motion.position = at
+		os._gui_input(motion)
+	else:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.pressed = down
+		os._gui_input(event)
+
+
+func _check_pan() -> void:
+	if "--full-hd" in OS.get_cmdline_user_args() and get_viewport().get_visible_rect().size != Vector2(1920, 1080):
+		push_error("FIELD Full HD canvas clamped")
+	var os = _main._pda._os
+	var map = os.app_node("map")
+	var paper = map._paper
+	var pin: String = os.guide.target.get("id", "")
+	var center: Vector2 = map._view.get_center()
+	var start: Vector2 = map._plan.position
+	var direction := 1.0 if start.x < map._view.position.x - 24 else -1.0
+	_stylus(center, true)
+	await get_tree().process_frame
+	var moves := 0
+	for i in [5, 10, 15, 20]:
+		_stylus(center + Vector2(direction * i, 0))
+		await get_tree().process_frame
+		if absf(map._plan.position.x - start.x - direction * i) < 1:
+			moves += 1
+	var pan: Vector2 = map._focus
+	_stylus(center + Vector2(999, 0))
+	await get_tree().process_frame
+	_stylus(center + Vector2(994, 0))
+	await get_tree().process_frame
+	if absf(map._view.position.x - map._plan.position.x - 5) > 0.5:
+		push_error("FIELD stuck at the paper edge")
+	_stylus(center + Vector2(994, 0), false)
+	_stylus(center, true)
+	_stylus(center + Vector2(-12, 0), false)
+	if not map._dragged:
+		push_error("FIELD fast drag dropped a pin")
+	map._focus = pan
+	os.queue_redraw()
+	if moves != 4 or map._paper != paper or os.guide.target.get("id", "") != pin:
+		push_error("FIELD map drag skipped frames, baked again or moved the pin")
+	print("FIELD pan ", moves, "/4 live, same paper ", map._paper == paper)
+	_pan_done = true
+
+
+func _arrivals() -> void:
+	if not _pan_done:
+		push_error("FIELD pan probe missing")
+	# Two callers during one poll, a separate repair with a journal alias.
+	_main._arrivals_poll = 30.0
+	var pda = _main._pda
+	pda.reset_notices()
+	var os = pda._os
+	var inbox = os.app_node("inbox")
+	for party in _queue:
+		_main._hud_manager.push_pager("%s is at reception." % party.name, 0, "arrivals", "guest:%d" % party.id)
+	var repair := {"id": "l14:8", "kind": "lamp", "cat": "work", "word": "Lamp", "fix": "14:8"}
+	os.guide.sync(_main, [repair], _queue, {}, {}, "10:00")
+	inbox.add(tr("Broken down"), 2, "repair", "10:00", "fix:14:8")
+	print("FIELD journal ", inbox.messages.size(), " unread ", inbox.unread())
+	if inbox.messages.size() != 3 or inbox.unread() != 3:
+		push_error("FIELD simultaneous arrivals collapsed or repair counted twice")
+	_log_id = inbox.messages.back().id
+	os.open_app("inbox")
+	inbox.press("log")
+
+
+func _pick_party() -> void:
+	var os = _main._pda._os
+	var inbox = os.app_node("inbox")
+	if inbox.messages[0].read and not os.guide.live["l14:8"].read:
+		push_error("FIELD repair read only in one tab")
+	for h in os._hits:
+		if h[0] == "show:" + _log_id:
+			_stylus(h[1].get_center(), true)
+			_stylus(h[1].get_center(), false)
+			break
+	_queue[0].patience_left = 20
+	os.guide.sync(_main, [], _queue, {}, {}, "10:05")
+	if os.guide.target.get("id", "") != "guest:871" or not str(os.guide.target.get("detail", "")).contains("20 min"):
+		push_error("FIELD wrong party or stale countdown")
+
+
+func _return_to_party() -> void:
+	var os = _main._pda._os
+	var inbox = os.app_node("inbox")
+	# Force a page change on the taller 1080p LCD as well.
+	for i in 16:
+		inbox.add(tr("Goods"), 0, "", "10:06")
+	os.app_node("map").press("calls")
+
+
+func _room_keys() -> void:
+	var os = _main._pda._os
+	var inbox = os.app_node("inbox")
+	var found: bool = os._hits.any(func(h): return h[0] == "show:" + _log_id)
+	if not inbox._history or not found or inbox._page == 0:
+		push_error("FIELD lost the original journal message")
+	os.guide.sync(_main, [], [_queue[1]], {}, {}, "10:10")
+	if not os.guide.target.is_empty() or not os.guide.route.is_empty() or not os.guide.live.has("guest:872"):
+		push_error("FIELD stale desk pin after check-in")
+	print("FIELD party returned ", found, " page ", inbox._page + 1, ", still waiting ", os.guide.live.keys())
+	var map = os.app_node("map")
+	os.open_app("map")
+	map.press("pick:guest:872")
+	var before: int = inbox.unread()
+	inbox.add(tr("Reception"), 0, "arrivals", "10:11", "guest:872")
+	if inbox.unread() != before + 1:
+		push_error("FIELD repeat call hidden by a read row")
+	map.press("pick:guest:872")
+	os.guide.sync(_main, [], [], {}, {}, "10:12")
+	if not inbox.messages.front().read or inbox.unread() != before:
+		push_error("FIELD old journal call revived after check-in")
+	print("FIELD follow-up ", before, " + 1, after map ", inbox.unread())
+	_main._arrivals_poll = 0.0
 
 
 func _area_test() -> void:

@@ -42,7 +42,7 @@ func draw(r: Rect2, eye: Vector3, map) -> void:
 	else:
 		_region(r, eye)
 	var w := floorf(r.size.x * 0.49)
-	os.button(Rect2(1, r.end.y - 15, w, 14), os.tr("Alerts"), "app:inbox")
+	os.button(Rect2(1, r.end.y - 15, w, 14), os.tr("Alerts"), "calls")
 	os.button(Rect2(w + 2, r.end.y - 15, w, 14), os.tr("Clear pin"), "clear", not os.guide.target.is_empty())
 
 

@@ -142,21 +142,32 @@ func sync(main: Node, rows: Array, arrivals: Array, post: Dictionary, van: Dicti
 		if resolve(str(target.supply)).is_empty():
 			clear()
 	elif target.get("id", "") != "":
-		target = live.get(target.id, {})
-		if target.is_empty() or not target.pos.is_finite():
+		var update: Dictionary = live.get(target.id, {})
+		if update.is_empty() or not update.pos.is_finite():
 			clear()
+		else:
+			_follow(update, str(target.get("message", "")))
 	if not target.is_empty():
 		_trace()
 	return fresh
 
 
-func resolve(link: String) -> Dictionary:
+## A repair can be announced by its site before the board assigns its row.
+## Receipts and other permanent destinations do not count as live work.
+func live_entry(link: String) -> Dictionary:
 	if live.has(link):
 		return live[link]
 	if link.begins_with("fix:"):
 		for item in live.values():
 			if item.get("fix", "") == link.substr(4):
 				return item
+	return {}
+
+
+func resolve(link: String) -> Dictionary:
+	var current := live_entry(link)
+	if not current.is_empty():
+		return current
 	if link.begins_with("supply:") and is_instance_valid(_main):
 		# A receipt outlives the shortage. Only the original kind of
 		# business at the original door can answer it.
@@ -175,9 +186,18 @@ func resolve(link: String) -> Dictionary:
 	return {}
 
 
-func pin(entry: Dictionary) -> void:
+## Remember where Back goes on this selection alone. Never annotate
+## the source row or reset the route cache for each clock update.
+func _follow(entry: Dictionary, message: String) -> void:
+	target = entry
+	if message != "":
+		target = entry.duplicate()
+		target["message"] = message
+
+
+func pin(entry: Dictionary, message := "") -> void:
 	if not entry.is_empty() and entry.pos.is_finite():
-		target = entry
+		_follow(entry, message)
 		_again = 0
 		_trace()
 

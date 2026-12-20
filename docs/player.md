@@ -207,7 +207,11 @@ dohromady jednou) a vlevo dole bliká jantarový zvonek 14 s. S PDA nahoře chod
 Po zabzučení otevře TAB první stránku s nepřečteným hlášením, dokud bliká zvonek.
 Na kartě aktivních hlášení jsou příjezdy, obsluha, zásoby, pošta i práce v kempu.
 Deník uchová posledních 40 zpráv. Změna odpočtu nebo počtu čekajících znovu nezvoní.
-Příjezd hosta na recepci je nová událost. Přečtení hlášení úkol nevyřeší.
+Příjezd hosta na recepci je nová událost. Každá skupina má vlastní odkaz
+`guest:ID`, který zanikne po ubytování nebo odjezdu. Zápis do deníku a aktivní
+úkol včetně odkazu na poruchu `fix:` sdílejí přečtení. Počítají se jednou.
+Přečtení úkol nevyřeší. Hlášení pod mapou se vrací na řádek, ze kterého
+jsi přišel, i po dalších zprávách nebo změně zbývajícího času.
 
 Zpráva o čekajících míří na živou frontu. Potvrzení zásob pro jednu provozovnu,
 poslední objednávky a denní uzávěrka míří k jejím dveřím. Bez podniku nebo po
@@ -220,7 +224,9 @@ přiblíží, pokud se do výřezu vejde celá cesta. Klepnutí na název cíle 
 vrátí tento výřez i po posunutí. Šipky procházejí aktivní hlášení s místem,
 tlačítko Hlášení vyhledá právě sledovanou položku. Vlastní cíl lze položit
 i kliknutím do plánku. Kolečko nebo + a − mění měřítko, přiblíženou mapu posuneš
-tažením. Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
+tažením. Výřez se překresluje při pohybu stylusu a u okraje reaguje hned
+i na pohyb zpět. Zmizí-li pod stylusem hlášení, klepnutí se zruší.
+Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
 Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdálenost k cíli.
 Bez zvoleného cíle se na něm může ukázat místo z Věřina seznamu. Nová práce
 se ohlásí přes PDA, směr nezmění. Po zrušení značky se seznam zase uplatní.

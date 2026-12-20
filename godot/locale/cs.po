@@ -9783,7 +9783,7 @@ msgstr "DNES"
 
 #: scripts/main.gd:1693
 msgid "%s is at reception."
-msgstr "%s čeká na recepci."
+msgstr "%s na recepci."
 
 #: scripts/main.gd:1695
 msgid " %s not ready."

@@ -385,6 +385,9 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var id := _hit_at(mb.position)
 	var was := _down
+	if was == "paper" and app == "map":
+		# Fast drags may deliver no motion event between the two clicks.
+		_apps[app].drag(mb.position)
 	_down = ""
 	queue_redraw()
 	if id == "" or id != was:

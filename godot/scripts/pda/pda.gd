@@ -61,6 +61,7 @@ var _streams := {}
 var _player_sfx: AudioStreamPlayer
 var _was_up := false
 var _last_buzz_ms := -100000
+var _last_beep_ms := -100000
 
 
 func setup(main_node: Node) -> void:
@@ -135,7 +136,7 @@ func notify(text: String, kind: int, group := "", link := "") -> void:
 	var inbox = _os.app_node("inbox")
 	if inbox == null:
 		return
-	if group in ["mail", "arrivals"]:
+	if group == "mail" and link.is_empty():
 		link = "desk"
 	inbox.add(text, kind, group, _os.clock_text(), link)
 	_signal_notice()
@@ -161,7 +162,11 @@ func sync_notices(rows: Array, arrivals: Array, post: Dictionary, van: Dictionar
 func _signal_notice() -> void:
 	if _root.visible and _k > 0.5:
 		_os.queue_redraw()
-		play("beep")
+		# A pager line and the half-second refresh can describe the same call.
+		var now := Time.get_ticks_msec()
+		if now - _last_beep_ms >= 800:
+			_last_beep_ms = now
+			play("beep")
 		return
 	buzz()
 	_blink_left = BLINK_SEC

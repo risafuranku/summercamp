@@ -327,6 +327,11 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
   resolves it, drops a manual pin, resets the session and opens a busy camp plan.
   Check the whole route on the LCD, cycle to the next call, zoom out, reframe, then
   return to the correct page in the inbox. Try approaches to a blocked door from all four sides.
+  Look for FIELD pan 4/4 (four consecutive frames without rebuilding the paper),
+  immediate reversal at the boundary, and a fast press and release with no motion event.
+  Two simultaneous parties and a lamp should produce three journal rows and three
+  unread calls. The selected party must survive a countdown change, return to its
+  journal page after sixteen new messages and lose the pin when only that party checks in.
 - Add `--town` for the 380. At the morning stop the local map has six targets and
   the public bus leaves at 10:22. Pick the motel label, check the pavement route,
   switch to the regional list and check the stop. The rest covers receipt correction
