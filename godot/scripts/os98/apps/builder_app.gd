@@ -54,7 +54,6 @@ func focus_building(coord: Vector2i) -> void:
 	map.debug_center_on(coord)
 	map.inspect_origin = info.get("origin", Vector2i(-1, -1))
 	map.inspect_footprint = info.get("footprint", Vector2i.ONE)
-	_module._open_category("")
 	_module._select("")
 	_module._on_building_clicked(info)
 

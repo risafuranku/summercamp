@@ -8,7 +8,7 @@ extends Control
 const T = preload("res://scripts/os98/os_theme.gd")
 const LANG = preload("res://scripts/lang.gd")
 const BOARD = preload("res://scripts/os98/apps/score_board.gd")
-const BUILDER = preload("res://scripts/builder_module.gd")
+const BUILDER = preload("res://scripts/builder/catalogue.gd")
 const HEAD_H := 40
 const COLS := 6
 const ROWS := 4

@@ -958,7 +958,7 @@ func _send() -> void:
 ## What the booking form is filled with (booking_card.gd draws it).
 const GUEST_FIGURES = preload("res://scripts/guest_manager.gd").GUEST_SPRITE_PATHS
 const LIKES = preload("res://core/systems/guest_needs_system.gd").ARCHETYPES
-const BUILDER = preload("res://scripts/builder_module.gd")
+const BUILDER = preload("res://scripts/builder/catalogue.gd")
 ## What a kind likes this much or more is what it wants (GuestNeedsSystem "likes").
 const WANT_AT := 1.3
 const WANTS_SHOWN := 4

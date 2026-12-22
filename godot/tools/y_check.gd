@@ -228,7 +228,7 @@ func _trees() -> Array:
 		["signal", "program_installed", "builder"], ["wait", 1.0],
 		["eval", UI + ".open_app('builder') != null"], ["wait", 4.5],
 		["eval", "debug_close_msgboxes()"], ["wait", 0.5], ["crt_screen", "trees_map"],
-		["eval", UI + ".app_of('builder')._module._open_category('decor')"], ["wait", 0.4], ["crt_screen", "trees_catalogue"],
+		["eval", UI + ".app_of('builder')._module._palette.open('decor')"], ["wait", 0.4], ["crt_screen", "trees_catalogue"],
 		["eval", MAP + ".focus_camp(2.6)"], ["wait", 0.5], ["crt_screen", "trees_zoom"], ["eval", MAP + ".set_selected_building('tree_birch')"], ["wait", 0.5], ["crt_screen", "trees_ghost"],
 		["eval", "get_tree().quit()"]]
 	return s

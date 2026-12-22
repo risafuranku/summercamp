@@ -1,10 +1,10 @@
 extends Control
 
 ## Builder 98, the site planner (shareware, Stavitel software). Runs in its window on the
-## camp computer: a menu line, a toolbar (bulldozer, path, lamp, the four catalogues,
-## rotate and zoom, the cash and the clock), the catalogue of the open category with
-## prices, the isometric map (crt_map_panel.gd) and a status bar that says what is under
-## the cursor and what the tool costs.
+## camp computer: the isometric map (crt_map_panel.gd) with the menu over it and the line
+## of what goes on under it (builder/ticker.gd), and down the right side the palette
+## (builder/palette.gd): the cash, the camp in miniature, the tools and the catalogue.
+## What is for sale is builder/catalogue.gd's.
 ##
 ## setup(), focus_map(), set_day_mode() are what builder_app.gd calls.
 
@@ -30,118 +30,12 @@ const CATEGORY_KEYS := {KEY_F1: "housing", KEY_F2: "washrooms", KEY_F3: "food", 
 const TOOL_KEYS := {KEY_B: "demolish", KEY_P: "path", KEY_L: "lamp_post", KEY_K: "plot"}
 const OVERLAY_SHORT := {"": "Off", "condition": "Wear", "power": "Power", "rooms": "Rooms", "light": "Light"}
 
-## Sorted the way a camp is planned (the user 30. 10.: "sort it better, why is the sewer
-## still there when the camp has it from the start"): beds, washrooms with the staff's
-## room, the businesses (food, drink, the lanes), fun, decor; each with its own picture
-## (Grok bld_cats).
-const CATEGORIES: Array = [
-	{"id": "housing", "label": "Housing", "icon": "res://assets/textury/builder/cat_housing.png", "items": ["tent_1", "cabin_1", "caravan_1"]},
-	{"id": "washrooms", "label": "Washrooms & staff", "icon": "res://assets/textury/builder/cat_facilities.png", "items": ["toilet_block", "shower_block", "staffroom", "warehouse"]},
-	{"id": "food", "label": "Businesses", "icon": "res://assets/textury/builder/cat_food.png", "items": ["corn_stand", "pub", "restaurant", "vecerka", "bowling"]},
-	{"id": "fun", "label": "Fun", "icon": "res://assets/textury/builder/cat_fun.png", "items": ["bonfire", "pa_pole", "sports_field", "playground", "ping_pong", "hammock", "lake_slide"]},
-	{"id": "decor", "label": "Decor", "icon": "res://assets/textury/builder/cat_decor.png", "items": ["billboard", "bench", "picnic_table", "flower_bed", "tree_spruce", "tree_birch", "gnome", "flagpole", "mega_gnome"]},
-]
-
-## Catalogue pictures (the map has its own, isometric).
-const ITEM_ICONS := {
-	"tent_1": "res://assets/textury/builder/stan1.png",
-	"cabin_1": "res://assets/textury/builder/chata1.PNG",
-	"caravan_1": "res://assets/textury/builder/iso_caravan.png",
-	"toilet_block": "res://assets/textury/builder/hajzly.PNG",
-	"shower_block": "res://assets/textury/builder/sprchy.PNG",
-	"vecerka": "res://assets/textury/builder/iso_jednota.png",
-	"bowling": "res://assets/textury/builder/iso_bowling.png",
-	"restaurant": "res://assets/textury/builder/restaurace.PNG",
-	"pub": "res://assets/textury/builder/hospoda1.PNG",
-	"bonfire": "res://assets/textury/builder/iso_bonfire.png",
-	"sports_field": "res://assets/textury/builder/iso_sports.png",
-	"lake_slide": "res://assets/textury/builder/iso_slide.png",
-	"sewer": "res://assets/textury/builder/sewer.PNG",
-	"bench": "res://assets/textury/builder/iso_bench.png",
-	"picnic_table": "res://assets/textury/builder/iso_picnic.png",
-	"flower_bed": "res://assets/textury/builder/iso_flowerbed.png",
-	"tree_spruce": "res://assets/textury/builder/strom.png",
-	"tree_birch": "res://assets/textury/builder/iso_birch.png",
-	"gnome": "res://assets/textury/builder/iso_gnome.png",
-	"mega_gnome": "res://assets/textury/builder/iso_gnome.png",
-	"flagpole": "res://assets/textury/builder/iso_flagpole.png",
-	"pa_pole": "res://assets/textury/builder/iso_pa_pole.png",
-	"playground": "res://assets/textury/builder/iso_playground.png",
-	"ping_pong": "res://assets/textury/builder/iso_pingpong.png",
-	"hammock": "res://assets/textury/builder/iso_hammock.png",
-	"corn_stand": "res://assets/textury/builder/iso_corn_stand.png",
-	"billboard": "res://assets/textury/builder/iso_billboard.png",
-	"staffroom": "res://assets/textury/builder/iso_staffroom.png",
-	"warehouse": "res://assets/textury/builder/iso_warehouse.png",
-}
-
-## Even shorter, for when a catalogue has so many cards that they get narrow.
-const TINY_NAMES := {
-	"sports_field": "Pitch", "lake_slide": "Slide", "playground": "Swings", "picnic_table": "Picnic",
-	"flower_bed": "Flowers", "toilet_block": "WC", "shower_block": "Showers", "restaurant": "Bistro",
-	"ping_pong": "Pingpong", "corn_stand": "Corn", "hammock": "Hammock", "mega_gnome": "Mega gnome",
-	"pa_pole": "PA",
-}
-## Card size in the catalogue strip: as wide as this, narrower when there are more of
-## them than fit (the strip never scrolls: every card of a catalogue is on screen).
-const CARD_W := 138
-const CARD_MIN_W := 96
-
-## Short names for the catalogue cards; the registry's display names are long.
-const SHORT_NAMES := {
-	"tent_1": "Tent", "cabin_1": "Cabin", "caravan_1": "Caravan", "toilet_block": "Toilets",
-	"shower_block": "Showers", "vecerka": "Jednota", "restaurant": "Bistro", "pub": "Pub",
-	"bonfire": "Bonfire", "sports_field": "Sports field", "lake_slide": "Lake slide", "sewer": "Sewage",
-	"path": "Path", "lamp_post": "Lamp", "demolish": "Bulldozer", "plot": "Land",
-	"bench": "Bench", "picnic_table": "Picnic table", "flower_bed": "Flower bed", "gnome": "Gnome", "mega_gnome": "Mega gnome",
-	"tree_spruce": "Spruce", "tree_birch": "Birch",
-	"flagpole": "Flagpole", "playground": "Playground", "ping_pong": "Ping-pong", "hammock": "Hammock",
-	"corn_stand": "Corn stand", "bowling": "Bowling", "pa_pole": "PA pole", "billboard": "Billboard",
-	"staffroom": "Staffroom",
-	"warehouse": "Warehouse",
-}
-
-const BLURBS := {
-	"tent_1": "Cheap. One guest sleeps here, not very well.",
-	"cabin_1": "Two guests, a proper bed. Better sleep, better reviews.",
-	"caravan_1": "Two cheap beds on wheels. Needs power. Kids love the bunks.",
-	"toilet_block": "Without it, guests use the bushes. Needs the sewer.",
-	"shower_block": "Guests get dirty. Needs the sewer.",
-	"vecerka": "Bread, salami, ice cream, beer. Guests love it.",
-	"bowling": "Lanes, a snack bar and noise till late. Needs power.",
-	"restaurant": "Proper hot meals. Needs power.",
-	"pub": "Beer and noise. Guests love it, then they get loud.",
-	"bonfire": "Fun, food on sticks, and a light that feels safe at night.",
-	"sports_field": "Fun for the active ones.",
-	"lake_slide": "Fun, and a quick wash on the way down.",
-	"sewer": "The toilets and showers drain here. Somebody has to clean it.",
-	"bench": "A seat by the path. The old ones love it.",
-	"picnic_table": "Bread, salami and a beer in the open.",
-	"flower_bed": "Pretty. The cabins round it feel nicer.",
-	"tree_spruce": "Shade by day. By night, one more place to stand.",
-	"tree_birch": "Its white bark shows up in the dark.",
-	"gnome": "Kitsch. Guests smile at it. Mostly.",
-	"mega_gnome": "As tall as a cabin. Registered copies only.",
-	"flagpole": "The camp's flag. It looks like a real camp now.",
-	"pa_pole": "The reception's radio out over the camp. Lovely by day. At night, mind the tents.",
-	"billboard": "The sponsor pays for every guest who sees it. The guests near it would rather not.",
-	"playground": "Swings and a seesaw. Families will thank you.",
-	"ping_pong": "A table, two bats and an argument.",
-	"hammock": "One guest, one book, one hour of peace.",
-	"corn_stand": "Boiled corn with butter and salt, and a cup of kofola. Cheap, quick, everybody wants one.",
-	"staffroom": "Your own staff: they bag rubbish, chase raccoons, sign for vans and make up the rooms. One locker, one hand.",
-	"path": "Drag to lay a path. Guests walk on paths.",
-	"lamp_post": "Light at night. A lit path is a safe path.",
-	"demolish": "Drag over trees or buildings, then click inside to clear them.",
-	"plot": "The strip beside the camp's land, bought with a click.",
-}
-
-const TOOLS := ["demolish", "path", "lamp_post", "plot"]
-const TOOLBAR_H := 40
-const CATALOGUE_H := 64
-const PROGRESS = preload("res://scripts/os98/os_progress.gd")
+const CATALOGUE = preload("res://scripts/builder/catalogue.gd")
+const PALETTE = preload("res://scripts/builder/palette.gd")
+const ODOMETER = preload("res://scripts/builder/odometer.gd")
 const TICKER = preload("res://scripts/builder/ticker.gd")
-const TICKER_H := 17
+const TICKER_H := 18.0
+const MENU_H := 20.0
 ## Builder's own clicks (ElevenLabs, tools/audiogen/prompts_builder.tsv): every button,
 ## card, window and tool has its sound, as in RCT and Theme Hospital.
 const UI_SFX := "res://assets/sfx/builder/ui_%s.mp3"
@@ -155,25 +49,12 @@ var _grid_manager
 var _building_manager
 var _map_panel: Control
 var _map3d                    # the hidden 3D view (scripts/builder/map3d.gd)
-var _grip: Control            # its button: the status bar's corner grip
+var _grip: Control            # its button: the corner grip at the message line's end
 var _grip_hover := false
 ## (The camera with legs is gone, 4. 11.: W A S D move the map whenever Builder is the screen.)
 ## (standing, a step: it walks while the map moves).
 var _restore_3d := true
-var _toolbar: Control
-var _catalogue: Control
-var _cards: HBoxContainer
-var _status_msg: Label
-var _status_tile: Label
-var _status_cost: Label
-var _money: Label
-## The cash as a 1998 odometer: the shown sum rolls to the camp's money, its digits
-## turning over one into the next (green coming in, red going out).
-var _odo: Control
-var _odo_v := -1.0
-var _odo_flash := 0.0
-var _odo_dir := 0
-var _cash_panel: Panel
+var _palette: Panel
 ## Coins flying from the building that earned them to the cash (guests paying for their
 ## rooms, the businesses' takings): {from, t, life} on a layer over everything.
 const COIN_TEX := "res://assets/textury/builder/coin.png"
@@ -195,20 +76,12 @@ const TOOL_CURSORS := {
 	"*": "res://assets/textury/builder/cur_blueprint.png",
 }
 var _cursor_tex: Dictionary = {}
-var _clock: Label
-var _tool_buttons: Dictionary = {}
-var _cat_buttons: Dictionary = {}
-var _active_cat := ""
 var _selected := ""
 var _icon_cache: Dictionary = {}
 var _sfx: AudioStreamPlayer
 var _tick := 0.0
 var _splash: Control
 var _splash_t := -1.0
-var _cat_open := 0.0          # 0..1, the catalogue sliding open
-var _info: Control            # the card for what is selected
-var _hover_card := ""
-var _overlay_btn: Button
 ## The view has been put on the camp once (it is the player's to move after that).
 var camp_focused := false
 ## The building card: what a clicked building is and what can be done about it.
@@ -273,10 +146,7 @@ func _tick_night() -> void:
 	_night_view = n
 	if n and _selected != "":
 		_select("")
-	for k in _tool_buttons:
-		(_tool_buttons[k] as Button).disabled = n
-	if _cards != null:
-		_cards.modulate = Color(0.55, 0.56, 0.62) if n else Color.WHITE
+	_palette.set_night(n)
 	_refresh_inspector()
 
 
@@ -287,35 +157,39 @@ func _build_ui() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_build_menu()
-	_build_toolbar()
-	_build_catalogue()
+	var well := Panel.new()
+	well.name = "MapWell"
+	well.add_theme_stylebox_override("panel", T.box("field", Color8(0, 0, 0), Vector4.ZERO))
+	add_child(well)
 	_map_panel = MAP_PANEL_SCRIPT.new()
 	add_child(_map_panel)
 	_map_panel.status_changed.connect(_on_status)
 	_map_panel.tool_canceled.connect(func(): _select(""))
-	_map_panel.submenu_close_requested.connect(func(): _open_category(""))
-	_map_panel.hover_info.connect(func(t: String): _status_tile.text = t)
+	_map_panel.put_away_requested.connect(_put_away)
 	_map_panel.building_clicked.connect(_on_building_clicked)
 	_map_panel.guest_clicked.connect(_on_guest_clicked)
 	_map3d = MAP3D_SCRIPT.new()
 	_map_panel.add_child(_map3d)
-	# The catalogue lies over the map (after it, so it is drawn and clicked on top).
-	move_child(_catalogue, _map_panel.get_index())
 	_map_panel.map3d = _map3d
 	_map3d.left_3d.connect(func(): _grip.queue_redraw())
 	if INSTANCE.bus(self).has_signal("BuildConfirmed"):
 		EventBus.BuildConfirmed.connect(_on_build_for_nag)
-	_build_status()
+	_palette = PALETTE.new()
+	_palette.setup(self)
+	_palette.mini.map = _map_panel
+	_palette.tool_picked.connect(_select)
+	_palette.action.connect(_on_action)
+	add_child(_palette)
+	_build_grip()
 	_ticker = TICKER.new()
 	add_child(_ticker)
 	add_child(_ticker.popup)
 	_ticker.go_to.connect(_go_to)
 	_ticker.follow.connect(func(id: int):
-		_ui("open")
+		ui_sound("open")
 		_on_guest_clicked(id)
 		_following = true
 		_follow_btn.set_pressed_no_signal(true))
-	_build_info()
 	_build_inspector()
 	_build_guest_card()
 	_build_splash()
@@ -326,50 +200,35 @@ func _build_ui() -> void:
 func _layout() -> void:
 	if _map_panel == null:
 		return
-	if _cash_panel != null:
-		_cash_panel.position = Vector2(size.x - 94, 1)
-		_clock.position = Vector2(size.x - 94 - 152, 3)
-	var y := 20.0
-	_toolbar.position = Vector2(0, y)
-	_toolbar.size = Vector2(size.x, TOOLBAR_H)
-	y += TOOLBAR_H
-	_catalogue.visible = not _active_cat.is_empty()
-	if _catalogue.visible:
-		# It slides open in a few steps down over the map's top, the map staying where it
-		# is (playtest 25. 10.: the map jumped down and back with every catalogue).
-		var hh := floorf(CATALOGUE_H * (ceilf(_cat_open * 4.0) / 4.0))
-		_catalogue.position = Vector2(0, y)
-		_catalogue.size = Vector2(size.x, hh)
-		_catalogue.clip_contents = true
+	var w := size.x - PALETTE.W
+	_palette.position = Vector2(w, 0)
+	_palette.size = Vector2(PALETTE.W, size.y)
 	var well: Control = get_node("MapWell")
-	var cover := _catalogue.size.y if _catalogue.visible else 0.0
-	if _map_panel.top_cover != cover:
-		_map_panel.top_cover = cover
-		_map_panel.queue_redraw()
-	well.position = Vector2(0, y)
-	well.size = Vector2(size.x, size.y - y - 20 - TICKER_H)
-	if _ticker != null:
-		_ticker.position = Vector2(0, well.position.y + well.size.y)
-		_ticker.size = Vector2(size.x, TICKER_H)
-		_ticker.popup.position = well.position + Vector2(8, 8)
+	well.position = Vector2(0, MENU_H)
+	well.size = Vector2(w, size.y - MENU_H - TICKER_H)
 	_map_panel.position = well.position + Vector2(2, 2)
 	_map_panel.size = well.size - Vector2(4, 4)
-	var bar: Control = get_node("StatusBar")
-	bar.position = Vector2(0, size.y - 18)
-	bar.size = Vector2(size.x, 18)
-	var w := size.x
-	_status_msg.get_parent().size = Vector2(w - 306, 18)
-	_status_tile.get_parent().position = Vector2(w - 304, 0)
-	_status_cost.get_parent().position = Vector2(w - 126, 0)
-	_grip.position = Vector2(w - 17, 1)
-	if _info != null:
-		_info.position = Vector2(well.position.x + 8, well.position.y + well.size.y - _info.size.y - 8)
-	if _inspect != null:
-		_inspect.position = Vector2(well.position.x + well.size.x - _inspect.size.x - 8, well.position.y + well.size.y - _inspect.size.y - 8)
-	if _gcard != null:
-		_gcard.position = Vector2(well.position.x + well.size.x - _gcard.size.x - 8, well.position.y + well.size.y - _gcard.size.y - 8)
+	_ticker.position = Vector2(0, size.y - TICKER_H)
+	_ticker.size = Vector2(w - _grip.size.x, TICKER_H)
+	_ticker.popup.position = well.position + Vector2(8, 8)
+	_grip.position = Vector2(w - _grip.size.x, size.y - TICKER_H)
+	for card in [_inspect, _gcard]:
+		if card != null:
+			_place_card(card)
 	if _splash != null:
 		_splash.size = size
+
+
+## A card in the map's bottom right corner; in the left one when it would lie over the
+## building it is about.
+func _place_card(card: Control) -> void:
+	var r := _map_panel.get_rect()
+	var at := (r.end - card.size - Vector2(6, 6)).floor()
+	if card == _inspect and not _insp.is_empty() and _map_panel.grid_manager != null:
+		var p: Vector2 = r.position + _map_panel.cell_screen_point(_insp["origin"])
+		if Rect2(at, card.size).grow(20.0).has_point(p):
+			at.x = r.position.x + 6.0
+	card.position = at
 
 
 func _build_menu() -> void:
@@ -433,207 +292,33 @@ func _menu(item: String) -> void:
 			_about_dialog()
 
 
-func _build_toolbar() -> void:
-	_toolbar = Panel.new()
-	_toolbar.add_theme_stylebox_override("panel", T.box("thin_raised", T.FACE, Vector4.ZERO))
-	add_child(_toolbar)
-	var row := HBoxContainer.new()
-	row.position = Vector2(4, 3)
-	row.add_theme_constant_override("separation", 2)
-	_toolbar.add_child(row)
-	var tool_keys := {"demolish": "B", "path": "P", "lamp_post": "L", "plot": "K"}
-	for id in TOOLS:
-		var b := _tool_button(_tool_art(id), "%s  (%s)\n%s" % [SHORT_NAMES[id], tool_keys.get(id, ""), BLURBS[id]])
-		var tool: String = id
-		b.pressed.connect(func():
-			_open_category("")
-			_select("" if _selected == tool else tool)
-		)
-		_tool_buttons[id] = b
-		row.add_child(b)
-	row.add_child(_gap())
-	var fk := 1
-	for cat in CATEGORIES:
-		var cat_icon := _texture(str(cat["icon"]).replace("/tb_", "/tb2_"))
-		var b := _tool_button(cat_icon if cat_icon != null else _texture(str(cat["icon"])), "%s  (F%d)" % [tr(str(cat["label"])), fk])
-		fk += 1
-		var cid: String = cat["id"]
-		b.pressed.connect(func(): _open_category("" if _active_cat == cid else cid))
-		_cat_buttons[cid] = b
-		row.add_child(b)
-	row.add_child(_gap())
-	var rot := Button.new()
-	rot.tooltip_text = "Turn the building (R)"
-	rot.custom_minimum_size = Vector2(34, 34)
-	rot.focus_mode = Control.FOCUS_NONE
-	rot.icon = _texture("res://assets/textury/builder/tb2_rotate.png")
-	if rot.icon == null:
-		rot.text = "Rotate"
-	rot.expand_icon = true
-	rot.add_theme_constant_override("icon_max_width", 26)
-	_flat_style(rot)
-	rot.pressed.connect(func(): _map_panel.rotate_selected_building(1))
-	row.add_child(rot)
-	# The whole map a quarter round (T, Shift+T back), as RCT turned its park.
-	var turn := Button.new()
-	turn.tooltip_text = "Turn the view (T)"
-	turn.custom_minimum_size = Vector2(34, 34)
-	turn.focus_mode = Control.FOCUS_NONE
-	turn.icon = _texture("res://assets/textury/builder/tb2_view.png")
-	if turn.icon == null:
-		turn.text = "View"
-	turn.expand_icon = true
-	turn.add_theme_constant_override("icon_max_width", 26)
-	_flat_style(turn)
-	turn.pressed.connect(func(): turn_view(1))
-	row.add_child(turn)
-	var undo := Button.new()
-	undo.icon = _tool_icon("undo")
-	undo.expand_icon = true
-	undo.add_theme_constant_override("icon_max_width", 24)
-	undo.tooltip_text = "Take back the last thing you built today (Ctrl+Z), money back"
-	undo.custom_minimum_size = Vector2(34, 34)
-	undo.focus_mode = Control.FOCUS_NONE
-	undo.add_theme_font_override("font", T.FONT_BOLD)
-	_flat_style(undo)
-	undo.pressed.connect(func(): _map_panel.undo_last())
-	row.add_child(undo)
-	for z in [["-", -1, "Zoom out (-)"], ["+", 1, "Zoom in (+)"]]:
-		var zb := Button.new()
-		zb.icon = _tool_icon("zoom_out" if int(z[1]) < 0 else "zoom_in")
-		zb.expand_icon = true
-		zb.add_theme_constant_override("icon_max_width", 24)
-		zb.tooltip_text = z[2]
-		zb.custom_minimum_size = Vector2(30, 34)
-		zb.focus_mode = Control.FOCUS_NONE
-		zb.add_theme_font_override("font", T.FONT_BOLD)
-		_flat_style(zb)
-		var step: int = z[1]
-		zb.pressed.connect(func(): _map_panel.apply_zoom_step(step))
-		row.add_child(zb)
-	row.add_child(_gap())
-	# What the map shows over the camp: off, wear, power, rooms, light (O).
-	_overlay_btn = Button.new()
-	_overlay_btn.custom_minimum_size = Vector2(34, 34)
-	_overlay_btn.toggle_mode = true
-	_overlay_btn.icon = _tool_icon("map")
-	_overlay_btn.expand_icon = true
-	_overlay_btn.add_theme_constant_override("icon_max_width", 24)
-	_overlay_btn.focus_mode = Control.FOCUS_NONE
-	_overlay_btn.tooltip_text = "Show on the map: wear, power, rooms, light at night (O)"
-	_overlay_btn.text = ""
-	_flat_style(_overlay_btn)
-	_overlay_btn.pressed.connect(func():
-		_click()
-		_set_overlay(str(_map_panel.OVERLAYS[(_map_panel.OVERLAYS.find(_map_panel.overlay) + 1) % _map_panel.OVERLAYS.size()])))
-	row.add_child(_overlay_btn)
-	# The Graphs window (G).
-	var gb := Button.new()
-	gb.focus_mode = Control.FOCUS_NONE
-	gb.custom_minimum_size = Vector2(34, 34)
-	gb.expand_icon = true
-	gb.add_theme_constant_override("icon_max_width", 26)
-	gb.tooltip_text = "Graphs  (G)"
-	gb.icon = _texture("res://assets/textury/builder/tb2_graphs.png")
-	if gb.icon == null:
-		gb.text = "Graphs"
-	_flat_style(gb)
-	gb.pressed.connect(func():
-		_click()
-		toggle_graphs())
-	row.add_child(gb)
-	# Cash and clock, right-aligned on the menu's line (in the toolbar they covered its
-	# last buttons: the music and the graphs were under the cash).
-	var cash := Panel.new()
-	cash.name = "Cash"
-	cash.add_theme_stylebox_override("panel", T.box("field", Color8(0, 0, 0), Vector4.ZERO))
-	add_child(cash)
-	_cash_panel = cash
-	_money = Label.new()
-	_money.add_theme_font_override("font", T.FONT_BOLD)
-	_money.add_theme_color_override("font_color", Color8(80, 255, 80))
-	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_money.visible = false
-	cash.add_child(_money)
-	_odo = Control.new()
-	_odo.clip_contents = true
-	_odo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_odo.draw.connect(_draw_odo)
-	cash.add_child(_odo)
-	_clock = Label.new()
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_clock)
-	cash.size = Vector2(90, 18)
-	_money.position = Vector2(4, 2)
-	_money.size = Vector2(80, 14)
-	_odo.position = Vector2(3, 2)
-	_odo.size = Vector2(84, 14)
-	_clock.size = Vector2(146, 14)
+## The palette's plain buttons.
+func _on_action(id: String) -> void:
+	if id != "turn_view":
+		ui_sound("button")
+	match id:
+		"turn_view":
+			turn_view(1)
+		"zoom_in":
+			_map_panel.apply_zoom_step(1)
+		"zoom_out":
+			_map_panel.apply_zoom_step(-1)
+		"overlay":
+			_next_overlay()
+		"graphs":
+			toggle_graphs()
+		"rotate":
+			_map_panel.rotate_selected_building(1)
+		"undo":
+			_map_panel.undo_last()
 
 
-func _gap() -> Control:
-	var s := VSeparator.new()
-	s.custom_minimum_size = Vector2(6, 34)
-	return s
-
-
-func _tool_button(icon: Texture2D, tip: String) -> Button:
-	var b := Button.new()
-	b.toggle_mode = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(34, 34)
-	b.icon = icon
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.tooltip_text = tip
-	b.add_theme_constant_override("icon_max_width", 28)
-	_flat_style(b)
-	return b
-
-
-## The cool-toolbar look: nothing until the mouse is on it, then a thin bevel; sunk
-## while on.
-func _flat_style(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	b.add_theme_stylebox_override("hover", T.box("thin_raised", T.FACE, Vector4(2, 2, 2, 2)))
-	b.add_theme_stylebox_override("pressed", T.box("well", Color8(214, 214, 214), Vector4(3, 3, 1, 1)))
-	b.add_theme_stylebox_override("hover_pressed", T.box("well", Color8(214, 214, 214), Vector4(3, 3, 1, 1)))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
-
-func _build_catalogue() -> void:
-	_catalogue = Panel.new()
-	_catalogue.add_theme_stylebox_override("panel", T.box("thin_raised", T.FACE, Vector4.ZERO))
-	_catalogue.visible = false
-	add_child(_catalogue)
-	_cards = HBoxContainer.new()
-	_cards.position = Vector2(4, 3)
-	_cards.add_theme_constant_override("separation", 3)
-	_catalogue.add_child(_cards)
-	var well := Panel.new()
-	well.name = "MapWell"
-	well.add_theme_stylebox_override("panel", T.box("field", Color8(0, 0, 0), Vector4.ZERO))
-	add_child(well)
-
-
-func _build_status() -> void:
-	var bar := Panel.new()
-	bar.name = "StatusBar"
-	bar.add_theme_stylebox_override("panel", T.flat(T.FACE, Vector4.ZERO))
-	add_child(bar)
-	_status_msg = _status_cell(bar, Vector2(0, 0), 300)
-	_status_tile = _status_cell(bar, Vector2(0, 0), 176)
-	_status_cost = _status_cell(bar, Vector2(0, 0), 108)
-	_status_msg.text = "Ready"
-	_build_grip(bar)
-
-
-## The status bar's corner grip, as every window of 1998 had one; its dots make a little
+## The window's corner grip, as every one of 1998 had; its dots make a little
 ## cube, and a click on it turns the map into the camp in 3D (and back). No tooltip.
-func _build_grip(bar: Control) -> void:
+func _build_grip() -> void:
 	_grip = Control.new()
 	_grip.name = "Grip"
-	_grip.size = Vector2(16, 16)
+	_grip.size = Vector2(18, TICKER_H)
 	_grip.mouse_filter = Control.MOUSE_FILTER_STOP
 	_grip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_grip.draw.connect(_draw_grip)
@@ -647,16 +332,15 @@ func _build_grip(bar: Control) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_grip.accept_event()
 			toggle_3d())
-	bar.add_child(_grip)
+	add_child(_grip)
 
 
 func _draw_grip() -> void:
 	var lit: bool = _map3d != null and (_map3d.on or _map3d.busy())
-	if _grip_hover or lit:
-		_grip.draw_style_box(T.box("well" if lit else "thin_raised", T.FACE, Vector4.ZERO), Rect2(Vector2.ZERO, _grip.size))
+	_grip.draw_style_box(T.box("well" if lit else "thin_raised", T.LIGHT if _grip_hover else T.FACE, Vector4.ZERO), Rect2(Vector2.ZERO, _grip.size))
 	# A cube's edges in the size grip's embossed dots (a light pixel, its shadow under
 	# it); on, its faces lit blue.
-	var o := Vector2(2, 1)
+	var o := Vector2(3, 2)
 	var top := Vector2(6, 1)
 	var ul := Vector2(1, 4)
 	var ur := Vector2(11, 4)
@@ -715,92 +399,15 @@ func _store(key: String, value: Variant) -> void:
 		s.call("store", key, value)
 
 
-func _status_cell(bar: Control, pos: Vector2, w: float) -> Label:
-	var well := Panel.new()
-	well.add_theme_stylebox_override("panel", T.box("well", T.FACE, Vector4.ZERO))
-	well.position = pos
-	well.size = Vector2(w, 18)
-	well.clip_contents = true
-	bar.add_child(well)
-	var l := Label.new()
-	l.position = Vector2(4, 2)
-	l.size = Vector2(w - 8, 14)
-	l.clip_text = true
-	well.add_child(l)
-	return l
-
-
 # ── tools ────────────────────────────────────────────────────────────────────
 
-## The catalogue's page when a category has more cards than its row takes (the Decor with a
-## sponsor's billboard: they ran off the row's end, 1. 12.); arrows at the row's ends turn it.
-var _cat_page := 0
-const ARROW_W := 18
-
-
-func _open_category(cid: String) -> void:
-	if cid != _active_cat:
-		_ui("card" if cid != "" else "close")
-		_cat_page = 0
-	_active_cat = cid
-	for k in _cat_buttons:
-		_cat_buttons[k].set_pressed_no_signal(k == cid)
-	for c in _cards.get_children():
-		c.queue_free()
-	if not cid.is_empty():
-		_cat_open = 0.0
-		for cat in CATEGORIES:
-			if cat["id"] == cid:
-				var all: Array = (cat["items"] as Array).filter(func(t): return _offered(str(t)))
-				var items := all
-				var avail := maxf(200.0, size.x - 8.0)
-				# More than the row takes at their narrowest: a page of them, arrows either end.
-				var per := int(floor((avail + 3.0) / float(CARD_MIN_W + 3)))
-				var paged := all.size() > per
-				if paged:
-					per = maxi(1, int(floor((avail - 2.0 * float(ARROW_W + 3) + 3.0) / float(CARD_MIN_W + 3))))
-					var pages := int(ceil(float(all.size()) / float(per)))
-					_cat_page = clampi(_cat_page, 0, pages - 1)
-					items = all.slice(_cat_page * per, (_cat_page + 1) * per)
-					_cards.add_child(_page_arrow(-1, _cat_page > 0))
-				var n: int = items.size()
-				var w := clampi(int(floor((avail - 3.0 * float(n - 1)) / float(maxi(1, n)))), CARD_MIN_W, CARD_W)
-				if paged:
-					w = CARD_MIN_W
-				var i := 0
-				for t in items:
-					var card := _make_card(str(t), w)
-					card.set_meta("appear", 0.06 * float(i))
-					card.modulate.a = 0.0
-					_cards.add_child(card)
-					i += 1
-				if paged:
-					_cards.add_child(_page_arrow(1, (_cat_page + 1) * per < all.size()))
-	_layout()
-
-
-## An arrow at the catalogue row's end that turns its page (`step` -1 back, 1 on).
-func _page_arrow(step: int, on: bool) -> Button:
-	var b := Button.new()
-	b.text = "<" if step < 0 else ">"
-	b.custom_minimum_size = Vector2(ARROW_W, 0)
-	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.focus_mode = Control.FOCUS_NONE
-	b.disabled = not on
-	b.pressed.connect(func():
-		_cat_page += step
-		_ui("card")
-		_open_category(_active_cat))
-	return b
-
-
 func _click() -> void:
-	_ui("button")
+	ui_sound("button")
 
 
 ## One of Builder's own sounds (button, card, open, close, tool, deny), from the PC's
 ## speaker: as loud as the room has it (os_shell.sound_db).
-func _ui(id: String, db := -10.0) -> void:
+func ui_sound(id: String, db := -10.0) -> void:
 	var path := UI_SFX % id
 	if not ResourceLoader.exists(path):
 		path = "res://assets/sfx/os98/click.mp3"
@@ -821,7 +428,7 @@ func _ui(id: String, db := -10.0) -> void:
 
 ## The map to a place (the message line's click): there, and its card if it has one.
 func _go_to(coord: Vector2i) -> void:
-	_ui("open")
+	ui_sound("open")
 	_map_panel.debug_center_on(coord)
 	var info: Dictionary = _map_panel.structure_at(coord)
 	if not info.is_empty():
@@ -832,7 +439,7 @@ func _go_to(coord: Vector2i) -> void:
 
 ## A sponsor's billboard is in the catalogue only while an accepted deal waits for it
 ## (core/systems/sponsor_rules.gd; 1. 12. „Týdně, dokud stojí“).
-func _offered(type: String) -> bool:
+func offered(type: String) -> bool:
 	if type != SPONSOR.TYPE:
 		return true
 	var st = INSTANCE.core(self).get_state()
@@ -841,7 +448,7 @@ func _offered(type: String) -> bool:
 
 ## The camp's Atlas rating has not opened this blueprint yet: the stars and reviews it
 ## needs ({} when it is open).
-func _locked(type: String) -> Dictionary:
+func locked(type: String) -> Dictionary:
 	var main0 := INSTANCE.main_of(self) if get_tree() != null else null
 	var g0 = main0.get("_goggle") if main0 != null else null
 	if g0 != null and bool(g0.get("all_open")):
@@ -858,10 +465,10 @@ func _locked(type: String) -> Dictionary:
 
 func _select(tool: String) -> void:
 	if tool != "" and _night_view:
-		_ui("button", -16.0)
+		ui_sound("button", -16.0)
 		return
-	var lock := _locked(tool)
-	if lock.is_empty() and _fresh_has(tool):
+	var lock := locked(tool)
+	if lock.is_empty() and is_new(tool):
 		# Picked once: it is not new any more.
 		(_blueprints_state()["fresh"] as Array).erase(tool)
 		_save_blueprints()
@@ -871,26 +478,30 @@ func _select(tool: String) -> void:
 	if not lock.is_empty():
 		message_requested.emit("Builder 98", "This blueprint is for Stavitel partner camps.\n\nIt opens when your camp has %d guests at once." % int(lock["guests"]), "info")
 		return
-	_ui("tool" if tool != "" else "button")
+	ui_sound("tool" if tool != "" else "button")
 	_selected = tool
-	if tool != "" and not _insp.is_empty():
-		_close_inspector()
-	for k in _tool_buttons:
-		_tool_buttons[k].set_pressed_no_signal(k == tool)
-	for c in _cards.get_children():
-		c.queue_redraw()
+	if tool != "":
+		_put_away()
 	_map_panel.set_selected_building(tool)
+	_palette.show_selected(tool, tool != "" and _map_panel.can_rotate(tool))
 	if not tool.is_empty():
 		_map_panel.call_deferred("grab_focus")
-	_refresh_cost()
-	_refresh_info_card()
+
+
+## The open card, a building's or a guest's, goes away.
+func _put_away() -> void:
+	_close_inspector()
+	_close_guest_card()
 
 
 func _set_overlay(id: String) -> void:
 	_map_panel.set_overlay(id)
-	if _overlay_btn != null:
-		_overlay_btn.set_pressed_no_signal(_map_panel.overlay != "")
-		_overlay_btn.tooltip_text = "Map overlay: %s  (O for the next)" % OVERLAY_SHORT.get(_map_panel.overlay, "Off")
+	_palette.show_overlay(_map_panel.overlay != "", "Map overlay: %s  (O for the next)" % OVERLAY_SHORT.get(_map_panel.overlay, "Off"))
+
+
+func _next_overlay() -> void:
+	var all: Array = _map_panel.OVERLAYS
+	_set_overlay(str(all[(all.find(_map_panel.overlay) + 1) % all.size()]))
 
 
 ## The keys, while Builder is on the screen (and not under its title picture).
@@ -908,15 +519,13 @@ func _input(event: InputEvent) -> void:
 	if k >= KEY_A and k <= KEY_Z:
 		_cheat_key(char(k))
 	if CATEGORY_KEYS.has(event.keycode):
-		var cid := str(CATEGORY_KEYS[event.keycode])
-		_open_category("" if _active_cat == cid else cid)
+		_palette.open(str(CATEGORY_KEYS[event.keycode]))
 	elif TOOL_KEYS.has(k):
 		var tool := str(TOOL_KEYS[k])
-		_open_category("")
 		_select("" if _selected == tool else tool)
 	elif k == KEY_O:
 		_click()
-		_set_overlay(str(_map_panel.OVERLAYS[(_map_panel.OVERLAYS.find(_map_panel.overlay) + 1) % _map_panel.OVERLAYS.size()]))
+		_next_overlay()
 	elif k == KEY_G:
 		_click()
 		toggle_graphs()
@@ -929,10 +538,8 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_X or k == KEY_DELETE or k == KEY_BACKSPACE:
 		if _selected != "":
 			_select("")
-		elif not _insp.is_empty():
-			_close_inspector()
-		elif _active_cat != "":
-			_open_category("")
+		elif not _insp.is_empty() or _gcard_id >= 0:
+			_put_away()
 		else:
 			return
 	else:
@@ -954,30 +561,43 @@ func _build_inspector() -> void:
 	add_child(_inspect)
 	var defs := [["upgrade", "Upgrade"], ["crew", "Send the crew"], ["demolish", "Demolish"], ["rack", "GuestRack"], ["lamp", "Put a lamp here"]]
 	for i in defs.size():
-		var b := Button.new()
-		b.text = str(defs[i][1])
-		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(6 + (i % 2) * 136, INSP_SIZE.y - 50 + (i / 2) * 24)
-		b.size = Vector2(134, 22)
 		var id := str(defs[i][0])
+		var b := _card_button(_inspect, str(defs[i][1]), Rect2(6 + (i % 2) * 136, INSP_SIZE.y - 50 + (i / 2) * 24, 134, 22))
 		b.pressed.connect(func(): _insp_action(id))
-		_inspect.add_child(b)
 		_insp_btns[id] = b
-	var close := Button.new()
-	close.text = "x"
-	close.focus_mode = Control.FOCUS_NONE
-	close.position = Vector2(INSP_SIZE.x - 21, 4)
-	close.size = Vector2(16, 14)
-	close.pressed.connect(_close_inspector)
-	_inspect.add_child(close)
+	_card_close(_inspect).pressed.connect(_close_inspector)
+
+
+## A button on a card of the map's. Its size waits for the theme: outside the tree a button
+## is measured in Godot's own font and stays as tall as that.
+func _card_button(card: Control, text: String, r: Rect2) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.position = r.position
+	b.clip_text = true
+	b.ready.connect(func(): b.set_deferred("size", r.size))
+	card.add_child(b)
+	return b
+
+
+## The card's little cross, in its title band.
+func _card_close(card: Control) -> Button:
+	var b := _card_button(card, "", Rect2(card.size.x - 21, 5, 15, 13))
+	b.draw.connect(func():
+		var o := Vector2(4, 3) + (Vector2.ONE if b.is_pressed() else Vector2.ZERO)
+		for i in 7:
+			b.draw_rect(Rect2(o + Vector2(i, i), Vector2(2, 1)), T.TEXT)
+			b.draw_rect(Rect2(o + Vector2(6 - i, i), Vector2(2, 1)), T.TEXT))
+	return b
 
 
 func _on_building_clicked(info: Dictionary) -> void:
 	_close_guest_card()
 	if not info.is_empty():
-		_ui("open")
+		ui_sound("open")
 	elif not _insp.is_empty():
-		_ui("close")
+		ui_sound("close")
 	_insp = info
 	_inspect.visible = not info.is_empty()
 	if _inspect.visible:
@@ -987,7 +607,7 @@ func _on_building_clicked(info: Dictionary) -> void:
 
 func _close_inspector() -> void:
 	if not _insp.is_empty():
-		_ui("close")
+		ui_sound("close")
 	_insp = {}
 	_inspect.visible = false
 	_map_panel.inspect_origin = Vector2i(-1, -1)
@@ -1023,23 +643,12 @@ func _build_guest_card() -> void:
 	_gcard.visible = false
 	_gcard.draw.connect(_draw_guest_card)
 	add_child(_gcard)
-	_follow_btn = Button.new()
-	_follow_btn.text = "Follow"
+	_follow_btn = _card_button(_gcard, "Follow", Rect2(GCARD_SIZE.x - 82, GCARD_SIZE.y - 28, 76, 22))
 	_follow_btn.toggle_mode = true
-	_follow_btn.focus_mode = Control.FOCUS_NONE
-	_follow_btn.position = Vector2(GCARD_SIZE.x - 82, GCARD_SIZE.y - 28)
-	_follow_btn.size = Vector2(76, 22)
 	_follow_btn.toggled.connect(func(on: bool):
 		_click()
 		_following = on)
-	_gcard.add_child(_follow_btn)
-	var close := Button.new()
-	close.text = "x"
-	close.focus_mode = Control.FOCUS_NONE
-	close.position = Vector2(GCARD_SIZE.x - 21, 4)
-	close.size = Vector2(16, 14)
-	close.pressed.connect(_close_guest_card)
-	_gcard.add_child(close)
+	_card_close(_gcard).pressed.connect(_close_guest_card)
 
 
 func _on_guest_clicked(id: int) -> void:
@@ -1060,7 +669,7 @@ func _on_guest_clicked(id: int) -> void:
 
 func _close_guest_card() -> void:
 	if _gcard_id >= 0:
-		_ui("close")
+		ui_sound("close")
 	_gcard_id = -1
 	_following = false
 	if _gcard != null:
@@ -1156,7 +765,7 @@ func _draw_guest_card() -> void:
 		var ny := y + 24.0 + float(i / 2) * 13.0
 		var v := clampf(float(needs.get(NEED_SHORT[i][0], 100.0)) / 100.0, 0.0, 1.0)
 		c.draw_string(T.FONT, Vector2(nx, ny + 9), tr(str(NEED_SHORT[i][1])), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, T.SHADOW)
-		var bar := Rect2(nx + 34, ny + 1, 62, 8)
+		var bar := Rect2(nx + 42, ny + 1, 56, 8)
 		c.draw_rect(bar, Color8(60, 60, 60))
 		var col := Color8(40, 170, 40) if v > 0.6 else (Color8(220, 160, 0) if v > 0.3 else Color8(200, 30, 20))
 		c.draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * v), bar.size.y)), col)
@@ -1196,7 +805,7 @@ func _refresh_inspector() -> void:
 	var fp: Vector2i = _insp.get("footprint", Vector2i.ONE)
 	var def = INSTANCE.core(self).registry.get_def(StringName(t)) if INSTANCE.core(self).registry != null else null
 	var key := "%d:%d" % [o.x, o.y]
-	var v := {"title": _nice_type(t, def), "sub": "", "lines": [], "icon": _texture(str(ITEM_ICONS.get(_base_type(t), ""))), "type": t}
+	var v := {"title": _nice_type(t, def), "sub": "", "lines": [], "icon": _texture(str(CATALOGUE.ITEM_ICONS.get(_base_type(t), ""))), "type": t}
 	var lines: Array = []
 	var m := _main()
 	# Lodgings: the room, who is in it, how many beds, what is still to do.
@@ -1215,11 +824,11 @@ func _refresh_inspector() -> void:
 		# A path: whether it is lit; the lamp is put on it from here.
 		var lit := bool(_insp.get("lamp", false))
 		v["title"] = tr("Path with a lamp") if lit else tr("Path")
-		v["icon"] = _tool_art("lamp_post" if lit else "path")
-		v["sub"] = tr(str(BLURBS["lamp_post" if lit else "path"]))
+		v["icon"] = CATALOGUE.tool_art("lamp_post" if lit else "path")
+		v["sub"] = tr(str(CATALOGUE.BLURBS["lamp_post" if lit else "path"]))
 		lines.append([tr("Light"), tr("lit at night") if lit else tr("dark at night"), Color8(0, 110, 0) if lit else Color8(150, 100, 0)])
-	elif BLURBS.has(_base_type(t)):
-		v["sub"] = tr(str(BLURBS[_base_type(t)]))
+	elif CATALOGUE.BLURBS.has(_base_type(t)):
+		v["sub"] = tr(str(CATALOGUE.BLURBS[_base_type(t)]))
 	# A toilet or shower block: how clean it is (the guests' use soils it).
 	if t == "toilet_block" or t == "shower_block":
 		var cell: Dictionary = INSTANCE.core(self).get_state().grid.cells.get(o, {})
@@ -1286,8 +895,8 @@ func _refresh_inspector() -> void:
 			(_insp_btns[id] as Button).visible = false
 	var lb: Button = _insp_btns["lamp"]
 	lb.visible = t == "path" and not bool(_insp.get("lamp", false))
-	lb.text = "Put a lamp here  $%d" % _cost("lamp_post")
-	lb.disabled = INSTANCE.core(self).get_money() < _cost("lamp_post")
+	lb.text = "Put a lamp here  $%d" % cost("lamp_post")
+	lb.disabled = INSTANCE.core(self).get_money() < cost("lamp_post")
 	lb.visible = lb.visible and not _night_view
 	# The buttons that are there, two to a row from the bottom up, no gaps.
 	var shown: Array = []
@@ -1319,7 +928,7 @@ func _base_type(t: String) -> String:
 
 
 func _nice_type(t: String, def) -> String:
-	var name := tr(str(SHORT_NAMES.get(_base_type(t), def.display_name.split(" (")[0] if def != null else t)))
+	var name := tr(str(CATALOGUE.SHORT_NAMES.get(_base_type(t), def.display_name.split(" (")[0] if def != null else t)))
 	var lv := t.get_slice("_", 1)
 	if (t.begins_with("tent") or t.begins_with("cabin") or t.begins_with("caravan")) and lv.is_valid_int():
 		name += LANG.f("  Lv%s", lv)
@@ -1427,116 +1036,7 @@ func _draw_inspector() -> void:
 		y += 14.0
 
 
-const PADLOCK_TEX := "res://assets/textury/os98/icons/padlock_16.png"
-const STAR_TEX := "res://assets/textury/os98/web/star_full.png"
-var _padlock: Texture2D = load(PADLOCK_TEX) if ResourceLoader.exists(PADLOCK_TEX) else null
-var _star: Texture2D = load(STAR_TEX) if ResourceLoader.exists(STAR_TEX) else null
-
-
-func _make_card(type: String, w: int = CARD_W) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(w, 58)
-	# Narrow cards: a smaller picture, and the shortest name if the short one is too long.
-	var box_side := 46.0 if w >= 130 else 36.0
-	var text_x := box_side + 6.0
-	var text_w := float(w) - text_x - 2.0
-	var label := tr(str(SHORT_NAMES.get(type, type)))
-	# The shortest name (its own word where a language has one: "tiny|", the Czech
-	# "Hamaka"), not a name cut off at the card's edge (the playtest of 30. 10.).
-	if T.FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x > text_w:
-		label = tr(str(TINY_NAMES.get(type, SHORT_NAMES.get(type, type))), "tiny")
-	c.mouse_filter = Control.MOUSE_FILTER_STOP
-	c.tooltip_text = _tooltip(type)
-	c.set_meta("hover", false)
-	var icon := _item_icon(type)
-	c.mouse_entered.connect(func():
-		c.set_meta("hover", true)
-		_hover_card = type
-		c.queue_redraw()
-		_refresh_info_card()
-	)
-	c.mouse_exited.connect(func():
-		c.set_meta("hover", false)
-		if _hover_card == type:
-			_hover_card = ""
-		c.queue_redraw()
-		_refresh_info_card()
-	)
-	c.draw.connect(func():
-		var on := _selected == type
-		var hov := bool(c.get_meta("hover"))
-		var face := Color8(208, 208, 208) if on else (Color8(206, 214, 232) if hov else T.FACE)
-		c.draw_style_box(T.box("pressed" if on else "raised", face, Vector4.ZERO), Rect2(Vector2.ZERO, c.size))
-		var o := Vector2(1, 1) if on else (Vector2(0, -1) if hov else Vector2.ZERO)
-		if icon != null:
-			var isz := icon.get_size()
-			var box := Vector2(box_side, box_side)
-			var k := minf(box.x / isz.x, box.y / isz.y)
-			var d := (isz * k).floor()
-			c.draw_texture_rect(icon, Rect2(Vector2(5, 6 + (46.0 - box_side) * 0.5) + o + ((box - d) * 0.5).floor(), d), false)
-		var afford = INSTANCE.core(self).get_money() >= _cost(type)
-		var lock := _locked(type)
-		if lock.is_empty() and _fresh_has(type):
-			_draw_unlock(c, type, text_x, text_w, label, o, afford)
-			return
-		if not lock.is_empty():
-			# Greyed, a padlock on the picture, the rating it waits for.
-			c.draw_rect(Rect2(Vector2(3, 3), c.size - Vector2(6, 6)), Color(0.75, 0.75, 0.75, 0.55))
-			if _padlock != null:
-				c.draw_texture_rect(_padlock, Rect2(Vector2(4, c.size.y - 20), Vector2(16, 16)), false)
-			c.draw_string(T.FONT_BOLD, Vector2(text_x, 17), label, HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT_DISABLED)
-			if lock.has("registered"):
-				c.draw_string(T.FONT_BOLD, Vector2(text_x, 32), tr("Registered"), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, Color8(150, 100, 0))
-				c.draw_string(T.FONT, Vector2(text_x, 47), tr("copies only"), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT_DISABLED)
-				return
-			# The guests in the camp it waits for.
-			c.draw_string(T.FONT_BOLD, Vector2(text_x, 32), LANG.f("%d guests", int(lock["guests"])), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, Color8(150, 100, 0))
-			c.draw_string(T.FONT, Vector2(text_x, 47), tr("in the camp"), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT_DISABLED)
-			return
-		c.draw_string(T.FONT_BOLD, Vector2(text_x, 17) + o, label, HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT)
-		c.draw_string(T.FONT, Vector2(text_x, 32) + o, LANG.money("$%d" % _cost(type)), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT if afford else Color8(160, 0, 0))
-		c.draw_string(T.FONT, Vector2(text_x, 47) + o, _fit_line(_stat_line(type), text_w), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, Color8(70, 70, 90))
-	)
-	c.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_select("" if _selected == type else type)
-	)
-	return c
-
-
-## A line of "a, b, c" that fits `w`: the last parts dropped, never a word cut off.
-static func _fit_line(line: String, w: float) -> String:
-	var parts := line.split(", ")
-	while parts.size() > 1 and T.FONT.get_string_size(", ".join(parts), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x > w:
-		parts.remove_at(parts.size() - 1)
-	return ", ".join(parts)
-
-
-## One short line under the price: beds, power, size.
-func _stat_line(type: String) -> String:
-	var def = INSTANCE.core(self).registry.get_def(StringName(type)) if INSTANCE.core(self).registry != null else null
-	if def == null:
-		return ""
-	var bits: Array = []
-	if int(def.capacity) > 0:
-		bits.append(LANG.f("%d bed%s", [int(def.capacity), "" if int(def.capacity) == 1 else "s"]))
-	if int(def.power_use) > 0:
-		bits.append(tr("power"))
-	if def.footprint != Vector2i.ONE:
-		bits.append("%dx%d" % [def.footprint.x, def.footprint.y])
-	# What a business fills, the most first (the guests' needs: food, drink, fun, wash).
-	if BusinessRules.is_business(type):
-		var fills: Array = []
-		for need in def.guest_services:
-			if float(def.guest_services[need]) >= 20.0:
-				fills.append([float(def.guest_services[need]), {"hunger": "food", "thirst": "drink", "fun": "fun", "hygiene": "wash"}.get(str(need), str(need))])
-		fills.sort_custom(func(a, b) -> bool: return float(a[0]) > float(b[0]))
-		if not fills.is_empty():
-			bits.push_front(", ".join(fills.map(func(f) -> String: return tr(str(f[1])))))
-	return ", ".join(bits)
-
-
-# ── the splash and the info card ─────────────────────────────────────────────
+# ── the splash ───────────────────────────────────────────────────────────────
 
 func _build_splash() -> void:
 	_ensure_sw()
@@ -1562,72 +1062,20 @@ func _licensee() -> String:
 	return n if n != "" else tr("Camp Cerne Jezero")
 
 
-func _build_info() -> void:
-	_info = Control.new()
-	_info.size = Vector2(250, 66)
-	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_info.visible = false
-	_info.draw.connect(_draw_info)
-	add_child(_info)
+## How many of a thing the camp has (every level of a lodging; trees and paths not counted).
+func standing(type: String) -> int:
+	var st = INSTANCE.core(self).get_state()
+	if st == null or type == "path" or type == "plot" or type.begins_with("tree"):
+		return 0
+	var n := 0
+	for c in st.grid.cells:
+		var d: Dictionary = st.grid.cells[c]
+		if d.get("root_coord", c) == c and _base_type(str(d.get("type", ""))) == _base_type(type):
+			n += 1
+	return n
 
 
-func _refresh_info_card() -> void:
-	if _info == null:
-		return
-	var t := _hover_card if _hover_card != "" else _selected
-	_info.visible = t != ""
-	_info.set_meta("type", t)
-	_info.queue_redraw()
-
-
-func _draw_info() -> void:
-	var t := str(_info.get_meta("type", ""))
-	if t == "":
-		return
-	var r := Rect2(Vector2.ZERO, _info.size)
-	_info.draw_style_box(T.box("window", T.FACE, Vector4.ZERO), r)
-	var icon := _item_icon(t)
-	if icon == null and t in TOOLS:
-		icon = _tool_art(t)
-	if icon != null:
-		var isz := icon.get_size()
-		var k := minf(52.0 / isz.x, 52.0 / isz.y)
-		var d := (isz * k).floor()
-		_info.draw_rect(Rect2(6, 6, 56, 54), Color8(40, 56, 40))
-		_info.draw_texture_rect(icon, Rect2(Vector2(8, 7) + ((Vector2(52, 52) - d) * 0.5).floor(), d), false)
-	var x := 70.0
-	_info.draw_string(T.FONT_BOLD, Vector2(x, 17), tr(str(SHORT_NAMES.get(t, t))), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, T.TEXT)
-	var cost := _cost(t)
-	if cost > 0:
-		var afford = INSTANCE.core(self).get_money() >= cost
-		var ct := LANG.money("$%d" % cost)
-		var cw := T.FONT_BOLD.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x
-		_info.draw_string(T.FONT_BOLD, Vector2(_info.size.x - cw - 8, 17), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, Color8(0, 110, 0) if afford else Color8(170, 0, 0))
-	T.FONT.draw_multiline_string(_info.get_canvas_item(), Vector2(x, 31), tr(str(BLURBS.get(t, ""))), HORIZONTAL_ALIGNMENT_LEFT, _info.size.x - x - 8, T.FONT_SIZE, 2, T.TEXT)
-	var stats := _stat_line(t)
-	if stats != "":
-		_info.draw_string(T.FONT, Vector2(x, 60), stats, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, Color8(60, 60, 110))
-
-
-func _tooltip(type: String) -> String:
-	var def = INSTANCE.core(self).registry.get_def(StringName(type)) if INSTANCE.core(self).registry != null else null
-	var t := "%s  -  $%d\n%s" % [SHORT_NAMES.get(type, type), _cost(type), BLURBS.get(type, "")]
-	if def != null:
-		var bits: Array = []
-		if int(def.capacity) > 0:
-			bits.append("%d bed(s)" % int(def.capacity))
-		if int(def.power_use) > 0:
-			bits.append("uses power")
-		if float(def.fun_delta) > 0.0:
-			bits.append("fun")
-		if def.footprint != Vector2i.ONE:
-			bits.append("%dx%d" % [def.footprint.x, def.footprint.y])
-		if not bits.is_empty():
-			t += "\n" + ", ".join(bits)
-	return t
-
-
-func _cost(type: String) -> int:
+func cost(type: String) -> int:
 	# The land tool: the next strip's price (plot_rules.gd).
 	if type == "plot":
 		var st = INSTANCE.core(self).get_state()
@@ -1644,19 +1092,14 @@ var _card_t := 0.0
 
 ## The land tool only while the camp has land to buy (a sandbox's plot, plot_rules.gd).
 func _show_plot_tool() -> void:
-	var b: Button = _tool_buttons.get("plot")
-	if b == null:
-		return
 	var st = INSTANCE.core(self).get_state()
 	var has := st != null and st.plot is Dictionary and not (st.plot.get("rect", []) as Array).is_empty()
-	if b.visible != has:
-		b.visible = has
-		if not has and _selected == "plot":
-			_select("")
+	_palette.show_plot(has)
+	if not has and _selected == "plot":
+		_select("")
 
 
 func _process(delta: float) -> void:
-	_show_plot_tool()
 	_deny_cd -= delta
 	_tick_night()
 	if _inspect != null and _inspect.visible:
@@ -1668,8 +1111,9 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.5
+		_show_plot_tool()
 		_refresh_info()
-	_tick_odo(delta)
+	_palette.tick(delta)
 	_tick_news(delta)
 	_tick_guest_card(delta)
 	_tick_coins(delta)
@@ -1684,20 +1128,6 @@ func _process(delta: float) -> void:
 		_restore_3d = false
 		if bool(_shell_stored("builder_3d", false)) and _map3d.enter(true):
 			_grip.queue_redraw()
-	if _catalogue != null and _catalogue.visible and _cat_open < 1.0:
-		_cat_open = minf(1.0, _cat_open + delta * 7.0)
-		_layout()
-	if not _unlock_from.is_empty() and _cards != null and _catalogue != null and _catalogue.visible:
-		for c in _cards.get_children():
-			c.queue_redraw()
-	if _cards != null and _catalogue != null and _catalogue.visible:
-		for c in _cards.get_children():
-			if c.has_meta("appear"):
-				var at := float(c.get_meta("appear")) - delta
-				c.set_meta("appear", at)
-				if at <= 0.0:
-					c.modulate.a = 1.0
-					c.remove_meta("appear")
 	if _splash != null and _splash_t >= 0.0:
 		_splash_t += delta
 		_splash.t = _splash_t
@@ -1706,58 +1136,6 @@ func _process(delta: float) -> void:
 			_splash.queue_free()
 			_splash = null
 			splash_finished.emit()
-
-
-func _tick_odo(delta: float) -> void:
-	if _odo == null:
-		return
-	var target := float(INSTANCE.core(self).get_money())
-	if _odo_v < 0.0:
-		# The first look: the sum as it is (it was drawn once before it knew it: "$0").
-		_odo_v = target
-		_odo.queue_redraw()
-	if absf(target - _odo_v) > 0.01:
-		var step := maxf(4.0, absf(target - _odo_v) * 3.5) * delta
-		_odo_dir = 1 if target > _odo_v else -1
-		_odo_v = move_toward(_odo_v, target, step)
-		_odo_flash = 0.8
-		_odo.queue_redraw()
-	elif _odo_flash > 0.0:
-		_odo_flash -= delta
-		if _odo_flash <= 0.0:
-			_odo.queue_redraw()
-
-
-func _draw_odo() -> void:
-	var v := maxf(0.0, _odo_v)
-	# In Czech the wheels count crowns (lang.gd CROWNS_PER_DOLLAR).
-	if LANG.is_czech():
-		v *= LANG.CROWNS_PER_DOLLAR
-	var whole := int(floor(v))
-	var frac := v - float(whole)
-	var col := Color8(80, 255, 80)
-	if _odo_flash > 0.0:
-		col = Color8(170, 255, 140) if _odo_dir > 0 else Color8(255, 96, 80)
-	var text := LANG.group_thousands(whole) + " Kč" if LANG.is_czech() else "$" + _group(whole)
-	var cw := 7.0
-	var h := _odo.size.y
-	var x := _odo.size.x
-	var place := 0
-	for i in range(text.length() - 1, -1, -1):
-		var ch := text[i]
-		x -= cw if ch.is_valid_int() else T.FONT_BOLD.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x + 1.0
-		if not ch.is_valid_int():
-			_odo.draw_string(T.FONT_BOLD, Vector2(x, 12), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, col)
-			continue
-		var d := int(ch)
-		# A wheel turns while every wheel under it stands on 9 (and the last one always).
-		var p10 := int(pow(10, place))
-		var roll := frac if place == 0 or whole % p10 == p10 - 1 else 0.0
-		roll = floorf(roll * 4.0) / 4.0
-		_odo.draw_string(T.FONT_BOLD, Vector2(x, 12 - roll * h), str(d), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, col)
-		if roll > 0.0:
-			_odo.draw_string(T.FONT_BOLD, Vector2(x, 12 + (1.0 - roll) * h), str((d + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, col)
-		place += 1
 
 
 ## A guest paid for their room: coins from the room to the cash.
@@ -1810,7 +1188,7 @@ func _tick_coins(delta: float) -> void:
 		_coins[i]["t"] = float(_coins[i]["t"]) + delta
 		if float(_coins[i]["t"]) >= float(_coins[i]["life"]):
 			_coins.remove_at(i)
-			_odo_flash = 0.8
+			_palette.cash.light()
 	if not _coins.is_empty() or _coin_layer.has_meta("drawn"):
 		_coin_layer.queue_redraw()
 		if _coins.is_empty():
@@ -1818,7 +1196,7 @@ func _tick_coins(delta: float) -> void:
 
 
 func _launch_coins(coord: Vector2i, amount: int) -> void:
-	if _map_panel == null or _odo == null or not is_visible_in_tree() or amount <= 0:
+	if _map_panel == null or not is_visible_in_tree() or amount <= 0:
 		return
 	var p: Vector2 = _map_panel.cell_screen_point(coord)
 	if not p.is_finite():
@@ -1835,11 +1213,11 @@ func _launch_coins(coord: Vector2i, amount: int) -> void:
 
 ## Each coin on an arc to the cash, turning in four steps (face, edge, back, edge).
 func _draw_coins() -> void:
-	if _coin_tex == null or _odo == null:
+	if _coin_tex == null:
 		return
 	_coin_layer.set_meta("drawn", true)
 	var to_layer := _coin_layer.get_global_transform().affine_inverse()
-	var target: Vector2 = to_layer * (_odo.get_global_transform() * (_odo.size * 0.5))
+	var target: Vector2 = to_layer * (_palette.cash.get_global_transform() * (_palette.cash.size * 0.5))
 	for c in _coins:
 		var t := float(c["t"])
 		if t < 0.0:
@@ -1893,9 +1271,9 @@ func toggle_graphs() -> void:
 	if _graphs != null and is_instance_valid(_graphs):
 		_graphs.queue_free()
 		_graphs = null
-		_ui("close")
+		ui_sound("close")
 		return
-	_ui("open")
+	ui_sound("open")
 	_graphs = load("res://scripts/builder/graphs_window.gd").new()
 	add_child(_graphs)
 	_graphs.closed.connect(func():
@@ -1971,7 +1349,8 @@ func _register_dialog() -> void:
 		_save_sw()
 		_map_panel._play("diploma", -9.0)
 		message_requested.emit("Builder 98", "Thank you for registering Builder 98!\n\nRegistered to: Camp Cerne Jezero\nThe Mega gnome is in the Decor catalogue.", "info")
-		_open_category(_active_cat)
+		_palette.open("decor")
+		_palette.redraw()
 	if _sw.key != "":
 		done.call()
 		return
@@ -1986,7 +1365,7 @@ func _cheat_key(ch: String) -> void:
 	_ensure_sw()
 	if _sw == null:
 		return
-	_cheat_undo.append([_selected, _map_panel.overlay, _active_cat])
+	_cheat_undo.append([_selected, _map_panel.overlay, _palette.active])
 	while _cheat_undo.size() > 12:
 		_cheat_undo.pop_front()
 	var cheat: String = _sw.type_key(ch)
@@ -2001,7 +1380,7 @@ func _cheat_key(ch: String) -> void:
 func _after_cheat(before: Array, cheat: String) -> void:
 	_select(str(before[0]))
 	_set_overlay(str(before[1]))
-	_open_category(str(before[2]))
+	_palette.open(str(before[2]))
 	match cheat:
 		"BOHEMIA":
 			INSTANCE.core(self).actions.add_money(5000)
@@ -2147,13 +1526,13 @@ func _show_news(item: Dictionary) -> void:
 	if id.begins_with("tier"):
 		# The paper's picture: the best of what that tier opened.
 		var best := _best_of_tier(int(id.substr(4)))
-		pic = _item_icon(best) if best != "" else _texture("res://assets/textury/os98/icons/atlas.png")
+		pic = item_icon(best) if best != "" else _texture("res://assets/textury/os98/icons/atlas.png")
 	elif id == "caught":
 		pic = _texture("res://assets/textury/os98/web/spotless_banner.png")
 	else:
 		var key := id.rstrip("0123456789")
 		if NEWS_PICTURES.has(key):
-			pic = _item_icon(str(NEWS_PICTURES[key]))
+			pic = item_icon(str(NEWS_PICTURES[key]))
 	if _ticker != null:
 		var diploma := str(item.get("kind", "")) == "diploma"
 		_ticker.add(LANG.f("Your camp won a diploma: %s." if diploma else "Hlubocany Courier: %s", load("res://scripts/builder/courier_news.gd").part(item, "title").rstrip(".")), "medal" if diploma else "cabin")
@@ -2232,8 +1611,6 @@ func _shell_node() -> Node:
 # then on their cards in the catalogue the padlock drops off, the grey goes, and NEW
 # stays on them till they are first picked.
 var _bp: Dictionary = {}
-var _unlock_from: Dictionary = {}     # type -> when its padlock starts to drop (ms), or -1 pending
-const UNLOCK_SEC := 0.9
 
 
 func _goggle_now():
@@ -2254,7 +1631,7 @@ func _save_blueprints() -> void:
 		sh.call("store", "blueprints", _bp.duplicate(true))
 
 
-func _fresh_has(type: String) -> bool:
+func is_new(type: String) -> bool:
 	return (_blueprints_state().get("fresh", []) as Array).has(type)
 
 
@@ -2271,7 +1648,7 @@ func _tier_items(t: int) -> Array:
 
 func _best_of_tier(t: int) -> String:
 	var items := _tier_items(t)
-	items.sort_custom(func(a, b): return _cost(a) > _cost(b))
+	items.sort_custom(func(a, b): return cost(a) > cost(b))
 	return str(items[0]) if not items.is_empty() else ""
 
 
@@ -2294,7 +1671,7 @@ func _check_blueprints() -> void:
 			fresh.append(it)
 	st["fresh"] = fresh
 	_save_blueprints()
-	opened.sort_custom(func(a, b): return _cost(a) > _cost(b))
+	opened.sort_custom(func(a, b): return cost(a) > cost(b))
 	var best: Array = opened.slice(0, 3)
 	_news_queue.append({"kind": "blueprints", "items": best, "more": opened.size() - best.size(), "guests": int(g.TIERS[tier]["guests"]), "all": opened})
 
@@ -2302,58 +1679,25 @@ func _check_blueprints() -> void:
 func _show_blueprints(item: Dictionary) -> void:
 	var rows: Array = []
 	for type in item.get("items", []):
-		rows.append({"type": type, "name": str(SHORT_NAMES.get(type, type)), "price": _cost(str(type)), "icon": _item_icon(str(type))})
+		rows.append({"type": type, "name": str(CATALOGUE.SHORT_NAMES.get(type, type)), "price": cost(str(type)), "icon": item_icon(str(type))})
 	_news_open = load("res://scripts/builder/blueprint_news.gd").new()
 	_news_open.play = func(id: String) -> void:
 		if id == "diploma":
 			_map_panel._play("diploma", -9.0)
 		else:
-			_ui(id)
+			ui_sound(id)
 	_news_open.setup(rows, int(item.get("guests", 0)), int(item.get("more", 0)))
 	add_child(_news_open)
 	var well := _map_panel.get_rect()
 	_news_open.position = (well.position + (well.size - _news_open.size) * 0.5).floor()
 	_news_open.done.connect(func():
 		_click()
-		for t in item.get("all", []):
-			_unlock_from[str(t)] = -1
+		# The palette on the best of them, their padlocks dropping off.
+		if not (item.get("items", []) as Array).is_empty():
+			_palette.show_type(str(item["items"][0]))
+		_palette.unlock(item.get("all", []))
 		_news_open.queue_free()
 		_news_open = null)
-
-
-## A card just opened: the padlock drops off it, the grey goes in steps; then NEW on it.
-func _draw_unlock(c: Control, type: String, text_x: float, text_w: float, label: String, o: Vector2, afford: bool) -> void:
-	var now := Time.get_ticks_msec()
-	if int(_unlock_from.get(type, 0)) == -1:
-		_unlock_from[type] = now
-	var k := 1.0
-	if _unlock_from.has(type):
-		k = clampf(float(now - int(_unlock_from[type])) / (UNLOCK_SEC * 1000.0), 0.0, 1.0)
-		if k >= 1.0:
-			_unlock_from.erase(type)
-		else:
-			k = floorf(k * UNLOCK_SEC * 12.0) / (UNLOCK_SEC * 12.0)
-	c.draw_string(T.FONT_BOLD, Vector2(text_x, 17) + o, label, HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT)
-	c.draw_string(T.FONT, Vector2(text_x, 32) + o, LANG.money("$%d" % _cost(type)), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, T.TEXT if afford else Color8(160, 0, 0))
-	c.draw_string(T.FONT, Vector2(text_x, 47) + o, _stat_line(type), HORIZONTAL_ALIGNMENT_LEFT, text_w, T.FONT_SIZE, Color8(70, 70, 90))
-	if k < 1.0:
-		# The grey off in steps; the padlock springs and drops out of the card.
-		c.draw_rect(Rect2(Vector2(3, 3), c.size - Vector2(6, 6)), Color(0.75, 0.75, 0.75, 0.55 * (1.0 - k)))
-		if _padlock != null:
-			var drop := 0.0 if k < 0.25 else pow((k - 0.25) / 0.75, 2.0) * 60.0
-			var hop := -4.0 * sin(clampf(k / 0.25, 0.0, 1.0) * PI)
-			c.draw_set_transform(Vector2(12, c.size.y - 12 + hop + drop), (k - 0.25) * 2.2 if k > 0.25 else 0.0, Vector2.ONE)
-			c.draw_texture_rect(_padlock, Rect2(Vector2(-8, -8), Vector2(16, 16)), false, Color(1, 1, 1, 1.0 - maxf(0.0, k - 0.7) / 0.3))
-			c.draw_set_transform(Vector2.ZERO)
-		return
-	# NEW, as the tycoons of the time put it on a new ride's button, till it is picked: a
-	# sticker on the picture's corner (over the name it hid the end of it).
-	var tag := tr("NEW")
-	var tw := T.FONT_BOLD.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x
-	var r := Rect2(3, c.size.y - 16, tw + 6, 13)
-	c.draw_rect(r, Color8(200, 24, 24))
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color8(255, 120, 110))
-	c.draw_string(T.FONT_BOLD, Vector2(r.position.x + 3, r.position.y + 11), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, T.WHITE)
 
 
 func _shell_stored(key: String, default: Variant) -> Variant:
@@ -2367,47 +1711,28 @@ func turn_view(step: int) -> void:
 		_map3d.turn(step)
 		return
 	_map_panel.rotate_view(step)
+	_palette.redraw()
 	var s := _shell_node()
 	if s != null:
 		s.call("store", "builder_view", int(_map_panel.view_rot))
 
 
 func _refresh_info() -> void:
-	if _money == null:
+	if _palette == null or not is_inside_tree():
 		return
-	_money.text = "$%s" % _group(INSTANCE.core(self).get_money())
-	var main = INSTANCE.main_of(self)
-	var clock := str(main.call("_time_of_day_string")) if main != null and main.has_method("_time_of_day_string") else "--:--"
-	_clock.text = "Day %d   %s" % [INSTANCE.core(self).get_day(), clock]
-	_refresh_cost()
+	var beds: Dictionary = INSTANCE.guests(self).get_bed_metrics() if GuestManager != null else {}
+	_palette.refresh(INSTANCE.core(self).get_day(), INSTANCE.core(self).get_money(), Vector2i(int(beds.get("occupied", 0)), int(beds.get("capacity", 0))), _map_panel.can_undo())
 	if _inspect != null and _inspect.visible:
 		_refresh_inspector()
 
 
-func _refresh_cost() -> void:
-	if _status_cost == null:
-		return
-	match _selected:
-		"":
-			_status_cost.text = ""
-		"demolish":
-			_status_cost.text = "Trees: free"
-		_:
-			_status_cost.text = "Cost: $%d" % _cost(_selected)
-
-
 func _on_status(text: String, kind: int) -> void:
-	_status_msg.text = text
-	var col := T.TEXT
-	if kind == MAP_PANEL_SCRIPT.STATUS_DENY:
-		col = Color8(160, 0, 0)
-		# A no has its sound (not one per tile of a refused row).
-		if _deny_cd <= 0.0 and is_visible_in_tree():
-			_ui("deny", -9.0)
-			_deny_cd = 0.4
-	elif kind == MAP_PANEL_SCRIPT.STATUS_GOOD:
-		col = Color8(0, 96, 0)
-	_status_msg.add_theme_color_override("font_color", col)
+	if _ticker != null:
+		_ticker.tell(text, kind)
+	# A no has its sound (not one per tile of a refused row).
+	if kind == MAP_PANEL_SCRIPT.STATUS_DENY and _deny_cd <= 0.0 and is_visible_in_tree():
+		ui_sound("deny", -9.0)
+		_deny_cd = 0.4
 
 
 func _site_report() -> String:
@@ -2429,7 +1754,7 @@ func _site_report() -> String:
 				if not k.is_empty():
 					counts[k] = int(counts.get(k, 0)) + 1
 	var beds: Dictionary = INSTANCE.guests(self).get_bed_metrics() if GuestManager != null else {}
-	var t := "Site: Kemp Cerne jezero\nDay %d\n\nBeds: %d (%d free)\nCash: $%s" % [INSTANCE.core(self).get_day(), int(beds.get("capacity", 0)), int(beds.get("free", 0)), _group(INSTANCE.core(self).get_money())]
+	var t := "Site: Kemp Cerne jezero\nDay %d\n\nBeds: %d (%d free)\nCash: $%s" % [INSTANCE.core(self).get_day(), int(beds.get("capacity", 0)), int(beds.get("free", 0)), ODOMETER.grouped(INSTANCE.core(self).get_money())]
 	var guests := 0
 	if GuestManager != null and INSTANCE.guests(self).has_method("get_guest_life_snapshot"):
 		for g in INSTANCE.guests(self).get_guest_life_snapshot():
@@ -2443,7 +1768,7 @@ func _site_report() -> String:
 		t += "\n"
 		for k in counts:
 			if k != "path" and k != "tree":
-				t += "\n%s: %d" % [SHORT_NAMES.get(k, k), counts[k]]
+				t += "\n%s: %d" % [CATALOGUE.SHORT_NAMES.get(k, k), counts[k]]
 	return t
 
 
@@ -2451,9 +1776,9 @@ func _site_report() -> String:
 
 ## A thing's picture in the catalogue, its card and the paper: the map's own of it (from
 ## the 3D model, the side the map's view shows), else the old catalogue picture.
-func _item_icon(type: String) -> Texture2D:
-	var v: Texture2D = _map_panel.card_view(type, int(_map_panel.view_rot)) if _map_panel != null else null
-	return v if v != null else _texture(str(ITEM_ICONS.get(type, "")))
+func item_icon(type: String, side := -1) -> Texture2D:
+	var v: Texture2D = _map_panel.card_view(type, int(_map_panel.view_rot) if side < 0 else side) if _map_panel != null else null
+	return v if v != null else _texture(str(CATALOGUE.ITEM_ICONS.get(type, "")))
 
 
 func _texture(path: String) -> Texture2D:
@@ -2464,139 +1789,3 @@ func _texture(path: String) -> Texture2D:
 	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 	_icon_cache[path] = tex
 	return tex
-
-
-## Small pixel icons for the three plain tools, 12x12 drawn at 2x.
-const TOOL_PIX := {
-	"demolish": [
-		"............",
-		"....YYYY....",
-		"....Y..Y....",
-		"....Y..YYYY.",
-		"B...YYYYYYY.",
-		"BB..YYYYYYY.",
-		"BBBYYYYYYYY.",
-		"BB..YYYYYYY.",
-		"B..KKKKKKKK.",
-		"..KDKDKDKDK.",
-		"...KKKKKKK..",
-		"............"],
-	"path": [
-		"............",
-		".....TT.....",
-		"....TttT....",
-		"...TttdtT...",
-		"..TtdtttdT..",
-		".TttttdtttT.",
-		"..TtdtttdT..",
-		"...TttdtT...",
-		"....TttT....",
-		".....TT.....",
-		"............",
-		"............"],
-	"lamp_post": [
-		"....KKKK....",
-		"...KyyyyK...",
-		"...KyyyyK...",
-		"....KKKK....",
-		".....KK.....",
-		".....GG.....",
-		".....GG.....",
-		".....GG.....",
-		".....GG.....",
-		".....GG.....",
-		"....GGGG....",
-		"...KKKKKK..."],
-}
-const TOOL_PIX_MORE := {
-	"undo": [
-		"............",
-		"...K........",
-		"..KcK.......",
-		".KccKKKKK...",
-		"KcccccccKK..",
-		".KccKKKKcK..",
-		"..KcK...KcK.",
-		"...K....KcK.",
-		".......KcK..",
-		"....KKKcK...",
-		"....KccK....",
-		"....KKK....."],
-	"zoom_in": [
-		"..KKKK......",
-		".KwwwwK.....",
-		"KwwKKwwK....",
-		"KwKKKKwK....",
-		"KwwKKwwK....",
-		".KwwwwK.....",
-		"..KKKKMM....",
-		"......MMM...",
-		".......MMM..",
-		"........MMM.",
-		".........MM.",
-		"............"],
-	"zoom_out": [
-		"..KKKK......",
-		".KwwwwK.....",
-		"KwwwwwwK....",
-		"KwKKKKwK....",
-		"KwwwwwwK....",
-		".KwwwwK.....",
-		"..KKKKMM....",
-		"......MMM...",
-		".......MMM..",
-		"........MMM.",
-		".........MM.",
-		"............"],
-	"map": [
-		"............",
-		"KKKK.KKKK.KK",
-		"KggKKbbbbKgK",
-		"KggKbbbbKggK",
-		"KggKbbbKgggK",
-		"KgggKbbKggrK",
-		"KggggKbKgrgK",
-		"KggggKbKrggK",
-		"KgggKbbKggyK",
-		"KggKbbbKgyyK",
-		"KKK.KKKK.KKK",
-		"............"],
-}
-const PIX_COLORS := {
-	"c": Color8(60, 140, 60), "w": Color8(220, 236, 255), "M": Color8(120, 80, 40),
-	"g": Color8(110, 170, 80), "b": Color8(80, 130, 210), "r": Color8(200, 60, 40),
-	"Y": Color8(240, 200, 0), "K": Color8(20, 20, 20), "D": Color8(110, 110, 110), "B": Color8(150, 150, 160),
-	"T": Color8(110, 80, 40), "t": Color8(200, 170, 110), "d": Color8(160, 130, 80),
-	"y": Color8(255, 240, 140), "G": Color8(90, 90, 96),
-}
-
-
-## The painted toolbar icons, falling back to the little pixel ones.
-func _tool_art(id: String) -> Texture2D:
-	var name: String = {"demolish": "bulldoze", "path": "path", "lamp_post": "lamp"}.get(id, id)
-	var tex := _texture("res://assets/textury/builder/tb2_%s.png" % name)
-	if tex == null:
-		tex = _texture("res://assets/textury/builder/tb_%s.png" % name)
-	return tex if tex != null else _tool_icon(id)
-
-
-func _tool_icon(id: String) -> Texture2D:
-	var rows: Array = TOOL_PIX.get(id, TOOL_PIX_MORE.get(id, []))
-	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in rows.size():
-		var row: String = rows[y]
-		for x in row.length():
-			var ch := row[x]
-			if PIX_COLORS.has(ch):
-				img.fill_rect(Rect2i(x * 2, y * 2, 2, 2), PIX_COLORS[ch])
-	return ImageTexture.create_from_image(img)
-
-
-static func _group(n: int) -> String:
-	var s := str(absi(n))
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.substr(s.length() - 3) + out
-		s = s.substr(0, s.length() - 3)
-	return ("-" if n < 0 else "") + s + out

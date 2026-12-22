@@ -19,9 +19,24 @@ The camp computer, its programs and Builder 98.
   its catalogues F1-F5, O the overlay. A method called `hidden()` clashes with
   CanvasItem's signal: the panel calls `page_hidden()` / `shown()`.
 
-- **The catalogue pages** (1. 12.): a category with more cards than the row takes at their narrowest
-  (Decor with a sponsor's billboard) shows a page of them with `<` `>` at the row's ends
-  (`builder_module._cat_page`, `_page_arrow`); the menu never scrolls.
+- **Builder's palette** (22. 12.): everything but the map stands down the right side
+  (`scripts/builder/palette.gd`): the cash (`odometer.gd`), the camp in miniature
+  (`minimap.gd`), the view's tools, the hand's tools, the tabs and the catalogue, what the
+  pointer is on. Nothing opens over the map but the cards of what you click. The palette only
+  shows and says what was clicked (`tool_picked`, `action`); `builder_module.gd` knows the
+  prices and locks (`cost`, `locked`, `offered`, `is_new`, `item_icon`) and does the work.
+  What is for sale is `catalogue.gd`'s, borrowed by CampMail, Pexeso and the web too. A tab
+  of up to four has wide cards, a fuller one two to a row; more than eight (Decor with a
+  sponsor's billboard) has pages, turned on its heading. The menu never scrolls.
+- **Small pictures on the PC** go through `scripts/os98/small_picture.gd` (cut, scaled once,
+  hard edges); it reads the picture back from the graphics card, so a page of new ones is
+  made ahead (`palette._warm_one`, one a frame).
+- **The minimap draws nothing itself**: the map (`crt_map_panel.draw_minimap`) or the 3D view
+  (`map3d.draw_minimap`) draws it into the palette's frame, `minimap_go(point, frame)` takes a
+  click, `minimap_state()` says when it must be drawn again.
+- **Round the camp on the map is forest** (`scripts/builder/forest_belt.gd`): meshes made with
+  the ground (`_build_ground`), one unit a tile, so a pan or a zoom costs nothing; the row of
+  trees next to the front edges stays off it, or the camp's last buildings would stand behind.
 - **The OS's own words are a real 1998 system's**: it never addresses the player, jokes
   about the story or knows Vera ("do not tell Vera" was rejected). The lore goes in the
   data: file dates and contents, the games' high-score names, the mails, the web, the

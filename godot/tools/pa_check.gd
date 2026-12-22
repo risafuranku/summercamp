@@ -12,7 +12,7 @@ extends Node
 
 const PA := preload("res://core/systems/pa_rules.gd")
 const LIFE := preload("res://scripts/guest_life.gd")
-const BUILDER := preload("res://scripts/builder_module.gd")
+const BUILDER := preload("res://scripts/builder/catalogue.gd")
 const AUTH := preload("res://core/systems/builder_authority.gd")
 
 var _failures: Array[String] = []

@@ -35,6 +35,13 @@ var _thoughts: Dictionary = {}   # guest id -> last thought seen
 var _dirt: Dictionary = {}       # block origin -> filthy last look
 var _poll := 1.0
 var _snd: AudioStreamPlayer
+## What the tool in hand has to say (built, refused, how much a row will cost): over the
+## news a moment, then the news go on.
+var _note := ""
+var _note_kind := 0
+var _note_t := 0.0
+const NOTE_SEC := 4.0
+const NOTE_INKS := [Color8(230, 230, 200), Color8(130, 255, 130), Color8(255, 120, 100)]
 ## The corner window for what matters (a breakdown, a diploma, guests driving off).
 var popup: Control
 
@@ -87,9 +94,20 @@ func add(text: String, icon := "", coord := Vector2i(-1, -1), guest := -1, bad :
 		popup.queue_redraw()
 
 
+func tell(text: String, kind: int) -> void:
+	_note = LANG.money(LANG.t(text))
+	_note_kind = clampi(kind, 0, NOTE_INKS.size() - 1)
+	_note_t = NOTE_SEC
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	if _note_t > 0.0:
+		_note_t -= delta
+		if _note_t <= 0.0:
+			queue_redraw()
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 2.0
@@ -166,6 +184,9 @@ func _gui_input(e: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_style_box(T.box("well", Color8(16, 22, 18), Vector4.ZERO), Rect2(Vector2.ZERO, size))
+	if _note_t > 0.0:
+		draw_string(T.FONT, Vector2(6, 13), _note, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, T.FONT_SIZE, NOTE_INKS[_note_kind])
+		return
 	if _shown < 0 or _shown >= _items.size():
 		return
 	var it: Dictionary = _items[_shown]
@@ -177,12 +198,12 @@ func _draw() -> void:
 	if _scroll > 1.5 * SCROLL_PX and tw > room:
 		x -= minf(tw - room + 8.0, floorf(_scroll - 1.5 * SCROLL_PX))
 	var col: Color = Color8(255, 120, 100) if bool(it["bad"]) else Color8(130, 255, 130)
-	draw_string(T.FONT, Vector2(floorf(x), 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, col)
+	draw_string(T.FONT, Vector2(floorf(x), 13), text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, col)
 	# Its picture over the start of the line.
 	draw_rect(Rect2(2, 1, 18, size.y - 2), Color8(16, 22, 18))
 	var tex: Texture2D = _icons.get(str(it["icon"]))
 	if tex != null:
-		draw_texture_rect(tex, Rect2(Vector2(4, 1), Vector2(14, 14)), false)
+		draw_texture_rect(tex, Rect2(Vector2(4, 2), Vector2(14, 14)), false)
 
 
 func _draw_popup() -> void:

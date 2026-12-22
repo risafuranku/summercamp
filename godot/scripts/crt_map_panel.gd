@@ -8,9 +8,8 @@ const OFF_PLOT := Color(0.0, 0.0, 0.0, 0.34)
 const PLOT_STRIP := Color(1.0, 0.86, 0.3, 0.3)
 signal status_changed(text: String, kind: int)
 signal tool_canceled
-signal submenu_close_requested
-## What is under the cursor, for the status bar ("12:7  Tent").
-signal hover_info(text: String)
+## A right click with nothing in hand: the open card goes away.
+signal put_away_requested
 ## A click on a building with no tool in hand: {type, origin, footprint, root}, or {}
 ## when the click was on open ground (the card closes).
 signal building_clicked(info: Dictionary)
@@ -52,8 +51,6 @@ const GROUND_A := Color(0.25, 0.33, 0.17)
 const GROUND_B := Color(0.31, 0.31, 0.18)
 const WATER := Color(0.13, 0.27, 0.36)
 const DIRT := Color(0.44, 0.37, 0.25)
-const EDGE_LEFT := Color(0.30, 0.22, 0.14)
-const EDGE_RIGHT := Color(0.22, 0.16, 0.10)
 ## Buildings that smoke (fire or chimney).
 const SMOKERS := {"bonfire": 1.0, "pub": 0.6, "pub_2": 0.6, "restaurant": 0.6, "cabin_2": 0.35, "cabin_3": 0.35}
 const HOVER_FILL := Color(0.34, 0.64, 0.94, 0.22)
@@ -69,13 +66,12 @@ const ZOOM_MAX := 6.50
 const KEYBOARD_PAN_SPEED := 360.0
 const KEYBOARD_PAN_SPRINT_MULT := 1.7
 const MAP_VISUAL_PADDING := 0.28
-## The way the map is turned (RCT's four views, T or the toolbar): 0..3, each a quarter
+## The way the map is turned (RCT's four views, T or the palette): 0..3, each a quarter
 ## turn of the camp; the screen's bottom faces VIEW_NAMES[view_rot]. 1 is how it always
 ## stood. Remembered by the PC (builder_module).
 var view_rot := 1
 const VIEW_NAMES: Array[String] = ["south-east", "south-west", "north-west", "north-east"]
 
-const ROTATION_LABELS: Array[String] = ["SOUTH", "EAST", "NORTH", "WEST"]
 
 const ICON_PATHS := {
 	"site_scaffold": "res://assets/textury/builder/site_scaffold.png",
@@ -260,7 +256,6 @@ func rotate_view(step: int) -> void:
 	_pan_offset += size * 0.5 - _cell_iso(mid)
 	_pan_vel = Vector2.ZERO
 	_clamp_pan_offset_for_current_map()
-	_emit_status("View from the %s." % VIEW_NAMES[view_rot])
 	_play("turn_view", -9.0)
 	queue_redraw()
 
@@ -332,8 +327,8 @@ var _rmb_pressed_without_selection: bool = false
 var _rotation_steps: int = 0
 var _drawn_rects: Dictionary = {}        # texture instance id -> Rect2 of its drawn part
 
-var _ghost_locked: bool = false
-var _ghost_coord: Vector2i = Vector2i(-1, -1)
+## The place of the last click's building, till the pointer has left it (ghost_cell).
+var _just_put := Rect2i()
 
 var _pending_build_wait: bool = false
 var _pending_build_type: String = ""
@@ -376,7 +371,7 @@ var _demolish_sum: Dictionary = {}
 var _demolish_hatch := PackedVector2Array()
 var _demolish_hatch_key := ""
 var _demolish_removed: Array = []
-## Undo (Ctrl+Z, the toolbar): what you built today, newest last; a path drag is one step.
+## Undo (Ctrl+Z, the palette): what you built today, newest last; a path drag is one step.
 ## Taking it back pays the whole price back (it was a mistake, not a demolition).
 var _undo: Array = []            # {type, coord, cost, group, day}
 var _undo_group := 0
@@ -488,11 +483,13 @@ var _zoom_anchor := Vector2.ZERO
 var _zoom_settle := 0.0
 var _pan_vel := Vector2.ZERO
 var _last_pan_motion := 0.0
-## The site in miniature, top right (RCT's map window): a pixel a tile, rebuilt with the
-## static layer, the view's outline on it; click it to go there.
+## The site in miniature (scripts/builder/minimap.gd shows it on the palette): a pixel a
+## tile, rebuilt with the static layer.
 var _mini_img: Image
 ## Construction feedback: the wave, the local grid, outlines, ripples (builder_fx.gd).
 var _bfx = preload("res://scripts/builder_fx.gd").new()
+## The forest round the camp (scripts/builder/forest_belt.gd).
+var _belt = preload("res://scripts/builder/forest_belt.gd").new()
 ## The hidden 3D view (scripts/builder/map3d.gd, made by builder_module): while it shows
 ## the map, point <-> cell, guests, centring, pan and zoom go through it.
 var map3d = null
@@ -501,11 +498,7 @@ var wasd := false
 ## Guest miniatures: archetype -> {height px: ImageTexture}, scaled once from the sprites.
 var _guest_minis: Dictionary = {}
 var _mini_tex: ImageTexture
-var _mini_rect := Rect2()
-## How much of the panel's top the Builder's open catalogue lies over (the minimap goes
-## down under it).
-var top_cover := 0.0
-const MINI_PX := 3.0
+var _mini_rev := 0
 const MINI_COLORS := {
 	"grass": Color(0.30, 0.42, 0.20), "lake": Color(0.16, 0.34, 0.52), "reserved": Color(0.55, 0.46, 0.30),
 	"tree": Color(0.12, 0.26, 0.12), "corn": Color(0.74, 0.62, 0.26), "path": Color(0.80, 0.68, 0.46),
@@ -556,7 +549,6 @@ func _ready() -> void:
 		if ResourceLoader.exists(DOZER_DUST % i):
 			_dozer_dust.append(load(DOZER_DUST % i))
 	_connect_event_bus()
-	_emit_status("Select a tool to begin.")
 
 
 func _on_world_placed(id: String, o: Vector2i, f: Vector2i, _r: int) -> void:
@@ -726,8 +718,7 @@ func setup(new_grid_manager, new_building_manager) -> void:
 func set_selected_building(new_type: String) -> void:
 	var normalized = new_type.strip_edges()
 	selected_building = normalized
-	_ghost_locked = false
-	_ghost_coord = Vector2i(-1, -1)
+	_just_put = Rect2i()
 	_pending_build_wait = false
 	_pending_build_type = ""
 	_pending_build_coord = Vector2i(-1, -1)
@@ -737,10 +728,6 @@ func set_selected_building(new_type: String) -> void:
 	_pending_demolish_wait = false
 	if selected_building != "demolish":
 		_demolish_selection_active = false
-	if selected_building == "":
-		_emit_status("Selection cleared.")
-	else:
-		_emit_status("Selected: %s" % _display_name(selected_building))
 	queue_redraw()
 
 
@@ -760,8 +747,7 @@ func apply_zoom_step(direction: int) -> void:
 	elif direction < 0:
 		_zoom_target = clampf(_zoom_target / 1.18, ZOOM_MIN, ZOOM_MAX)
 	if absf(old - _zoom_target) > 0.001:
-		_ghost_locked = false
-		_emit_status("Zoom: %d%%" % int(round(_zoom_target * 100.0)))
+		queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -798,7 +784,6 @@ func _process(delta: float) -> void:
 		hover_coord = Vector2i(-1, -1)
 	if hover_coord != _last_hover:
 		_last_hover = hover_coord
-		hover_info.emit(_describe(hover_coord))
 		if selected_building != "":
 			_bfx.point_at(hover_coord)
 	if map3d != null and map3d.covers():
@@ -845,7 +830,7 @@ func match_view(cell: Vector2, ext: float) -> void:
 func _update_keyboard_pan(delta: float) -> void:
 	if delta <= 0.0 or not is_visible_in_tree() or not OS_KEYS.here(self):
 		return
-	# The camera with legs pans wherever the pointer is (on the toolbar, a card).
+	# The camera with legs pans wherever the pointer is (on the palette, a card).
 	if not wasd and not has_focus() and not _mouse_inside():
 		return
 	var move := Vector2.ZERO
@@ -958,11 +943,9 @@ func _gui_input(event: InputEvent) -> void:
 					_row_drag = false
 					_row_line.clear()
 					_demolish_drag_active = false
-					_emit_status("Canceled.")
 			else:
 				if not _pan_drag_moved and _rmb_pressed_without_selection and selected_building == "" and not _any_pending_interaction():
-					submenu_close_requested.emit()
-					_emit_status("Submenu closed.")
+					put_away_requested.emit()
 				elif not _pan_drag_moved and not _rmb_pressed_without_selection and selected_building != "" and not _any_pending_interaction():
 					# A right click that did not drag puts the tool away (a drag pans and keeps it).
 					_cancel_tool_selection()
@@ -976,9 +959,6 @@ func _gui_input(event: InputEvent) -> void:
 			return
 
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed and _minimap_click(event.position):
-				get_viewport().set_input_as_handled()
-				return
 			if event.pressed:
 				grab_focus()
 				_handle_left_press(event.position)
@@ -1046,9 +1026,6 @@ func _update_row(coord: Vector2i) -> void:
 		if p == end:
 			break
 		p += step
-	var n := _row_line.filter(func(e): return bool(e[1])).size()
-	if _row_line.size() > 1:
-		_emit_status("%s: %d, $%d. Let go to build." % [_display_name(selected_building), n, n * _get_cost(selected_building)])
 
 
 func _end_row() -> void:
@@ -1061,13 +1038,13 @@ func _end_row() -> void:
 		_handle_structure_press(_row_press)
 		return
 	if todo.is_empty():
-		_emit_status("Nothing to build: the row is blocked.", STATUS_DENY)
+		_emit_status("Blocked", STATUS_DENY)
 		_deny_fx(_row_start, "Blocked")
 		return
 	var cost := _get_cost(selected_building)
 	var n := todo.size() if cost <= 0 else mini(todo.size(), int(INSTANCE.core(self).get_money()) / cost)
 	if n <= 0:
-		_emit_status("Not enough money: %s costs $%d." % [_display_name(selected_building), cost], STATUS_DENY)
+		_emit_status("Not enough money.", STATUS_DENY)
 		_deny_fx(todo[0], "$%d" % cost)
 		return
 	_undo_group += 1
@@ -1089,33 +1066,29 @@ func _flush_row() -> void:
 	if _row_built <= 0:
 		_emit_status("Refused: nothing built.", STATUS_DENY)
 		return
-	_emit_status("Built %d, $%d." % [_row_built, _row_cost], STATUS_GOOD)
 	_play("place", -10.0)
 
 
 func _handle_structure_press(local_pos: Vector2) -> void:
 	_undo_group += 1
 	if _pending_build_wait:
-		_emit_status("Awaiting build confirmation...")
 		return
 	var coord = _local_to_grid(local_pos)
 	if not _is_valid_coord(coord):
-		if _ghost_locked:
-			_ghost_locked = false
-			_emit_status("Placement canceled.")
 		return
 
 	# One click builds, as in every tycoon game since 1994; the preview under the
 	# cursor already says where, which way and whether it fits.
 	var footprint = _placing_footprint()
 	if not _can_place(coord, footprint, selected_building):
-		_emit_status("%s does not fit here." % _display_name(selected_building), STATUS_DENY)
+		_emit_status(_blocked_reason(coord, footprint), STATUS_DENY)
 		_deny_fx(coord, "Blocked")
 		return
 	if not _has_money(selected_building):
-		_emit_status("Not enough money: %s costs $%d." % [_display_name(selected_building), _get_cost(selected_building)], STATUS_DENY)
+		_emit_status("Not enough money.", STATUS_DENY)
 		_deny_fx(coord, "$%d" % _get_cost(selected_building))
 		return
+	_just_put = Rect2i(coord, footprint)
 	_send_build_request(selected_building, coord, _rotation_steps)
 
 
@@ -1155,9 +1128,6 @@ func _request_path_at(local_pos: Vector2) -> void:
 		elif not _can_place(c, Vector2i.ONE, "path"):
 			kind = PATH_BLOCKED
 		_path_line.append([c, kind])
-	var n := _path_count(PATH_NEW)
-	if n > 0:
-		_emit_status("Path: %d new %s, $%d. Let go to build." % [n, "tile" if n == 1 else "tiles", n * _get_cost("path")])
 
 
 ## Start to end along one axis, then the other (the corner where they meet); straight
@@ -1199,7 +1169,7 @@ func _end_path_drag() -> void:
 	_path_line.clear()
 	if todo.is_empty():
 		if blocked > 0:
-			_emit_status("Nothing to build: the way is blocked.", STATUS_DENY)
+			_emit_status("Blocked", STATUS_DENY)
 			_deny_fx(_path_end, "Blocked")
 		return
 	var cost := _get_cost("path")
@@ -1207,7 +1177,7 @@ func _end_path_drag() -> void:
 	if cost > 0:
 		n = mini(n, int(INSTANCE.core(self).get_money()) / cost)
 	if n <= 0:
-		_emit_status("Not enough money: a path tile costs $%d." % cost, STATUS_DENY)
+		_emit_status("Not enough money.", STATUS_DENY)
 		_deny_fx(todo[0], "$%d" % cost)
 		return
 	_path_batch.clear()
@@ -1223,20 +1193,16 @@ func _end_path_drag() -> void:
 	_path_batch_sending = false
 	if _path_batch.is_empty():
 		_flush_path_batch()
-	else:
-		_emit_status("Building %d path tiles..." % n)
 
 
 ## The whole line answered: one ripple round it, one sound, one price.
 func _flush_path_batch() -> void:
 	if _batch_cells.is_empty():
-		_emit_status("Path refused: %s." % ("blocked" if _batch_refused > 0 else "nothing built"), STATUS_DENY)
+		_emit_status("Refused: nothing built.", STATUS_DENY)
 		return
 	var n := _batch_cells.size()
-	var msg := "Path built: %d %s, $%d." % [n, "tile" if n == 1 else "tiles", _batch_cost]
 	if _batch_short > 0:
-		msg += " %d not built: no money." % _batch_short
-	_emit_status(msg, STATUS_GOOD if _batch_short == 0 else STATUS_DENY)
+		_emit_status("Not enough money.", STATUS_DENY)
 	_bfx.built(_batch_cells)
 	var mid := Vector2.ZERO
 	for c in _batch_cells:
@@ -1250,13 +1216,11 @@ func _flush_path_batch() -> void:
 
 func _begin_demolish_press(local_pos: Vector2) -> void:
 	if _pending_demolish_wait:
-		_emit_status("Awaiting demolish confirmation...")
 		return
 	var coord = _local_to_grid(local_pos)
 	if not _is_valid_coord(coord):
 		if _demolish_selection_active:
 			_demolish_selection_active = false
-			_emit_status("Demolish selection canceled.")
 		return
 
 	if _demolish_selection_active and _rect_contains_coord(_demolish_selection_rect, coord):
@@ -1286,7 +1250,6 @@ func _finish_demolish_drag() -> void:
 		return
 	_demolish_selection_rect = rect
 	_demolish_selection_active = true
-	_emit_status("Area %dx%d selected. Click inside it or press Enter to bulldoze." % [rect.size.x, rect.size.y])
 
 
 func _send_build_request(building_type: String, coord: Vector2i, rot: int) -> void:
@@ -1294,24 +1257,14 @@ func _send_build_request(building_type: String, coord: Vector2i, rot: int) -> vo
 	_pending_build_type = building_type
 	_pending_build_coord = coord
 	_pending_build_rot = wrapi(rot, 0, 4)
-	if INSTANCE.bus(self).has_signal("RequestOrder"):
-		EventBus.RequestOrder.emit(building_type, coord, _pending_build_rot)
-		_emit_status("Build request: %s [%d,%d]" % [_display_name(building_type), coord.x, coord.y])
-	else:
-		_pending_build_wait = false
-		_emit_status("Build request channel unavailable.", STATUS_DENY)
+	EventBus.RequestOrder.emit(building_type, coord, _pending_build_rot)
 
 
 func _send_demolish_request(rect: Rect2i) -> void:
 	_pending_demolish_wait = true
 	_pending_demolish_rect = rect
 	_demolish_removed.clear()
-	if INSTANCE.bus(self).has_signal("RequestDemolish"):
-		EventBus.RequestDemolish.emit(rect)
-		_emit_status("Demolish request: %dx%d" % [rect.size.x, rect.size.y])
-	else:
-		_pending_demolish_wait = false
-		_emit_status("Demolish request channel unavailable.", STATUS_DENY)
+	EventBus.RequestDemolish.emit(rect)
 
 
 ## Takes back the last thing built today (all of a path drag), paying the price back.
@@ -1353,28 +1306,43 @@ func undo_last() -> bool:
 	return true
 
 
+## Something built today to take back (the palette's button).
+func can_undo() -> bool:
+	return not _undo.is_empty() and not INSTANCE.coop(self).is_client()
+
+
+## Where the thing in hand would stand: under the pointer. Nowhere while it would still lie
+## over what the last click has just put there (it showed red over your own new cabin).
+func ghost_cell() -> Vector2i:
+	if _just_put.has_area() and _is_valid_coord(hover_coord):
+		if _just_put.intersects(Rect2i(hover_coord, _placing_footprint())):
+			return Vector2i(-1, -1)
+		_just_put = Rect2i()
+	return hover_coord
+
+
+func can_rotate(type: String) -> bool:
+	return _supports_rotation(type)
+
+
 func _rotate_building(step: int) -> void:
 	if selected_building == "" or selected_building == "path" or selected_building == "demolish":
 		_emit_status("Select a structure to rotate.", STATUS_DENY)
 		return
 	# (An oblong one stands across on a quarter turn: its footprint turns with it.)
 	_rotation_steps = wrapi(_rotation_steps + step, 0, 4)
-	_ghost_locked = false
 	if INSTANCE.bus(self).has_signal("RequestRotate"):
 		EventBus.RequestRotate.emit(1 if step >= 0 else -1)
-	_emit_status("Direction: %s" % ROTATION_LABELS[_rotation_steps])
 	queue_redraw()
 
 
 func _cancel_tool_selection() -> void:
 	selected_building = ""
-	_ghost_locked = false
 	_path_drag_active = false
 	_demolish_drag_active = false
 	_demolish_selection_active = false
 	_path_line.clear()
 	tool_canceled.emit()
-	_emit_status("Selection canceled.")
 
 
 func _connect_event_bus() -> void:
@@ -1440,10 +1408,8 @@ func _on_build_confirmed(building_type: String, pos: Vector2i, rot: int) -> void
 	if building_type == "path":
 		_add_fx("dust", mid, 0.45)
 		if mine:
-			_emit_status("Path built at [%d,%d]." % [pos.x, pos.y], STATUS_GOOD)
 			_play("path", -14.0)
 	else:
-		_emit_status("Built: %s" % _display_name(building_type), STATUS_GOOD)
 		for k in 2:
 			_add_fx("dust", mid + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4)), 0.5)
 		var snd := "place"
@@ -1474,6 +1440,7 @@ func _on_build_rejected(building_type: String, pos: Vector2i, rot: int, reason: 
 		_pending_build_wait = false
 		_pending_build_type = ""
 		_pending_build_coord = Vector2i(-1, -1)
+	_just_put = Rect2i()
 	_emit_status("Build rejected: %s" % _reason_text(reason), STATUS_DENY)
 	_deny_fx(pos, "No")
 	queue_redraw()
@@ -1623,6 +1590,9 @@ func _draw_static() -> void:
 			_lights.append([entry["center"], ty])
 		elif ty == "path" and _path_has_lamp(entry["origin"]):
 			_lights.append([_path_lamp_point(entry["origin"], entry["center"], tile_w, tile_h), "lamp_post"])
+	_cv.draw_set_transform(origin, 0.0, Vector2(tile_w, tile_w))
+	_belt.draw_over(_cv)
+	_cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _grid_model():
@@ -1641,6 +1611,7 @@ func _draw_ground(gm, grid_w: int, grid_h: int, origin: Vector2, tile_w: float) 
 		_ground_key = key
 		_build_ground(gm, grid_w, grid_h)
 	_cv.draw_set_transform(origin, 0.0, Vector2(tile_w, tile_w))
+	_belt.draw_under(_cv)
 	if _ground_tex_mesh != null:
 		_cv.draw_mesh(_ground_tex_mesh, _ground_tex, Transform2D.IDENTITY, Color(GROUND_SHADE_MAX, GROUND_SHADE_MAX, GROUND_SHADE_MAX))
 	if _ground_col_mesh != null:
@@ -1682,7 +1653,6 @@ func _build_ground(gm, grid_w: int, grid_h: int) -> void:
 	_lake_lines = PackedVector2Array()
 	_lake_units.clear()
 	_lake_cells_f.clear()
-	var depth := 0.45
 	for y in grid_h:
 		for x in grid_w:
 			var coord := Vector2i(x, y)
@@ -1713,14 +1683,9 @@ func _build_ground(gm, grid_w: int, grid_h: int) -> void:
 				else:
 					_add_quad(cv, cc, quad, GROUND_A.lerp(GROUND_B, h))
 				_ground_lines.append_array(edges)
-			# The cut edge of the land along the two front sides, like RCT.
-			var dn := Vector2(0.0, depth)
-			if d.y == dims.y - 1:
-				_add_quad(cv, cc, PackedVector2Array([left, bottom, bottom + dn, left, bottom + dn, left + dn]), EDGE_LEFT)
-			if d.x == dims.x - 1:
-				_add_quad(cv, cc, PackedVector2Array([bottom, right, right + dn, bottom, right + dn, bottom + dn]), EDGE_RIGHT)
 	_ground_tex_mesh = _mesh_2d(tv, tc, tu)
 	_ground_col_mesh = _mesh_2d(cv, cc)
+	_belt.build(self, gm, dims, _ground_tex)
 
 
 func _add_quad(verts: PackedVector2Array, cols: PackedColorArray, quad: PackedVector2Array, col: Color) -> void:
@@ -1792,6 +1757,7 @@ func _collect_structures(gm, grid_w: int, grid_h: int, origin: Vector2, tile_w: 
 		_mini_tex = ImageTexture.create_from_image(_mini_img)
 	else:
 		_mini_tex.update(_mini_img)
+	_mini_rev += 1
 	keys.sort()
 	var out: Array = []
 	for k in keys:
@@ -1885,8 +1851,6 @@ func _draw_dynamic() -> void:
 	if _is_valid_coord(hover_coord) and (selected_building == "" or selected_building == "path"):
 		var pulse := 0.75 + 0.25 * sin(_time * 6.0)
 		_bfx.draw_area(_cv, iso_c, [hover_coord], tile_w, tile_h, Color(0.55, 0.85, 1.0, pulse), _time, false, 0.16 * pulse)
-	_draw_rotation_panel()
-	_draw_minimap(origin, tile_w, tile_h)
 	_draw_hover_card()
 
 
@@ -1997,7 +1961,6 @@ func set_overlay(id: String) -> void:
 	overlay = id if id in OVERLAYS else ""
 	_ov_t = 0.0
 	_refresh_overlay()
-	_emit_status(("Showing: %s" % OVERLAY_NAMES.get(overlay, overlay)) if overlay != "" else "Overlay off.")
 
 
 func cycle_overlay() -> String:
@@ -2088,7 +2051,8 @@ func _draw_overlay(origin: Vector2, tile_w: float, tile_h: float, lights: Array)
 			_cv.draw_rect(rr, Color(0, 0, 0, 0.72))
 			_cv.draw_string(T.FONT, rr.position + Vector2(3, 10), text, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, (v[2] as Color).lightened(0.35))
 	# The key, bottom left.
-	var label := LANG.f("%s   (O: next)", tr(str(OVERLAY_NAMES.get(overlay, overlay))).capitalize())
+	var what := tr(str(OVERLAY_NAMES.get(overlay, overlay)))
+	var label := LANG.f("%s   (O: next)", what.left(1).to_upper() + what.substr(1))
 	var lw := T.FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x
 	var lr := Rect2(Vector2(6, size.y - 22), Vector2(lw + 12, 16))
 	_cv.draw_rect(lr, Color(0, 0, 0, 0.7))
@@ -2124,39 +2088,45 @@ func _mini_kind(t: String) -> String:
 	return "utility"
 
 
-## The minimap's diamond: display cell (u, v) -> panel point.
-func _mini_xform() -> Transform2D:
+## The minimap's diamond fitted into `r`: display cell (u, v) -> point.
+func _mini_xform(r: Rect2) -> Transform2D:
 	var dims := Vector2(_mini_img.get_width(), _mini_img.get_height()) if _mini_img != null else Vector2(28, 28)
-	var w := (dims.x + dims.y) * MINI_PX
-	var h := w * 0.5
-	var top := Vector2(size.x - w - 10.0 + dims.y * MINI_PX, 10.0 + top_cover)
-	_mini_rect = Rect2(Vector2(size.x - w - 10.0, 10.0 + top_cover), Vector2(w, h))
-	return Transform2D(Vector2(MINI_PX, MINI_PX * 0.5), Vector2(-MINI_PX, MINI_PX * 0.5), top)
+	var px := minf(r.size.x, r.size.y * 2.0) / (dims.x + dims.y)
+	var full := Vector2(dims.x + dims.y, (dims.x + dims.y) * 0.5) * px
+	var top := r.position + (r.size - full) * 0.5 + Vector2(dims.y * px, 0.0)
+	return Transform2D(Vector2(px, px * 0.5), Vector2(-px, px * 0.5), top)
 
 
-func _draw_minimap(origin: Vector2, tile_w: float, tile_h: float) -> void:
-	if _mini_tex == null:
+## What the minimap shows, to compare: it is drawn again when this changes.
+func minimap_state() -> Array:
+	return [_static_layer.position.round(), _static_layer.scale, _static_origin.round(), _static_tile_w, size, _mini_rev]
+
+
+func draw_minimap(cv: Control, r: Rect2) -> void:
+	if _mini_tex == null or grid_manager == null:
 		return
-	var xf := _mini_xform()
-	var frame := _mini_rect.grow(4.0)
-	_cv.draw_rect(frame, Color(0, 0, 0, 0.55))
-	_cv.draw_rect(frame, Color(0.72, 0.72, 0.72, 0.9), false, 1.0)
-	_cv.draw_set_transform_matrix(xf)
-	_cv.draw_texture(_mini_tex, Vector2.ZERO)
-	_cv.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# The view: the panel's corners in display cells, on the little map.
-	var pts := PackedVector2Array()
-	# Held inside the minimap's frame (zoomed out, the view is bigger than the map and the
-	# outline ran across the whole Builder).
-	var dims_v := Vector2(_mini_img.get_width(), _mini_img.get_height()) if _mini_img != null else Vector2(28, 28)
-	for q in [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y), Vector2.ZERO]:
-		var dlt: Vector2 = q - origin
-		var ua := dlt.x / (tile_w * 0.5)
-		var vb := dlt.y / (tile_h * 0.5)
-		var cell := Vector2((ua + vb) * 0.5 + 0.5, (vb - ua) * 0.5 + 0.5)
-		cell = Vector2(clampf(cell.x, -0.5, dims_v.x + 0.5), clampf(cell.y, -0.5, dims_v.y + 0.5))
-		pts.append(xf * cell)
-	_cv.draw_polyline(pts, Color(1.0, 1.0, 0.6, 0.9), 1.0)
+	var iso := _compute_iso_layout(int(grid_manager.grid_width), int(grid_manager.grid_height))
+	var origin: Vector2 = iso.origin
+	var tile_w: float = iso.tile_w
+	var tile_h: float = iso.tile_h
+	var xf := _mini_xform(r)
+	cv.draw_set_transform_matrix(xf)
+	cv.draw_texture(_mini_tex, Vector2.ZERO)
+	cv.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# The view: the panel on the little map, held inside its frame (zoomed out, the view is
+	# bigger than the map).
+	var a := xf * _display_cell(Vector2.ZERO, origin, tile_w, tile_h)
+	var b := xf * _display_cell(size, origin, tile_w, tile_h)
+	a = a.clamp(r.position, r.end - Vector2.ONE).floor()
+	b = b.clamp(r.position, r.end - Vector2.ONE).floor()
+	cv.draw_rect(Rect2(a + Vector2(0.5, 0.5), b - a), Color(1.0, 1.0, 0.6), false, 1.0)
+
+
+## A point of the panel in display cells (fractional, from the grid's corner).
+func _display_cell(p: Vector2, origin: Vector2, tile_w: float, tile_h: float) -> Vector2:
+	var ua := (p.x - origin.x) / (tile_w * 0.5)
+	var vb := (p.y - origin.y) / (tile_h * 0.5)
+	return Vector2((ua + vb) * 0.5 + 0.5, (vb - ua) * 0.5 + 0.5)
 
 
 ## Shot driver: put a cell in the middle of the view.
@@ -2169,29 +2139,21 @@ func debug_center_on(cell: Vector2i) -> void:
 	_clamp_pan_offset_for_current_map()
 
 
-## Click on the minimap: that spot to the middle of the view.
-func _minimap_click(local: Vector2) -> bool:
-	if _in_3d():
-		return map3d.minimap_click(local)
-	if _mini_tex == null or not _mini_rect.grow(4.0).has_point(local):
-		return false
-	var cell := _mini_xform().affine_inverse() * local
-	if grid_manager == null:
-		return true
-	var gw: int = int(grid_manager.grid_width)
-	var gh: int = int(grid_manager.grid_height)
-	var iso = _compute_iso_layout(gw, gh)
+## A press on the minimap (drawn in `r`): that spot to the middle of the view.
+func minimap_go(local: Vector2, r: Rect2) -> void:
+	if _mini_tex == null or grid_manager == null:
+		return
+	var cell := _mini_xform(r).affine_inverse() * local
+	var iso := _compute_iso_layout(int(grid_manager.grid_width), int(grid_manager.grid_height))
 	var tw: float = iso.tile_w
 	var th: float = iso.tile_h
-	var at: Vector2 = Vector2(iso.origin) + Vector2((cell.x - 0.5 - (cell.y - 0.5)) * tw * 0.5, (cell.x - 0.5 + cell.y - 0.5) * th * 0.5)
+	var at: Vector2 = Vector2(iso.origin) + Vector2((cell.x - cell.y) * tw * 0.5, (cell.x + cell.y - 1.0) * th * 0.5)
 	_pan_offset += size * 0.5 - at
 	_pan_vel = Vector2.ZERO
 	_clamp_pan_offset_for_current_map()
-	_play("click", -14.0)
-	return true
 
 
-## What is under the cursor, on a small card by it (the status bar has it too).
+## What is under the cursor, on a small card by it.
 func _draw_hover_card() -> void:
 	if not _is_valid_coord(hover_coord) or selected_building != "" or _pan_dragging:
 		return
@@ -2979,19 +2941,29 @@ func _draw_light_pool(center: Vector2, r: float, a: float) -> void:
 ## started so far out the camp was a smudge).
 func focus_camp(zoom := 2.2) -> bool:
 	var gm = _grid_model()
-	if gm == null or size.x <= 0.0:
+	if gm == null or size.x <= 0.0 or grid_manager == null:
 		return false
+	# All that is built (the lane out to the road runs off the map), as near as it all fits.
+	var box := Rect2i()
 	for c in gm.cells:
-		if str((gm.cells[c] as Dictionary).get("type", "")) == "main_building":
-			_zoom_level = clampf(zoom, ZOOM_MIN, ZOOM_MAX)
-			_zoom_target = _zoom_level
-			_static_dirty = true
-			_pan_offset = Vector2.ZERO
-			debug_center_on(c)
-			return true
-	# A camp with no office (tools): nothing to look for again.
-	return not gm.cells.is_empty()
-
+		var t := str((gm.cells[c] as Dictionary).get("type", ""))
+		if t == "" or t == "path" or t == "power_generator" or t == "sewer":
+			continue
+		box = Rect2i(c, Vector2i.ONE) if not box.has_area() else box.expand(c).expand(c + Vector2i.ONE)
+	if not box.has_area():
+		# A camp with no office (tools): nothing to look for again.
+		return not gm.cells.is_empty()
+	_zoom_level = 1.0
+	var tile_w: float = _compute_iso_layout(int(grid_manager.grid_width), int(grid_manager.grid_height)).tile_w
+	var span := float(box.size.x + box.size.y + 5) * 0.5 * tile_w
+	_zoom_level = clampf(minf(size.x / span, size.y / (span * 0.5)), 1.2, zoom)
+	_zoom_target = _zoom_level
+	_static_dirty = true
+	_pan_offset = Vector2.ZERO
+	_pan_offset += size * 0.5 - _cell_iso(Vector2(box.position) + Vector2(box.size - Vector2i.ONE) * 0.5)
+	_pan_vel = Vector2.ZERO
+	_clamp_pan_offset_for_current_map()
+	return true
 
 func _draw_ghost_preview(origin: Vector2, tile_w: float, tile_h: float) -> void:
 	if selected_building == "" or selected_building == "path" or selected_building == "demolish":
@@ -2999,7 +2971,7 @@ func _draw_ghost_preview(origin: Vector2, tile_w: float, tile_h: float) -> void:
 	if _row_drag and _row_line.size() > 1:
 		_draw_row_preview(origin, tile_w, tile_h)
 		return
-	var coord = _ghost_coord if _ghost_locked else hover_coord
+	var coord := ghost_cell()
 	if not _is_valid_coord(coord):
 		return
 	var footprint = _placing_footprint()
@@ -3202,46 +3174,6 @@ func _demolish_target_lines(rect: Rect2i, origin: Vector2, tile_w: float, tile_h
 			var p := _cell_iso_fast(Vector2(c), origin, tile_w, tile_h)
 			out.append_array([p + Vector2(-hw, 0), p + Vector2(0, hh), p + Vector2(0, -hh), p + Vector2(hw, 0)])
 	return out
-
-
-func _draw_rotation_panel() -> void:
-	if selected_building == "" or not _supports_rotation(selected_building):
-		return
-	var panel_size = Vector2(70.0, 76.0)
-	# Bottom right: the minimap has the top right.
-	var panel_pos = Vector2(size.x - panel_size.x - 6.0, size.y - panel_size.y - 6.0)
-	var panel_rect = Rect2(panel_pos, panel_size)
-	_cv.draw_style_box(T.box("window", T.FACE, Vector4.ZERO), panel_rect)
-
-	var center = panel_rect.position + panel_rect.size * 0.5 + Vector2(0.0, -6.0)
-	var active = _rotation_steps
-	# Each way the building can face, where it lies on the map as it is turned now.
-	var arrows: Array = []
-	for id in 4:
-		var sd := _rotation_to_screen_dir(id, 2.0, 1.0)
-		arrows.append({"id": id, "pos": center + Vector2(sd.x * 20.0, sd.y * 18.0), "dir": sd})
-	for arrow in arrows:
-		var arrow_id = int(arrow.get("id", -1))
-		var color = T.SHADOW
-		if arrow_id == active:
-			color = T.NAVY
-		_draw_panel_arrow(arrow.get("pos", center), arrow.get("dir", Vector2.RIGHT), color)
-
-	var label := tr(ROTATION_LABELS[active])
-	var lw := T.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE).x
-	_cv.draw_string(T.FONT, panel_rect.position + Vector2((panel_size.x - lw) * 0.5, panel_size.y - 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, T.TEXT)
-
-
-func _draw_panel_arrow(pos: Vector2, direction: Vector2, color: Color) -> void:
-	var dir = direction.normalized()
-	var perp = Vector2(-dir.y, dir.x)
-	var len = 8.0
-	var wing = 4.0
-	var tip = pos + dir * len
-	var left = pos - dir * len * 0.25 + perp * wing
-	var right = pos - dir * len * 0.25 - perp * wing
-	var tri = PackedVector2Array([tip, left, right])
-	_cv.draw_colored_polygon(tri, color)
 
 
 func _draw_direction_arrow(anchor: Vector2, dir: Vector2, tile_h: float, color: Color) -> void:
@@ -3505,7 +3437,7 @@ func _blocked_reason(coord: Vector2i, footprint: Vector2i) -> String:
 
 
 func _nice_name(t: String) -> String:
-	var names := {"path": "path", "main_building": "reception", "lamp_post": "lamp", "toilet_block": "toilets", "shower_block": "showers"}
+	var names := {"path": "path", "site": "building site", "main_building": "reception", "lamp_post": "lamp", "toilet_block": "toilets", "shower_block": "showers"}
 	return str(names.get(t, t.replace("_", " ").trim_suffix(" 1").trim_suffix(" 2").trim_suffix(" 3")))
 
 
@@ -3623,7 +3555,7 @@ func _emit_status(text: String, kind: int = STATUS_INFO) -> void:
 
 
 func _any_pending_interaction() -> bool:
-	return _pending_build_wait or _pending_demolish_wait or _ghost_locked or _path_drag_active or _demolish_drag_active
+	return _pending_build_wait or _pending_demolish_wait or _path_drag_active or _demolish_drag_active
 
 
 func _on_mouse_exited() -> void:
@@ -3718,6 +3650,19 @@ func _rotate_coord_for_display(coord: Vector2i) -> Vector2i:
 			return coord
 
 
+## The other way: the camp's tile shown at a display cell.
+func _display_to_coord(d: Vector2i) -> Vector2i:
+	var last := Vector2i(int(grid_manager.grid_width), int(grid_manager.grid_height)) - Vector2i.ONE
+	match wrapi(view_rot, 0, 4):
+		1:
+			return Vector2i(last.x - d.y, d.x)
+		2:
+			return last - d
+		3:
+			return Vector2i(d.y, last.y - d.x)
+	return d
+
+
 func _grid_to_iso(coord: Vector2i, origin: Vector2, tile_w: float, tile_h: float) -> Vector2:
 	var draw_coord = _rotate_coord_for_display(coord)
 	return origin + Vector2((draw_coord.x - draw_coord.y) * tile_w * 0.5, (draw_coord.x + draw_coord.y) * tile_h * 0.5)
@@ -3744,14 +3689,7 @@ func _local_to_grid(local_pos: Vector2) -> Vector2i:
 	var ua := dlt.x / (tile_w * 0.5)
 	var vb := dlt.y / (tile_h * 0.5)
 	var dcell := Vector2i(roundi((ua + vb) * 0.5), roundi((vb - ua) * 0.5))
-	var coord := dcell
-	match wrapi(view_rot, 0, 4):
-		1:
-			coord = Vector2i(grid_w - 1 - dcell.y, dcell.x)
-		2:
-			coord = Vector2i(grid_w - 1 - dcell.x, grid_h - 1 - dcell.y)
-		3:
-			coord = Vector2i(dcell.y, grid_h - 1 - dcell.x)
+	var coord := _display_to_coord(dcell)
 	if coord.x < 0 or coord.y < 0 or coord.x >= grid_w or coord.y >= grid_h:
 		return Vector2i(-1, -1)
 	return coord
@@ -4215,7 +4153,7 @@ func sound_under_pointer() -> String:
 	return best
 
 
-## "12:7  Tent", "4:3  Forest", "20:1  Lake", for the status bar.
+## "12:7  Tent", "4:3  Forest", "20:1  Lake", for the card by the pointer.
 func _describe(coord: Vector2i) -> String:
 	if not _is_valid_coord(coord):
 		return ""

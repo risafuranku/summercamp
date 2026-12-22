@@ -11,6 +11,7 @@ extends Control
 signal stamped(kind: String)
 
 const T = preload("res://scripts/os98/os_theme.gd")
+const SMALL = preload("res://scripts/os98/small_picture.gd")
 const LANG = preload("res://scripts/lang.gd")
 const SEASON = preload("res://core/systems/season.gd")
 const F_STAMP: FontFile = preload("res://assets/fonts/jersey10.fnt")
@@ -39,7 +40,6 @@ const LAMP := Vector2(15, 11)
 const PRESS_SEC := 0.09
 const DRY_SEC := 0.85
 
-static var _small: Dictionary = {}
 
 var _b: Dictionary = {}
 var _stamp := ""
@@ -140,7 +140,7 @@ func _draw() -> void:
 
 
 func _draw_who() -> void:
-	var tex := small(str(_b.get("figure", "")), FIGURE_H)
+	var tex := SMALL.of(str(_b.get("figure", "")), FIGURE_H)
 	var party := int(_b.get("party", 1))
 	var x := 8.0
 	if tex != null:
@@ -234,7 +234,7 @@ func _want_rect(i: int) -> Rect2:
 func _draw_want(i: int) -> void:
 	var want: Array = _b["wants"][i]
 	var r := _want_rect(i)
-	var tex := small(str(want[0]), WANT_H, int(r.size.x) - 8)
+	var tex := SMALL.of(str(want[0]), WANT_H, int(r.size.x) - 8)
 	if tex == null:
 		return
 	var has := bool(want[1])
@@ -274,7 +274,7 @@ func _draw_risk() -> void:
 	var x := plate.end.x + 8.0
 	_text(Vector2(x, 160), tr(str(_b.get("lamp_word", "")), "risk"), INK, true)
 	var same: Array = _b.get("same", [0, 1])
-	var tex := small(str(_b.get("figure", "")), 22)
+	var tex := SMALL.of(str(_b.get("figure", "")), 22)
 	var w := _text_r(size.x - 8, 160, "%d > %d" % [int(same[0]), int(same[1])] if int(same[0]) != int(same[1]) else str(int(same[1])), INK, true)
 	if tex != null:
 		draw_texture(tex, Vector2(size.x - 14 - w - tex.get_width(), 141))
@@ -309,31 +309,3 @@ func _draw_stamp() -> void:
 	rng.seed = hash(str(_b.get("name", "")))
 	for i in 34:
 		draw_rect(Rect2(Vector2(rng.randf_range(-w * 0.5, w * 0.5), rng.randf_range(-h * 0.5, h * 0.5)).floor(), Vector2(2, 1)), Color(PAPER, 0.85))
-
-
-## A picture made small once and well: cut to what is drawn in it, `h` high (or `w_max` wide).
-static func small(path: String, h: int, w_max := 0) -> Texture2D:
-	var key := "%s|%d|%d" % [path, h, w_max]
-	if _small.has(key):
-		return _small[key]
-	var out: Texture2D = null
-	if path != "" and ResourceLoader.exists(path):
-		var img: Image = (load(path) as Texture2D).get_image()
-		if img.is_compressed():
-			img.decompress()
-		img.convert(Image.FORMAT_RGBA8)
-		var used := img.get_used_rect()
-		if used.has_area():
-			img = img.get_region(used)
-		var k := float(h) / img.get_height()
-		if w_max > 0:
-			k = minf(k, float(w_max) / img.get_width())
-		img.clear_mipmaps()
-		img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS if k < 1.0 else Image.INTERPOLATE_NEAREST)
-		for y in img.get_height():
-			for x in img.get_width():
-				var c := img.get_pixel(x, y)
-				img.set_pixel(x, y, Color(c, 1.0) if c.a > 0.45 else Color(0, 0, 0, 0))
-		out = ImageTexture.create_from_image(img)
-	_small[key] = out
-	return out

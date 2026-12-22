@@ -88,6 +88,41 @@ func _shot(name: String) -> void:
 	img.save_png(_shots.path_join("os98_%s.png" % name))
 
 
+## Builder's palette: beside the map and never over it, every tab's cards inside it and
+## apart, more than eight things on pages, its buttons lit only when they do something, and
+## a press on its minimap taking the map there.
+func _builder_palette(bm, pal) -> void:
+	_expect(not bm._map_panel.get_rect().intersects(pal.get_rect()), "the palette lies over the map")
+	_expect(pal.get_rect().end.y <= bm.size.y + 0.5, "the palette runs out of the window")
+	for cat in pal.CATALOGUE.CATEGORIES:
+		pal.open(str(cat["id"]))
+		await _frames(2)
+		var all: Array = pal.cards()
+		var sells: int = (cat["items"] as Array).filter(func(t): return bm.offered(str(t))).size()
+		_expect(all.size() == mini(sells, pal.COLS * pal.ROWS), "%s: %d cards of %d things" % [cat["id"], all.size(), sells])
+		var room := Rect2(Vector2.ZERO, pal._cards.size)
+		for i in all.size():
+			_expect(room.encloses(all[i].get_rect()), "%s: the card of %s sticks out" % [cat["id"], all[i].name])
+			_expect(all[i].size.y >= 40.0, "%s: the card of %s is %d high" % [cat["id"], all[i].name, int(all[i].size.y)])
+			for j in i:
+				_expect(not all[i].get_rect().intersects(all[j].get_rect()), "%s: two cards in one place" % cat["id"])
+	pal.show_type("pub")
+	_expect(pal.active == "food", "the palette does not find the pub's tab")
+	_expect(pal._turn.disabled, "the turning button is lit with nothing in hand")
+	bm._select("cabin_1")
+	_expect(not pal._turn.disabled, "a cabin in hand cannot be turned")
+	bm._select("")
+	await _frames(20)
+	var r: Rect2 = pal.mini._inner()
+	bm._map_panel._zoom_target = 3.0
+	bm._map_panel._zoom_level = 3.0
+	bm._map_panel.minimap_go(r.get_center() - Vector2(r.size.x * 0.2, 0), r)
+	var west: Vector2 = bm._map_panel._pan_offset
+	bm._map_panel.minimap_go(r.get_center() + Vector2(r.size.x * 0.2, 0), r)
+	_expect(bm._map_panel._mini_tex == null or bm._map_panel._pan_offset.x < west.x - 20.0, "a press on the minimap does not move the map")
+	pal.open("housing")
+
+
 func _expect(ok: bool, msg: String) -> void:
 	if not ok:
 		_failures.append(msg)
@@ -188,16 +223,17 @@ func _run() -> void:
 	var bm = ba._module if ba != null else null
 	_expect(bm != null, "Builder has no planner inside")
 	if bm != null:
-		bm._open_category("housing")
+		var pal = bm._palette
+		pal.open("housing")
 		await _frames(2)
-		_expect(bm._cards.get_child_count() == 3, "the Housing catalogue has %d cards, want 3" % bm._cards.get_child_count())
-		_expect(bm._cost("tent_1") > 0, "the tent has no price")
+		_expect(pal.cards().size() == 3, "the Housing catalogue has %d cards, want 3" % pal.cards().size())
+		_expect(bm.cost("tent_1") > 0, "the tent has no price")
 		bm._select("cabin_1")
 		_expect(bm._map_panel.selected_building == "cabin_1", "choosing a card does not arm the map")
-		_expect(bm._status_cost.text.find("$") >= 0, "the status bar does not show the price")
+		_expect(pal._selected == "cabin_1", "the palette does not show what is in hand")
 		bm._select("")
-		bm._open_category("")
-		_expect(not bm._catalogue.visible, "the catalogue stays open")
+		_expect(bm._map_panel.selected_building == "" and pal._selected == "", "the tool stays in hand")
+		await _builder_palette(bm, pal)
 	await _wait(2.6)
 	_shell.close_message_boxes()
 	await _shot("builder")

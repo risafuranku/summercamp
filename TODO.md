@@ -3,6 +3,8 @@
 ## TODO
 
 - [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: počítač a Builder, stavění.
+- [ ] Hlavní menu: absolutní polish (Richard 22. 12.; dělá na tom samostatný agent).
+- [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
 - [ ] Celá smyčka: uklízení chatek a správa kempu.
 - [ ] Celá smyčka: kukuřice, hospoda a další podniky včetně miniher.
 - [ ] Celá smyčka: zaměstnanci.
@@ -41,7 +43,6 @@
 - [ ] Nápad: lore chatky elektrikářů, zima, skryté stránky
 - [ ] Nápad: hlídka po kempu, viditelné cesty ven z kempu
 - [ ] Nápad: velká parta (zájezd 8–15, lákavá 7–10) se kreslí jen jako 4 postavy (guest_agents MAX_MEMBERS_PER_PARTY); víc postav chce jiné rozestavení při chůzi.
-- [ ] V ladicím okně opravit počet lamp rizika noci, v `night_roll.sync_forecast` lokální proměnná překrývá hodnotu `hud_level` objektu (odloženo).
 - [ ] Dohledat původ varování o 7 texturách při ukončení hry v Direct3D 12, při místním co-opu o 14 (odloženo).
 - [ ] Ve starším testu oken `y_check --y=curtains2` opravit odkaz na chybějící `HandCursor._shown` v `onesun_check.gd:880` (odloženo).
 - [ ] Prověřit, proč někdy zůstane při vypnutí grafického testu PC `os98_check --lang=cs` osm zvukových zdrojů včetně `pc_hum.ogg` (odloženo).
@@ -50,6 +51,7 @@
 
 ## DONE
 
+- [x] Rezervace: kreslený formulář s razítkem v poště, hodina v dopise platí, příjezdy na čáře dne v GuestRacku, česká jména, riziko noci už nepočítá přijatou partu dvakrát, nápis „POŠTA“ v liště se vejde, počet lamp rizika v ladicím okně (3c9b8fe1).
 - [x] PDA přestavěné: menší v ruce, nástěnka úkolů místo hlášení, v noci svítí jen displej a ruka od něj, pod lampou víc (25e36062, test lamp pro dva 728638ec).
 - [x] Lampy se za soumraku a po návratu proudu chytají jedna po druhé od recepce, se zvukem zářivky, v co-opu stejně (0dfd06a3).
 - [x] Peníze v liště se odtáčejí na novou částku (f0a255aa).

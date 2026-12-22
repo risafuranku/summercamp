@@ -221,8 +221,25 @@ func debug_mouse_to_builder_cell(cell: Vector2i) -> Vector2:
 	var local: Vector2 = m.call("_cell_iso", Vector2(cell))
 	var crt_pos: Vector2 = (m as Control).get_global_transform() * local
 	var win: Vector2 = bi.call("debug_crt_to_window", crt_pos)
-	get_viewport().warp_mouse(win)
+	debug_mouse_at(win)
 	return win
+
+
+## Shot driver: a click on a cell of Builder's map.
+func debug_click_builder_cell(cell: Vector2i) -> void:
+	var win := debug_mouse_to_builder_cell(cell)
+	debug_click_at(win.x, win.y)
+
+
+## Shot driver: the pointer to a place in the window; told by an event too, on a hidden
+## desktop the system does not move it.
+func debug_mouse_at(p: Vector2) -> void:
+	get_viewport().warp_mouse(p)
+	var m := InputEventMouseMotion.new()
+	m.position = p
+	m.global_position = p
+	m.relative = Vector2.ONE
+	Input.parse_input_event(m)
 
 
 ## Shot driver: the till, and what the state says stands on a cell (autoloads are out of
@@ -455,7 +472,7 @@ func debug_key_event(key: int, pressed: bool) -> InputEventKey:
 
 ## Shot driver: a real click (press and release) at a window point.
 func debug_click_at(x: float, y: float, button := MOUSE_BUTTON_LEFT) -> void:
-	get_viewport().warp_mouse(Vector2(x, y))
+	debug_mouse_at(Vector2(x, y))
 	for pressed in [true, false]:
 		var b := InputEventMouseButton.new()
 		b.button_index = button

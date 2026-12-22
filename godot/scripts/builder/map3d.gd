@@ -2,8 +2,8 @@ extends Control
 
 ## Builder 98's hidden 3D view (the user, 21. 10.: "a lightly hidden but in-sight button
 ## in the Builder: the 2D isometric sprites switch to a normal bird's-eye view, a strategy
-## in 3D; the Builder keeps all it does"). The button is the grip in the status bar's
-## corner (builder_module._build_grip), drawn as a little cube of grip dots.
+## in 3D; the Builder keeps all it does"). The button is the grip at the message line's
+## end (builder_module._build_grip), drawn as a little cube of grip dots.
 ##
 ## The map panel (crt_map_panel.gd) keeps every tool, rule and request. While `on`, its
 ## point -> cell, cell -> point, guest picking, centring, pan and zoom come here
@@ -19,7 +19,7 @@ extends Control
 ##               stripped to its meshes; materials/builder3d_ghost.gdshader); what you
 ##               build rises the same way where it lands;
 ##   the paper   in the PC's pixels on top: the price tags, the pops and dust, the guests'
-##               thoughts, an overlay's labels, the compass and a top-down minimap.
+##               thoughts, an overlay's labels and the compass (the palette's minimap is its too).
 ## In and out: the camera starts from the 2D map's own angle (30 degrees down, the
 ## quarter it was turned, the same scale through a long lens) and lands as a strategy
 ## camera; on the way out it goes back to the nearest quarter and the map picks up there.
@@ -80,7 +80,6 @@ const REACH := {"lamp_post": 2.6, "bonfire": 3.4}
 ## own colour (it is not light).
 const PA_RULES := preload("res://core/systems/pa_rules.gd")
 const SOUND := Color(0.62, 0.92, 0.62)
-const MINI_CELL := 3.0
 ## The night wash the view adds after dusk (_sync_env) and the lift of its darks.
 const NIGHT_WASH := Color(0.62, 0.7, 0.9)
 const NIGHT_WASH_ENERGY := 1.4
@@ -113,7 +112,6 @@ var _fov := FOV
 var _vel := Vector3.ZERO
 var _last_pan := 0.0
 var _orbit := false
-var _mini_drag := false
 var _placed_once := false
 
 var _ghost_type := ""
@@ -134,7 +132,7 @@ var _clock := 0.0
 var _scan_t := 0.0
 var _mini_img: Image
 var _mini_tex: ImageTexture
-var _mini_rect := Rect2()
+var _mini_rev := 0
 var _lights: Array = []     # [cell, type]
 var _heights: Dictionary = {} # root instance id -> metres
 var _compass_rect := Rect2()
@@ -272,7 +270,6 @@ func leave(instant := false) -> void:
 		return
 	on = false
 	_orbit = false
-	_mini_drag = false
 	# The nearest quarter, the same ground, the same scale.
 	var r := wrapi(roundi((deg_to_rad(45.0) - _yaw) / (PI * 0.5)), 0, 4)
 	var yaw_q := deg_to_rad(45.0 - 90.0 * float(r))
@@ -617,7 +614,7 @@ func pan_by(pos: Vector2, rel: Vector2) -> void:
 
 
 ## The panel hands every event here first; true = taken (the middle button's turning,
-## the minimap, the compass).
+## the compass).
 func take_input(event: InputEvent) -> bool:
 	if _mode != 2:
 		return busy()
@@ -627,17 +624,9 @@ func take_input(event: InputEvent) -> bool:
 			_orbit = mb.pressed
 			return true
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and _mini_rect.grow(3.0).has_point(mb.position):
-				_mini_drag = true
-				_mini_go(mb.position)
-				panel.call("_play", "click", -14.0)
-				return true
 			if mb.pressed and _compass_rect.has_point(mb.position):
 				_yaw_t = _yaw + wrapf(0.0 - _yaw, -PI, PI)
 				panel.call("_play", "turn_view", -9.0)
-				return true
-			if not mb.pressed and _mini_drag:
-				_mini_drag = false
 				return true
 		if mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
 			# Let go after a pause: no throw.
@@ -650,25 +639,28 @@ func take_input(event: InputEvent) -> bool:
 			_yaw_t -= mm.relative.x * 0.0085 * sens
 			_pitch_t = clampf(_pitch_t + mm.relative.y * 0.006 * sens, PITCH_MIN, PITCH_MAX)
 			return true
-		if _mini_drag:
-			_mini_go(mm.position)
-			return true
 	return false
 
 
-func minimap_click(local: Vector2) -> bool:
-	if not _mini_rect.grow(3.0).has_point(local):
-		return false
-	_mini_go(local)
-	return true
-
-
-func _mini_go(local: Vector2) -> void:
-	if _mini_rect.size.x <= 0.0:
+## A press on the palette's minimap (drawn in `r`): the camera over that spot.
+func minimap_go(local: Vector2, r: Rect2) -> void:
+	if _mini_tex == null:
 		return
-	var c := (local - _mini_rect.position) / MINI_CELL - Vector2(0.5, 0.5)
-	_ft = _clamp_focus(_cell_world(c))
+	var m := _mini_fit(r)
+	_ft = _clamp_focus(_cell_world((local - m.position) / (m.size.x / float(_mini_tex.get_width())) - Vector2(0.5, 0.5)))
 	_vel = Vector3.ZERO
+
+
+## The camp's square in the middle of the minimap's frame.
+func _mini_fit(r: Rect2) -> Rect2:
+	var dims := Vector2(_mini_tex.get_width(), _mini_tex.get_height())
+	var sz := dims * minf(r.size.x / dims.x, r.size.y / dims.y)
+	return Rect2((r.position + (r.size - sz) * 0.5).floor(), sz)
+
+
+## What the minimap shows, to compare: it is drawn again when this changes.
+func minimap_state() -> Array:
+	return [_cam.global_transform if _cam != null and _cam.is_inside_tree() else Transform3D.IDENTITY, size, _mini_rev]
 
 
 # ── projection ───────────────────────────────────────────────────────────────
@@ -824,7 +816,7 @@ func _update_plates() -> void:
 			for e in panel.get("_row_line"):
 				_plate(e[0], BLUE if bool(e[1]) else RED, 0 if bool(e[1]) else 1, 0.2)
 		else:
-			var coord: Vector2i = panel.get("_ghost_coord") if bool(panel.get("_ghost_locked")) else hover
+			var coord: Vector2i = panel.ghost_cell()
 			if panel._is_valid_coord(coord):
 				_local_grid(coord)
 				var fp: Vector2i = panel._placing_footprint()
@@ -890,7 +882,7 @@ func _update_ghost(delta: float) -> void:
 	var sel: String = panel.selected_building
 	var show := sel != "" and sel != "path" and sel != "demolish"
 	var row := show and bool(panel.get("_row_drag")) and (panel.get("_row_line") as Array).size() > 1
-	var coord: Vector2i = panel.get("_ghost_coord") if bool(panel.get("_ghost_locked")) else panel.hover_coord
+	var coord: Vector2i = panel.ghost_cell()
 	show = show and panel._is_valid_coord(coord) and not row
 	if sel != _ghost_type:
 		_ghost_type = sel
@@ -1230,6 +1222,7 @@ func _scan() -> void:
 		_mini_tex = ImageTexture.create_from_image(_mini_img)
 	else:
 		_mini_tex.update(_mini_img)
+	_mini_rev += 1
 
 
 # ── the paper over the view ──────────────────────────────────────────────────
@@ -1249,7 +1242,6 @@ func _draw_paper() -> void:
 		_draw_demolish_outline(cv)
 		_draw_tags()
 		_draw_overlay_key(cv)
-	_draw_minimap(cv)
 	_draw_compass(cv)
 	if _mode == 2:
 		panel.call("_draw_hover_card")
@@ -1470,7 +1462,7 @@ func _draw_tags() -> void:
 		var t2 := LANG.f("%d x $%d = $%d", [n, each, n * each]) if afford_all else LANG.f("$%d - no money for all", n * each)
 		_tag_at(_cell_world(Vector2((panel.get("_row_line") as Array).back()[0])), t2, not afford_all or n == 0)
 		return
-	var coord: Vector2i = panel.get("_ghost_coord") if bool(panel.get("_ghost_locked")) else panel.hover_coord
+	var coord: Vector2i = panel.ghost_cell()
 	if not panel._is_valid_coord(coord):
 		return
 	var fp: Vector2i = panel._placing_footprint()
@@ -1492,18 +1484,14 @@ func _tag_at(w: Vector3, tag: String, bad: bool) -> void:
 	panel.call("_draw_tag", p + Vector2(10, -18), tag, bad)
 
 
-## Top right: the camp from straight above, north up, what the camera sees on it.
-func _draw_minimap(cv: Control) -> void:
-	if _mini_tex == null:
-		_mini_rect = Rect2()
+## On the palette: the camp from straight above, north up, what the camera sees on it.
+func draw_minimap(cv: Control, r: Rect2) -> void:
+	if _mini_tex == null or _cam == null or not _cam.is_inside_tree():
 		return
 	var dims := Vector2(_mini_tex.get_width(), _mini_tex.get_height())
-	var sz := dims * MINI_CELL
-	_mini_rect = Rect2(Vector2(size.x - sz.x - 12.0, 12.0 + panel.top_cover).floor(), sz)
-	var frame := _mini_rect.grow(5.0)
-	cv.draw_style_box(T.box("window", T.FACE, Vector4.ZERO), frame)
-	cv.draw_style_box(T.box("well", Color(0, 0, 0), Vector4.ZERO), _mini_rect.grow(1.0))
-	cv.draw_texture_rect(_mini_tex, _mini_rect, false)
+	var m := _mini_fit(r)
+	var px := m.size.x / dims.x
+	cv.draw_texture_rect(_mini_tex, m, false)
 	# The ground the camera sees: its four corners on the ground (towards the horizon,
 	# no further than the far side of the map).
 	var corners := [Vector2(0, 0), Vector2(size.x, 0), size, Vector2(0, size.y)]
@@ -1519,13 +1507,13 @@ func _draw_minimap(cv: Control) -> void:
 		var mc := _world_cell(g) + Vector2(0.5, 0.5)
 		var lim := dims + Vector2(4, 4)
 		mc = Vector2(clampf(mc.x, -4.0, lim.x), clampf(mc.y, -4.0, lim.y))
-		pts.append(_mini_rect.position + mc * MINI_CELL)
+		pts.append(m.position + mc * px)
 	pts.append(pts[0])
 	cv.draw_polyline(pts, Color(0, 0, 0, 0.6), 3.0)
 	cv.draw_polyline(pts, Color(1.0, 1.0, 0.6, 0.95), 1.0)
 	# The camera, a notch where it stands.
 	var cam_c := _world_cell(_cam.global_position) + Vector2(0.5, 0.5)
-	var cp := _mini_rect.position + Vector2(clampf(cam_c.x, -1.0, dims.x + 1.0), clampf(cam_c.y, -1.0, dims.y + 1.0)) * MINI_CELL
+	var cp := m.position + Vector2(clampf(cam_c.x, -1.0, dims.x + 1.0), clampf(cam_c.y, -1.0, dims.y + 1.0)) * px
 	cv.draw_rect(Rect2(cp.floor() - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 1.0, 0.6))
 	cv.draw_rect(Rect2(cp.floor() - Vector2(2, 2), Vector2(4, 4)), Color(0, 0, 0), false, 1.0)
 

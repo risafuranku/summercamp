@@ -35437,3 +35437,15 @@ msgstr "Odjezd"
 #. manual
 msgid "Leaves: %s"
 msgstr "Odjezd: %s"
+
+#. manual
+msgid "%d in the camp"
+msgstr "v kempu: %d"
+
+#. manual
+msgid "Not enough money."
+msgstr "Málo peněz."
+
+#. manual
+msgid "building site"
+msgstr "staveniště"

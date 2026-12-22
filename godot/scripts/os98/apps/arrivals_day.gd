@@ -6,7 +6,7 @@ extends Control
 
 const T = preload("res://scripts/os98/os_theme.gd")
 const SEASON = preload("res://core/systems/season.gd")
-const CARD = preload("res://scripts/os98/apps/booking_card.gd")
+const SMALL = preload("res://scripts/os98/small_picture.gd")
 
 const FROM_H := 7
 const TO_H := 20
@@ -78,7 +78,7 @@ func _draw() -> void:
 		if not bool(r["at_gate"]) and int(r["abs"]) / 1440 != day:
 			continue
 		var x := floorf(_x(now if bool(r["at_gate"]) else float(int(r["abs"]) - day * 1440)))
-		var tex: Texture2D = CARD.small(str(r["figure"]), FIGURE_H)
+		var tex: Texture2D = SMALL.of(str(r["figure"]), FIGURE_H)
 		if tex == null:
 			continue
 		var at := Vector2(clampf(x - floorf(tex.get_width() * 0.5), free, maxf(free, size.x - tex.get_width() - 4)), LINE_Y - FIGURE_H)

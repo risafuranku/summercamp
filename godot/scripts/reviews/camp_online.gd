@@ -115,7 +115,7 @@ func _announce_tier(opened: int) -> void:
 ## of the tier, OK or a while and it goes; the Builder then has them NEW on their cards and
 ## does not show the window again.
 const BLUEPRINT_NEWS = preload("res://scripts/builder/blueprint_news.gd")
-const BUILDER_MODULE_S = preload("res://scripts/builder_module.gd")
+const CATALOGUE = preload("res://scripts/builder/catalogue.gd")
 const BLUEPRINT_POP_SEC := 9.0
 
 
@@ -132,8 +132,8 @@ func _pop_blueprints(tier: int) -> void:
 	opened.sort_custom(func(a, b): return price.call(a) > price.call(b))
 	var rows: Array = []
 	for t in opened.slice(0, 3):
-		var icon_path := str(BUILDER_MODULE_S.ITEM_ICONS.get(t, ""))
-		rows.append({"type": t, "name": str(BUILDER_MODULE_S.SHORT_NAMES.get(t, t)), "price": price.call(t),
+		var icon_path := str(CATALOGUE.ITEM_ICONS.get(t, ""))
+		rows.append({"type": t, "name": str(CATALOGUE.SHORT_NAMES.get(t, t)), "price": price.call(t),
 			"icon": load(icon_path) if icon_path != "" and ResourceLoader.exists(icon_path) else null})
 	# The Builder's own record: seen, and NEW on their cards.
 	var pc = main._interior_manager._building_interior.get("_crt_ui") if main._interior_manager != null and main._interior_manager.get("_building_interior") != null else null
