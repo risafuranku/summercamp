@@ -25,6 +25,9 @@ const PUDDLE_CELL := 8.0
 const MIST := 18
 const RADIUS := 22.0
 const MIST_TEX := "res://assets/textury/world/mist_bank.png"
+## The picture's rows: a bank stands on its thin last ones. Sunk to its thick middle the
+## ground cut it off in a hard line, plain to see by night.
+const MIST_ROWS := 26.0
 ## A raindrop's ripple, four frames of 16 px side by side (tools/artgen/light_sprites.py).
 const RING_TEX := "res://assets/textury/world/rain_ring.png"
 const DROP_TEX := "res://assets/textury/world/water_drop.png"
@@ -155,7 +158,7 @@ func _ready() -> void:
 		sp.shaded = false
 		sp.pixel_size = _rng.randf_range(0.11, 0.16)
 		sp.visible = false
-		sp.scale.y = 0.55
+		sp.scale.y = 0.45
 		sp.modulate = Color(0.75, 0.78, 0.82, 0.0)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sp)
@@ -438,7 +441,8 @@ func _step_mist(centre: Vector3, wind: Vector2, tint: Color, dt: float) -> void:
 			d = 37.5
 		ms.off = off
 		var x := centre.x + off.x
-		sp.global_position = Vector3(x, 0.42 + sin(_t * 0.2 + x) * 0.12, centre.z + off.z)
+		var half := MIST_ROWS * 0.5 * sp.pixel_size * sp.scale.y
+		sp.global_position = Vector3(x, half - 0.08 + sin(_t * 0.2 + x) * 0.05, centre.z + off.z)
 		var a := _mist_amount * smoothstep(5.0, 14.0, d) * (1.0 - smoothstep(29.0, 38.0, d))
 		sp.modulate = Color(tint.r, tint.g, tint.b, a)
 		sp.visible = a > 0.01

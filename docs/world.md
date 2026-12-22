@@ -127,6 +127,24 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 - **`camp_lake.in_water` is false on a jetty:** `body_world._on_foot` splashes and plays an oar's stroke on whatever it calls water.
 
+- **The evening's colours** (22. 12., DESIGN.md §10 Decisions 22. 12.): gold, red, violet, blue,
+  each hour one strong pair of colours, the sun's against the shade's (`_late_day_profile`,
+  `_evening_profile`, `_dusk_profile`, `_night_profile`). What makes it: a sun three times as
+  strong as the shade, low (`SUN_LIGHT_MIN_HEIGHT`: its light never comes in flatter than that,
+  so the last hour lies over the ground in long bars instead of lighting only the walls), the
+  haze burning toward it (`fog_sun_scatter`), the clouds by the sky's clock
+  (`cloud_layers.EVENING`). The gold comes with the golden sky, at `GOLDEN_FULL_HOUR`: earlier the
+  woods stand brown under a blue sky. A mist bank stands on the picture's thin last rows
+  (`ground_life.MIST_ROWS`), sunk deeper the ground cuts it in a hard line.
+- **A shut sky is slate, at any hour** (22. 12.): the evening's orange darkened by rain is brown.
+  The clouds go to `cloud_layers.SLATE` with the weather's dark and on October's grey days, the
+  low sun hardly gets through (`weather_visuals.LOW_SUN_SHUT`), a grey day's haze has no gold
+  (`LID_HAZE`). Look at an evening in the rain, in snow and on a grey day after any change of the
+  evening's profiles.
+- **In a bank of fog** the view goes through `materials/mist_veil.gdshader`, drawn in the world's
+  small viewport (its pixels are the game's, the palette goes over it).
+- **The panoramas are turned half round in the sky shader**: their west is at u 0.25, Godot's
+  `SKY_COORDS` has the east there. Until 22. 12. the sunset glowed in the east.
 - **First and last light** follow the same sky clock as the low mist. The east (+X)
   is warm at dawn, the west (−X) at sunset. Only the clear dawn, sunset and blood
   panoramas take the extra colour. At night the torch still matters. The low

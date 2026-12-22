@@ -76,8 +76,12 @@ vec3 star_at(vec3 d) {
 }
 
 void sky() {
-	vec3 col_from = mix(texture(from_a, SKY_COORDS).rgb, texture(from_b, SKY_COORDS).rgb, from_t);
-	vec3 col_to = mix(texture(to_a, SKY_COORDS).rgb, texture(to_b, SKY_COORDS).rgb, to_t);
+	// The pictures have the west a quarter in and the east at three quarters, the engine the
+	// other way round (east is +X): half a turn. Without it the sunset glowed in the east,
+	// behind the back of whoever watched the sun go down.
+	vec2 at = vec2(fract(SKY_COORDS.x + 0.5), SKY_COORDS.y);
+	vec3 col_from = mix(texture(from_a, at).rgb, texture(from_b, at).rgb, from_t);
+	vec3 col_to = mix(texture(to_a, at).rgb, texture(to_b, at).rgb, to_t);
 	COLOR = mix(col_from, col_to, blend);
 	if (abs(afterglow) > 0.001) {
 		// Keep the panorama's cloud detail. Let the warmth fall away

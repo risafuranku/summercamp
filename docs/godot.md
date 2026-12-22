@@ -91,7 +91,13 @@ Engine, GDScript and rendering traps that cost time.
   `_process` between the last two physics positions (`Engine.get_physics_interpolation_fraction`);
   a new camera that follows a physics body must do the same.
 
-- **The palette bends the dark**: `build_palette_lut.png` has no neutral ramp low down, a dark grey comes out plum and an orange light on grey comes out red. Mix what must stay grey toward blue (`cloud_layers.NIGHT_CLOUD`) and a warm light toward amber, `(1, .72, .42)` (a lookup in Python, sqrt space, shows it before a run does).
+- **The palette decides the final colour**: every pixel goes through `build_palette_lut.png`
+  (our own ramps since 22. 12., docs/art.md). A dark grey stays within a few steps of grey and
+  an orange light on grey stays orange (the old palette turned them plum and red). Colours
+  between two ramps still jump to one of them: look a new colour up in Python first (32 steps a
+  channel in square-root space, blue along the strip), it is quicker than a run.
+- **`SKY_COORDS.x` is 0.25 in the east (+X)** and 0.75 in the west. A panorama painted the
+  other way round needs `fract(x + 0.5)` (`sky_transition.gdshader`).
 
 - **A new PNG is not there until imported**: `ResourceLoader.exists` is false for a picture
   with no `.import` in a run that is not the editor. Run `godot --headless --path godot --import`

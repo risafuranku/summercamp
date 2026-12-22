@@ -5,13 +5,15 @@ extends Node3D
 ## eye height (Grok world/mist_bank.png, the mist's picture, see-through in four steps like
 ## Blood's smoke), each where it is in the world, drifting slowly with the wind. Walk at
 ## one and it comes up round you: near, the bank thins out of the way and the view goes
-## into it instead (the same picture across the screen, sliding as you turn and walk,
-## in the fog's colour), then clears as you come out the other side. Banks you have left
+## into it instead (materials/mist_veil.gdshader: mist across the screen, sliding as you
+## turn and walk, in the fog's colour), then clears as you come out the other side. Banks you have left
 ## far behind turn up again ahead. In the fog all day, thinner in the small hours and at
 ## first light, none by day; not in rain, not in a room. Made by weather_visuals.gd beside
 ## ground_life.gd's lower banks.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+const VEIL := preload("res://materials/mist_veil.gdshader")
+const VEIL_COVER := "res://assets/textury/skybox/cloud_cover_b.png"
 const FPS := 12.0
 const BANKS := 10
 const MIST_TEX := "res://assets/textury/world/mist_bank.png"
@@ -33,10 +35,9 @@ var _low := 0.0
 var _acc := 0.0
 var _t := 0.0
 var _layer: CanvasLayer
-var _veil: Array = []             # two TextureRects of the mist across the screen
-var _fill: ColorRect
+var _veil: ColorRect              # the mist across the screen
+var _veil_mat: ShaderMaterial
 var _veil_k := 0.0
-var _yaw_px := 0.0
 
 
 func _ready() -> void:
@@ -62,22 +63,17 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 1
 	add_child(_layer)
-	_fill = ColorRect.new()
-	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fill.visible = false
-	_layer.add_child(_fill)
-	for i in 2:
-		var tr := TextureRect.new()
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.texture = tex
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tr.stretch_mode = TextureRect.STRETCH_SCALE
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tr.flip_h = i == 1
-		tr.visible = false
-		_layer.add_child(tr)
-		_veil.append(tr)
+	_veil_mat = ShaderMaterial.new()
+	_veil_mat.shader = VEIL
+	if ResourceLoader.exists(VEIL_COVER):
+		_veil_mat.set_shader_parameter("cover", load(VEIL_COVER))
+	_veil = ColorRect.new()
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil.material = _veil_mat
+	_layer.add_child(_veil)
+	# Drawn once with nothing in it, so the first bank does not wait for its shader.
+	get_tree().create_timer(0.5).timeout.connect(_hide_veil)
 
 
 func _main() -> Node:
@@ -95,14 +91,17 @@ static func _bank_amount(h: float, weather: int) -> float:
 	return k * (0.35 + 0.2 * smoothstep(4.5, 5.75, h)) * (0.55 if weather == 1 else 1.0)
 
 
+func _hide_veil() -> void:
+	if _veil_k <= 0.0:
+		_veil.visible = false
+
+
 func _clear(main: Node) -> void:
 	if not visible:
 		return
 	visible = false
-	for tr in _veil:
-		tr.visible = false
-	_fill.visible = false
 	_veil_k = 0.0
+	_veil.visible = false
 	_set_boost(main, 0.0)
 
 
@@ -175,7 +174,7 @@ func _process(delta: float) -> void:
 		sp.visible = a > 0.01
 	_veil_k = move_toward(_veil_k, inside * _amount * (1.0 - 0.7 * _low), dt * 1.4)
 	_set_boost(main, _veil_k * WALK_FOG)
-	_draw_veil(cam, tint, dt)
+	_draw_veil(cam, tint)
 
 
 func _set_boost(main: Node, v: float) -> void:
@@ -184,23 +183,12 @@ func _set_boost(main: Node, v: float) -> void:
 		wv.set("walk_fog_boost", v)
 
 
-func _draw_veil(cam: Camera3D, tint: Color, dt: float) -> void:
-	var vs := get_viewport().get_visible_rect().size
-	# Four steps, as the banks: none, thin, half, thick.
-	var a := floorf(_veil_k * 4.0 + 0.3) / 4.0 * 0.6
-	var yaw := cam.global_rotation.y
-	_yaw_px = fposmod(-yaw / TAU * vs.x * 3.0 + _t * 6.0, vs.x * 2.0)
-	_fill.visible = a > 0.01
-	_fill.color = Color(tint.r, tint.g, tint.b, a * 0.35)
-	for i in _veil.size():
-		var tr: TextureRect = _veil[i]
-		tr.visible = a > 0.01
-		if not tr.visible:
-			continue
-		var sz := Vector2(vs.x * 2.0, vs.y * (0.9 + 0.25 * float(i)))
-		tr.size = sz
-		var x := _yaw_px - sz.x * 0.5 + float(i) * vs.x * 0.7
-		x = fposmod(x + sz.x * 0.5, sz.x) - sz.x * 0.5 - vs.x * 0.25
-		tr.position = Vector2(floorf(x), floorf(vs.y * (0.12 + 0.18 * float(i)) - sz.y * 0.2))
-		tr.modulate = Color(tint.r, tint.g, tint.b, a * (1.0 if i == 0 else 0.75))
-
+func _draw_veil(cam: Camera3D, tint: Color) -> void:
+	_veil.visible = _veil_k > 0.01
+	if not _veil.visible:
+		return
+	_veil_mat.set_shader_parameter("tint", tint)
+	_veil_mat.set_shader_parameter("amount", _veil_k)
+	# A turn moves it as it moves the view (72 degrees is about a screen's width).
+	_veil_mat.set_shader_parameter("slide", -cam.global_rotation.y * 1.4)
+	_veil_mat.set_shader_parameter("drift", fposmod(_t * 0.012, 1.0))

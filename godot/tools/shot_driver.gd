@@ -2675,6 +2675,8 @@ func _ready() -> void:
 			_out_dir = arg.get_slice("=", 1)
 		elif arg.begins_with("--steps="):
 			steps_file = arg.substr(8)
+		elif arg.begins_with("--follow="):
+			_follow_file = arg.substr(9)
 	_steps = SCENARIOS.get(scenario, SCENARIOS["boot"]).duplicate(true)
 	# A scenario of one's own from a JSON file (an array of the steps above), so a session
 	# can look at a moment without adding it here.
@@ -2706,6 +2708,36 @@ func _detach_and_boot() -> void:
 
 var _until_expr := ""
 var _until_deadline := 0
+
+
+## `-- --follow=FILE`: the steps done, the game stays up and takes the next ones from FILE each
+## time it is written (a JSON array, as --steps), so a look is tuned in seconds, not in a boot
+## of minutes for every try. An empty array, or FOLLOW_IDLE_S without a new one, ends the run.
+const FOLLOW_IDLE_S := 900.0
+var _follow_file := ""
+var _follow_seen := ""
+var _follow_since := 0
+
+
+## True while there is something to wait for or to do.
+func _follow() -> bool:
+	if _follow_since == 0:
+		_follow_since = Time.get_ticks_msec()
+		print("SHOT DRIVER: waiting for %s" % _follow_file)
+	_wait_left = 0.25
+	var text := FileAccess.get_file_as_string(_follow_file) if FileAccess.file_exists(_follow_file) else ""
+	if text == "" or text == _follow_seen:
+		return Time.get_ticks_msec() - _follow_since < int(FOLLOW_IDLE_S * 1000.0)
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Array):
+		return true # half written: read again
+	_follow_seen = text
+	_follow_since = 0
+	if (parsed as Array).is_empty():
+		return false
+	_steps = parsed
+	_step_index = 0
+	return true
 
 
 ## Waiting parties are checked in by hand in the game; scenarios that are not about the
@@ -2786,6 +2818,8 @@ func _process(delta: float) -> void:
 			return
 		_until_expr = ""
 	if _step_index >= _steps.size():
+		if _follow_file != "" and _follow():
+			return
 		# `-- --lang-audit`: the texts asked for in Czech that had no translation (lang.gd).
 		var lang = load("res://scripts/lang.gd")
 		if lang.audit:
@@ -3131,6 +3165,15 @@ func _run_step(step: Array) -> void:
 			# The pointer to a share of the window ([x, y], 0..1), the button left as it is
 			# (eval cannot reach Input).
 			Input.warp_mouse(Vector2(DisplayServer.window_get_size()) * Vector2(float(step[1]), float(step[2])))
+		"gd":
+			# ["gd", FILE]: a script from outside the project, its `run(main, driver)` called
+			# (a try of a look: what an Expression cannot assign or load).
+			var tried := GDScript.new()
+			tried.source_code = FileAccess.get_file_as_string(str(step[1]))
+			if tried.reload() == OK:
+				print("SHOT DRIVER gd: %s" % [tried.new().run(_main, self)])
+			else:
+				push_error("SHOT DRIVER gd: %s does not parse" % step[1])
 		"torch":
 			# ["torch", on]: the torch's own switch (F), as the warden has it. Since 14. 11.
 			# nothing turns it on by itself at night: a night's shots without it are black.

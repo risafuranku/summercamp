@@ -82,6 +82,8 @@ The story camp, the pad (Steam Deck) and the split screen wait until then: keep 
 give them no new work. The open work: [TODO.md](TODO.md) (TODO, then DONE).
 Richard, 1. 12.: developer mode ([docs/devmode.md](docs/devmode.md)), then every mechanic polished
 to its final form one by one; his records from the game land in `zaznamy/` (read them first).
+Richard, 22. 12.: the look and the feel pushed to the limit inside the Build engine, our own palette
+and textures, one evening in the camp first ([docs/DESIGN.md](docs/DESIGN.md) §10, Decisions 22. 12.).
 
 ## 1. Ground rules
 

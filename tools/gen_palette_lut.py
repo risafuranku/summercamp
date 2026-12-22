@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Generate the Build-engine style palette + colour LUT used by the retro renderer.
 
-The palette is a 256-colour median-cut of the game's own Redneck Rampage (Build engine)
-textures, NPC sprites and a few hand-picked ramps (sky, grass, flesh, UI amber), so the
-whole frame is forced through the same kind of palette the textures were authored in.
+The palette is the game's own (Richard, 22. 12. 2026: "our own palette"): sixteen ramps of
+sixteen shades for one autumn in 1998. Each ramp is drawn by hand as five stops from near
+black to its light (RAMPS) and shaded between them in OKLab, its hue turning as it darkens:
+warm things fall to plum, green things to cold teal. (Until then the ramps were the mean
+colours of the Redneck Rampage textures, and every warm one ended in the same beige: the
+sunset came out salmon.)
 
 Outputs (under godot/assets/textury/palette/):
-  build_palette.png   16x16 swatch of the 256 colours (reference / UI use)
+  build_palette.png   16x16 swatch of the 256 colours, a ramp per column in RAMPS' order
+                      (tools/artgen/process.py snaps new art to it, tools/gen_splash_palette.py
+                      takes ramps from it by name)
   build_palette_lut.png  1024x32 strip LUT: 32 blue slices of 32x32 (red = x, green = y)
 
 The LUT's axes are square-root spaced (cell i holds the colour (i/31)^2), and the shader
@@ -15,114 +20,73 @@ cells. Dark colours are matched by hue relative to their lightness (see _match_s
 a torch pool fading into night fog broke into rings of purple and brown round the
 player (playtest 18. 10.).
 
-Run from the repo root:  python3 tools/gen_palette_lut.py [--rebuild-palette]
-(without the flag the existing build_palette.png is kept and only the LUT is made anew).
-Requires Pillow + numpy.
+Run from the repo root:  python tools/gen_palette_lut.py
+then `godot --headless --path godot --import`. Requires Pillow + numpy.
 """
-import sys
-import glob
 import os
-import random
 
 import numpy as np
 from PIL import Image
 
-ROOT = os.path.join(os.path.dirname(__file__), "..", "godot", "assets")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot", "assets")
 OUT = os.path.join(ROOT, "textury", "palette")
 LUT_SIZE = 32
+SHADES = 16
 
-
-def gather_pixels():
-    random.seed(7)
-    paths = sorted(glob.glob(os.path.join(ROOT, "textury", "redneck", "**", "*.png"), recursive=True))
-    paths += sorted(glob.glob(os.path.join(ROOT, "textury", "npc", "host*.png")))
-    chunks = []
-    for p in paths:
-        try:
-            im = Image.open(p).convert("RGBA")
-        except Exception:
-            continue
-        im.thumbnail((48, 48))
-        a = np.asarray(im).reshape(-1, 4)
-        a = a[a[:, 3] > 200][:, :3]
-        if len(a):
-            chunks.append(a)
-    px = np.concatenate(chunks, axis=0)
-    # Hand-picked ramps so sky, night, grass and UI colours always have a home.
-    ramps = []
-    def ramp(c0, c1, n=24, weight=60):
-        for i in range(n):
-            t = i / (n - 1)
-            c = [int(c0[k] + (c1[k] - c0[k]) * t) for k in range(3)]
-            ramps.extend([c] * weight)
-    ramp((0, 0, 0), (255, 255, 255), 32, 80)          # grey ramp
-    ramp((8, 12, 30), (150, 190, 235), 24, 90)         # night -> day sky
-    ramp((10, 22, 8), (150, 175, 70), 24, 70)          # grass
-    ramp((30, 4, 4), (230, 40, 30), 16, 60)            # blood
-    ramp((40, 24, 4), (255, 190, 60), 16, 50)          # amber / lamp light
-    ramp((60, 40, 30), (240, 200, 170), 16, 40)        # flesh
-    ramp((5, 20, 25), (80, 160, 170), 12, 30)          # lake
-    px = np.concatenate([px, np.array(ramps, dtype=np.uint8)], axis=0)
-    return px
-
-
-# Build engine palettes are organised as colour ramps that fade to black (the shade
-# table walks down a ramp). We keep that structure: 16 ramps x 16 shades. Ramp base
-# colours are the mean texture colour inside each hue family of the RR textures, with
-# a few fixed families (sky, lake, blood, night) so the sky and horror beats survive.
-RAMP_FAMILIES = [
-    # name, hue range (deg) or None, fixed base colour (used when hue is None / no data)
-    ("grey", None, (150, 150, 146)),
-    ("beige", (30, 55), (176, 158, 124)),
-    ("wood", (18, 32), (140, 96, 58)),
-    ("rust", (5, 18), (150, 74, 44)),
-    ("amber", (32, 46), (230, 168, 60)),
-    ("yellow", (46, 62), (214, 196, 96)),
-    ("sand", None, (196, 168, 118)),
-    ("moss", (62, 90), (124, 132, 70)),
-    ("grass", (90, 140), (86, 132, 60)),
-    ("lake", None, (54, 120, 118)),
-    ("sky", None, (132, 170, 214)),
-    ("night", None, (44, 56, 104)),
-    ("violet", None, (110, 78, 132)),
-    ("blood", None, (196, 30, 26)),
-    ("flesh", None, (214, 140, 120)),
-    ("bone", None, (228, 218, 190)),
+# name, then its stops: near black, shade, body, light, top.
+RAMPS = [
+    ("ink", "050608", "1c2027", "5a5f66", "a4a6a4", "ece8dc"),     # iron, asphalt, cloud
+    ("bone", "0a0708", "3a2c2c", "8f7a62", "cdb88f", "fbf0cf"),    # plaster, paper, dry grass
+    ("bark", "080506", "2c1c1e", "6c4836", "a47a54", "dcb48a"),    # planks, trunks, the paths
+    ("rust", "0a0406", "3a1418", "8c3a22", "c8622e", "f3a05a"),    # brick, rust, dead leaves
+    ("amber", "0c0604", "4a2208", "b3640e", "f0a22a", "ffe08a"),   # lamps, windows, the torch
+    ("straw", "080604", "3a2e14", "8f7626", "cfb044", "f6e694"),   # stubble, tents, birches
+    ("rose", "08030a", "38102e", "96224a", "e44e56", "ffb088"),    # the red sunset
+    ("moss", "050706", "1c2418", "4c5630", "7f8446", "c2bc74"),    # the meadow
+    ("spruce", "030607", "0e2022", "20443a", "3f6e4c", "8aa870"),  # the forest
+    ("tarn", "03060a", "0e2430", "245262", "4f8c92", "a8d2c2"),    # the lake
+    ("day", "060a14", "22385a", "5684b0", "96bcd4", "dcecea"),     # the sky by day
+    ("night", "020308", "0a1026", "1e2c5a", "42589a", "94a6d8"),   # the sky by night
+    ("dusk", "06030a", "1e1230", "502a62", "944c86", "dc9cae"),    # the blue hour's violet
+    ("blood", "080204", "380610", "96101a", "dc2c1e", "ff7a3c"),
+    ("ember", "0a0304", "480e12", "c03216", "f47424", "ffc85c"),   # fire, the low sun
+    ("skin", "0a0506", "3c1f20", "94583e", "d0946c", "f4d2ac"),
 ]
+# Which shade each stop is.
+STOP_AT = (0.0, 4.0, 8.5, 12.0, 15.0)
+
+_OK_LMS = np.array([[0.4122214708, 0.5363325363, 0.0514459929],
+                    [0.2119034982, 0.6806995451, 0.1073969566],
+                    [0.0883024619, 0.2817188376, 0.6299787005]])
+_OK_LAB = np.array([[0.2104542553, 0.7936177850, -0.0040720468],
+                    [1.9779984951, -2.4285922050, 0.4505937099],
+                    [0.0259040371, 0.7827717662, -0.8086757660]])
 
 
-def _hue_deg(rgb):
-    r, g, b = rgb[:, 0] / 255.0, rgb[:, 1] / 255.0, rgb[:, 2] / 255.0
-    mx = np.max(rgb / 255.0, axis=1)
-    mn = np.min(rgb / 255.0, axis=1)
-    d = np.maximum(mx - mn, 1e-6)
-    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4))
-    return h * 60.0, (mx - mn) / np.maximum(mx, 1e-6), mx
+def ramp_index(name):
+    """The ramp's column in build_palette.png."""
+    return [r[0] for r in RAMPS].index(name)
 
 
-def build_palette(px):
-    px = px.astype(np.float64)
-    hue, sat, val = _hue_deg(px)
+def _to_oklab(rgb):
+    c = np.asarray(rgb, dtype=np.float64) / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return np.cbrt(c @ _OK_LMS.T) @ _OK_LAB.T
+
+
+def _from_oklab(lab):
+    c = np.clip(((lab @ np.linalg.inv(_OK_LAB).T) ** 3) @ np.linalg.inv(_OK_LMS).T, 0.0, 1.0)
+    return 255.0 * np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1.0 / 2.4) - 0.055)
+
+
+def build_palette():
+    """The 256 colours, ramp after ramp, dark to light."""
     pal = []
-    for name, hrange, fixed in RAMP_FAMILIES:
-        base = np.array(fixed, dtype=np.float64)
-        if hrange is not None:
-            m = (hue >= hrange[0]) & (hue < hrange[1]) & (sat > 0.18) & (val > 0.25)
-            if m.sum() > 500:
-                sample = px[m]
-                mean = sample.mean(axis=0)
-                # normalise brightness so the ramp's base sits around 65% value
-                scale = (0.66 * 255.0) / max(mean.max(), 1.0)
-                base = np.clip(mean * scale, 0, 255) * 0.6 + base * 0.4
-        for i in range(16):
-            v = (i + 1) / 16.0
-            if v <= 0.66:
-                c = base * (v / 0.66) ** 1.15
-            else:
-                t = (v - 0.66) / 0.34
-                c = base + (np.array([250.0, 246.0, 232.0]) - base) * (t * 0.62)
-            pal.append(np.clip(c, 0, 255))
-    pal = np.array(pal, dtype=np.int32)
+    for _name, *stops in RAMPS:
+        labs = np.array([_to_oklab([int(h[i:i + 2], 16) for i in (0, 2, 4)]) for h in stops])
+        for shade in range(SHADES):
+            pal.append(_from_oklab(np.array([np.interp(shade, STOP_AT, labs[:, k]) for k in range(3)])))
+    pal = np.clip(np.round(pal), 0, 255).astype(np.int32)
     pal[0] = (0, 0, 0)  # true black for fog / shade
     return pal
 
@@ -181,18 +145,11 @@ def build_lut(pal):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    swatch = os.path.join(OUT, "build_palette.png")
-    if "--rebuild-palette" in sys.argv or not os.path.exists(swatch):
-        px = gather_pixels()
-        pal = build_palette(px)
-        sw = pal.astype(np.uint8).reshape(16, 16, 3).transpose(1, 0, 2)
-        Image.fromarray(sw, "RGB").save(swatch)
-        print("palette made from", len(px), "pixels")
-    else:
-        sw = np.asarray(Image.open(swatch).convert("RGB")).astype(np.int32)
-        pal = sw.transpose(1, 0, 2).reshape(256, 3)
+    pal = build_palette()
+    swatch = pal.astype(np.uint8).reshape(16, 16, 3).transpose(1, 0, 2)
+    Image.fromarray(swatch, "RGB").save(os.path.join(OUT, "build_palette.png"))
     Image.fromarray(build_lut(pal), "RGB").save(os.path.join(OUT, "build_palette_lut.png"))
-    print("LUT written to", OUT)
+    print("palette + LUT written to", OUT)
 
 
 if __name__ == "__main__":

@@ -94,6 +94,12 @@ const SKY_BLEND_STEPS: float = 128.0
 const SKY_PHASE_BLEND_HOURS: float = 0.5
 const SKY_PHASE_HALF_BLEND_HOURS: float = SKY_PHASE_BLEND_HOURS * 0.5
 const DAY_MID_HOUR: float = 6.5
+## The golden light is full when the golden sky is (_sky_pair's keys).
+const GOLDEN_FULL_HOUR: float = 17.0
+## How much of that low sun gets through a cloudy evening, by the weather.
+const LOW_SUN_SHUT := {WEATHER_FOG: 0.55, WEATHER_LIGHT_RAIN: 0.30, WEATHER_RAIN: 0.12, WEATHER_STORM: 0.12}
+## The haze under October's grey lid (times how light it is).
+const LID_HAZE := Color(0.88, 0.99, 1.14)
 const EVENING_MID_HOUR: float = 18.0
 const DUSK_MID_HOUR: float = 19.0
 const DAY_SKY_FADE_START_HOUR: float = DAY_MID_HOUR - SKY_PHASE_HALF_BLEND_HOURS
@@ -142,6 +148,10 @@ const SUN_STEP_HOURS: float = 2.0 / 60.0
 ## How high the sun is (its direction's y) when it has its whole strength: below, it goes out
 ## as it comes down to the horizon, and under it it lights nothing.
 const SUN_FULL_HEIGHT: float = 0.04
+## The sun's light never comes in flatter than this (its direction's height), the disc goes
+## on down without it: along the ground the last hour lit nothing but the walls, now it lies
+## in long red bars between the shadows till the disc is gone.
+const SUN_LIGHT_MIN_HEIGHT: float = 0.15
 const CELESTIAL_PATH_ALTITUDE_FACTOR: float = 0.84
 const CELESTIAL_PATH_DEFAULT_HALF_SPAN: float = 56.0
 const CELESTIAL_SPRITE_REFERENCE_DISTANCE: float = 36.0
@@ -943,6 +953,11 @@ func _weather_dusk_k() -> float:
 	return smoothstep(DUSK_SKY_FADE_START_HOUR, DUSK_SKY_FADE_START_HOUR + 0.4, _season_hour(_time_of_day_hours))
 
 
+## 0 by day, 1 once the sun is low and strong (the golden hour on).
+func _low_sun_k() -> float:
+	return smoothstep(15.0, GOLDEN_FULL_HOUR, _season_hour(_time_of_day_hours))
+
+
 func _weather_evening_k() -> float:
 	return smoothstep(EVENING_SKY_FADE_START_HOUR, EVENING_SKY_FADE_START_HOUR + 0.5, _season_hour(_time_of_day_hours))
 
@@ -977,9 +992,19 @@ func _weather_params(state: int, night: bool) -> Dictionary:
 				"sun": 0.45, "ambient": 0.60, "desat": 0.55, "dark": 0.40, "grain": 0.0060, "vignette": 0.05,
 				"tint": Color(0.36, 0.04, 0.03, 1.0), "tint_mix": 0.42, "night_sky_affect_cap": 0.24}, true)
 	# The late grey days: a clear day's crisp shadows under a leaden sky.
-	if _late_grey_day() and state in [WEATHER_CLEAR, WEATHER_WINDY]:
+	var lid := _late_grey_day() and state in [WEATHER_CLEAR, WEATHER_WINDY]
+	if lid:
 		p["sun"] = float(p["sun"]) * 0.5
 		p["ambient"] = float(p["ambient"]) * 0.92
+		# No gold in the haze when there is none in the sky.
+		p["fog_mix"] = 1.0
+		p["fog_density"] = maxf(float(p["fog_density"]), _base_fog_density)
+		p["fog_sky_affect"] = maxf(float(p["fog_sky_affect"]), _base_fog_sky_affect)
+		p["fog_color"] = _base_fog_light_color.lerp(LID_HAZE * _base_fog_light_color.get_luminance(), 0.75)
+	# The evening's low sun is the strongest light of the day: behind cloud almost none of
+	# it comes through (red bars lay across the path in the pouring rain).
+	if lid or LOW_SUN_SHUT.has(state):
+		p["sun"] = float(p["sun"]) * lerpf(1.0, 0.45 if lid else float(LOW_SUN_SHUT[state]), _low_sun_k())
 	if night:
 		p["sun"] = float(p["sun"]) * 0.58
 		p["ambient"] = float(p["ambient"]) * 0.52
@@ -1105,6 +1130,7 @@ func apply_time_from_clock(force_sky_snap: bool = false) -> void:
 	env.fog_light_color = fog_color
 	env.fog_density = fog_density # The weather pass adds each local fog boost once.
 	env.fog_sky_affect = fog_sky_affect
+	env.fog_sun_scatter = profile["fog_sun_scatter"]
 	if _sun != null:
 		# The sun turns in steps of SUN_STEP_HOURS: turned a little every frame, every
 		# shadow in the camp crawled (playtest 18. 10.: "the shadows jiggle a lot").
@@ -1112,6 +1138,8 @@ func apply_time_from_clock(force_sky_snap: bool = false) -> void:
 		var h := _season_hour(_time_of_day_hours)
 		var sun_hour := floorf(h / SUN_STEP_HOURS) * SUN_STEP_HOURS
 		var sun_source_dir = direction_to_source_from_hour(sun_hour)
+		if sun_source_dir.y > 0.0 and sun_source_dir.y < SUN_LIGHT_MIN_HEIGHT:
+			sun_source_dir = Vector3(signf(sun_source_dir.x) * sqrt(1.0 - SUN_LIGHT_MIN_HEIGHT * SUN_LIGHT_MIN_HEIGHT), SUN_LIGHT_MIN_HEIGHT, 0.0)
 		var light_forward = -sun_source_dir
 		var look_up = Vector3.UP
 		if abs(light_forward.dot(look_up)) > 0.98:
@@ -1176,10 +1204,10 @@ func _season_hour(hour: float) -> float:
 var _night_profile = _make_time_profile(
 	Color(0.090, 0.110, 0.170),
 	# Enough sky in the haze to separate tree lines. Near ground still needs a torch.
-	Color(0.23, 0.29, 0.40),
-	0.52,
-	Color(0.24, 0.29, 0.40),
-	0.0108,
+	Color(0.18, 0.26, 0.46),
+	0.86,
+	Color(0.14, 0.23, 0.46),
+	0.0120,
 	0.22,
 	Color(0.44, 0.50, 0.62),
 	0.12,
@@ -1228,55 +1256,58 @@ var _hot_day_profile = _make_time_profile(
 	0.054
 )
 
-# The golden hour (16:00-17:45): a lower, golden sun against the blue sky's cooler light
-# in the shade (it was warm all over, and it hardly showed: inventory 20. 10.).
+# The golden hour (17:00-17:45): a low, strong, golden sun against the blue shade, long
+# shadows over the meadow, the haze gold toward the sun.
 var _late_day_profile = _make_time_profile(
 	Color(0.78, 0.70, 0.52),
-	Color(0.65, 0.69, 0.79),
-	1.32,
-	Color(0.91, 0.78, 0.66),
-	0.0048,
-	0.11,
-	Color(1.0, 0.82, 0.55),
-	1.92,
+	Color(0.52, 0.60, 0.80),
+	1.24,
+	Color(0.98, 0.76, 0.50),
+	0.0056,
+	0.06,
+	Color(1.0, 0.80, 0.45),
+	3.7,
 	0.10,
 	Vector3(1.0, 0.93, 0.76),
 	0.06,
 	0.0064,
 	0.040,
-	0.062
+	0.062,
+	0.20
 )
 
-# The sunset (18:15): the sun's last light red on what it reaches, the shade lilac from
-# the sky, the haze rose (one flat red over everything before: inventory 20. 10.).
+# The sunset (18:15): the sun's last light in long red bars across the camp, the shade
+# violet from the sky, the haze rose and burning where the sun goes down.
 var _evening_profile = _make_time_profile(
 	Color(0.94, 0.44, 0.22),
-	Color(0.59, 0.55, 0.67),
-	1.09,
-	Color(0.78, 0.52, 0.52),
-	0.0072,
+	Color(0.42, 0.33, 0.69),
+	1.30,
+	Color(0.74, 0.30, 0.38),
+	0.0088,
 	# Over the sky only a little (it washed the red salmon: the user 20. 10.).
-	0.07,
-	Color(1.0, 0.50, 0.28),
-	0.76,
+	0.05,
+	Color(1.0, 0.38, 0.14),
+	4.4,
 	0.34,
 	Vector3(1.0, 0.86, 0.80),
 	0.08,
 	0.0082,
 	0.048,
-	0.071
+	0.071,
+	0.20
 )
 
-# The blue hour (19:00): blue, the last red only low in the west's sky.
+# The blue hour (19:00): the camp violet and blue, tree line behind tree line in the haze,
+# the last red only low in the west's sky.
 var _dusk_profile = _make_time_profile(
 	Color(0.16, 0.18, 0.40),
 	# Indirect blue light from the open sky, even with the sun below the trees.
-	Color(0.44, 0.48, 0.67),
-	0.86,
-	Color(0.48, 0.45, 0.60),
-	0.0102,
-	0.08,
-	Color(0.90, 0.40, 0.32),
+	Color(0.30, 0.30, 0.66),
+	1.16,
+	Color(0.36, 0.20, 0.52),
+	0.0125,
+	0.06,
+	Color(0.90, 0.30, 0.22),
 	0.08,
 	0.52,
 	Vector3(0.82, 0.85, 1.0),
@@ -1307,9 +1338,11 @@ func sample_time_profile(hour: float) -> Dictionary:
 	elif h < 10.5:
 		var t_morning = (h - DAY_SKY_FADE_END_HOUR) / max(10.5 - DAY_SKY_FADE_END_HOUR, 0.001)
 		profile = _lerp_time_profile(_dawn_profile, _hot_day_profile, t_morning)
-	elif h < 16.0:
-		var t_day_heat = (h - 10.5) / max(16.0 - 10.5, 0.001)
-		profile = _lerp_time_profile(_hot_day_profile, _late_day_profile, t_day_heat)
+	elif h < GOLDEN_FULL_HOUR:
+		# Late: most of the gold in the last hour (straight, the woods stood brown in gold
+		# haze under a blue sky at four).
+		var t_day_heat = (h - 10.5) / (GOLDEN_FULL_HOUR - 10.5)
+		profile = _lerp_time_profile(_hot_day_profile, _late_day_profile, t_day_heat * t_day_heat * t_day_heat)
 	elif h < EVENING_SKY_FADE_START_HOUR:
 		# Keep late-day stable until evening transition start.
 		# Avoids a visible brightness reset exactly at EVENING_SKY_FADE_START_HOUR.
@@ -1393,7 +1426,8 @@ func sample_time_profile(hour: float) -> Dictionary:
 		retro_tint_strength,
 		grain_strength,
 		dither_strength,
-		barrel_distortion
+		barrel_distortion,
+		profile["fog_sun_scatter"]
 	)
 
 
@@ -1411,7 +1445,9 @@ func _make_time_profile(
 	retro_tint_strength: float,
 	grain_strength: float,
 	dither_strength: float,
-	barrel_distortion: float
+	barrel_distortion: float,
+	# How much of the sun's own colour the haze takes toward it.
+	fog_sun_scatter: float = 0.0
 ) -> Dictionary:
 	return {
 		"sky_color": sky_color,
@@ -1428,6 +1464,7 @@ func _make_time_profile(
 		"grain_strength": grain_strength,
 		"dither_strength": dither_strength,
 		"barrel_distortion": barrel_distortion,
+		"fog_sun_scatter": fog_sun_scatter,
 	}
 
 
@@ -1457,7 +1494,8 @@ func _lerp_time_profile(from_profile: Dictionary, to_profile: Dictionary, t: flo
 		lerpf(float(from_profile["retro_tint_strength"]), float(to_profile["retro_tint_strength"]), blend),
 		lerpf(float(from_profile["grain_strength"]), float(to_profile["grain_strength"]), blend),
 		lerpf(float(from_profile["dither_strength"]), float(to_profile["dither_strength"]), blend),
-		lerpf(float(from_profile["barrel_distortion"]), float(to_profile["barrel_distortion"]), blend)
+		lerpf(float(from_profile["barrel_distortion"]), float(to_profile["barrel_distortion"]), blend),
+		lerpf(float(from_profile["fog_sun_scatter"]), float(to_profile["fog_sun_scatter"]), blend)
 	)
 
 
@@ -2076,7 +2114,8 @@ func _weather_fog_color(dark_mix: float) -> Color:
 		WEATHER_LIGHT_RAIN: night_tint = Color(0.09, 0.11, 0.16)
 		WEATHER_RAIN: night_tint = Color(0.06, 0.08, 0.12)
 		WEATHER_STORM: night_tint = Color(0.03, 0.04, 0.07)
-	weather_tint = weather_tint.lerp(Color(0.56, 0.40, 0.34), 0.22 * _weather_evening_k())
+	# A wet evening goes violet (it went brown).
+	weather_tint = weather_tint.lerp(Color(0.40, 0.36, 0.52), 0.45 * _weather_evening_k())
 	weather_tint = weather_tint.lerp(night_tint, _weather_night_k())
 	# The weather's fog is lit no brighter than the hour's own fog: at its daytime grey it
 	# glowed over a dark red evening and a black night (playtest 18. 10.).

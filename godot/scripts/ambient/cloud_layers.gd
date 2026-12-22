@@ -41,8 +41,14 @@ const STORM_BASE := 58.0
 const STORM_GAP := 9.0
 ## The storm's colours: a sick olive belly, a bruised grey top. Kept near grey: any more
 ## green or blue and the palette dithered the whole deck into teal (21. 10.).
-const STORM_BELLY := Color(0.27, 0.29, 0.24)
-const STORM_TOP := Color(0.43, 0.41, 0.44)
+const STORM_BELLY := Color(0.21, 0.25, 0.31)
+const STORM_TOP := Color(0.38, 0.43, 0.50)
+## A cloud with no sun on it is slate, whatever the hour: the evening's orange darkened by
+## the rain was brown, a rusty sky over blue snow (22. 12.).
+const SLATE := Color(0.80, 0.97, 1.24)
+## A light one nearly grey: as blue as the dark, the palette took it for blue sky.
+const SLATE_LIGHT := Color(0.96, 1.0, 1.03)
+const SLATE_GREY_DAY := 0.7
 ## Flashes deep in the cloud: the wait between them (s) in a storm, and in the rain.
 const FLASH_WAIT_STORM := Vector2(1.2, 5.0)
 const FLASH_WAIT_RAIN := Vector2(18.0, 45.0)
@@ -70,10 +76,26 @@ const AMOUNT := {
 const SEEN := {2: 0.35}
 ## How much darker the weather makes them (their bellies in the rain), 0..1.
 const DARK := {1: 0.10, 2: 0.20, 3: 0.35, 4: 0.58, 5: 0.80}
-## A late autumn day under the grey lid (weather_visuals._late_grey_day): the deck's cover
-## at least this, no high streaks, a little scud.
+## The clear evening's clouds by the sky's own clock (weather_visuals._season_hour): [hour,
+## belly, top, the sun's side]. They go with the panorama behind them: gold with mauve
+## bellies, then lit red from below once the sun is under them, then dark against the last
+## crimson. (From the weather's tint alone they came out khaki on violet.)
+const EVENING := [
+	[16.0, Color(0.58, 0.56, 0.60), Color(0.94, 0.91, 0.86), Color(1.0, 0.96, 0.86)],
+	[17.0, Color(0.55, 0.38, 0.46), Color(0.94, 0.70, 0.50), Color(1.0, 0.88, 0.60)],
+	[17.8, Color(0.56, 0.24, 0.36), Color(0.90, 0.46, 0.34), Color(1.0, 0.72, 0.38)],
+	[18.3, Color(0.78, 0.20, 0.22), Color(0.36, 0.12, 0.30), Color(1.0, 0.50, 0.24)],
+	[18.7, Color(0.48, 0.08, 0.20), Color(0.21, 0.06, 0.21), Color(0.84, 0.22, 0.20)],
+	[19.2, Color(0.15, 0.06, 0.20), Color(0.19, 0.09, 0.29), Color(0.40, 0.10, 0.24)],
+	[19.8, Color(0.07, 0.07, 0.18), Color(0.12, 0.12, 0.28), Color(0.20, 0.16, 0.34)],
+]
+## Between the day's clouds and these, and from these into the night's (hours).
+const EVENING_IN := 1.0
+const EVENING_OUT := 0.8
 ## What the clouds take from the moon: a little blue.
 const NIGHT_CLOUD := Color(0.8, 0.94, 1.22)
+## A late autumn day under the grey lid (weather_visuals._late_grey_day): the deck's cover
+## at least this, no high streaks, a little scud.
 const GREY_DAY_COVER := 0.72
 const GREY_DAY_AMOUNT := [0.0, 0.20]
 ## How fast the amounts follow the weather (per second; a cloud fades over FADE of it).
@@ -345,6 +367,14 @@ func _update_deck(delta: float, cp: Vector3, wd: Vector2, pace: float, tint: Col
 	# it is down.
 	var rim := (tint * bright * 1.22).lerp(Color(1.0, 0.58, 0.62) if float(_v("_time_of_day_hours", 18.0)) < 12.0 else Color(1.0, 0.5, 0.28), low)
 	rim.a = clampf((sun.y + 0.04) / 0.12, 0.0, 1.0) * (1.0 - dark * 0.8) * 0.8
+	var eve := _evening_light(dark)
+	if not eve.is_empty():
+		belly = belly.lerp(eve[1], eve[0])
+		top = top.lerp(eve[2], eve[0])
+		rim = rim.lerp(eve[3], eve[0])
+	var shut := maxf(smoothstep(0.10, 0.45, dark), SLATE_GREY_DAY if _target_is_grey() else 0.0)
+	belly = belly.lerp(_slate(belly.get_luminance()), shut)
+	top = top.lerp(_slate(top.get_luminance()), shut)
 	# The storm's colours, lit as the hour is.
 	belly = belly.lerp(STORM_BELLY * lerpf(0.4, 1.0, bright), _storm * 0.65)
 	top = top.lerp(STORM_TOP * lerpf(0.35, 1.0, bright), _storm * 0.55)
@@ -369,6 +399,33 @@ func _update_deck(delta: float, cp: Vector3, wd: Vector2, pace: float, tint: Col
 		m.set_shader_parameter("churn_time", _churn_time)
 		m.set_shader_parameter("flash_pos", _flash_pos)
 		m.set_shader_parameter("flash_strength", _flash_now())
+
+
+static func _slate(light: float) -> Color:
+	return SLATE.lerp(SLATE_LIGHT, smoothstep(0.16, 0.42, light)) * light
+
+
+## The clear evening's colours now: [how much of them, belly, top, the sun's side]; nothing
+## by day, by night, in the morning and under October's grey lid.
+func _evening_light(dark: float) -> Array:
+	if visuals == null or _target_is_grey() or not visuals.has_method("_season_hour"):
+		return []
+	var h := float(visuals.call("_season_hour", float(_v("_time_of_day_hours", 12.0))))
+	var first := float(EVENING[0][0])
+	var last := float(EVENING[-1][0])
+	var k := smoothstep(first - EVENING_IN, first, h) * (1.0 - smoothstep(last, last + EVENING_OUT, h))
+	k *= 1.0 - clampf(dark / float(DARK[3]), 0.0, 1.0)
+	if k <= 0.001:
+		return []
+	var i := 0
+	while i < EVENING.size() - 2 and h >= float(EVENING[i + 1][0]):
+		i += 1
+	var a: Array = EVENING[i]
+	var b: Array = EVENING[i + 1]
+	var t := smoothstep(0.0, 1.0, clampf((h - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0))
+	var side := (a[3] as Color).lerp(b[3], t)
+	side.a = 0.55 * (1.0 - smoothstep(18.7, 19.4, h))
+	return [k, (a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t), side]
 
 
 ## The flash in the cloud: a bolt's (weather_visuals strikes it where you can see it), or

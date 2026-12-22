@@ -41,6 +41,8 @@ uniform float steps = 5.0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec4 rim_color : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float detail_scale = 3.7;
+// How far the finer looks at the cover fray the edges (smooth, a small cloud was an egg).
+uniform float fray = 0.34;
 uniform float churn : hint_range(0.0, 1.0) = 0.0;
 uniform float churn_time = 0.0;
 // The flash: where (world), how strong (0..1), how far round it (m), its colour.
@@ -82,7 +84,9 @@ void fragment() {
 	float d = density(world.xz);
 	float det = texture(cover_b, (world.xz + scroll) / tile_m * detail_scale + vec2(0.13, 0.71)).r;
 	float thr = 1.0 - coverage + slice * thickness;
-	float a = smoothstep(thr, thr + 0.14, d + (det - 0.5) * 0.14);
+	float torn = texture(cover_b, (world.zx - scroll.yx) / tile_m * detail_scale * 2.9).r;
+	float edge = (det - 0.5) * fray + (torn - 0.5) * fray * 0.7;
+	float a = smoothstep(thr, thr + 0.14, d + edge);
 	a = floor(a * steps + 0.5) / steps;
 	float r = length(world.xz - CAMERA_POSITION_WORLD.xz) / radius;
 	a *= 1.0 - smoothstep(fade_from, fade_to, r);

@@ -101,7 +101,15 @@ Grok, the figures, fonts and audio generation.
   (`tools/audiogen/cuts.py`: the phone line's 425 Hz tone to its cadences, ring 1 s / 4 s,
   engaged 0.33 / 0.33, keys 0.13 s). The one exception is the radio's dread, layered in
   code on purpose (`tools/gen_radio_dread.py`, `scripts/radio/radio_dread.gd`).
-- **Palette LUT**: `tools/gen_palette_lut.py`.
+- **The palette** is our own (22. 12.): sixteen ramps drawn by hand in `tools/gen_palette_lut.py`
+  (`RAMPS`, five stops each, shaded in OKLab). The script writes the swatch and the LUT, then
+  `python tools/gen_splash_palette.py` (it takes ramps by name) and `--import`. Try a change on
+  shots taken with the palette off (`GameSettings.set_retro_palette_enabled(false, false)` through
+  the shot driver's `["gd", FILE]`) before a run: the LUT over a raw frame is what the game shows.
+- **Codex paints pictures from here**: `codex exec -m gpt-5.6-luna -c model_reasoning_effort=low
+  -s read-only -i ref.png - < prompt.txt`, the prompt telling it to call `image_gen` and touch no
+  files (its sandbox does not start under the Claude app); the pictures land in
+  `~/.codex/generated_images/<session>/`. Its "seamless" is a wish too: `ground_tex.tileable`.
 
 Licensing: most world textures are rips from Redneck Rampage (`assets/textury/redneck/RRTX*`).
 Fine for a private prototype, a blocker for any public release; replace them with generated

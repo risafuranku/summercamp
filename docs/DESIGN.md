@@ -2279,6 +2279,15 @@ steps. The list and the numbers before and after: TODO.md "POHYB, KAMERA, INTERA
   while you are out and about, out of slow into their tempo like a carousel getting
   going, and wind down the same way (`scripts/audio/music_director.gd`).
 
+### Decisions 22. 12. 2026: the look and the feel pushed to the limit (Q&A with Richard)
+
+Richard: „Pojď z toho udělat AAA vypadajcí a feelujcí hru heavy stylized indie.“ (DRIVAH was named by mistake: „drivah byl omyl, jedeš jen cursed camp“.) Question -> answer:
+
+- How far may the look move from the game of 1996 (240 lines, 256 colours, sprites)? -> **„Build engine dotažený na doraz“**: the pixels, the palette and the sprites stay. On top comes direction: strong colours by the hour, long shadows, the lamps' and the torch's shafts in steps, fog in layers, the silhouettes of the woods, a denser world. One frame has to be enough to know the game.
+- The palette and most of the world's textures come from Redneck Rampage. -> **„Vlastní paleta i textury“**: our own colours (autumn 1998, the lamps' amber, the night's cold blue, the red dusk), the textures replaced step by step with our own; two samples for Richard first, then the batch.
+- Where is the new feel to be felt most? -> **all four**: movement, camera and hands; work and rewards; the night and the fear; the computer and the tycoon.
+- What first? -> **„Jeden večer v kempu“**: from the golden afternoon through the red dusk into the night with the torch, outdoors round the reception, the cabins and the fire. When Richard likes it, the same look goes over the rest of the game.
+
 ## 10b. People as in Doom (2026-10-21)
 
 The user: "the sprite changes with where you look from, like in Doom... a few walking

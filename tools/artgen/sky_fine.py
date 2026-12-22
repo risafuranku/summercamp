@@ -7,7 +7,7 @@ byly vic do ruda").
 Each sky (prompts_sky.tsv) is two Grok renders of the upper half of the sky, 16:9: the
 side toward the glow and the side away from it (the west and the east of an evening, the
 other way round at dawn; two parts of one overcast). They go side by side round the
-panorama for the sky shader (weather_visuals.gd, SKY_COORDS: u 0.25 is +X, the west where
+panorama for the sky shader (weather_visuals.gd, turned half round there: u 0.25 is the west, -X, where
 the sun goes down; u 0.75 the east), each centred on its side, the two seams blended over
 a band (the render a little mirrored past its edge into the other); 2560 x 1440, the
 render's pixels as they are (the earlier skies took Grok's 4-wide pixels down to one and
