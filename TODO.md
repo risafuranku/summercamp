@@ -50,7 +50,7 @@
 
 ## DONE
 
-- [x] Uklízení a správa kempu: nepořádek mizí tam, kde jede nástroj, postel se stele po krocích, větev ubývá pod pilou a odpadky po kusech, rozdělané zůstane rozdělané, zvuk na každý tah, druhý hráč vidí a slyší totéž (HASH).
+- [x] Uklízení a správa kempu: nepořádek mizí tam, kde jede nástroj, postel se stele po krocích, větev ubývá pod pilou a odpadky po kusech, rozdělané zůstane rozdělané, zvuk na každý tah, druhý hráč vidí a slyší totéž (418a8791).
 - [x] Builder 98: jeden panel vedle mapy (peníze, minimapa, nástroje, karty s obrázky) místo lišt a oken přes ni, cena u kurzoru, les kolem pozemku, hlášky jen výsledek, česky (552884ec).
 - [x] Rezervace: kreslený formulář s razítkem v poště, hodina v dopise platí, příjezdy na čáře dne v GuestRacku, česká jména, riziko noci už nepočítá přijatou partu dvakrát, nápis „POŠTA“ v liště se vejde, počet lamp rizika v ladicím okně (3c9b8fe1).
 - [x] PDA přestavěné: menší v ruce, nástěnka úkolů místo hlášení, v noci svítí jen displej a ruka od něj, pod lampou víc (25e36062, test lamp pro dva 728638ec).
