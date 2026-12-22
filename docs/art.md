@@ -106,6 +106,8 @@ Grok, the figures, fonts and audio generation.
   `python tools/gen_splash_palette.py` (it takes ramps by name) and `--import`. Try a change on
   shots taken with the palette off (`GameSettings.set_retro_palette_enabled(false, false)` through
   the shot driver's `["gd", FILE]`) before a run: the LUT over a raw frame is what the game shows.
+  Rooms too: the office wall went green with a ramp tuned on the evening outside; its hue should
+  stay within two degrees of the raw picture's.
 - **Codex paints pictures from here**: `codex exec -m gpt-5.6-luna -c model_reasoning_effort=low
   -s read-only -i ref.png - < prompt.txt`, the prompt telling it to call `image_gen` and touch no
   files (its sandbox does not start under the Claude app); the pictures land in

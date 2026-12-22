@@ -40,7 +40,7 @@ RAMPS = [
     ("bark", "080506", "2c1c1e", "6c4836", "a47a54", "dcb48a"),    # planks, trunks, the paths
     ("rust", "0a0406", "3a1418", "8c3a22", "c8622e", "f3a05a"),    # brick, rust, dead leaves
     ("amber", "0c0604", "4a2208", "b3640e", "f0a22a", "ffe08a"),   # lamps, windows, the torch
-    ("straw", "080604", "3a2e14", "8f7626", "cfb044", "f6e694"),   # stubble, tents, birches
+    ("straw", "080604", "3a2c14", "926f2a", "cfa646", "f6e096"),   # stubble, tents, honey wood
     ("rose", "08030a", "38102e", "96224a", "e44e56", "ffb088"),    # the red sunset
     ("moss", "050706", "1c2418", "4c5630", "7f8446", "c2bc74"),    # the meadow
     ("spruce", "030607", "0e2022", "20443a", "3f6e4c", "8aa870"),  # the forest
