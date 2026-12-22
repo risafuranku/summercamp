@@ -32,6 +32,41 @@ The previous per-building clearance removed neighbours that were still waiting f
 their deferred setup. `tools/title_check.gd` checks the resulting buildings after
 the first boot and, with `--resume`, on the return to the menu.
 
+The eye moves on a critically damped spring and turns less to the right (`TURN_RIGHT`), so
+that the game's name on the CRT stays whole beside the book. The name is
+`scripts/ui/title/title_crt.gd`: large letters that survive the 240-line picture, and
+`set_message_translation(false)`, because CAMP is a word in the Czech catalogue.
+
+### Coming to light
+
+`title_entrance.gd` plays the first two seconds: the dark office, the desk lamp, the
+monitor, then the book rising to the counter. The last picture of the boot card stays up as
+a still while every page is drawn once under it, so the first opening of a page compiles
+nothing. The still then breaks up in the same dither as a door. Any key or click finishes
+the whole entrance and does nothing else. `LandWarmup` waits until it is over; reading the
+land's files made every third frame of it late. On a return from play only the book moves.
+
+### The counter
+
+`title_desk.gd` holds the pages. Opening one bends the eye down over the counter
+(`title_stage.bend`) and brings the page up with it. From one page to another the counter
+slides sideways, left or right by the order in `main_menu.ALONG`. Two sets of springs
+(`springs.gd`) keep the drawing cheap: `_eye` moves the finished picture, the page's own
+redraw it. Look up files and network addresses in the page's `opened()`, never in `paint`
+(the phone page took 25 ms a frame that way). While the counter covers the window the
+office is not drawn.
+
+A page lists its hot spots once; the pointer and the arrow keys both use that list. Keep
+everything inside 480 x 270: a Full HD window shows exactly that much and 1280 x 720 shows
+more wood around it. Sounds go through `title_sounds.gd`, which holds each file's trim to a
+common loudness. The things in the office (keys, printer slip, handset, ID, CRT) move from
+their own resting transforms in `title_counter.gd` and return to them exactly.
+
+`tools/title_check.gd` skips the entrance with a key, goes round every page in both
+languages with the arrows, and fails when a hot spot lies outside the counter, when the
+arrows cannot reach one, when a spring does not come to rest or when the office keeps
+drawing under a page.
+
 ## From the counter to play
 
 `scripts/ui/title/arrival.gd` owns a separate, opaque layer. The booking form,

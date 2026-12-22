@@ -109,8 +109,10 @@ func _check() -> void:
 	var ground = _main.world_generator.get_node_or_null("Terrain/Ground")
 	_expect(ground != null and ground.get_instance_id() == _boot_ground_id, "boot hands its original terrain to the title")
 	_expect(_menu._page == "warden", "first run shows the ID")
+	await _check_entrance()
 	_menu.show_page("main")
 	_stage.update(1.0)
+	await _settle()
 	await _shot("empty")
 	_click(_pixel("load"))
 	_expect(_menu._page == "main" and not _menu._book.select_id("continue"), "empty book")
@@ -119,6 +121,7 @@ func _check() -> void:
 	_menu.refresh_saves()
 	await _shot("home")
 	var book = _menu._book
+	await _settle()
 	var line: Vector2 = book.position + Vector2(30, book.ROW0 - 4) * book._k
 	_move(line)
 	_stage.update(0.04)
@@ -133,6 +136,7 @@ func _check() -> void:
 	_expect(_stage._glance.length() < 0.001 and _stage.counter._lit == "", "empty space releases the view")
 	for id in PAGES:
 		_menu.show_page("main")
+		await _settle()
 		_stage.update(1.0)
 		var p := _pixel(id)
 		print("TITLE ", id, " at ", p)
@@ -144,10 +148,12 @@ func _check() -> void:
 		await _shot(id)
 		_click(p)
 		_expect(_menu._page == PAGES[id], "opens " + id)
-		await get_tree().process_frame
+		await _settle()
+		_expect(_stage._bend >= 1.0 and _stage._bi._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the office rests under " + id)
 		await _shot(id + "_open")
 		_key(KEY_ESCAPE)
 		_expect(_menu._page == "main", "Esc from " + id)
+	await _settle()
 	_menu.show_loading("Loading...")
 	_click(_pixel("coop"))
 	_expect(_menu._page == "main", "loading blocks the phone")
@@ -159,7 +165,9 @@ func _check() -> void:
 	_key(KEY_ENTER)
 	_expect(_menu._page == "warden", "keyboard follows the selected telephone")
 	_key(KEY_ESCAPE)
+	_check_name()
 	await _check_arrival()
+	await _check_counter()
 	_check_motion()
 	var room: Node3D = _stage._bi.room_root()
 	var phone := room.get_node("OfficePhone") as Node3D
@@ -213,12 +221,100 @@ func _check_arrival() -> void:
 	await _shot("calling")
 	_main._coop_camp._on_join_failed("No answer.")
 	_expect(_menu._page == "coop" and _menu._desk.visible and _menu._desk.page.address == "127.0.0.1", "failed call keeps its number")
-	_expect(_stage._hold and office._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "failed call restores dusk and its camera")
-	_expect(office._crt_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "failed call restores the CRT")
+	_expect(_stage._hold, "failed call restores dusk")
 	_key(KEY_ESCAPE)
+	await _settle()
+	_expect(office._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "back at the office its camera runs again")
+	_expect(office._crt_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "back at the office the CRT runs again")
 	await _main._on_menu_load_requested("")
 	_expect(not card.visible and not card._bar.can_process() and _menu._root.visible, "failed save leaves no running loader")
 	_expect(_stage.pick(_pixel("coop") / _menu._root.size) == "coop", "the phone works after a failed save")
+
+
+## The counter and the book come to rest and stay there: nothing worked out, nothing drawn.
+func _settle() -> void:
+	var until := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		if not _menu._entrance.running() and not _menu._desk.is_processing() and not _menu._book.is_processing():
+			return
+	_expect(false, "the menu comes to rest on " + _menu._page)
+
+
+## From the dark: the lamp, the monitor, then the first page. A key has it all there at once
+## and is only that; a page asked for by name does too.
+func _check_entrance() -> void:
+	var office = _stage._bi
+	_menu._entrance.finish()
+	_menu._entrance._warm = false
+	_menu.open()
+	_expect(_menu._entrance.running() and not office._desk_lamp_on and not office.title_crt().is_on(), "the title starts dark")
+	while _menu._entrance.warming():
+		await get_tree().process_frame
+	await get_tree().process_frame
+	_expect(_menu._page == "warden" and _menu._desk.bend() < 0.01, "the counter waits for the light")
+	_key(KEY_ESCAPE)
+	_expect(not _menu._entrance.running() and office._desk_lamp_on and office.title_crt().is_on(), "a key lights it all")
+	await _settle()
+	_expect(_menu._page == "warden" and _menu._desk.bend() >= 1.0, "that key did nothing else")
+
+
+## The game's name on the CRT, in English in every language, whole in the view whatever the
+## menu points at.
+func _check_name() -> void:
+	var crt = _stage._bi.title_crt()
+	var words: Array = []
+	for c in crt._picture.get_children():
+		words.append(c.get_text() if c.has_method("get_text") else str(c.get("text")))
+		_expect(not c.can_translate_messages(), "the name is not translated")
+	_expect(words == ["CURSED", "CAMP", "MANAGER", "SIMULATOR"], "the name on the CRT %s" % [words])
+	for id in ["continue", "new", "load", "coop", "warden", "options"]:
+		_stage.focus(id)
+		_expect(_stage._aim.x <= _stage.TURN_RIGHT + 0.001, "the view leaves the name whole for " + id)
+	_stage.focus("")
+
+
+## Every page in both languages: nothing on it reaches past the counter seen in a Full HD
+## window, the arrows get to every thing on it, and back again shuts it.
+func _check_counter() -> void:
+	var desk = _menu._desk
+	var whole := Rect2(0, 0, desk.W, desk.H)
+	var was: String = PROFILES.profile_lang()
+	for lang in ["en", "cs"]:
+		PROFILES.set_profile_lang(PROFILES.profile_id, lang)
+		for name in ["camps", "saves", "newcamp", "coop", "options"]:
+			_menu.show_page(name)
+			var views: Array = [""]
+			if name == "options":
+				views = desk.page.SHEETS.map(func(s: Array) -> String: return "tape:" + str(s[0]))
+			elif name == "newcamp":
+				views = ["story", "sandbox"]
+			elif name == "camps" or name == "saves":
+				views = ["", "delete"]
+			for view in views:
+				if view != "":
+					desk.page.click(view)
+				var what := "%s %s %s" % [name, view, lang]
+				var stops: Array = desk._stops()
+				for s in stops:
+					_expect(whole.encloses(s["rect"]), "%s: %s past the counter %s" % [what, s["id"], s["rect"]])
+				var seen := {}
+				var todo: Array = [str(desk.page.start())]
+				while not todo.is_empty():
+					var at: String = todo.pop_back()
+					if seen.has(at):
+						continue
+					seen[at] = true
+					for way in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+						desk.focus(at)
+						desk._go(way)
+						todo.append(desk.hovered())
+				for s in stops:
+					_expect(seen.has(str(s["id"])), "%s: the arrows miss %s" % [what, s["id"]])
+			_menu.show_page("main")
+	PROFILES.set_profile_lang(PROFILES.profile_id, was)
+	await _settle()
+	_expect(not desk.visible and _menu._book.is_here(), "the counter goes down again")
 
 
 ## Check the actual structures after all deferred setup and clearing. Successful
@@ -293,7 +389,8 @@ func _check_resume() -> void:
 	_check_camp()
 	var book = _menu._book
 	_expect(book.entry.get("thumb") != null and book.entry.get("name") == "U jezera", "photograph and camp")
-	var photo: Vector2 = book.position + Vector2(162, 46) * book._k
+	await _settle()
+	var photo: Vector2 = book.position + book.PHOTO.get_center() * book._k
 	_move(photo)
 	await get_tree().create_timer(0.7).timeout
 	await _shot("entry")

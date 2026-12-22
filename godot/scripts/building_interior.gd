@@ -34,8 +34,7 @@ const RECEPTION_PREFIX := {
 }
 const TEXTURE_STYLE_SCRIPT = preload("res://scripts/texture_style.gd")
 const RETRO_RENDER = preload("res://scripts/retro_render.gd")
-const TITLE_UI = preload("res://scripts/ui/retro_ui.gd")
-const TITLE_BOOT = preload("res://scripts/ui/boot_screen.gd")
+const TITLE_CRT = preload("res://scripts/ui/title/title_crt.gd")
 ## Camera moves in steps, twelve a second (sitting down, standing up, looking round).
 const CAM_MOVE = preload("res://scripts/ui/cam_move.gd")
 const INTERIOR_LOOK = preload("res://scripts/interior_look.gd")
@@ -654,50 +653,29 @@ func room_root() -> Node3D:
 	return _room_root
 
 
-## The CRT's own title card over its desktop: the game's logo on the black of a screen
-## just switched on (BOOT_SCREEN's), the line under it spaced out.
+## The game's name on the CRT, over its desktop (scripts/ui/title/title_crt.gd), and the desk
+## lamp: the title puts both on one after the other as it comes to light.
+func title_crt() -> Control:
+	return _crt_title
+
+
+func set_title_lamp(on: bool) -> void:
+	if not title_mode or _desk_lamp_on == on:
+		return
+	_desk_lamp_on = on
+	_sync_desk_lamp_look()
+	_apply_room_time_profile()
+
+
 func _show_crt_title(on: bool) -> void:
 	if _crt_viewport == null:
 		return
 	if on and _crt_title == null:
-		_crt_title = Control.new()
-		_crt_title.name = "CrtTitle"
-		_crt_title.size = Vector2(CRT_RESOLUTION)
-		var bg := ColorRect.new()
-		bg.color = Color(0.012, 0.01, 0.008)
-		bg.size = Vector2(CRT_RESOLUTION)
-		_crt_title.add_child(bg)
-		var s := maxi(1, int(float(CRT_RESOLUTION.y) / 160.0))
-		var title := Label.new()
-		title.text = "CURSED CAMP"
-		title.add_theme_font_override("font", TITLE_UI.FONT_BIG)
-		title.add_theme_font_size_override("font_size", TITLE_UI.SIZE_BIG * s * 2)
-		title.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.size = Vector2(CRT_RESOLUTION.x, CRT_RESOLUTION.y * 0.3)
-		title.position = Vector2(0, CRT_RESOLUTION.y * 0.3)
-		_crt_title.add_child(title)
-		TITLE_BOOT.paint_logo(title, s)
-		var sub := Label.new()
-		sub.text = "M A N A G E R   S I M U L A T O R"
-		sub.add_theme_font_override("font", TITLE_UI.FONT_TEXT)
-		sub.add_theme_font_size_override("font_size", TITLE_UI.SIZE_TEXT * s)
-		sub.add_theme_color_override("font_color", Color(0.9, 0.62, 0.3))
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub.size = Vector2(CRT_RESOLUTION.x, 30)
-		sub.position = Vector2(0, CRT_RESOLUTION.y * 0.6)
-		_crt_title.add_child(sub)
-		var by := Label.new()
-		by.text = "(C) 2026 UNDO LABS"
-		by.add_theme_font_override("font", TITLE_UI.FONT_TEXT)
-		by.add_theme_font_size_override("font_size", TITLE_UI.SIZE_TEXT * s)
-		by.add_theme_color_override("font_color", Color(0.5, 0.42, 0.34))
-		by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		by.size = Vector2(CRT_RESOLUTION.x, 30)
-		by.position = Vector2(0, CRT_RESOLUTION.y * 0.8)
-		_crt_title.add_child(by)
+		_crt_title = TITLE_CRT.new()
+		_crt_title.build(Vector2(CRT_RESOLUTION))
 		_crt_viewport.add_child(_crt_title)
 	if _crt_title != null:
+		_crt_title.power(true, false)
 		_crt_title.visible = on
 
 

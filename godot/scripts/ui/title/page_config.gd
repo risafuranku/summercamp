@@ -15,19 +15,23 @@ const SETTINGS_PANEL = preload("res://scripts/settings_panel.gd")
 const RETRO_MENU = preload("res://scripts/ui/retro_menu.gd")
 const SFX_STEP := "res://assets/sfx/desk/pen.mp3"
 const SFX_SHEET := "res://assets/sfx/desk/paper_slide.mp3"
-const SHEET := Rect2(16, 10, 360, 252)
+## The sheet's corner and width; how long it is goes by what is on it (_long).
+const SHEET_AT := Vector2(8, 6)
+const SHEET_W := 352.0
+const LONG_KEYS := 258.0
 ## On the sheet: the names' column, the scale's, the value between its arrows.
 const X := 34.0
-const BAR_X := 176.0
-const LEFT_ARROW := 262.0
-const RIGHT_ARROW := 354.0
-const Y0 := 56.0
-const PITCH := 15.0
-const KEYS_X := 360.0
+const BAR_X := 168.0
+const LEFT_ARROW := 246.0
+const RIGHT_ARROW := 338.0
+const Y_TITLE := 32.0
+const Y0 := 58.0
+const PITCH := 19.0
+const KEYS_X := 340.0
 const CONTROL_PITCH := 13.0
-const TAPE_X := 428.0
-const TAPE_Y0 := 30.0
-const TAPE_PITCH := 16.0
+const TAPE_X := 420.0
+const TAPE_Y0 := 26.0
+const TAPE_PITCH := 18.0
 const SHEETS := [["video", "Video"], ["audio", "Audio"], ["controls", "Controls"], ["keys", "Keys"], ["game", "Game"], ["credits", "Credits"]]
 const RED_TAPE := Color8(150, 26, 22)
 const BLACK_TAPE := Color8(24, 24, 26)
@@ -42,6 +46,9 @@ var _sel := 0
 ## A key being changed (GameSettings.REBINDABLE), "" none; what it said after.
 var _waiting := ""
 var _note := ""
+## The sheet last painted: another one is laid on it, _under is the one drawn away then.
+var _shown := ""
+var _under := ""
 
 
 func _init(main_menu, title_desk) -> void:
@@ -53,6 +60,7 @@ func opened() -> void:
 	_sel = 0
 	_waiting = ""
 	_note = ""
+	_shown = sheet
 	if GameSettings != null and not GameSettings.settings_changed.is_connected(_on_settings):
 		GameSettings.settings_changed.connect(_on_settings)
 
@@ -77,6 +85,25 @@ func _is_rows() -> bool:
 
 func _row_y(i: int) -> float:
 	return Y0 + PITCH * float(i)
+
+
+## How long this sheet is.
+func _long() -> float:
+	match sheet:
+		"keys":
+			return LONG_KEYS
+		"credits":
+			return 60.0 + 16.0 * float(RETRO_MENU.CreditsPage.LINES.size())
+	return Y0 + PITCH * float(_rows().size()) - SHEET_AT.y
+
+
+func start() -> String:
+	return "row:" + str(_rows()[_sel]["id"]) if _is_rows() else "tape:" + sheet
+
+
+func reached(id: String) -> void:
+	if id.begins_with("row:"):
+		_sel = _index_of(id.trim_prefix("row:"))
 
 
 func _parts() -> Array:
@@ -109,16 +136,16 @@ func hotspots() -> Array:
 		for i in rows.size():
 			var id := str(rows[i]["id"])
 			var y := _row_y(i)
-			out.append({"id": "dec:" + id, "rect": Rect2(LEFT_ARROW - 4, y - 9, 14, 12)})
-			out.append({"id": "inc:" + id, "rect": Rect2(RIGHT_ARROW - 6, y - 9, 14, 12)})
-			out.append({"id": "row:" + id, "rect": Rect2(X - 8, y - 9, LEFT_ARROW - X + 4, 12)})
+			out.append({"id": "dec:" + id, "rect": Rect2(LEFT_ARROW - 9, y - 14, 24, PITCH)})
+			out.append({"id": "inc:" + id, "rect": Rect2(RIGHT_ARROW - 15, y - 14, 24, PITCH)})
+			out.append({"id": "row:" + id, "rect": Rect2(X - 14, y - 14, RIGHT_ARROW - X + 22, PITCH)})
 	elif sheet == "keys":
 		var parts := _parts()
 		var x := X
 		for i in parts.size():
-			var w: float = desk.text_w(tr(str(parts[i])).to_upper())
-			out.append({"id": "part:%d" % i, "rect": Rect2(x - 3, SHEET.position.y + 33, w + 6, 12)})
-			x += w + 16.0
+			var w: float = desk.big_w(tr(str(parts[i])))
+			out.append({"id": "part:%d" % i, "rect": Rect2(x - 7, SHEET_AT.y + 32, w + 14, 17)})
+			x += w + 22.0
 		var lines := _control_lines()
 		for i in lines.size():
 			if (lines[i] as Array).size() > 2:
@@ -132,7 +159,7 @@ func hotspots() -> Array:
 
 
 func _control_y(i: int) -> float:
-	return SHEET.position.y + 60.0 + CONTROL_PITCH * float(i)
+	return SHEET_AT.y + 65.0 + CONTROL_PITCH * float(i)
 
 
 func click(id: String) -> void:
@@ -176,7 +203,8 @@ func _index_of(rid: String) -> int:
 
 func _step(rid: String, dir: int) -> void:
 	if ROWS.change(rid, dir):
-		desk.play(SFX_STEP, -12.0)
+		desk.kick("step:" + rid, float(dir), 0.0, 24.0)
+		desk.play(SFX_STEP, -14.0)
 
 
 func key(event: InputEvent) -> bool:
@@ -192,13 +220,17 @@ func key(event: InputEvent) -> bool:
 			_waiting = ""
 			return true
 		return event is InputEventKey
+	# The arrows at a tape are the counter's (title_desk.gd).
+	var at: String = desk.hovered() if desk.by_keys() else ""
+	if at.begins_with("tape:") and not event.is_action_pressed("ui_focus_next"):
+		return false
 	if _is_rows():
 		var rows := _rows()
-		if event.is_action_pressed("ui_down", true):
-			_sel = posmod(_sel + 1, rows.size())
-			return true
-		if event.is_action_pressed("ui_up", true):
-			_sel = posmod(_sel - 1, rows.size())
+		var step := int(event.is_action_pressed("ui_down", true)) - int(event.is_action_pressed("ui_up", true))
+		if step != 0:
+			# Past the last row to the tape that puts them all back.
+			var to := _sel + (step if at != "" else 0)
+			desk.focus("tape:reset" if to >= rows.size() else "row:" + str(rows[maxi(0, to)]["id"]))
 			return true
 		if event.is_action_pressed("ui_right", true) or event.is_action_pressed("ui_accept"):
 			_step(str(rows[_sel]["id"]), 1)
@@ -206,7 +238,7 @@ func key(event: InputEvent) -> bool:
 		if event.is_action_pressed("ui_left", true):
 			_step(str(rows[_sel]["id"]), -1)
 			return true
-	elif sheet == "keys":
+	elif sheet == "keys" and at == "":
 		if event.is_action_pressed("ui_right"):
 			_part = posmod(_part + 1, _parts().size())
 			return true
@@ -218,19 +250,37 @@ func key(event: InputEvent) -> bool:
 		for k in SHEETS.size():
 			if SHEETS[k][0] == sheet:
 				i = k
-		sheet = str(SHEETS[(i + 1) % SHEETS.size()][0])
-		_sel = 0
+		click("tape:" + str(SHEETS[(i + 1) % SHEETS.size()][0]))
 		return true
 	return false
 
 
 func paint(d, c: Control) -> void:
-	d.paper(c, SHEET)
-	var title := ""
+	# Another sheet is laid down from above as the one before is drawn away to the side.
+	if _shown != sheet:
+		_under = _shown
+		_shown = sheet
+		d.kick("laid", 1.0, 0.0, 17.0)
+	var laid: float = d.glide("laid", 0.0, 17.0)
+	if laid > 0.01 and _under != "":
+		sheet = _under
+		_paint_sheet(d, c, Vector2(-roundf((1.0 - laid) * (SHEET_W + 100.0)), 0))
+		sheet = _shown
+	_paint_sheet(d, c, Vector2(0, -roundf(laid * (_long() + 60.0))))
+	var y := TAPE_Y0
+	for t in _tapes():
+		if str(t[0]) != "":
+			d.tape(c, Vector2(TAPE_X, y), tr(str(t[1])), "tape:" + str(t[0]), t[2])
+		y += TAPE_PITCH
+
+
+func _paint_sheet(d, c: Control, off: Vector2) -> void:
+	c.draw_set_transform(off)
+	var band := PITCH if _is_rows() else (CONTROL_PITCH if sheet == "keys" else 0.0)
+	d.paper(c, Rect2(SHEET_AT, Vector2(SHEET_W, _long())), band, (Y0 - 14.0 if _is_rows() else _control_y(0) - 9.0) - SHEET_AT.y)
 	for s in SHEETS:
 		if s[0] == sheet:
-			title = tr(str(s[1])).to_upper()
-	d.text(c, Vector2(X, SHEET.position.y + 24), title, d.RED)
+			d.big(c, Vector2(X, Y_TITLE), tr(str(s[1])), d.RED)
 	match sheet:
 		"keys":
 			_paint_controls(d, c)
@@ -238,11 +288,7 @@ func paint(d, c: Control) -> void:
 			_paint_credits(d, c)
 		_:
 			_paint_rows(d, c)
-	var y := TAPE_Y0
-	for t in _tapes():
-		if str(t[0]) != "":
-			d.tape(c, Vector2(TAPE_X, y), tr(str(t[1])), "tape:" + str(t[0]), t[2])
-		y += TAPE_PITCH
+	c.draw_set_transform(Vector2.ZERO)
 
 
 func _paint_rows(d, c: Control) -> void:
@@ -253,32 +299,46 @@ func _paint_rows(d, c: Control) -> void:
 		var row: Dictionary = rows[i]
 		var id := str(row["id"])
 		var y := _row_y(i)
-		var name := tr(str(row["name"])).to_upper()
-		d.text(c, Vector2(X, y), name, d.INK)
-		if id == lit_id or (lit_id == "" and hover == "" and i == _sel):
-			d.mark(c, Vector2(X, y), d.text_w(name))
+		var name := tr(str(row["name"]))
+		var lit := id == lit_id or (lit_id == "" and i == _sel and not hover.begins_with("tape:"))
+		var on: float = d.glide("row:" + id, 1.0 if lit else 0.0, 30.0)
+		var x := X + roundf(3.0 * on)
+		d.big(c, Vector2(x, y), name, d.INK)
+		if lit:
+			d.mark(c, Vector2(x, y), d.big_w(name), maxf(on, 0.2), 7)
 		var v: Dictionary = ROWS.value(id)
-		var text := tr(str(v["text"]))
 		if row.has("bar"):
-			_paint_scale(d, c, Vector2(BAR_X, y - 6), int(row["bar"]), float(v["bar"]))
-		var mid := (LEFT_ARROW + 6.0 + RIGHT_ARROW) * 0.5
-		var room := RIGHT_ARROW - LEFT_ARROW - 12.0
-		while text.length() > 2 and d.text_w(text) > room:
-			text = text.left(text.length() - 3) + ".."
-		d.text(c, Vector2(floorf(mid - d.text_w(text) * 0.5), y), text, d.INK)
-		d.text(c, Vector2(LEFT_ARROW, y), "<", d.RED if hover == "dec:" + id else d.PENCIL)
-		d.text(c, Vector2(RIGHT_ARROW - 4, y), ">", d.RED if hover == "inc:" + id else d.PENCIL)
+			_paint_scale(d, c, Vector2(BAR_X, y - 9), int(row["bar"]), float(v["bar"]))
+		# The value steps the way it was turned.
+		var text := tr(str(v["text"]))
+		var room := RIGHT_ARROW - LEFT_ARROW - 20.0
+		var mid := (LEFT_ARROW + RIGHT_ARROW) * 0.5 + roundf(4.0 * d.glide("step:" + id, 0.0, 24.0))
+		if d.big_w(text) <= room:
+			d.big(c, Vector2(floorf(mid - d.big_w(text) * 0.5), y), text, d.INK)
+		else:
+			text = d.clip(text, room)
+			d.text(c, Vector2(floorf(mid - d.text_w(text) * 0.5), y - 1), text, d.INK)
+		_arrow(d, c, Vector2(LEFT_ARROW, y), -1, hover == "dec:" + id, lit)
+		_arrow(d, c, Vector2(RIGHT_ARROW, y), 1, hover == "inc:" + id, lit)
+
+
+## One of the two arrows round a value, its point at `at`'s height: pencil, red when it is
+## the one that would be turned.
+func _arrow(d, c: Control, at: Vector2, way: int, hot: bool, lit: bool) -> void:
+	var col: Color = d.RED if hot else (d.INK if lit else Color(d.PENCIL, 0.55))
+	for i in 4:
+		c.draw_rect(Rect2(at.x + float(way) * float(3 - i), at.y - 5 - i, 1, 1 + i * 2), col)
 
 
 ## A scale of `steps` boxes, as many filled in pencil as `value` (0..1) says.
 func _paint_scale(d, c: Control, at: Vector2, steps: int, value: float) -> void:
 	var full := int(round(value * float(steps)))
 	for s in steps:
-		var r := Rect2(at + Vector2(float(s) * 6.0, 0), Vector2(4, 6))
+		var r := Rect2(at + Vector2(float(s) * 5.0, 0), Vector2(4, 9))
 		if s < full:
-			c.draw_rect(r, Color(d.PENCIL, 0.85))
+			c.draw_rect(r, Color(d.INK, 0.85))
 		else:
-			c.draw_rect(r, Color(d.PENCIL, 0.55), false, 1.0)
+			c.draw_rect(Rect2(r.position + Vector2(0, 8), Vector2(4, 1)), Color(d.PENCIL, 0.6))
 
 
 func _paint_controls(d, c: Control) -> void:
@@ -286,15 +346,15 @@ func _paint_controls(d, c: Control) -> void:
 	var hover: String = d.hovered()
 	var x := X
 	for i in parts.size():
-		var s := tr(str(parts[i])).to_upper()
-		var w: float = d.text_w(s)
-		var at := Vector2(x, SHEET.position.y + 42)
-		d.text(c, at, s, d.INK if i == _part else d.PENCIL)
+		var s := tr(str(parts[i]))
+		var w: float = d.big_w(s)
+		var at := Vector2(x, SHEET_AT.y + 45)
+		d.big(c, at, s, d.INK if i == _part else d.PENCIL)
 		if i == _part:
-			c.draw_rect(Rect2(at.x - 3, at.y - 9, w + 6, 12), d.RED, false, 1.0)
-		elif hover == "part:%d" % i:
-			c.draw_rect(Rect2(at.x - 1, at.y + 1, w + 2, 1), d.RED)
-		x += w + 16.0
+			c.draw_rect(Rect2(at.x - 1, at.y + 2, w + 2, 2), d.RED)
+		else:
+			d.mark_for(c, "part:%d" % i, at, w, 7)
+		x += w + 22.0
 	var lines := _control_lines()
 	for i in lines.size():
 		var e: Array = lines[i]
@@ -307,19 +367,19 @@ func _paint_controls(d, c: Control) -> void:
 		var changeable := e.size() > 2
 		d.text(c, Vector2(KEYS_X - kw, y), keys, d.RED if changeable and _waiting == str(e[2]) else d.PENCIL)
 		if changeable and (hover == "rebind:" + str(e[2])):
-			c.draw_rect(Rect2(KEYS_X - kw - 1, y + 1, kw + 2, 1), d.RED)
+			d.mark(c, Vector2(X, y), d.text_w(what))
+			c.draw_rect(Rect2(KEYS_X - kw - 1, y + 2, kw + 2, 1), d.RED)
 	if _note != "":
 		d.text(c, Vector2(X, _control_y(lines.size()) + 4), _note.to_upper(), d.RED)
 
 
 func _paint_credits(d, c: Control) -> void:
-	var y := SHEET.position.y + 50.0
+	var y := SHEET_AT.y + 54.0
 	for entry in RETRO_MENU.CreditsPage.LINES:
 		var what := str(entry[0])
 		var who := str(entry[1])
 		if what != "":
-			d.text(c, Vector2(X, y), tr(what).to_upper(), d.INK)
+			d.big(c, Vector2(X, y), tr(what), d.INK)
 		if who != "":
-			var w := who.to_upper()
-			d.text(c, Vector2(KEYS_X - d.text_w(w), y), w, d.PENCIL)
-		y += 14.0
+			d.text(c, Vector2(KEYS_X - d.text_w(who.to_upper()), y - 1), who.to_upper(), d.PENCIL)
+		y += 16.0

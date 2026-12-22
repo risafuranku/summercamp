@@ -3173,6 +3173,9 @@ func _show_menu_loading_for(label: String, camp := "", fresh := false) -> void:
 	# Paint the counter before a blocking read, regardless of the frame rate.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# (And all of it: the menu breaks up over it.)
+	if _main_menu != null:
+		await _main_menu.loading_shown()
 
 
 func _hide_menu_loading_after(start_msec: int, minimum_visible_msec: int = 520, hide_after: bool = true) -> void:

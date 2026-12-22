@@ -14,7 +14,8 @@ extends CanvasLayer
 ##   options    the configuration's printouts               page_config.gd ("controls": its keys, "credits")
 ## and the secret test nights (L on the main page: a fresh test camp at 20:00 with the
 ## chosen thing already out, nothing saved) on a plate. A new player starts at a blank
-## ID card. The arrival screen covers everything while main builds the world. Wardens and
+## ID card. How it all comes to light is title_entrance.gd's; the arrival screen covers
+## everything while main builds the world. Wardens and
 ## camps are scripts/profiles.gd's; main.gd owns what the choices *do*, this script and
 ## its pages only report them (the signals).
 
@@ -41,6 +42,7 @@ const ARRIVAL = preload("res://scripts/ui/title/arrival.gd")
 const CAMP_TEXT = preload("res://scripts/ui/title/camp_text.gd")
 const TITLE_BOOK = preload("res://scripts/ui/title/title_book.gd")
 const TITLE_DESK = preload("res://scripts/ui/title/title_desk.gd")
+const TITLE_ENTRANCE = preload("res://scripts/ui/title/title_entrance.gd")
 const PAGE_KEYS = preload("res://scripts/ui/title/page_keys.gd")
 const PAGE_SAVES = preload("res://scripts/ui/title/page_saves.gd")
 const PAGE_FORM = preload("res://scripts/ui/title/page_form.gd")
@@ -51,6 +53,19 @@ const PAGE_CONFIG = preload("res://scripts/ui/title/page_config.gd")
 const ALIASES := {"profiles": "warden", "look": "warden", "load": "saves", "controls": "options", "credits": "options"}
 ## The configuration's sheet an old page name opens.
 const SHEET_OF := {"options": "video", "controls": "keys", "credits": "credits"}
+
+## The pages as their things lie along the counter: which way it slides from one to another.
+const ALONG := ["options", "newcamp", "coop", "warden", "camps", "saves"]
+## What each thing sounds like as it is taken: [file, dB].
+const TAKEN := {
+	"options": ["res://assets/sfx/desk/paper_slide.mp3", -11.0],
+	"newcamp": ["res://assets/sfx/desk/paper_pick.mp3", -9.0],
+	"coop": ["res://assets/sfx/phone/lift.mp3", -10.0],
+	"warden": ["res://assets/sfx/desk/card_drop.mp3", -9.0],
+	"camps": ["res://assets/sfx/desk/keys.mp3", -10.0],
+	"saves": ["res://assets/sfx/desk/paper_slide.mp3", -11.0],
+	"main": ["res://assets/sfx/desk/book.mp3", -14.0],
+}
 
 ## The test nights, in the order of the guests who bring them (main.debug_spawn_enemy ids).
 const TEST_NIGHTS: Array[Dictionary] = [
@@ -92,6 +107,8 @@ var _sub_shade
 var _test_page: Control
 var _test_list
 var _loading := ARRIVAL.new()
+var _entrance := TITLE_ENTRANCE.new()
+var _opening := false
 
 
 func _init() -> void:
@@ -120,6 +137,10 @@ func _ready() -> void:
 	_root.gui_input.connect(_office_input)
 	add_child(_root)
 	add_child(_loading)
+	_entrance.name = "Entrance"
+	_entrance.stage = stage
+	_entrance.desk = _desk
+	add_child(_entrance)
 	_rebuild()
 
 
@@ -139,12 +160,18 @@ func open() -> void:
 	visible = true
 	refresh_saves()
 	INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_opening = true
 	show_page("main" if PROFILES.has_profile() else "warden")
+	_opening = false
+	if stage != null and stage.is_open():
+		_entrance.begin(_page == "main", _pages.values())
 
 
 func close() -> void:
+	_entrance.finish()
 	visible = false
 	_desk.close()
+	_desk.put_away()
 	hide_loading()
 
 
@@ -156,17 +183,22 @@ func show_page(page: String) -> void:
 		_pages["saves"].camp_id = PROFILES.camp_id
 	if page == "main":
 		for_coop = false
+	if not _opening:
+		_entrance.finish()
+	var was := _page
 	_page = page
 	_pointed = ""
 	if stage != null:
 		var id := str({"newcamp": "new", "camps": "load", "saves": "load"}.get(page, page))
 		stage.focus(id if _pages.has(page) else "")
 	if _pages.has(page):
-		_desk.open_page(_pages[page])
+		_desk.open_page(_pages[page], 1 if ALONG.find(page) >= ALONG.find(was) else -1)
 	else:
 		_desk.close()
 	if _book != null:
-		_book.visible = page == "main"
+		_book.bring(page == "main")
+	if page != was and not _opening and TAKEN.has(page) and _book != null:
+		_desk.play(TAKEN[page][0], TAKEN[page][1])
 	if _test_page != null:
 		_test_page.visible = page == "test"
 		_sub_shade.visible = page == "test"
@@ -226,11 +258,19 @@ func coop_notice() -> String:
 ## for a failed load or call, without letting them see a click or Escape.
 func show_loading(message: String, camp := "", visit := ARRIVAL.Visit.RETURN) -> void:
 	_leave_office()
+	_entrance.finish()
+	if not _loading.visible:
+		_entrance.dissolve()
 	if stage != null:
 		stage.cover(true)
 	_root.hide()
 	_desk.hide()
 	_loading.begin(message, camp, visit)
+
+
+## The arrival's card is all there: main starts on what would hold it up mid-way.
+func loading_shown() -> void:
+	await _entrance.settled()
 
 
 func show_call() -> void:
@@ -250,6 +290,8 @@ func advance_loading(message: String, progress: float) -> void:
 func hide_loading() -> void:
 	if not _loading.visible:
 		return
+	if visible:
+		_entrance.dissolve()
 	_loading.finish()
 	_root.show()
 	_desk.visible = visible and _desk.page != null
@@ -288,6 +330,8 @@ func _rebuild() -> void:
 	_book.name = "GuestBook"
 	_root.add_child(_book)
 	_book.layout(vp)
+	_book.bring(_page == "main", true)
+	_entrance.book = _book
 	_book.activated.connect(_on_main_activated)
 	_book.hovered.connect(_line_hovered)
 	_book.mouse_entered.connect(_leave_office)
@@ -297,13 +341,13 @@ func _rebuild() -> void:
 	_sub_shade.mode = "full"
 	_sub_shade.color = Color(0.02, 0.012, 0.01, 0.6)
 	_root.add_child(_sub_shade)
-	var plate_h := minf(vp.y - _vp(13 + 12), _vp(206))
+	var plate_h := minf(vp.y - _vp(4), _vp(234))
 	_test_page = _page_frame("TEST NIGHTS", plate_h)
 	_test_list = RETRO_MENU.MenuList.new()
 	_test_list.ui_scale = _scale
 	_test_list.size_vp = RETRO_UI.SIZE_BIG
 	_test_list.row_height_vp = 15
-	_test_list.position = Vector2(_vp(2), _vp(28))
+	_test_list.position = Vector2(_vp(2), _vp(38))
 	_test_list.size = Vector2(_test_page.size.x - _vp(8), _vp(15 * (TEST_NIGHTS.size() + 1)))
 	_test_page.add_child(_test_list)
 	_test_list.activated.connect(_on_test_activated)
@@ -313,10 +357,9 @@ func _rebuild() -> void:
 	test_items.append({"id": "back", "text": "Back"})
 	_test_list.set_items(test_items)
 	var test_hint := RETRO_UI.label("A FRESH CAMP. NOTHING IS SAVED.", RETRO_UI.FONT_LABEL, RETRO_UI.SIZE_LABEL, RETRO_UI.C_BONE_DIM, _scale)
-	test_hint.position = Vector2(_vp(8), plate_h - _vp(13))
+	test_hint.position = Vector2(_vp(8), plate_h - _vp(12))
 	_test_page.add_child(test_hint)
 	refresh_saves()
-	_book.visible = _page == "main"
 	_test_page.visible = _page == "test"
 	_sub_shade.visible = _page == "test"
 
@@ -331,8 +374,7 @@ func _page_frame(title: String, plate_h: float) -> Control:
 	page.dark = Color(0.0, 0.0, 0.0, 1.0)
 	page.mouse_filter = Control.MOUSE_FILTER_STOP
 	page.size = Vector2(minf(_vp(270), vp.x - _vp(16)), plate_h)
-	var free_h := vp.y - _vp(13)
-	page.position = (Vector2((vp.x - page.size.x) * 0.5, (free_h - plate_h) * 0.5) / float(_scale)).floor() * float(_scale)
+	page.position = ((vp - page.size) * 0.5 / float(_scale)).floor() * float(_scale)
 	page.visible = false
 	_steel(page)
 	_root.add_child(page)
@@ -340,7 +382,7 @@ func _page_frame(title: String, plate_h: float) -> Control:
 	t.configure(RETRO_UI.FONT_BIG, RETRO_UI.SIZE_BIG * 2, _scale)
 	t.set_colors(RETRO_UI.C_AMBER_LIGHT, RETRO_UI.C_AMBER)
 	t.set_text(title)
-	t.position = Vector2(_vp(6), _vp(4))
+	t.position = Vector2(_vp(6), _vp(7))
 	t.size = t.custom_minimum_size
 	page.add_child(t)
 	return page
@@ -385,6 +427,8 @@ func _process(_delta: float) -> void:
 	if vp != _built_for:
 		_leave_office()
 		_rebuild()
+	if stage != null and not _entrance.warming():
+		stage.bend(_desk.bend())
 	if _pointed != "" or _book.pointing():
 		HandCursor.want(HandCursor.POINT, self)
 
@@ -448,6 +492,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_main_activated(id: String) -> void:
+	# What is not another thing on the counter is ticked off in the book.
+	if id == "continue" or id == "dev" or id == "quit":
+		_book.tick_off()
 	match id:
 		"continue":
 			continue_requested.emit()
