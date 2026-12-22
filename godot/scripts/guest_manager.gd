@@ -15,6 +15,7 @@ const GUEST_NEEDS = preload("res://core/systems/guest_needs_system.gd")
 const ROOM_RULES = preload("res://core/systems/room_rules.gd")
 const MESS_RULES = preload("res://core/systems/mess_rules.gd")
 const MAINT_RULES = preload("res://core/systems/maintenance_rules.gd")
+const GUEST_NAMES = preload("res://scripts/guest_names.gd")
 
 const STATUS_ACTIVE := "active"
 const STATUS_SLEEP := "sleep"
@@ -508,9 +509,7 @@ func _on_customer_booking_confirmed(mail: Dictionary) -> void:
 	var guest_id = int(state.next_guest_id)
 	state.next_guest_id += 1
 
-	var arrival_abs: int = daytime_arrival(now_abs + int(mail.get("arrival_minutes", _rng.randi_range(ARRIVAL_DELAY_MIN, ARRIVAL_DELAY_MAX))), _rng.randi_range(0, 90))
-	if bool(mail.get("by_bus", false)):
-		arrival_abs = bus_run(now_abs) + BUS_WALK_MIN
+	var arrival_abs := expected_arrival(mail)
 	var guest := {
 		"id": guest_id,
 		"name": booking_name,
@@ -543,6 +542,23 @@ func _on_customer_booking_confirmed(mail: Dictionary) -> void:
 		INSTANCE.bus(self).guest_created.emit(created_guest.duplicate(true))
 
 	_emit_guest_overview_state(true)
+
+
+## When a party stands at the barrier if its booking is accepted now (minutes from day 1):
+## the hour in its letter, or, answered too late for that, an hour or two from now; never at
+## night. The same for the booking form and for the booking itself.
+func expected_arrival(mail: Dictionary) -> int:
+	var now_abs := _absolute_minutes(maxi(1, _last_known_day), _last_known_hour, _last_known_minute)
+	if bool(mail.get("by_bus", false)):
+		return bus_run(now_abs) + BUS_WALK_MIN
+	# Each party its own spread, the same one every time it is asked.
+	var spread := posmod(int(mail.get("_runtime_id", 0)) * 37, 90)
+	var at := now_abs + ARRIVAL_DELAY_MIN + spread % (ARRIVAL_DELAY_MAX - ARRIVAL_DELAY_MIN)
+	if mail.has("arrival_minutes"):
+		at = now_abs + int(mail["arrival_minutes"])
+	elif int(mail.get("arrival_abs", 0)) >= now_abs + ARRIVAL_DELAY_MIN:
+		at = int(mail["arrival_abs"])
+	return daytime_arrival(at, spread)
 
 
 # ── arrivals: the road, the barrier, check-in ─────────────────────────────────
@@ -774,7 +790,7 @@ func _give_up_at_gate(index: int, guest: Dictionary, now_abs: int) -> void:
 const CARD_SURNAMES := ["NOVAK", "SVOBODA", "DVORAK", "CERNY", "PROCHAZKA", "KUCERA", "VESELY", "HORAK", "NEMEC", "POKORNY", "MAREK", "POSPISIL", "HAJEK", "JELINEK", "KRAL", "RUZICKA", "BENES", "FIALA", "SEDLACEK", "DOLEZAL"]
 const CARD_TOWNS := ["JIHLAVA", "TABOR", "PRAHA 4", "BRNO", "PISEK", "HLUBOCANY", "C. BUDEJOVICE", "TREBIC", "HAVLICKUV BROD", "PELHRIMOV", "KOLIN", "PLZEN"]
 ## Booking names are what people sign mail with; the card has the full name.
-const CARD_FIRST := {"pepa": "JOSEF", "mirek": "MIROSLAV", "honza": "JAN", "franta": "FRANTISEK", "jirka": "JIRI", "tonda": "ANTONIN", "standa": "STANISLAV", "lada": "LADISLAV", "vasek": "VACLAV", "kristyna": "KRISTYNA", "jana": "JANA", "petra": "PETRA", "lucka": "LUCIE", "mila": "MILOSLAV", "karel": "KAREL", "zdenek": "ZDENEK", "ota": "OTAKAR", "vera": "VERA"}
+const CARD_FIRST := {"pepa": "JOSEF", "mirek": "MIROSLAV", "honza": "JAN", "franta": "FRANTISEK", "jirka": "JIRI", "tonda": "ANTONIN", "standa": "STANISLAV", "lada": "LADISLAV", "vasek": "VACLAV", "kristyna": "KRISTYNA", "jana": "JANA", "petra": "PETRA", "lucka": "LUCIE", "mila": "MILOSLAV", "karel": "KAREL", "zdenek": "ZDENEK", "ota": "OTAKAR", "vera": "VERA", "kuba": "JAKUB", "jarda": "JAROSLAV", "misa": "MICHAL", "bara": "BARBORA"}
 
 
 ## The parties at reception, first in the queue first, with what the desk needs: the
@@ -805,10 +821,14 @@ func get_desk_queue() -> Array:
 static func desk_card_for(guest_id: int, booking_name: String) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 * (guest_id + 13)
-	var first_key := booking_name.strip_edges().to_lower().split(" ")[0] if not booking_name.strip_edges().is_empty() else "guest"
+	var words := booking_name.strip_edges().split(" ", false)
+	var first_key := GUEST_NAMES.plain(words[0]).to_lower() if not words.is_empty() else "guest"
 	var first := str(CARD_FIRST.get(first_key, first_key.to_upper()))
 	var surname: String = CARD_SURNAMES[rng.randi_range(0, CARD_SURNAMES.size() - 1)]
-	if first.ends_with("A") and not first in ["JOSEF"]:
+	if words.size() == 2 and GUEST_NAMES.is_surname(words[1]):
+		# Signed with the whole name: the card says the same.
+		surname = GUEST_NAMES.plain(words[1]).to_upper()
+	elif first.ends_with("A") and not first in ["JOSEF"]:
 		surname = (surname.trim_suffix("Y") + "A") if surname.ends_with("Y") else surname + "OVA"
 	var born_year := rng.randi_range(1938, 1979)
 	var issued := rng.randi_range(1993, 1997)
@@ -1684,7 +1704,8 @@ func _build_guest_overview() -> Dictionary:
 	}
 
 
-func get_liminal_forecast_data() -> Dictionary:
+## `extra`: as if one more party of that kind had been booked (the booking form).
+func get_liminal_forecast_data(extra := "", extra_party := 1) -> Dictionary:
 	_ensure_guest_state_defaults()
 	var state = INSTANCE.core(self).get_state()
 	if state == null:
@@ -1694,6 +1715,9 @@ func get_liminal_forecast_data() -> Dictionary:
 		}
 
 	var archetype_counts = _collect_active_archetype_counts()
+	if extra != "":
+		var kind := _normalize_archetype(extra)
+		archetype_counts[kind] = int(archetype_counts.get(kind, 0)) + _liminal_weight(extra_party)
 	var entries: Array = []
 	var expected_total := 0.0
 	var guaranteed_total := 0
@@ -1735,7 +1759,7 @@ func get_liminal_booking_impact(archetype: String, party_size: int) -> Dictionar
 	var normalized := _normalize_archetype(archetype)
 	var counts := _collect_active_archetype_counts()
 	var current := int(counts.get(normalized, 0))
-	var after := current + maxi(1, party_size)
+	var after := current + (_liminal_weight(party_size) if party_size > 0 else 0)
 	return {
 		"archetype": normalized,
 		"label": str(LIMINAL_ARCHETYPE_LABELS.get(normalized, normalized)),
@@ -1745,6 +1769,12 @@ func get_liminal_booking_impact(archetype: String, party_size: int) -> Dictionar
 		"current": _evaluate_liminal_archetype_pressure(normalized, current),
 		"after": _evaluate_liminal_archetype_pressure(normalized, after),
 	}
+
+
+## What a party weighs in the night's count of its kind: a party is one, however many they
+## are. The night's roll, the status bar's lamps and the booking form all count by this.
+static func _liminal_weight(_party_size: int) -> int:
+	return 1
 
 
 func _collect_active_archetype_counts() -> Dictionary:
@@ -1765,10 +1795,11 @@ func _collect_active_archetype_counts() -> Dictionary:
 		if not _is_guest_in_stay_status(status):
 			continue
 		var archetype = _normalize_archetype(str(guest.get("archetype", ARCHETYPE_QUIET_GUY)))
-		counts[archetype] = int(counts.get(archetype, 0)) + 1
+		var weight := _liminal_weight(int(guest.get("party_size", 1)))
 		# Unhappy guests count double: a miserable camp is what the woods listen for.
 		if float(guest.get("mood", 60.0)) < GUEST_NEEDS.UNHAPPY_MOOD:
-			counts[archetype] = int(counts.get(archetype, 0)) + 1
+			weight *= 2
+		counts[archetype] = int(counts.get(archetype, 0)) + weight
 	return counts
 
 
@@ -2002,6 +2033,11 @@ func _normalize_archetype(raw: String) -> String:
 	if LIMINAL_ARCHETYPE_ORDER.has(normalized):
 		return normalized
 	return ARCHETYPE_QUIET_GUY
+
+
+## The picture of a kind of guest, for the programs that show who comes.
+func sprite_path(archetype: String) -> String:
+	return _sprite_path_for_archetype(archetype)
 
 
 func _sprite_path_for_archetype(archetype: String) -> String:

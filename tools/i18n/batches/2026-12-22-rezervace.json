@@ -1,0 +1,10 @@
+{
+  "BOOKED": "PŘIJATO",
+  "DECLINED": "ODMÍTNUTO",
+  "a night a guest": "za noc a osobu",
+  "Arrives": "Příjezd",
+  "waits %d:%02d": "čeká %d:%02d",
+  "%d record(s)": "%d {záznam|záznamy|záznamů}",
+  "Leaves": "Odjezd",
+  "Leaves: %s": "Odjezd: %s"
+}

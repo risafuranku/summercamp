@@ -579,7 +579,11 @@ func icon(name: String, small := false) -> Texture2D:
 
 
 func play(name: String, volume_db := 0.0) -> void:
-	var path := SFX_DIR + name + ".mp3"
+	play_file(SFX_DIR + name + ".mp3", volume_db)
+
+
+## A sound that is not the system's own (the desk's stamp on a booking).
+func play_file(path: String, volume_db := 0.0) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var p := AudioStreamPlayer.new()

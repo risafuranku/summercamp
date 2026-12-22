@@ -2,6 +2,13 @@
 
 ## TODO
 
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: počítač a Builder, stavění.
+- [ ] Celá smyčka: uklízení chatek a správa kempu.
+- [ ] Celá smyčka: kukuřice, hospoda a další podniky včetně miniher.
+- [ ] Celá smyčka: zaměstnanci.
+- [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
+- [ ] Celá smyčka: autobus a vesnice.
+- [ ] Celá smyčka: grafika, audio, ambience, hudba a rádio.
 - [ ] Textury místo těch z Redneck Rampage (asi 60, skoro všechny přes `scripts/texture_style.gd`, cesta `scripts/path_tiles.gd`). Dva vzorky (cesta, prkna chatky) čekají na Richarda, pak dávka.
 - [ ] Jeden večer v kempu, feel (docs/DESIGN.md, Decisions 22. 12.): pohyb a ruce, práce a odměny, noc a strach, počítač. Podle natočených záběrů, co-op u všeho viditelného.
 - [ ] Vzhled večera převést na zbytek hry (pokoje, vesnice, Liblice), až se Richardovi bude líbit.
@@ -43,6 +50,7 @@
 
 ## DONE
 
+- [x] PDA přestavěné: menší v ruce, nástěnka úkolů místo hlášení, v noci svítí jen displej a ruka od něj, pod lampou víc (25e36062, test lamp pro dva 728638ec).
 - [x] Lampy se za soumraku a po návratu proudu chytají jedna po druhé od recepce, se zvukem zářivky, v co-opu stejně (0dfd06a3).
 - [x] Peníze v liště se odtáčejí na novou částku (f0a255aa).
 - [x] Sníh večer nezrůžoví a baterka svítí o pětinu víc (b0744351).

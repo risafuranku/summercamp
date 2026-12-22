@@ -35,6 +35,7 @@ godot --headless --path godot res://tools/arrival_check.tscn
 godot --headless --path godot res://tools/enemy_check.tscn
 godot --headless --path godot res://tools/nightjobs_check.tscn
 godot --headless --path godot res://tools/dayevents_check.tscn
+godot --headless --path godot res://tools/booking_check.tscn   # a booking from its letter to GuestRack on the PC alone; -- --shots=<dir> [--lang=cs] (windowed, 640x480, 20 s, no camp in memory)
 godot --headless --path godot res://tools/os98_check.tscn      # add -- --shots=<dir> (windowed) for screenshots
 godot --headless --path godot --script res://tools/weather_check.gd
 godot --headless --path godot --script res://tools/retention_check.gd  # optional -- --sample=TEST_SAVE, rotating a full folder
@@ -96,7 +97,7 @@ python godot/tools/window_coop.py [OUT_DIR] # the reception's windows for two: f
 python godot/tools/sleep_coop.py [OUT_DIR]  # to bed for two: a tent each (host first, client first), office and tent, one kept awake; the night passes for both at once, both wake at the alarm
 python godot/tools/down_coop.py [OUT_DIR]   # a warden knocked down at night: their torch left lit in the grass, seen by the other at 4, 10 and 18 m (and with yours off); theirs is your torch at 0.85 (remote_player.THEIR_TORCH, the numbers player_controller's own)
 python godot/tools/rooms_coop.py [OUT_DIR]  # the rooms seen from the camp for two: the door swings before the warden is through it, their figure goes from window to window in the room
-python godot/tools/coop_mail.py OUT [SAVE]  # mail for two in a camp hosted from a save (a sandbox camp saved, or a copy of SAVE in the host's own APPDATA): bookings keep coming, both inboxes alike
+python godot/tools/coop_mail.py OUT [SAVE] [--headless]  # mail for two, a letter accepted on the joining machine booked in the host's camp at the hour its form said; in a camp hosted from a save (a sandbox camp saved, or a copy of SAVE in the host's own APPDATA): bookings keep coming, both inboxes alike
 godot --headless --path godot --script res://tools/night_swell_check.gd   # the nights by the guests: a step at a time, up and down, what the night may have
 # windowed, --audio-driver Dummy, -- --out=DIR: res://tools/theatre_check.tscn   what comes down from the god cursor against the rooms in buildings: the cabin's leaf, two vans
 # windowed, --audio-driver Dummy, -- --out=DIR: res://tools/env_shots.tscn   the camp's light through a day (dawn to night), fog, rain; --part=twilight: 5:24-6:30 and 18:53-20:06
@@ -196,7 +197,7 @@ godot --headless --path godot --script res://tools/night_swell_check.gd   # the 
 
 Scenario `bookingcard` (24. 11.): a letter from each kind of guest and a tempting big party in
 CampMail, each card shot on the CRT (`card_*.png`); with `--lang=cs` the Czech, which wraps
-more. The card must show no scrollbar.
+more. Quicker, without the camp: `booking_check` with `--shots`.
 
 Scenario `pda` (24. 11.): a message buzzing in with the PDA away (its picture in the corner), the
 PDA up and each app (home, messages, plan, tasks, clock, snake), the backlight at night, down,

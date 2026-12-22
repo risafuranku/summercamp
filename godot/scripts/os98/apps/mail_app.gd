@@ -6,10 +6,11 @@ extends Control
 ## paperclip, From, Subject, Received; click a column head to sort by it), and the
 ## preview: the full header (From with the address, To, the date from the calendar,
 ## the attachment), the text, and for spam the picture it carries. Booking requests
-## have the booking card: who, how many, how long, what they pay, whether there are
-## beds, what they do to tonight's risk; Accept or Refuse.
+## have the booking form (booking_card.gd): who, when, how long, whether there are beds,
+## what they do to tonight's risk, what they pay. Accept or Refuse stamps it and the next
+## unanswered one comes up by itself.
 ##
-## Keys: Up/Down in the list, Delete deletes, Ctrl+R replies, Ctrl+N is a new message,
+## Keys: Up/Down in the list, Enter accepts a booking, Delete deletes, Ctrl+R replies, Ctrl+N is a new message,
 ## F5 gets mail. New / Reply / Forward open the composer over the reader; what you send
 ## goes to Sent Items.
 
@@ -17,6 +18,8 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const T = preload("res://scripts/os98/os_theme.gd")
 const ICONS = preload("res://scripts/os98/apps/browser_icons.gd")
 const LANG = preload("res://scripts/lang.gd")
+const BOOKING_CARD = preload("res://scripts/os98/apps/booking_card.gd")
+const RISK_LEVELS = preload("res://scripts/hud_manager.gd").RISK_LEVEL_LABELS
 const IMG_DIR := "res://assets/textury/mail/"
 ## How wide a photo sent with a mail is drawn (Vera's polaroids are 96 px).
 const PHOTO_W := 96
@@ -31,18 +34,17 @@ const MAIL_ICONS := {
 	"money": "res://assets/textury/os98/icons/money.png",
 	"help": "res://assets/textury/os98/icons/help.png",
 }
-## The booking card's last line by how likely trouble is tonight (GuestManager's tiers).
-const RISK_CHANCE := {
-	"tiny": "A tiny chance of trouble tonight (~%d%%).",
-	"small": "A small chance of trouble tonight (~%d%%).",
-	"medium": "A fair chance of trouble tonight (~%d%%).",
-	"large": "A big chance of trouble tonight (~%d%%).",
-}
 const MY_ADDRESS := "kemp.cj@bohemia-online.cz"
 const FOLDERS := [["inbox", "Inbox"], ["sent", "Sent Items"], ["deleted", "Deleted Items"]]
 const TOOL_H := 42
+## The message list: its column heads with the frame, a row.
+const LIST_HEAD := 19.0
+const LIST_ROW := 18.0
 ## Wide enough for "Doručená pošta (12)" in bold (it was cut after the name).
 const FOLDER_W := 160
+## The booking form beside the letter.
+const FORM_W := 250.0
+const STAMP_SFX := "res://assets/sfx/desk/stamp.mp3"
 
 var _shell
 var _win
@@ -52,6 +54,7 @@ var _list: Tree
 var _header: Control
 var _body: RichTextLabel
 var _card: RichTextLabel
+var _form: BOOKING_CARD
 ## Guest book entries: the three ways to answer (EmailManager.REVIEW_REPLIES).
 var _reply_btns: Array = []
 var _accept: Button
@@ -78,10 +81,14 @@ func setup(shell, win, _args: Dictionary) -> void:
 	_win = win
 	_build()
 	refresh()
+	_show_message({})
+	_to_next_booking.call_deferred()
 
 
 func reopen(_args: Dictionary) -> void:
 	refresh()
+	if _current.is_empty():
+		_to_next_booking.call_deferred()
 
 
 # ── building ─────────────────────────────────────────────────────────────────
@@ -138,7 +145,7 @@ func _build() -> void:
 	for c in 4:
 		_list.set_column_title_alignment(c, HORIZONTAL_ALIGNMENT_LEFT)
 		_list.set_column_expand(c, c == 2)
-		_list.set_column_custom_minimum_width(c, [36, 140, 180, 106][c])
+		_list.set_column_custom_minimum_width(c, [34, 122, 120, 104][c])
 		_list.set_column_clip_content(c, true)
 	_list.item_selected.connect(_on_selected)
 	_list.column_title_clicked.connect(func(col: int, _button: int):
@@ -180,6 +187,9 @@ func _build() -> void:
 	_card.selection_enabled = false
 	_card.add_theme_stylebox_override("normal", T.box("field", Color8(255, 255, 238), Vector4(6, 4, 6, 4)))
 	add_child(_card)
+	_form = BOOKING_CARD.new()
+	_form.stamped.connect(_on_stamped)
+	add_child(_form)
 	_accept = Button.new()
 	_accept.text = "Accept"
 	_accept.pressed.connect(_on_accept)
@@ -209,7 +219,6 @@ func _build() -> void:
 	_build_compose()
 	resized.connect(_layout)
 	_layout()
-	_show_message({})
 
 
 func _layout() -> void:
@@ -224,8 +233,10 @@ func _layout() -> void:
 	var rw := w - x0
 	var booking := not _current.is_empty() and _is_booking(_current)
 	var review := not _current.is_empty() and _is_review(_current)
-	# A booking open: the list a few rows shorter, the letter and its card whole (24. 11.).
-	var list_h := floorf((h - top) * (0.3 if booking else 0.38))
+	# A booking open: the list a few rows shorter, the letter and its form whole (24. 11.).
+	# Whole rows only: a cut one stood over the list's edge.
+	var rows := floorf(((h - top) * (0.28 if booking else 0.38) - LIST_HEAD) / LIST_ROW)
+	var list_h := LIST_HEAD + rows * LIST_ROW
 	_list.position = Vector2(x0, top)
 	_list.size = Vector2(rw, list_h)
 	var y := top + list_h + 3
@@ -233,8 +244,9 @@ func _layout() -> void:
 	_header.position = Vector2(x0, y)
 	_header.size = Vector2(rw, hh)
 	y += hh + 2
-	_card.visible = booking or review
-	_accept.visible = booking and not bool(_current.get("_actioned", false)) and _folder == "inbox"
+	_card.visible = review
+	_form.visible = booking
+	_accept.visible = booking and _folder == "inbox" and (_form.busy() or not bool(_current.get("_actioned", false)))
 	_refuse.visible = _accept.visible
 	var answering := review and not bool(_current.get("_actioned", false)) and _folder == "inbox"
 	for i in _reply_btns.size():
@@ -250,11 +262,11 @@ func _layout() -> void:
 			b.position = Vector2(x0 + rw - cw2, h - 82 + i * 27)
 			b.size = Vector2(cw2, 24)
 	elif booking:
-		var cw := floorf(rw * 0.44)
+		var cw := FORM_W
 		_body.position = Vector2(x0, y)
 		_body.size = Vector2(rw - cw - 3, h - y)
-		_card.position = Vector2(x0 + rw - cw, y)
-		_card.size = Vector2(cw, h - y - (30 if _accept.visible else 0))
+		_form.position = Vector2(x0 + rw - cw, y)
+		_form.size = Vector2(cw, h - y - (28 if _accept.visible else 0))
 		_accept.position = Vector2(x0 + rw - cw, h - 26)
 		_accept.size = Vector2(cw * 0.5 - 2, 24)
 		_refuse.position = Vector2(x0 + rw - cw * 0.5 + 2, h - 26)
@@ -362,7 +374,7 @@ func refresh() -> void:
 		if str(mail.get("attachment", "")) != "" or str(mail.get("image", "")) != "" or not (mail.get("images", []) as Array).is_empty():
 			it.set_text(0, "  @")
 		it.set_text(1, _short_sender(str(mail.get("from", mail.get("to", "?")))))
-		it.set_text(2, _text_of(mail, "subject"))
+		it.set_text(2, _row_subject(mail))
 		it.set_text(3, _date_label(mail))
 		if unread:
 			for c in 4:
@@ -373,6 +385,7 @@ func refresh() -> void:
 	_update_status()
 	if reselect != null:
 		reselect.select(0)
+		_list.scroll_to_item(reselect)
 	_set_tool_enabled("reply", not _current.is_empty() and _folder != "sent")
 	_set_tool_enabled("forwardmail", not _current.is_empty())
 	_set_tool_enabled("delete", not _current.is_empty() and _folder != "sent")
@@ -437,6 +450,10 @@ func _on_selected() -> void:
 	for mail in _rows:
 		if int(mail.get("_runtime_id", -1)) == id:
 			INSTANCE.mail(self).mark_read(mail)
+			if _form.busy() and id == int(_current.get("_runtime_id", -2)):
+				# The list was filled anew under a stamp still wet: the form stays as it is.
+				_current = mail
+				return
 			_show_message(mail)
 			for c in 4:
 				it.set_custom_font(c, T.FONT)
@@ -450,7 +467,10 @@ func _on_list_key(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k := e as InputEventKey
-	if k.keycode == KEY_DELETE:
+	if k.keycode in [KEY_ENTER, KEY_KP_ENTER] and _accept.visible and not _accept.disabled:
+		_list.accept_event()
+		_on_accept()
+	elif k.keycode == KEY_DELETE:
 		_delete_current()
 		_list.accept_event()
 	elif k.keycode == KEY_R and k.ctrl_pressed:
@@ -469,6 +489,8 @@ func _on_list_key(e: InputEvent) -> void:
 func _header_height() -> float:
 	if _current.is_empty():
 		return 0.0
+	if _is_booking(_current):
+		return 30.0
 	return 74.0 if _attachment_name(_current) != "" else 54.0
 
 
@@ -484,6 +506,9 @@ func _draw_header() -> void:
 		["Date:", _long_date(_current)],
 		["Subject:", _text_of(_current, "subject")],
 	]
+	if _is_booking(_current):
+		# When and for whom is on the form.
+		rows = [rows[0], rows[3]]
 	var y := 12.0
 	for r in rows:
 		c.draw_string(T.FONT_BOLD, Vector2(6, y), tr(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, T.FONT_SIZE, T.TEXT)
@@ -552,9 +577,10 @@ func _show_message(mail: Dictionary) -> void:
 	if _is_review(mail):
 		_card.text = _review_card(mail)
 	if _is_booking(mail):
-		_fill_booking_card(mail)
+		_form.show_booking(_booking(mail))
 		var can = INSTANCE.mail(self).can_accept_customer_booking(mail)
 		_accept.disabled = not can
+		_refuse.disabled = false
 		_accept.text = "Accept" if can else "No free beds"
 	_layout()
 	refresh_tools()
@@ -772,25 +798,67 @@ func _on_accept() -> void:
 	if _current.is_empty():
 		return
 	var guest_name := str(INSTANCE.mail(self).get_customer_panel_data(_current).get("guest_name", ""))
+	if _form.busy():
+		return
+	# As it was before they are in it: the lamps and the beds do not jump under the stamp.
+	var form := _booking(_current)
 	if not INSTANCE.mail(self).confirm_customer_booking(_current):
 		_shell.message_box("CampMail", "The booking could not be accepted.\nThere are not enough free beds.", "error")
 		return
-	_shell.play("click")
+	form["answered"] = "in"
+	_form.show_booking(form)
+	_stamp("in")
 	refresh()
-	for row in INSTANCE.guests(self).get_arrivals():
-		if str(row.get("name", "")) == guest_name:
-			var mins := int(row.get("minutes", 60))
-			_status.text = "Accepted. %s arrives in about %d:%02d - make up the room." % [guest_name, mins / 60, mins % 60]
-	_show_message(_current)
+	_status.text = "%s, %s" % [guest_name, str(form["arrives"])]
 
 
 func _on_refuse() -> void:
-	if _current.is_empty():
+	if _current.is_empty() or _form.busy():
 		return
+	# The letter goes from the list at once; its form stays till the stamp has dried.
 	INSTANCE.mail(self).reject_customer_booking(_current)
-	_current = {}
+	_stamp("out")
 	refresh()
-	_show_message({})
+
+
+func _stamp(kind: String) -> void:
+	_shell.play_file(STAMP_SFX, -4.0)
+	_form.press_stamp(kind)
+	_accept.disabled = true
+	_refuse.disabled = true
+
+
+## The stamp has dried: the next letter that wants an answer, unless you have gone elsewhere.
+func _on_stamped(kind: String) -> void:
+	if not is_instance_valid(_list) or not _is_booking(_current) or not bool(_current.get("_actioned", false)):
+		return
+	if _to_next_booking():
+		return
+	if kind == "out":
+		_current = {}
+		refresh()
+	_show_message(_current)
+
+
+## Opens the first unanswered booking under the open one, else the first of all. False: none.
+func _to_next_booking() -> bool:
+	if _folder != "inbox" or _list.get_root() == null:
+		return false
+	var at := _rows.find(_current)
+	var pick := -1
+	for i in _rows.size():
+		if not _is_booking(_rows[i]) or bool((_rows[i] as Dictionary).get("_actioned", false)):
+			continue
+		if pick < 0 or (i > at and pick < at):
+			pick = i
+	if pick < 0:
+		return false
+	var it := _list.get_root().get_child(pick)
+	it.select(0)
+	_list.scroll_to_item(it)
+	_on_selected()
+	_list.grab_focus()
+	return true
 
 
 # ── the composer ─────────────────────────────────────────────────────────────
@@ -887,61 +955,47 @@ func _send() -> void:
 
 # ── bits ─────────────────────────────────────────────────────────────────────
 
-## The booking card (Richard 24. 11., docs/DESIGN.md §7 Decisions): who comes as their
-## figures, one a guest; what they like most as the Builder's pictures, red where the camp
-## has none; the price of a night a guest (gold for a tempting big party); the nights and
-## the whole sum; the night's risk. Pictures and numbers, no explaining.
+## What the booking form is filled with (booking_card.gd draws it).
 const GUEST_FIGURES = preload("res://scripts/guest_manager.gd").GUEST_SPRITE_PATHS
 const LIKES = preload("res://core/systems/guest_needs_system.gd").ARCHETYPES
 const BUILDER = preload("res://scripts/builder_module.gd")
 ## What a kind likes this much or more is what it wants (GuestNeedsSystem "likes").
 const WANT_AT := 1.3
 const WANTS_SHOWN := 4
-const FIGURE_H := 28
-const WANT_H := 24
-const FIGURES_MAX := 3
 ## Kinds whose one picture is the whole party (host_family: the parents and the child).
 const FIGURE_IS_GROUP := ["family"]
-const MISSING := Color(1.0, 0.3, 0.25)
-const TEMPTING_GOLD := "#a05a00"
 
 
-func _fill_booking_card(mail: Dictionary) -> void:
+func _booking(mail: Dictionary) -> Dictionary:
 	var p: Dictionary = INSTANCE.mail(self).get_customer_panel_data(mail)
+	var guests = INSTANCE.guests(self)
 	var arch := str(p.get("archetype", mail.get("archetype", "")))
 	var party: int = maxi(1, int(p.get("party_size", mail.get("guests", 1))))
-	var nights: int = maxi(1, int(p.get("stay_nights", mail.get("nights", 1))))
-	var pay: int = maxi(0, int(p.get("daily_total", mail.get("daily_total", 0))))
-	_card.clear()
-	# Line by line through the catalogue (S6: the card was English in Czech). It fits the
-	# card without a scrollbar at 640x480: the name, one row of pictures, a few lines.
-	_card.append_text("[b]%s[/b]\n" % _esc(str(p.get("guest_name", "Guest"))))
-	var fig_path := str(GUEST_FIGURES.get(arch, ""))
-	if ResourceLoader.exists(fig_path):
-		var fig: Texture2D = load(fig_path)
-		# A figure a guest up to three; more (and the family, whose picture is the three of
-		# them) one figure and the count.
-		var each_one := party <= FIGURES_MAX and not FIGURE_IS_GROUP.has(arch)
-		for i in (party if each_one else 1):
-			_card.add_image(fig, 0, FIGURE_H, Color.WHITE, INLINE_ALIGNMENT_BOTTOM, Rect2(), null, false, tr(str(p.get("archetype_label", arch))))
-		if not each_one:
-			_card.append_text("[b]x%d[/b]" % party)
-		_card.append_text("   ")
 	var built := _built_types()
+	var wants: Array = []
 	for type in _wants(arch):
-		var icon := str(BUILDER.ITEM_ICONS.get(type, ""))
-		if not ResourceLoader.exists(icon):
-			continue
-		_card.add_image(load(icon), 0, WANT_H, Color.WHITE if built.has(type) else MISSING, INLINE_ALIGNMENT_CENTER, Rect2(), null, false, tr(str(BUILDER.SHORT_NAMES.get(type, type))))
-		_card.append_text(" ")
-	_card.append_text("\n")
-	var each := LANG.f("[b]$%d[/b] a night a guest", int(round(float(pay) / party)))
-	_card.append_text(("[color=%s]%s[/color]" % [TEMPTING_GOLD, each] if bool(mail.get("tempting", false)) else each) + "\n")
-	# Whether they fit is on the Accept button ("No free beds").
-	_card.append_text(LANG.f("%d night(s): [b]$%d[/b]", [nights, pay * nights]) + "\n")
-	if bool(mail.get("_actioned", false)):
-		_card.append_text("[b]%s[/b]\n" % (LANG.f("Booked by %s at the desk.", str(mail["_by_hand"])) if mail.has("_by_hand") else tr("Already answered.")))
-	_card.append_text(_risk_lines(arch, party))
+		wants.append([str(BUILDER.ITEM_ICONS.get(type, "")), built.has(type), str(BUILDER.SHORT_NAMES.get(type, type))])
+	var answered := bool(mail.get("_actioned", false))
+	var arrival: int = guests.expected_arrival(mail)
+	var impact: Dictionary = guests.get_liminal_booking_impact(arch, 0 if answered else party)
+	var lamps: Array = [0, 0]
+	var colors: Array = []
+	var m = _shell.main_node()
+	if m != null and m.get("_night_roll") != null:
+		lamps = m._night_roll.lamps_with("" if answered else arch, party)
+		for level in RISK_LEVELS.size():
+			colors.append(m._hud_manager.risk_color(level))
+	return {
+		"name": str(p.get("guest_name", "Guest")), "kind": str(p.get("archetype_label", arch)),
+		"figure": str(GUEST_FIGURES.get(arch, "")), "group": FIGURE_IS_GROUP.has(arch),
+		"party": party, "nights": maxi(1, int(p.get("stay_nights", 1))),
+		"day": arrival / 1440 + 1, "arrives": "%d:%02d" % [posmod(arrival, 1440) / 60, posmod(arrival, 60)],
+		"by_bus": bool(mail.get("by_bus", false)), "free": int(guests.get_bed_metrics().get("free", 0)),
+		"wants": wants, "lamps": lamps, "lamp_colors": colors, "lamp_word": RISK_LEVELS[clampi(int(lamps[1]), 0, 4)],
+		"same": [int(impact.get("current_count", 0)), int(impact.get("after_count", 0))],
+		"pay": maxi(0, int(p.get("daily_total", 0))), "tempting": bool(mail.get("tempting", false)),
+		"answered": "in" if answered else "",
+	}
 
 
 ## What the kind likes most (GuestNeedsSystem "likes" at WANT_AT or more), best first.
@@ -966,37 +1020,33 @@ func _built_types() -> Dictionary:
 	return out
 
 
-## The risk half of the trade: without it the player sees only the money.
-func _risk_lines(archetype: String, party: int) -> String:
-	if archetype.is_empty():
-		return ""
-	var impact: Dictionary = INSTANCE.guests(self).get_liminal_booking_impact(archetype, party)
-	var label := tr(str(impact.get("label", archetype)))
-	var t := "[b]%s[/b]\n" % tr("NIGHT RISK") + LANG.f("%s in camp: %d -> %d (safe up to %d)", [label, int(impact.get("current_count", 0)), int(impact.get("after_count", 0)), int(impact.get("safe_count", 3))]) + "\n"
-	var after: Dictionary = impact.get("after", {}) if impact.get("after", {}) is Dictionary else {}
-	if int(after.get("guaranteed_spawns", 0)) > 0:
-		return t + "[color=#a00000][b]%s[/b][/color]" % tr("Something comes tonight. Certainly.")
-	var tier := str(after.get("chance_tier", "none"))
-	if tier == "none" or tier.is_empty():
-		return t + "[color=#006000]%s[/color]" % tr("Still a quiet night.")
-	var pct := int(round(float(after.get("chance_probability", 0.0)) * 100.0))
-	return t + "[color=#a00000]%s[/color]" % LANG.f(str(RISK_CHANCE.get(tier, RISK_CHANCE["small"])), [pct])
+## The subject in the list: a booking's icon says what it is, its row who and for how long.
+func _row_subject(mail: Dictionary) -> String:
+	var subject := _text_of(mail, "subject")
+	return subject.get_slice(": ", 1) if _is_booking(mail) and subject.contains(": ") else subject
 
 
 ## A 16 px envelope (shut, unread; open, read), a booking card, a reply.
 func _row_icon(mail: Dictionary, unread: bool) -> Texture2D:
-	var kind := "booking" if _is_booking(mail) and not bool(mail.get("_actioned", false)) else ("shut" if unread else "open")
+	var kind := "shut" if unread else "open"
+	if _is_booking(mail):
+		kind = "booked" if bool(mail.get("_actioned", false)) else "booking"
 	if _icon_cache.has(kind):
 		return _icon_cache[kind]
 	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var out := Color8(20, 20, 20)
 	match kind:
-		"booking":
+		"booking", "booked":
 			_box16(img, Rect2i(2, 2, 12, 12), Color8(255, 255, 230), out)
-			_box16(img, Rect2i(2, 2, 12, 3), Color8(200, 30, 30), out)
-			for p in [Vector2i(5, 8), Vector2i(8, 8), Vector2i(11, 8), Vector2i(5, 11), Vector2i(8, 11)]:
-				img.set_pixel(p.x, p.y, out)
+			_box16(img, Rect2i(2, 2, 12, 3), Color8(200, 30, 30) if kind == "booking" else Color8(130, 130, 130), out)
+			if kind == "booking":
+				for p in [Vector2i(5, 8), Vector2i(8, 8), Vector2i(11, 8), Vector2i(5, 11), Vector2i(8, 11)]:
+					img.set_pixel(p.x, p.y, out)
+			else:
+				for p in [Vector2i(4, 9), Vector2i(5, 10), Vector2i(6, 11), Vector2i(7, 10), Vector2i(8, 9), Vector2i(9, 8), Vector2i(10, 7)]:
+					for k in 2:
+						img.set_pixel(p.x, p.y + k, Color8(0, 128, 40))
 		"shut":
 			_box16(img, Rect2i(1, 4, 14, 9), Color8(250, 230, 120), out)
 			for k in 7:

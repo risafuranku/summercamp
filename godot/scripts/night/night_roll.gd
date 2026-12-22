@@ -74,13 +74,12 @@ func sync_forecast(force: bool = false) -> void:
 	if not (payload_any is Dictionary):
 		return
 	var payload: Dictionary = payload_any
-	var hud_level := clampi(int(payload.get("hud_level", 0)), 0, 4)
-	var lamps := _lamps(payload, hud_level)
-	if lamps != hud_level:
-		hud_level = lamps
+	var level := clampi(int(payload.get("hud_level", 0)), 0, 4)
+	var lamps := _lamps(payload, level)
+	if lamps != level:
 		payload = payload.duplicate(true)
 		payload["hud_level"] = lamps
-	if not force and payload == forecast and hud_level == hud_level:
+	if not force and payload == forecast and hud_level == lamps:
 		return
 
 	if _warmup == null:
@@ -88,7 +87,7 @@ func sync_forecast(force: bool = false) -> void:
 		main._screen.add_child(_warmup)
 	_warmup.forecast(payload.get("archetypes", []), main.ENEMY_FOR_ARCHETYPE)
 	forecast = payload.duplicate(true)
-	hud_level = hud_level
+	hud_level = lamps
 	if main._hud_manager != null and main._hud_manager.has_method("set_liminal_forecast"):
 		main._hud_manager.set_liminal_forecast(payload)
 	elif main._hud_manager != null and main._hud_manager.has_method("set_liminal_forecast_count"):
@@ -105,6 +104,19 @@ func _lamps(forecast: Dictionary, level: int) -> int:
 	if level <= 1 or not main.camp_rule("threats"):
 		return level
 	return mini(level, NIGHT_SWELL.lamps_cap(NIGHT_SWELL.next(float(INSTANCE.core(main).get_state().night_swell), guests_reading(kinds), main.night_severity())))
+
+
+## The lamps as they are and as they would be with one more party (the booking form); no
+## archetype: only as they are.
+func lamps_with(archetype: String, party: int) -> Array:
+	if not main.camp_rule("threats"):
+		return [0, 0]
+	var guests: Node = INSTANCE.guests(main)
+	var out: Array = []
+	for extra in ["", archetype]:
+		var payload: Dictionary = guests.get_liminal_forecast_data(extra, party)
+		out.append(_lamps(payload, clampi(int(payload.get("hud_level", 0)), 0, 4)))
+	return out
 
 
 ## How many kinds of guest are in the camp, in the forecast's rows or the roll's.

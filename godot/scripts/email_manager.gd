@@ -128,28 +128,8 @@ const BOOKING_LETTERS := {
 	],
 }
 
-const FIRST_NAMES_QUIET: Array[String] = [
-	"Milan", "Viktor", "Roman", "Daniel", "Petr", "Ondrej", "Adam", "Marek"
-]
-const FIRST_NAMES_DRUNK: Array[String] = [
-	"Radek", "Kuba", "Jarda", "Lukas", "Misa", "Boris", "Patrik", "Tomas"
-]
-const FIRST_NAMES_CHEAP: Array[String] = [
-	"Sarka", "Lenka", "Michaela", "Karolina", "Sona", "Nela", "Bara", "Klara"
-]
-## Tramps go by their settlement nicknames.
-const FIRST_NAMES_TRAMP: Array[String] = [
-	"Sedy Vlk", "Kojot", "Bobr", "Rambo", "Sumak", "Vrba", "Dlouhej", "Bizon"
-]
-const FIRST_NAMES_FAMILY: Array[String] = [
-	"Jiri", "Pavel", "Martin", "Jana", "Petra", "Ivana", "Josef", "Hana"
-]
-const FIRST_NAMES_PICKER: Array[String] = [
-	"Bohumil", "Jaroslava", "Vlasta", "Zdenek", "Ludmila", "Miroslav", "Bozena", "Karel"
-]
-const LAST_NAMES: Array[String] = [
-	"Novak", "Krizek", "Urban", "Bartos", "Kral", "Dvorak", "Janda", "Simek", "Blaha", "Nemec"
-]
+## A letter is delivered within the hour after it is written; they come this many minutes after.
+const ARRIVAL_LEAD := Vector2i(120, 170)
 const MAIL_DOMAINS: Array[String] = [
 	"mail.cz", "postbox.eu", "campmail.net", "atlas.cz", "chatmail.cz"
 ]
@@ -230,6 +210,7 @@ const TEMPTING := {
 ## says so, the letter does not.
 const OFFER_RULES = preload("res://core/systems/offer_rules.gd")
 const GUEST_MANAGER = preload("res://scripts/guest_manager.gd")
+const GUEST_NAMES = preload("res://scripts/guest_names.gd")
 const TOUR_AGENCY := "CK Pohoda Tour <zajezdy@pohoda-tour.cz>"
 const TOUR_SUBJECT := "Group trip: %s / %d beds / %d night(s)"
 const TOURS := [
@@ -1022,7 +1003,8 @@ func _build_customer_mail(archetype_id: String, day: int, hour: int, tempting :=
 	var lead_name = _random_guest_name(archetype_id)
 	var guest_names = _build_guest_name_list(lead_name, party_size, archetype_id)
 	var sender = "%s <%s@%s>" % [lead_name, _slugify_name(lead_name), _pick_random(MAIL_DOMAINS)]
-	var arrival_time = _roll_arrival_time(archetype_id)
+	var arrival_abs := _roll_arrival(day, hour)
+	var arrival_time := "%d:%02d" % [posmod(arrival_abs, 1440) / 60, posmod(arrival_abs, 60)]
 	if not tour.is_empty():
 		# The 380 they would come on if booked now (guest_manager.bus_run).
 		var run := GUEST_MANAGER.bus_run(_absolute_minutes(day, hour, 30))
@@ -1066,6 +1048,7 @@ func _build_customer_mail(archetype_id: String, day: int, hour: int, tempting :=
 		"nights": stay_nights,
 		"stay_nights": stay_nights,
 		"arrival_time": arrival_time,
+		"arrival_abs": arrival_abs,
 		"daily_total": daily_total,
 		"night_trouble_time": night_trouble_time,
 		"guest_name": lead_name,
@@ -1147,18 +1130,7 @@ func _deliver_due_mails(now_abs: int) -> void:
 
 
 func _random_guest_name(archetype_id: String) -> String:
-	var first_pool = FIRST_NAMES_QUIET
-	if archetype_id == ARCHETYPE_DRUNK:
-		first_pool = FIRST_NAMES_DRUNK
-	elif archetype_id == ARCHETYPE_CHEAP_CHICK:
-		first_pool = FIRST_NAMES_CHEAP
-	elif archetype_id == ARCHETYPE_TRAMP:
-		return "%s" % _pick_random(FIRST_NAMES_TRAMP)
-	elif archetype_id == ARCHETYPE_FAMILY:
-		first_pool = FIRST_NAMES_FAMILY
-	elif archetype_id == ARCHETYPE_PICKER:
-		first_pool = FIRST_NAMES_PICKER
-	return "%s %s" % [_pick_random(first_pool), _pick_random(LAST_NAMES)]
+	return GUEST_NAMES.roll(archetype_id, _rng)
 
 
 func _build_guest_name_list(lead_name: String, party_size: int, archetype_id: String) -> Array:
@@ -1171,29 +1143,15 @@ func _build_guest_name_list(lead_name: String, party_size: int, archetype_id: St
 	return names
 
 
-func _roll_arrival_time(archetype_id: String) -> String:
-	var minute = 12 * 60
-	match archetype_id:
-		ARCHETYPE_QUIET_GUY:
-			minute = _rng.randi_range(10 * 60, 18 * 60 + 10)
-		ARCHETYPE_DRUNK:
-			minute = _rng.randi_range(17 * 60, 23 * 60 + 20)
-		ARCHETYPE_CHEAP_CHICK:
-			minute = _rng.randi_range(19 * 60, 23 * 60 + 50)
-		ARCHETYPE_TRAMP:
-			minute = _rng.randi_range(15 * 60, 21 * 60)
-		ARCHETYPE_FAMILY:
-			minute = _rng.randi_range(10 * 60, 16 * 60)
-		ARCHETYPE_PICKER:
-			minute = _rng.randi_range(9 * 60, 14 * 60)
-		_:
-			minute = _rng.randi_range(11 * 60, 21 * 60)
-	minute = clampi(minute, 0, (24 * 60) - 1)
-	return "%02d:%02d" % [int(floor(float(minute) / 60.0)), int(minute % 60)]
+## The minute (from day 1) a party writes it will come: a couple of hours after its letter,
+## in the hours guests turn up (guest_manager.expected_arrival keeps to it when it can).
+func _roll_arrival(day: int, hour: int) -> int:
+	var lead := _rng.randi_range(ARRIVAL_LEAD.x, ARRIVAL_LEAD.y)
+	return GUEST_MANAGER.daytime_arrival(_absolute_minutes(day, hour, 0) + lead, lead - ARRIVAL_LEAD.x)
 
 
 func _slugify_name(value: String) -> String:
-	var out = value.to_lower().strip_edges().replace(" ", ".")
+	var out = GUEST_NAMES.plain(value).to_lower().strip_edges().replace(" ", ".")
 	while out.contains(".."):
 		out = out.replace("..", ".")
 	return out

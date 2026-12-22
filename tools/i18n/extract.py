@@ -27,6 +27,8 @@ GODOT = os.path.join(ROOT, "godot")
 PO = os.path.join(GODOT, "locale", "cs.po")
 
 SKIP_DIRS = {"tools", ".godot", "addons", "locale"}
+# People's names, Czech as they are in both languages.
+SKIP_FILES = {"scripts/guest_names.gd"}
 # Calls whose string arguments are never shown to the player.
 SKIP_CALLS = re.compile(
     r"(print|printerr|print_debug|prints|printt|push_warning|push_error|assert|get_node|get_node_or_null|"
@@ -190,6 +192,8 @@ def collect():
         for name in sorted(files):
             p = os.path.join(base, name)
             rel = os.path.relpath(p, GODOT).replace("\\", "/")
+            if rel in SKIP_FILES:
+                continue
             if name.endswith(".gd"):
                 gen = gd_strings(p)
             elif name.endswith((".tscn", ".tres")):

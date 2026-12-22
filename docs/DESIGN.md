@@ -149,13 +149,24 @@ Six archetypes, with different needs (`core/systems/guest_needs_system.gd`):
 | Family | 150 | everything at once: food, toilets, the field, the slide, safety | **The Boy** (§5a.2) |
 | Mushroom Pickers | 90 | sleep, food, the shop; quiet; up at four | **The Granny** (§5a.4) |
 
-- **The booking card** (24. 11., CampMail `mail_app._fill_booking_card`): the lead's name;
-  the party as figures (one a guest up to three, else one and "x7"; the family's picture is
-  the three of them); what the kind likes most (`GuestNeedsSystem` likes 1.3 and over, at most
-  four) as the Builder's pictures, tinted red where the camp has none (a tooltip names it);
-  the price of a night a guest, the nights and the whole sum; the NIGHT RISK. Whether they
-  fit is on the Accept button. It fits the 640x480 reader without a scrollbar (the list is
-  shorter while a booking is open). Shot driver scenario `bookingcard`.
+- **The booking form** (24. 11., drawn anew 22. 12.: `scripts/os98/apps/booking_card.gd`,
+  filled by `mail_app._booking`): the party as figures (one a guest up to four, else one and
+  "x7"; the family's picture is the whole of it), who and what kind, the hour they will really
+  come (`guest_manager.expected_arrival`; the 380's picture when they come on it); a leaf of
+  the calendar for every night; their beds green out of the free ones, the missing ones red;
+  what the kind likes most (`GuestNeedsSystem` likes 1.3 and over, at most four) as the
+  Builder's pictures with a tick or a cross (a tooltip names it); NIGHT RISK in the status
+  bar's own lamps, a plus on what this party adds (`night_roll.lamps_with`), and how many
+  parties of the kind there would be; the price. Accept (Enter) and Refuse stamp it with the
+  desk's stamp, and 0.85 s later the next unanswered booking opens by itself. CampMail opens
+  on the first one. In the list a booking is its kind, beds and nights, with a tick once
+  answered.
+- **The hour in the letter is the hour they come** (22. 12.): a letter asks for 120-170 minutes
+  after the hour it was written in; answered with less than an hour to go, an hour or two from
+  then; never at night. Until then the letters said any hour and nobody kept to it.
+- **Names** (22. 12., `scripts/guest_names.gd`): Czech as they are written, in both languages,
+  a woman with a woman's surname. The identity card says the name the booking was signed with,
+  without the marks, and so do the mail addresses.
 - **The tempting big party** (24. 11., `email_manager.TEMPTING`): from day 2, 12 % of the
   drunks', cheap chicks' and tramps' letters (when the beds are there): a stag do of 7-8, a
   hen party of 7-8, a whole tramp settlement of 8-10 for half as much again a head, with its

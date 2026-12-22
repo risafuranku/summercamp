@@ -88,7 +88,7 @@ const NEED_ROWS := [
 
 ## vp widths of the status bar cells (also asserted by tools/hud_layout_check.tscn).
 const CELL_WIDTHS := {
-	"health": 46, "stamina": 44, "cash": 62, "clock": 86, "guests": 64, "mail": 30, "risk": 62,
+	"health": 44, "stamina": 44, "cash": 62, "clock": 86, "guests": 64, "mail": 34, "risk": 62,
 }
 const HUD_MOOD_WORDS := {
 	"Delighted": "GREAT", "Happy": "HAPPY", "Okay": "OKAY", "Grumpy": "GRUMPY",
@@ -1633,6 +1633,11 @@ func _phase_for_minute(minute: int) -> int:
 	if minute >= 18 * 60:
 		return PHASE_EVENING
 	return PHASE_DAY
+
+
+## The lamps' colours, for whoever shows them too (the booking form).
+func risk_color(level: int) -> Color:
+	return _risk_color(level)
 
 
 func _risk_color(level: int) -> Color:

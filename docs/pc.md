@@ -138,7 +138,12 @@ volej `room_details` nad záznamy po synchronizaci. V GuestRack ji už provedlo
 `get_guestrack_overview_data`. Tabulka pokojů a mapa používají stejné podrobnosti.
 Při výběru pokoje z jiné záložky seznam obnoví signál `tab_changed`. Při výběru
 na otevřené záložce ho obnoví přímo `focus`. Ověřují `os98_check` a `arrival_check`.
-Pro snímky GuestRacku spusť `os98_check.tscn -- --shots=<složka> --lang=cs`.
+Pro snímky GuestRacku a pošty spusť `booking_check.tscn -- --shots=<složka> --lang=cs`.
+Příjezdy (22. 12.): nad seznamem je čára dne (`arrivals_day.gd`), každá skupina stojí u své
+hodiny, čekající u závory na čáře „teď“ červeně. „V kempu“ a „Na cestě“ počítají lidi, na cestě
+jsou i ti u závory. Barevná slova v řádku seznamu zapisuj přes `_ink`, na vybraném řádku zbělají.
+Seznam, který se plní znovu a vrací výběr (`TreeItem.select`), pošle `item_selected` jako při
+kliknutí: v poště to smazalo čerstvé razítko (`mail_app._on_selected`).
 Test počká na doběhnutí animace okna a u dopisu, chybové stránky a nočního
 záznamu kontroluje text ve zvoleném jazyce.
 

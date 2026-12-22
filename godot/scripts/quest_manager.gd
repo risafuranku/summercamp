@@ -21,7 +21,7 @@ const VERA := "Teta Vera <vera.kralova@rodina.cz>"
 const TRACKER_TITLE := "VERA'S CHECKLIST"
 const POLL_SEC := 0.5
 const WAYPOINT_LABELS := {"reception": "Office", "gate": "Gate", "unready_room": "Make up", "ruined_cabin": "Old cabin"}
-const FIRST_BOOKING_NAME := "Mirek Dvorak"
+const FIRST_BOOKING_NAME := "Mirek Dvořák"
 
 ## Story-pool mails the questline replaces with its own task mails.
 const STORY_SUBJECTS_OWNED := ["You are in charge until October", "You are in charge this week", "The camp is yours now"]

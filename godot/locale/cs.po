@@ -34902,8 +34902,14 @@ msgstr "AutoRestock nainstalován"
 msgid "Purchase requested."
 msgstr "Žádost o nákup odeslána."
 
-msgid "Buy AutoRestock for $%d?\n\nOrders low stock for the whole camp every half hour. Goods and deliveries are paid separately."
-msgstr "Koupit AutoRestock za $%d?\n\nKaždou půlhodinu objedná docházející zásoby pro celý kemp. Zboží a dopravu platíš zvlášť."
+msgid ""
+"Buy AutoRestock for $%d?\n"
+"\n"
+"Orders low stock for the whole camp every half hour. Goods and deliveries are paid separately."
+msgstr ""
+"Koupit AutoRestock za $%d?\n"
+"\n"
+"Každou půlhodinu objedná docházející zásoby pro celý kemp. Zboží a dopravu platíš zvlášť."
 
 msgid "Waiting for shift"
 msgstr "Čeká na směnu"
@@ -34985,7 +34991,6 @@ msgstr "PŘESNOST"
 
 msgid "Notifications"
 msgstr "Hlášení"
-
 
 msgid "N NE E SE S SW W NW"
 msgstr "S SV V JV J JZ Z SZ"
@@ -35400,3 +35405,35 @@ msgstr "CHYBÍ %d G"
 
 msgid "%d G OVER"
 msgstr "NAVÍC %d G"
+
+#. manual
+msgid "BOOKED"
+msgstr "PŘIJATO"
+
+#. manual
+msgid "DECLINED"
+msgstr "ODMÍTNUTO"
+
+#. manual
+msgid "a night a guest"
+msgstr "za noc a osobu"
+
+#. manual
+msgid "Arrives"
+msgstr "Příjezd"
+
+#. manual
+msgid "waits %d:%02d"
+msgstr "čeká %d:%02d"
+
+#. manual
+msgid "%d record(s)"
+msgstr "%d {záznam|záznamy|záznamů}"
+
+#. manual
+msgid "Leaves"
+msgstr "Odjezd"
+
+#. manual
+msgid "Leaves: %s"
+msgstr "Odjezd: %s"

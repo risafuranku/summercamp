@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Mail in a camp hosted from a save, for two (tools/coop_mail.tscn): a single-player
 sandbox camp saved, hosted, joined; the host's clock runs on. PASS when new bookings keep
-coming after the join and the joining copy has the host's inbox.
+coming after the join, the joining copy has the host's inbox and a letter accepted there is
+booked in the host's camp at the hour its form said.
 
-    python godot/tools/coop_mail.py [OUT_DIR]
+    python godot/tools/coop_mail.py [OUT_DIR] [SAVE] [--headless]
 
 Each copy saves into its own APPDATA under OUT_DIR, never the warden's own saves.
 """
+import json
 import os
 import re
 import shutil
@@ -20,6 +22,9 @@ PROJECT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
 GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe")
+# --headless: both copies without a window; for a PC short of memory.
+MODE = ["--headless"] if "--headless" in sys.argv else []
+sys.argv = [a for a in sys.argv if a != "--headless"]
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "coop_mail")
 ## Optional: a save to host instead of the camp the test makes (python coop_mail.py OUT SAVE).
 SAVE = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -36,7 +41,7 @@ def run(role):
         os.makedirs(dst, exist_ok=True)
         shutil.copyfile(SAVE, os.path.join(dst, "hosted.ccs2save.json"))
         env["COOP_MAIL_SAVE"] = "user://debug/hosted.ccs2save.json"
-    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/coop_mail.tscn", "--",
+    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy"] + MODE + ["--max-fps", "30", "--path", PROJECT, "--resolution", "1280x720", "res://tools/coop_mail.tscn", "--",
                              "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT, env=env)
 
 
@@ -49,6 +54,27 @@ def tagged(role):
             out[m.group(2)] = {"day": int(m.group(3)), "hour": float(m.group(4)), "inbox": int(m.group(5)), "scheduled": int(m.group(6)),
                                "free": int(m.group(7)), "money": int(m.group(8)), "rolled": m.group(9)}
     return text, out
+
+
+def booked(ht, ct):
+    """What the joining warden accepted, on both machines."""
+    m = re.search(r"MAIL_BOOK client (\d+) (\d+) true", ct)
+    if not m:
+        return ["the joining warden could not accept a letter"]
+    letter, due = int(m.group(1)), int(m.group(2))
+    out = []
+    for role, text in (("host", ht), ("client", ct)):
+        b = re.search(r"MAIL_BOOKED %s (\[.*?\]) (\[.*?\])" % role, text)
+        if not b:
+            out.append("%s: no word of the booking" % role)
+            continue
+        answered, hours = json.loads(b.group(1)), json.loads(b.group(2))
+        print("%-6s booked: letter %d, due %d; answered %s, on the way %s" % (role, letter, due, answered, hours))
+        if letter not in answered:
+            out.append("%s: the accepted letter is not answered" % role)
+        if not any(abs(h - due) <= 2 for h in hours):
+            out.append("%s: nobody is due at the form's hour" % role)
+    return out
 
 
 def main():
@@ -93,6 +119,8 @@ def main():
             failures.append("no new mail after the join (%d -> %d)" % (h["joined"]["inbox"], h["run2"]["inbox"]))
         if c["end"]["inbox"] != h["run2"]["inbox"]:
             failures.append("the joining copy's inbox differs (%d, host %d)" % (c["end"]["inbox"], h["run2"]["inbox"]))
+    if not SAVE:
+        failures += booked(ht, ct)
     print("COOP MAIL: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

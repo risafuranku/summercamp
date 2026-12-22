@@ -3,7 +3,8 @@ extends Control
 ## GuestRack 98, the district's guest register (okres-hlubocany.cz, free for registered
 ## facilities). A banner with the district's crest, four counters, then three lists:
 ## who is staying (with a card for the one you pick: mood, needs, room, what they said),
-## who is on the way or waiting at the barrier and whether their room is ready, and every
+## who is on the way or waiting at the barrier and whether their room is ready, under the
+## day's line with everybody standing at their hour (arrivals_day.gd), and every
 ## room with what is still to do beside a plan of the camp (camp_plan.gd): every "show me"
 ## in the office (CampStat's dirty rooms and upkeep, the guest card, a double-click) opens
 ## the plan on that building; Builder stays for building.
@@ -14,7 +15,9 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const T = preload("res://scripts/os98/os_theme.gd")
 const LANG = preload("res://scripts/lang.gd")
 const PLAN = preload("res://scripts/os98/apps/camp_plan.gd")
+const DAY_LINE = preload("res://scripts/os98/apps/arrivals_day.gd")
 const NEEDS = preload("res://core/systems/guest_needs_system.gd")
+const SEASON = preload("res://core/systems/season.gd")
 const UNBOOKED_FROM_HOUR := 18
 const UNBOOKED_TO_HOUR := 20
 const ARCHETYPES := {"quiet_guy": "Quiet Guest", "drunk": "Party Crew", "cheap_chick": "Bargain Group", "tramp": "Tramps", "family": "Family", "picker": "Mushroom Pickers"}
@@ -25,6 +28,7 @@ const GREEN := Color8(0, 120, 0)
 const AMBER := Color8(150, 100, 0)
 const BANNER_H := 34
 const COUNTERS_H := 40
+const DAY_LINE_H := 72.0
 
 var _shell
 var _win
@@ -34,6 +38,8 @@ var _counter_values: Array = ["", "", "", ""]
 var _tabs: TabContainer
 var _guests: Tree
 var _arrivals: Tree
+var _day_line: DAY_LINE
+var _arrival_picked := -1
 var _rooms: Tree
 var _card: Control
 var _card_guest: Dictionary = {}
@@ -64,7 +70,7 @@ func setup(shell, win, _args: Dictionary) -> void:
 	var guests_page := Control.new()
 	guests_page.name = "Guests"
 	_tabs.add_child(guests_page)
-	_guests = _make_tree(guests_page, ["", "Name", "Kind", "Room", "Leaves in", "Needs"], [22, 112, 84, 72, 58, 96])
+	_guests = _make_tree(guests_page, ["", "Name", "Kind", "Room", "Leaves", "Needs"], [22, 118, 80, 66, 70, 84])
 	_guests.item_selected.connect(_on_guest_selected)
 	_empty_guests = _empty_label(_guests)
 	# A click on a column's head sorts by it; again, the other way.
@@ -91,7 +97,13 @@ func setup(shell, win, _args: Dictionary) -> void:
 	var arr_page := Control.new()
 	arr_page.name = "Arrivals"
 	_tabs.add_child(arr_page)
-	_arrivals = _make_tree(arr_page, ["", "Name", "Party", "Where", "Room(s)", "Ready", "Still to do"], [22, 110, 38, 120, 90, 44, 120])
+	_day_line = DAY_LINE.new()
+	arr_page.add_child(_day_line)
+	_arrivals = _make_tree(arr_page, ["", "Name", "Party", "Arrives", "Room(s)", "Still to do"], [22, 130, 40, 86, 126, 120])
+	_arrivals.item_selected.connect(func():
+		var it := _arrivals.get_selected()
+		_arrival_picked = int(it.get_metadata(1)) if it != null else -1
+		_day_line.show_day(_day_line._rows, _day_line._now, _arrival_picked))
 	_empty_arrivals = _empty_label(_arrivals)
 	_arrivals.item_activated.connect(func():
 		var it := _arrivals.get_selected()
@@ -223,12 +235,23 @@ func _make_tree(parent: Control, cols: Array, widths: Array) -> Tree:
 	return tr
 
 
+func _ink(it: TreeItem, col: int, color: Color) -> void:
+	it.set_meta("ink%d" % col, color)
+	it.set_custom_color(col, color)
+
+
 func _restripe(tr: Tree) -> void:
 	var root := tr.get_root()
 	var it := root.get_first_child() if root != null else null
 	var i := 0
 	while it != null:
 		for c in tr.columns:
+			# A coloured word is not read on the navy.
+			if it.has_meta("ink%d" % c):
+				if it.is_selected(0):
+					it.clear_custom_color(c)
+				else:
+					it.set_custom_color(c, it.get_meta("ink%d" % c))
 			if it.is_selected(0) or i % 2 == 0:
 				it.clear_custom_bg_color(c)
 			else:
@@ -257,7 +280,10 @@ func _layout() -> void:
 	_card.offset_left = -card_w
 	_map_btn.size = Vector2(card_w - 12, 22)
 	_map_btn.position = Vector2(6, maxf(0.0, _card.size.y - 28))
+	_day_line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_day_line.offset_bottom = DAY_LINE_H
 	_arrivals.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_arrivals.offset_top = DAY_LINE_H + 3
 	# The plan as big as the page is tall, the list beside it.
 	var page_h := maxf(80.0, _tabs.size.y - 30.0)
 	var plan_w := clampf(page_h, 120.0, size.x * 0.5)
@@ -294,14 +320,22 @@ func refresh() -> void:
 		var rs: Dictionary = states[key]
 		if not rs.is_empty() and str(rs.get("status", "")) != "ready":
 			to_do += 1
+	# People, the ones here apart from the ones whose beds are only held.
+	var staying := 0
+	for g in data.get("guests", []):
+		if g is Dictionary and not str(g.get("status", "")) in ["expected", "waiting"]:
+			staying += 1
+	var coming := 0
+	for r in arrivals:
+		coming += int(r.get("party_size", 1))
 	_counter_values = [
 		"%d / %d" % [int(ov.get("occupied", 0)), int(ov.get("capacity", 0))],
-		str(int(ov.get("active", 0)) + int(ov.get("sleep", 0))),
-		str(arrivals.size()),
+		str(int(guests.get_bed_metrics().get("in_camp", 0))),
+		str(coming),
 		str(to_do),
 	]
 	_counters.queue_redraw()
-	_tabs.set_tab_title(0, "Guests (%d)" % (int(ov.get("active", 0)) + int(ov.get("sleep", 0))))
+	_tabs.set_tab_title(0, "Guests (%d)" % staying)
 	_tabs.set_tab_title(1, "Arrivals (%d)" % arrivals.size() if not arrivals.is_empty() else "Arrivals")
 	_tabs.set_tab_title(2, "Rooms (%d to do)" % to_do if to_do > 0 else "Rooms")
 	_banner.set_meta("clock", LANG.f("Day %d  %02d:%02d", [day, hour, int(data.get("minute", 0))]))
@@ -310,7 +344,7 @@ func refresh() -> void:
 		0:
 			_fill_guests(data.get("guests", []) if data.get("guests", []) is Array else [], day, hour)
 		1:
-			_fill_arrivals(arrivals, states)
+			_fill_arrivals(arrivals, states, (day - 1) * 1440 + hour * 60 + int(data.get("minute", 0)))
 		2:
 			var rooms := {}
 			for key in states:
@@ -377,7 +411,8 @@ func _fill_guests(guests: Array, day: int, hour: int) -> void:
 		it.set_text(1, str(g.get("name", "Guest")) + ("  (asleep)" if st == "sleep" else ""))
 		it.set_text(2, _kind(str(g.get("archetype", ""))))
 		it.set_text(3, str(rooms.get(id, "")))
-		it.set_text(4, str(g.get("remaining_label", "")))
+		var leaves := _leaves(g, day, hour)
+		it.set_text(4, leaves)
 		# What they are short of: the worst one's plate (as over their head in the camp)
 		# and the words for all they would go and look for.
 		var needs: Dictionary = snap.get("needs", {}) if snap.get("needs", {}) is Dictionary else {}
@@ -386,12 +421,12 @@ func _fill_guests(guests: Array, day: int, hour: int) -> void:
 			it.set_icon(5, _need_icon(str(worst[0])))
 			it.set_icon_max_width(5, 14)
 			it.set_text(5, _short_of(needs))
-			it.set_custom_color(5, RED if float(worst[1]) < 30.0 else AMBER)
+			_ink(it, 5, RED if float(worst[1]) < 30.0 else AMBER)
 		_stripe(it, shown, 6)
 		var info := snap.duplicate()
 		info["room"] = rooms.get(id, "")
 		info["coord"] = _room_coord_of(g)
-		info["leaves"] = str(g.get("remaining_label", ""))
+		info["leaves"] = leaves
 		_guest_rows[it.get_instance_id()] = info
 		if id == keep_id:
 			reselect = it
@@ -403,6 +438,8 @@ func _fill_guests(guests: Array, day: int, hour: int) -> void:
 		for c in range(1, 5):
 			it.set_text(c, "-")
 		_stripe(it, shown, 6)
+	if reselect == null and shown > 0:
+		reselect = root.get_first_child()
 	if reselect != null:
 		reselect.select(0)
 	elif shown == 0:
@@ -410,9 +447,14 @@ func _fill_guests(guests: Array, day: int, hour: int) -> void:
 	_card.queue_redraw()
 	_map_btn.visible = _card_guest.get("coord", null) is Vector2i
 	_empty_guests.visible = shown == 0
-	_empty_guests.text = "Nobody is staying in the camp.\nAccept a booking in CampMail; check the guests in at the desk."
-	var by: String = ["mood", "name", "kind", "room", "departure", "needs"][clampi(_sort_col, 0, 5)]
-	_status.text = "%d record(s). Sorted by %s. Pick one for the card; double-click for the map." % [shown, by] if shown > 0 else "Nobody is staying in the camp."
+	_empty_guests.text = "Nobody is staying in the camp."
+	_status.text = "%d record(s)" % shown
+
+
+## The day they leave, as the register writes one: "Tu 22.9.".
+func _leaves(g: Dictionary, day: int, hour: int) -> String:
+	var at := (day - 1) * 1440 + hour * 60 + int(g.get("remaining_minutes", 0))
+	return "%s %s" % [SEASON.weekday_short(at / 1440 + 1), SEASON.date_short(at / 1440 + 1)]
 
 
 const NEED_WORDS := {"hunger": "Food", "thirst": "Drink", "bladder": "WC", "hygiene": "Wash", "fun": "Fun", "energy": "Sleep"}
@@ -459,10 +501,12 @@ func _on_guest_selected() -> void:
 	_card.queue_redraw()
 
 
-func _fill_arrivals(rows: Array, states: Dictionary) -> void:
+func _fill_arrivals(rows: Array, states: Dictionary, now_abs: int) -> void:
 	_arrivals.clear()
 	var root := _arrivals.create_item()
 	var i := 0
+	var on_line: Array = []
+	var reselect: TreeItem = null
 	for r_any in rows:
 		var r: Dictionary = r_any
 		var it := _arrivals.create_item(root)
@@ -470,12 +514,20 @@ func _fill_arrivals(rows: Array, states: Dictionary) -> void:
 		var mins := int(r.get("minutes", 0))
 		it.set_icon(0, _dot_icon(RED if at_gate else Color8(80, 110, 200)))
 		it.set_text(1, str(r.get("name", "Guest")))
+		it.set_metadata(1, int(r.get("id", -1)))
 		it.set_text(2, str(int(r.get("party_size", 1))))
+		var at := now_abs + (0 if at_gate else mins)
+		on_line.append({"id": int(r.get("id", -1)), "party": int(r.get("party_size", 1)), "abs": at, "at_gate": at_gate,
+			"figure": INSTANCE.guests(self).sprite_path(str(r.get("archetype", "")))})
+		if int(r.get("id", -1)) == _arrival_picked:
+			reselect = it
 		if at_gate:
-			it.set_text(3, "AT RECEPTION %d:%02d" % [mins / 60, mins % 60])
-			it.set_custom_color(3, RED)
+			# How long they have stood at the barrier.
+			it.set_text(3, LANG.f("waits %d:%02d", [mins / 60, mins % 60]))
+			_ink(it, 3, RED)
 		else:
-			it.set_text(3, "on the road, %d:%02d" % [mins / 60, mins % 60])
+			var clock := "%d:%02d" % [posmod(at, 1440) / 60, posmod(at, 60)]
+			it.set_text(3, clock if at / 1440 == now_abs / 1440 else "%s %s" % [SEASON.weekday_short(at / 1440 + 1), clock])
 		var labels: Array = []
 		var todo: Array = []
 		var ready := true
@@ -492,24 +544,44 @@ func _fill_arrivals(rows: Array, states: Dictionary) -> void:
 				var acc: Dictionary = states.get(str(room.get("key", "")), {})
 				for t in INSTANCE.guests(self).room_details(acc).get("remaining", []):
 					todo.append(str(t.get("label", t.get("id", ""))))
-		it.set_text(4, ", ".join(labels.map(func(x) -> String: return tr(str(x)))))
-		it.set_text(5, "yes" if ready else "NO")
-		it.set_custom_color(5, GREEN if ready else RED)
-		it.set_text(6, ", ".join(todo.map(func(x) -> String: return tr(str(x)))) if not todo.is_empty() else ("-" if ready else "make it up"))
-		if not todo.is_empty():
-			it.set_custom_color(6, AMBER)
-		_stripe(it, i, 7)
+		it.set_text(4, _rooms_short(labels))
+		_ink(it, 4, GREEN if ready else RED)
+		it.set_text(5, ", ".join(todo.map(func(x) -> String: return tr(str(x)))) if not todo.is_empty() else ("ready" if ready else "not made up"))
+		_ink(it, 5, GREEN if ready else AMBER)
+		it.set_tooltip_text(5, it.get_text(5))
+		_stripe(it, i, 6)
 		i += 1
+	if reselect == null:
+		reselect = root.get_first_child()
+	if reselect != null:
+		reselect.select(0)
+	else:
+		_arrival_picked = -1
+	_day_line.show_day(on_line, now_abs, _arrival_picked)
 	_empty_arrivals.visible = rows.is_empty()
-	_empty_arrivals.text = "Nobody is on the way.\nAccepted bookings show here until the guests are checked in."
-	_status.text = "Nobody is on the way." if rows.is_empty() else "Make up the room, then check them in at the desk. Double-click for the map."
+	_empty_arrivals.text = "Nobody is on the way."
+	_status.text = "%d record(s)" % rows.size()
+
+
+## "Cabin 1, 2, Tent 3": the kind said once for all its numbers.
+func _rooms_short(labels: Array) -> String:
+	var kinds := {}
+	for l in labels:
+		var said := tr(str(l))
+		var cut := said.rfind(" ")
+		var kind := said.substr(0, cut) if cut > 0 else said
+		if not kinds.has(kind):
+			kinds[kind] = []
+		if cut > 0:
+			kinds[kind].append(said.substr(cut + 1))
+	return ", ".join(kinds.keys().map(func(k) -> String: return ("%s %s" % [k, ", ".join(kinds[k])]).strip_edges()))
 
 
 func _fill_rooms(rooms: Dictionary) -> void:
 	_rooms.clear()
 	var root := _rooms.create_item()
 	var keys := rooms.keys()
-	keys.sort()
+	keys.sort_custom(func(a, b) -> bool: return str(rooms[a].get("label", a)).naturalnocasecmp_to(str(rooms[b].get("label", b))) < 0)
 	var to_do := 0
 	var i := 0
 	for key in keys:
@@ -528,7 +600,7 @@ func _fill_rooms(rooms: Dictionary) -> void:
 		it.set_icon(0, _dot_icon(col))
 		it.set_text(1, str(rs.get("label", key)))
 		it.set_text(2, "occupied" if occupied else {"ready": "ready", "dirty": "DIRTY", "unprepared": "not made up"}.get(st, st))
-		it.set_custom_color(2, col)
+		_ink(it, 2, col)
 		if st != "ready":
 			to_do += 1
 		var names: Array = []
@@ -586,12 +658,12 @@ func _draw_counters() -> void:
 	for i in n:
 		var r := Rect2(i * (w + 4), 0, w, _counters.size.y)
 		_counters.draw_style_box(T.box("field", T.WHITE, Vector4.ZERO), r)
-		_counters.draw_string(T.FONT, r.position + Vector2(6, 14), tr(labels[i]), HORIZONTAL_ALIGNMENT_LEFT, w - 8, T.FONT_SIZE, T.SHADOW)
+		_counters.draw_string(T.FONT, r.position + Vector2(6, 13), tr(labels[i]), HORIZONTAL_ALIGNMENT_LEFT, w - 8, T.FONT_SIZE, T.SHADOW)
 		var v := str(_counter_values[i])
 		var col: Color = cols[i]
 		if i == 3 and v == "0":
 			col = GREEN
-		_counters.draw_string(T.FONT_BOLD, r.position + Vector2(6, 34), v, HORIZONTAL_ALIGNMENT_LEFT, w - 8, T.FONT_SIZE * 2, col)
+		_counters.draw_string(T.FONT_BOLD, r.position + Vector2(6, 36), v, HORIZONTAL_ALIGNMENT_LEFT, w - 8, T.FONT_SIZE * 2, col)
 		# A little picture of what is counted, at the right of its box.
 		_pix(_counters, COUNTER_PIX[i], Vector2(r.end.x - 30, r.position.y + 12), 2)
 
@@ -619,17 +691,16 @@ func _draw_card() -> void:
 	var s := _card.size
 	_card.draw_style_box(T.box("field", Color8(255, 255, 238), Vector4.ZERO), Rect2(Vector2.ZERO, s))
 	if _card_guest.is_empty():
-		_card.draw_string(T.FONT, Vector2(8, 20), tr("Pick a guest."), HORIZONTAL_ALIGNMENT_LEFT, s.x - 16, T.FONT_SIZE, T.SHADOW)
 		return
 	var g := _card_guest
 	var mood := float(g.get("mood", 60.0))
 	_card.draw_texture_rect(_face_icon(mood, 32), Rect2(8, 8, 32, 32), false)
 	_card.draw_string(T.FONT_BOLD, Vector2(46, 20), str(g.get("name", "Guest")), HORIZONTAL_ALIGNMENT_LEFT, s.x - 52, T.FONT_SIZE, T.TEXT)
-	_card.draw_string(T.FONT, Vector2(46, 34), "%s, %s" % [tr(_kind(str(g.get("archetype", "")))), tr(str(g.get("mood_label", ""))).to_lower()], HORIZONTAL_ALIGNMENT_LEFT, s.x - 52, T.FONT_SIZE, T.SHADOW)
+	_card.draw_string(T.FONT, Vector2(46, 34), tr(_kind(str(g.get("archetype", "")))), HORIZONTAL_ALIGNMENT_LEFT, s.x - 52, T.FONT_SIZE, T.SHADOW)
 	var y := 52.0
 	_card.draw_string(T.FONT, Vector2(8, y), LANG.f("Room: %s", tr(str(g.get("room", "-")))), HORIZONTAL_ALIGNMENT_LEFT, s.x - 16, T.FONT_SIZE, T.TEXT)
 	y += 14
-	_card.draw_string(T.FONT, Vector2(8, y), LANG.f("Leaves in: %s", tr(str(g.get("leaves", "-")))), HORIZONTAL_ALIGNMENT_LEFT, s.x - 16, T.FONT_SIZE, T.TEXT)
+	_card.draw_string(T.FONT, Vector2(8, y), LANG.f("Leaves: %s", str(g.get("leaves", "-"))), HORIZONTAL_ALIGNMENT_LEFT, s.x - 16, T.FONT_SIZE, T.TEXT)
 	y += 10
 	var needs: Dictionary = g.get("needs", {})
 	for k in NEEDS.NEEDS:
