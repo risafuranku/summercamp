@@ -2,6 +2,9 @@
 
 ## TODO
 
+- [ ] Textury místo těch z Redneck Rampage (asi 60, skoro všechny přes `scripts/texture_style.gd`, cesta `scripts/path_tiles.gd`). Dva vzorky (cesta, prkna chatky) čekají na Richarda, pak dávka.
+- [ ] Jeden večer v kempu, feel (docs/DESIGN.md, Decisions 22. 12.): pohyb a ruce, práce a odměny, noc a strach, počítač. Podle natočených záběrů, co-op u všeho viditelného.
+- [ ] Vzhled večera převést na zbytek hry (pokoje, vesnice, Liblice), až se Richardovi bude líbit.
 - [ ] Start na Intel UHD. Na volném PC zopakovat otevření kempu v Godotu 4.8 s Forward+ po rozložení kamer. Před úpravou dvakrát ztráta D3D12 (0x887a0005) a pád při startu přes Vulkan.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
@@ -20,7 +23,6 @@
 - [ ] Záseky první hodiny: první pohled na věc venku kompiluje shadery; Jednota jeden snímek 289 ms; dveře chatky, hospody a záchodů 4–8 snímků po 50–97 ms. Při odchodu z karavanu naměřeno až 77 ms. Měřit na volném PC (`tools/dvere_check.tscn`).
 - [ ] Čeština celá: den a noc hrát česky (`--lang-audit`), obrázky s nápisy (cedule, plakáty, web, splash Builderu).
 - [ ] Úklid kódu: `main.gd` (~3,7k řádků) jen na průběh hry, `BuildingManager` jako čistý pohled na `GridModel`, pryč `GameActions.end_day()`, mrtvý kód a nepoužité assety.
-- [ ] Nahradit vykradené textury z Redneck Rampage vygenerovanými (docs/art.md).
 - [ ] Co-op: boží kurzor na dvou kopiích v noci a v mlze, tempo podle pocitu.
 - [ ] Co-op: okna zvenku ukazují na PC poslední vlastní snímek; okna chatek, karavanů a podniků jen interior mapping, ne skutečnou místnost.
 - [ ] Co-op playtest dvou lidí na dvou PC, poznámky sem.
@@ -41,6 +43,10 @@
 
 ## DONE
 
+- [x] Lampy se za soumraku a po návratu proudu chytají jedna po druhé od recepce, se zvukem zářivky, v co-opu stejně (0dfd06a3).
+- [x] Peníze v liště se odtáčejí na novou částku (f0a255aa).
+- [x] Sníh večer nezrůžoví a baterka svítí o pětinu víc (b0744351).
+- [x] Večer v kempu: vlastní paleta, zlaté odpoledne, rudý soumrak s dlouhými pruhy světla, fialová hodina, modrá noc, mraky barvené podle hodiny, západ na západě (f1fde7b6, cddfc228).
 - [x] Koupelnová lampa v motelu osvítí obklad i tvář v zrcadle, světlo neuniká na ulici (bd09386a).
 - [x] Motel. U zrcadla je vidět celá hlava i kohoutek. Mimo záběr se odraz nevykresluje (6f82131c).
 - [x] Motel. Kratší otočení u postele, návrat z přiblížení, bez blikání při chůzi. V koupelně světlo i voda po ruce (c76b4fe1).
