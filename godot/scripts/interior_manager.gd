@@ -2394,6 +2394,11 @@ func coop_room() -> Dictionary:
 		var at := root.to_local(cam.global_position)
 		var f: Vector3 = root.global_basis.inverse() * (-cam.global_basis.z)
 		out["e"] = [snappedf(at.x, 0.01), snappedf(at.z, 0.01), snappedf(atan2(-f.x, -f.z), 0.02)]
+	# What is begun in it and not done: the half-swept floor is the same for all.
+	var tasks = _room_tasks(it)
+	var begun: Dictionary = tasks.work_state() if tasks != null and tasks.has_method("work_state") else {}
+	if not begun.is_empty():
+		out["ws"] = begun
 	return out
 
 
@@ -2658,6 +2663,11 @@ func coop_partner(info: Dictionary, id := 0) -> void:
 	# the little room you cannot see the player in the reception, at the PC").
 	if not same and not info.is_empty() and str(info.get("k", "")) == "office" and str(mine.get("k", "")) == "office":
 		same = true
+	# Their work in the room, whichever part of it they are in (the cabin's bathroom).
+	if info.has("ws") and not mine.is_empty() and str(info.get("k", "")) == str(mine["k"]) and str(info.get("t", "")) == str(mine["t"]):
+		var room_tasks = _room_tasks(_open_room_interior())
+		if room_tasks != null and room_tasks.has_method("coop_work"):
+			room_tasks.coop_work(info["ws"])
 	if not same:
 		coop_drop_partner(id)
 		return
@@ -2762,6 +2772,8 @@ func coop_partner(info: Dictionary, id := 0) -> void:
 			if tent and root != null:
 				at = _coop_tent_spot(root, at)
 			at.y = floor_y
+			# What they pick up goes to their hands.
+			tasks.set("partner_spot", at + Vector3(0.0, 0.45 if tent else 0.95, 0.0))
 			var verb := str(t.get("verb", ""))
 			var pose := "sweep" if verb in ["Sweeping", "Mopping"] else ("stand" if verb in ["Making the bed", "Rolling out"] else "crouch")
 			# Facing the job (seen from eight sides they turn to it).

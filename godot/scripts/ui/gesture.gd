@@ -23,6 +23,7 @@ static var auto_rate := 3.0
 const BY_VERB := {
 	"Sweeping": "sweep", "Mopping": "sweep", "Wiping": "sweep", "Scraping": "sweep", "Sawing": "sweep",
 	"Scrubbing": "circle", "Fixing": "circle", "Repairing": "circle", "Clamping": "circle",
+	"Changing the bulb": "circle",
 	"Hammering": "hammer",
 	"Plunging": "pull", "Pulling": "pull", "Emptying": "pull",
 	"Clearing up": "pick", "Bagging": "pick", "Throwing out": "pick", "Picking up": "pick",
@@ -124,6 +125,24 @@ func feed(motion: Vector2, delta: float, h: float) -> int:
 				n += _stroke()
 			_travel.y = clampf(_travel.y, -u * 2.0, u * 8.0)
 	return n
+
+
+## How far the stroke under way is (0..1), for what goes with the hand and not only at the
+## stroke's end (rooms/mess_wear.gd).
+func part(h: float) -> float:
+	var u := maxf(h, 1.0) / 100.0
+	if auto:
+		return clampf(_auto_t, 0.0, 1.0)
+	match kind:
+		"sweep":
+			return clampf(absf(_travel.x) / (u * 4.0), 0.0, 1.0)
+		"circle":
+			return clampf(absf(_angle) / PI, 0.0, 1.0)
+		"pull":
+			return clampf(_travel.y / (u * 7.0), 0.0, 1.0)
+		"pick":
+			return 0.5 if _down else 0.0
+	return 0.0
 
 
 func _stroke() -> int:

@@ -1286,7 +1286,7 @@ const SCENARIOS := {
 	"workhand": [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 1.0], ["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.6],
 		["player", 14, 6, 180.0], ["eval", "_hud_manager.set_work_progress('REPAIRING TOILETS', 0.4)"], ["wait", 0.6], ["shot", "w0_wrench"], ["eval", "[_hud_manager._work_hand != null, _hud_manager._hint_layer.visible, _hud_manager._work_hand.size, _hud_manager._work_hand._raise, _hud_manager._work_hand._active, _hud_manager._work_hand._tex]"],
-		["eval", "_hud_manager.clear_work_progress()"], ["wait", 0.5], ["eval", "_hud_manager.set_work_progress('BAGGING RUBBISH', 0.4)"], ["wait", 0.7], ["shot", "w1_bag"],
+		["eval", "_hud_manager.clear_work_progress()"], ["wait", 0.5], ["eval", "_hud_manager.set_work_progress('BAGGING RUBBISH', 0.4, 'Bagging')"], ["wait", 0.7], ["shot", "w1_bag"],
 	],
 	"slop": [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 1.0],
@@ -1419,7 +1419,7 @@ const SCENARIOS := {
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.8], ["open_room", 17, 4], ["wait", 1.2],
 		["aim_task", "_cabin_interior", "bed"], ["wait", 0.4], ["shot", "ps0_bed"],
 		["lmb", true], ["wait", 0.7], ["lmb", false], ["wait", 0.3],
-		["eval", "_interior_manager._cabin_interior._prep.tasks._partial"],
+		["eval", "_interior_manager._cabin_interior._prep.tasks.share_of('bed')"],
 		["aim_task", "_cabin_interior", "bed"], ["wait", 0.4],
 		["lmb", true], ["wait", 0.1], ["mouse", 0.03, 0.04], ["wait", 0.3], ["shot", "ps1_slipped_off"],
 		["eval", "_interior_manager._cabin_interior._prep.tasks._target_under_cursor()"], ["wait", 1.1],
@@ -3183,7 +3183,12 @@ func _run_step(step: Array) -> void:
 		"mouse":
 			# The pointer to a share of the window ([x, y], 0..1), the button left as it is
 			# (eval cannot reach Input).
-			Input.warp_mouse(Vector2(DisplayServer.window_get_size()) * Vector2(float(step[1]), float(step[2])))
+			var to_px := Vector2(DisplayServer.window_get_size()) * Vector2(float(step[1]), float(step[2]))
+			Input.warp_mouse(to_px)
+			# A room's work reads its own pointer where the test has put one (debug_aim_task).
+			for work in get_tree().get_nodes_in_group("room_tasks"):
+				if work.debug_pointer != Vector2.INF:
+					work.debug_pointer = to_px
 		"gd":
 			# ["gd", FILE]: a script from outside the project, its `run(main, driver)` called
 			# (a try of a look: what an Expression cannot assign or load).

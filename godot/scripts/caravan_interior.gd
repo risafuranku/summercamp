@@ -1328,7 +1328,7 @@ func _build_prep(dx: float) -> void:
 	# Messy: the table up, the heap, a cushion on the floor; made: the bed (no table). The
 	# prep puts the mess away; the table going down and the bed made up are ours
 	# (set_room, _make_up_bed: an animation, not a pop).
-	_prep.register("bed", body, [heap, cushion_off], [])
+	_prep.register("bed", body, [heap, cushion_off], [], [{"at": 0.4, "off": [cushion_off], "on": []}, {"at": 0.8, "off": [heap], "on": []}])
 	_bed_made_node = made
 	_table_nodes = [table, leg]
 	for spot in [["f1", Vector3(0.45, 0.0, 0.25)], ["f2", Vector3(-0.85, 0.0, -0.15)], ["f3", Vector3(1.05, 0.0, -0.1)],

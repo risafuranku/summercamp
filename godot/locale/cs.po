@@ -35449,3 +35449,11 @@ msgstr "Málo peněz."
 #. manual
 msgid "building site"
 msgstr "staveniště"
+
+#. manual
+msgid "Open the camp"
+msgstr "Otevřít kemp"
+
+#. manual
+msgid "NEW BULB"
+msgstr "NOVÁ ŽÁROVKA"

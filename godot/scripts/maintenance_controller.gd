@@ -24,7 +24,7 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const LANG = preload("res://scripts/lang.gd")
 const RULES = preload("res://core/systems/maintenance_rules.gd")
 const STINK_FX = preload("res://scripts/stink_fx.gd")
-const SFX_WORK := "res://assets/sfx/rednecksfx/rrtick.wav"
+const OUTDOOR = preload("res://scripts/camp/outdoor_work.gd")
 const SFX_DONE := "res://assets/sfx/rednecksfx/rrgeneratorpowerup.wav"
 const SYNC_EVERY := 0.5
 const TARGET_HZ := 20.0
@@ -88,6 +88,8 @@ func setup(world: Node3D, building_manager: Node, camera_getter: Callable, hud: 
 		INSTANCE.bus(self).building_serviced.connect(serviced_cb)
 	_active = true
 	_sync_t = 0.0
+	# (There from the start: it plays the other wardens' work too.)
+	OUTDOOR.of(_world)
 
 
 func stop() -> void:
@@ -421,10 +423,16 @@ func _update_work(delta: float, can_act: bool) -> void:
 	var strokes: int = _gesture.feed(motion, delta, 360.0)
 	if strokes > 0:
 		_work += float(strokes) / float(GESTURE.strokes_for(float(_target["seconds"])))
-		_play(SFX_WORK, randf_range(0.55, 0.7))
+		var at_work = OUTDOOR.of(_world)
+		var cam: Camera3D = _camera_getter.call() if _camera_getter.is_valid() else null
+		if at_work != null and cam != null:
+			at_work.stroke(_work_kind(str(_target["type"])), OUTDOOR.spot(cam, cam.global_position - Vector3(0.0, 0.3, 0.0)))
 	if _hud != null and _hud.has_method("set_work_progress"):
-		var verb := "REPAIRING" if bool(_target["broken"]) else "SERVICING"
-		_hud.set_work_progress("%s %s" % [verb, str(_target["label"]).to_upper()], _work)
+		if str(_target["type"]) == "lamp_post":
+			_hud.set_work_progress(tr("NEW BULB"), _work, "Changing the bulb")
+		else:
+			var verb := tr("REPAIRING") if bool(_target["broken"]) else tr("SERVICING")
+			_hud.set_work_progress("%s %s" % [verb, tr(str(_target["label"])).to_upper()], _work)
 		if _hud.has_method("set_work_gesture"):
 			_hud.set_work_gesture(_gesture.offset / 3.6, _gesture.kind if _gesture.idle > 2.4 else "", strokes > 0)
 	if _work >= 1.0:
@@ -463,6 +471,15 @@ func _player_of() -> Node:
 	return main.get("_player") if main != null else null
 
 
+static func _work_kind(type: String) -> String:
+	return "lamp" if type == "lamp_post" else "mend"
+
+
+## Co-op: what you are at and how far it is ([] nothing), as day_events.coop_progress.
+func coop_progress() -> Array:
+	return [_work_kind(str(_target.get("type", ""))), snappedf(_work, 0.01), -1] if coop_working() and not _target.is_empty() else []
+
+
 ## Co-op: holding R at something (the other machine draws you at it with a spanner).
 func coop_working() -> bool:
 	return _work > 0.0 and _work_key != ""
@@ -487,15 +504,21 @@ func _on_building_failed(coord: Vector2i, building_type: String) -> void:
 		_hud.push_pager("The %s broke down." % _label_for(building_type).to_lower(), 2, "repair", "fix:%d:%d" % [coord.x, coord.y])
 
 
-func _on_building_serviced(_coord: Vector2i, building_type: String, was_broken: bool, cost: int) -> void:
+func _on_building_serviced(coord: Vector2i, building_type: String, was_broken: bool, cost: int) -> void:
 	_sync_t = 0.0
 	if not _active or _hud == null or INSTANCE.core(self).actions.quiet_service:
 		return
-	if was_broken:
+	# A lamp lights again with its own clunk, where it stands, for everyone near it.
+	var at_work = OUTDOOR.of(_world)
+	if building_type == "lamp_post" and at_work != null:
+		for row in _wear_rows():
+			if row["coord"] == coord and row["structure"] != null:
+				at_work.done("lamp", (row["structure"] as Node3D).global_position + Vector3(0.0, 2.6, 0.0))
+	elif was_broken:
 		_play(SFX_DONE, 1.0)
+	if was_broken:
 		_hud.push_status("%s repaired. -$%d" % [_label_for(building_type), cost], 1)
 	else:
-		_play(SFX_WORK, 1.2)
 		_hud.push_status("%s serviced. -$%d" % [_label_for(building_type), cost], 1)
 
 

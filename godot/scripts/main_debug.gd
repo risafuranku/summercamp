@@ -161,6 +161,9 @@ func debug_aim_task(tasks: Node, task_id: String) -> Vector2:
 	var cam: Camera3D = tasks.get("_camera")
 	var p := debug_screen_of_cam(cam, at)
 	get_viewport().warp_mouse(p)
+	# (The hidden desktop's cursor does not move with the warp.)
+	if "debug_pointer" in tasks:
+		tasks.set("debug_pointer", p)
 	return p
 
 

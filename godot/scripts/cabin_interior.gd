@@ -1753,6 +1753,8 @@ func _level_stove(shell: Node3D, at: Vector3, ceiling: float) -> void:
 
 ## The cabin as the last guests left it: the blanket kicked into a heap with the pillow
 ## on the floor, empty bottles by the bed, and a toilet (or the bucket) nobody cleaned.
+const BLANKET = preload("res://scripts/rooms/blanket_mesh.gd")
+
 func _build_prep_props() -> void:
 	var P := INTERIOR_PREP
 	var blanket := P.camp_material("blanket_check.png", Color(0.9, 0.86, 0.8))
@@ -1760,11 +1762,16 @@ func _build_prep_props() -> void:
 	var top := BED_TOP
 	var heap := P.bedding_heap(_cabin_root, "blanket", 0.95, Vector3(b.x, top, b.z + 0.15), 0.35)
 	var pillow_floor := P.box(_cabin_root, Vector3(-0.3, 0.11, -0.15), Vector3(0.6, 0.1, 0.3), INTERIOR_KIT.surface("mattress", 0.5, Color(0.8, 0.78, 0.72)), Vector3(0.0, 0.7, 0.25))
-	var made := P.box(_cabin_root, Vector3(b.x, top + 0.025, b.z + 0.18), Vector3(0.84, 0.05, 1.3), blanket)
-	var made_fold := P.box(_cabin_root, Vector3(b.x, top + 0.04, b.z - 0.42), Vector3(0.84, 0.07, 0.14), INTERIOR_KIT.surface("mattress", 0.5, Color(1.0, 0.98, 0.92)))
+	var made := P.cloth(_cabin_root, Vector3(b.x, top + 0.02, b.z + 0.18), BLANKET.make(Vector3(0.9, 0.05, 1.3)), blanket)
+	var made_fold := P.box(_cabin_root, Vector3(b.x, top + 0.04, b.z - 0.42), Vector3(0.9, 0.07, 0.14), INTERIOR_KIT.surface("mattress", 0.5, Color(1.0, 0.98, 0.92)))
 	var pillow_bed := _cabin_root.get_node_or_null("Pillow")
 	var bed_body := P.body(_cabin_root, Vector3(b.x, 0.4, b.z), Vector3(1.0, 0.7, 1.9))
-	_prep.register("bed", bed_body, [heap, pillow_floor], [made, made_fold, pillow_bed])
+	made.set_meta("unroll", 1.3)
+	# On the way: the pillow up on the bed, then the blanket spread over its foot, still rumpled.
+	var half := P.cloth(_cabin_root, Vector3(b.x, top + 0.03, b.z + 0.48), BLANKET.make(Vector3(0.88, 0.05, 0.7), 0.028), blanket, Vector3(0.0, 0.06, 0.0))
+	half.set_meta("unroll", 0.66)
+	_prep.register("bed", bed_body, [heap, pillow_floor], [made, made_fold, pillow_bed],
+		[{"at": 0.3, "off": [pillow_floor], "on": [pillow_bed]}, {"at": 0.6, "off": [heap], "on": [half]}])
 
 	# Where the mess can be this time (core/systems/mess_rules.gd ROOM_SPOTS, BATH_SPOTS).
 	for spot in [["f1", Vector3(-0.35, 0.04, -1.15)], ["f2", Vector3(0.05, 0.04, -0.5)], ["f3", Vector3(0.4, 0.04, 0.0)],

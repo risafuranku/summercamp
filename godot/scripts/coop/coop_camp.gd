@@ -1345,10 +1345,16 @@ func local_warden() -> Dictionary:
 	# At work out in the camp: holding R at something, a branch sawn, rubbish bagged.
 	if not s.has("act"):
 		var chore: String = main._day_events.coop_work() if main._day_events != null and main._day_events.has_method("coop_work") else ""
+		var got_on: Array = []
 		if chore != "":
 			s["act"] = chore
+			got_on = main._day_events.coop_progress()
 		elif main._maintenance != null and main._maintenance.has_method("coop_working") and main._maintenance.coop_working():
 			s["act"] = "fix"
+			got_on = main._maintenance.coop_progress()
+		# How far it is: heard and seen by the others stroke by stroke (camp/outdoor_work.gd).
+		if not got_on.is_empty():
+			s["aw"] = got_on
 	# Knocked down, lying there; the torch, if it was on, keeps "t": the others see it lying
 	# lit in the grass by you (remote_player.gd), the way they find you in the dark.
 	if main._coop_down:

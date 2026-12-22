@@ -22,11 +22,12 @@ const ROOTS := ["res://assets/sfx/bowling/", "res://assets/textury/bowling/", "r
 	"res://assets/textury/skybox/",
 	# The motel's inside, its sounds (12. 11.: the corridor's long loops took 57 ms the first
 	# time it was made up behind its door; the doors' and the steps' with them).
-	"res://assets/sfx/motel/", "res://assets/sfx/backroom/", "res://assets/sfx/rooms/"]
+	"res://assets/sfx/motel/", "res://assets/sfx/backroom/", "res://assets/sfx/rooms/",
+	# Work by hand: every tool's hand and its sleeve, the strokes out in the camp.
+	"res://assets/textury/hands_lo/", "res://assets/sfx/camp_work/"]
 const FILES := ["res://assets/textury/npc/town_pumpar.png", "res://assets/fonts/jersey10.fnt",
 	"res://scripts/business/station_hands.gd", "res://assets/textury/camp/steel_brushed.png",
-	"res://assets/textury/ui/mark_bell.png", "res://assets/textury/hands_lo/st_press.png",
-	"res://assets/textury/hands_lo/st_open.png", "res://assets/textury/hands_lo/st_grab.png"]
+	"res://assets/textury/ui/mark_bell.png"]
 ## The motel's inside (the camp's pictures only it uses; its sounds are in ROOTS): since 12. 11.
 ## the corridor and a room are made up behind their doors as you click them
 ## (town_room.ready_next), and the first of each froze longer than the rest reading these. The

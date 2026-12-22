@@ -523,7 +523,9 @@ func _build_prep_props() -> void:
 	var tidy_pillow := _tent_root.get_node_or_null("Pillow")
 	# Round the heap (not the whole sleeping bag's place): the litter lies close beside it.
 	var bed_body := P.body(_tent_root, Vector3(-0.26, 0.12, -0.45), Vector3(0.7, 0.24, 1.0))
-	_prep.register("bed", bed_body, [heap, pillow_off], [tidy_bag, made_bag, tidy_pillow])
+	made_bag.set_meta("unroll", 1.4)
+	_prep.register("bed", bed_body, [heap, pillow_off], [tidy_bag, made_bag, tidy_pillow],
+		[{"at": 0.34, "off": [pillow_off], "on": [tidy_pillow]}, {"at": 0.67, "off": [heap], "on": [tidy_bag]}])
 
 	# Where the mess can be this time (core/systems/mess_rules.gd ROOM_SPOTS).
 	for spot in [["f1", Vector3(0.38, 0.0, -0.85)], ["f2", Vector3(0.3, 0.0, 0.05)], ["f3", Vector3(-0.72, 0.0, -0.2)],

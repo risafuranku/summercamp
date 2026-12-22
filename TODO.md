@@ -4,8 +4,7 @@
 
 - [ ] Hlavní menu: absolutní polish (Richard 22. 12.; dělá na tom samostatný agent).
 - [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: uklízení chatek a správa kempu.
-- [ ] Celá smyčka: kukuřice, hospoda a další podniky včetně miniher.
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: kukuřice, hospoda a další podniky včetně miniher.
 - [ ] Celá smyčka: zaměstnanci.
 - [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
 - [ ] Celá smyčka: autobus a vesnice.
@@ -13,6 +12,7 @@
 - [ ] Textury místo těch z Redneck Rampage (asi 60, skoro všechny přes `scripts/texture_style.gd`, cesta `scripts/path_tiles.gd`). Dva vzorky (cesta, prkna chatky) čekají na Richarda, pak dávka.
 - [ ] Jeden večer v kempu, feel (docs/DESIGN.md, Decisions 22. 12.): pohyb a ruce, práce a odměny, noc a strach, počítač. Podle natočených záběrů, co-op u všeho viditelného.
 - [ ] Vzhled večera převést na zbytek hry (pokoje, vesnice, Liblice), až se Richardovi bude líbit.
+- [ ] Nápad: ruka s pilou na rozřezání větve (teď řeže holá rukavice), vzorek obrázku ke schválení.
 - [ ] Start na Intel UHD. Na volném PC zopakovat otevření kempu v Godotu 4.8 s Forward+ po rozložení kamer. Před úpravou dvakrát ztráta D3D12 (0x887a0005) a pád při startu přes Vulkan.
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
@@ -50,6 +50,7 @@
 
 ## DONE
 
+- [x] Uklízení a správa kempu: nepořádek mizí tam, kde jede nástroj, postel se stele po krocích, větev ubývá pod pilou a odpadky po kusech, rozdělané zůstane rozdělané, zvuk na každý tah, druhý hráč vidí a slyší totéž (HASH).
 - [x] Builder 98: jeden panel vedle mapy (peníze, minimapa, nástroje, karty s obrázky) místo lišt a oken přes ni, cena u kurzoru, les kolem pozemku, hlášky jen výsledek, česky (552884ec).
 - [x] Rezervace: kreslený formulář s razítkem v poště, hodina v dopise platí, příjezdy na čáře dne v GuestRacku, česká jména, riziko noci už nepočítá přijatou partu dvakrát, nápis „POŠTA“ v liště se vejde, počet lamp rizika v ladicím okně (3c9b8fe1).
 - [x] PDA přestavěné: menší v ruce, nástěnka úkolů místo hlášení, v noci svítí jen displej a ruka od něj, pod lampou víc (25e36062, test lamp pro dva 728638ec).

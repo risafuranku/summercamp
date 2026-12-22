@@ -27,62 +27,68 @@ var _room_key := ""
 var _was_tidy: Dictionary = {}   # task id -> tidy last time
 
 
-## Stepped (8 a second) shrink, then hidden; a little cloud where it was.
-func _poof_out(n: Node3D) -> void:
-	var rest := n.scale
+## How things come and go in a room, all of it in steps: what you pick up rises off the floor
+## to your hand (or to the other warden's), what was worked away leaves a breath of dust, a
+## pillow drops on the bed, a blanket unrolls from the bed's foot.
+const STEP_SEC := 0.075
+
+
+## Gone where it was, dust in its place.
+func _dust_out(n: Node3D) -> void:
+	n.visible = false
+	if tasks == null or not n.is_inside_tree():
+		return
+	var width := 0.4
+	var meshes: Array = []
+	_collect_meshes(n, meshes)
+	if not meshes.is_empty():
+		width = (meshes[0] as MeshInstance3D).get_aabb().size.x
+	tasks.puff(n.global_position, width)
+
+
+## Up off the floor, turning its face to you, to `to` (INF: only up), then hidden and put back
+## where it lay for the next time.
+func _lift_out(n: Node3D, to: Vector3) -> void:
+	if not n.is_inside_tree():
+		n.visible = false
+		return
+	var rest := n.transform
+	var from := n.global_transform
+	var goal := to if to != Vector3.INF else from.origin + Vector3(0.0, 0.7, 0.0)
+	var face := (goal - from.origin).normalized() if goal.distance_to(from.origin) > 0.05 else Vector3.UP
+	var turned := Quaternion(from.basis.y.normalized(), face.slerp(from.basis.y.normalized(), 0.25).normalized()) if absf(from.basis.y.normalized().dot(face)) < 0.999 else Quaternion.IDENTITY
 	var tw := n.create_tween()
-	for k in [0.8, 0.55, 0.25]:
-		tw.tween_callback(func(): n.scale = rest * k)
-		tw.tween_interval(0.125)
+	for k: float in [0.04, 0.16, 0.38, 0.68, 0.94]:
+		tw.tween_callback(func():
+			var b := Basis(Quaternion.IDENTITY.slerp(turned, minf(1.0, k * 1.6))) * from.basis
+			n.global_transform = Transform3D(b.scaled(Vector3.ONE * lerpf(1.0, 0.5, k)), from.origin.lerp(goal, k)))
+		tw.tween_interval(STEP_SEC)
 	tw.tween_callback(func():
 		n.visible = false
-		n.scale = rest)
-	_puff(n)
+		n.transform = rest)
 
 
-## Stepped pop: small, a touch too big, settled.
-func _pop_in(n: Node3D) -> void:
-	var rest := n.scale
+## Dropped into its place from a hand's breadth above, flattened as it lands.
+func _drop_in(n: Node3D) -> void:
+	var rest := n.transform
 	n.visible = true
-	n.scale = rest * 0.4
 	var tw := n.create_tween()
-	for k in [0.75, 1.12, 1.0]:
-		tw.tween_interval(0.125)
-		tw.tween_callback(func(): n.scale = rest * k)
-
-
-func _puff(n: Node3D) -> void:
-	var parent := n.get_parent() as Node3D
-	if parent == null:
-		return
-	var at := n.position
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.82, 0.78, 0.7, 0.8)
-	var bits: Array[MeshInstance3D] = []
-	for i in 6:
-		var b := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 0.06
-		b.mesh = bm
-		b.material_override = mat
-		b.position = at + Vector3(randf_range(-0.12, 0.12), 0.05, randf_range(-0.12, 0.12))
-		parent.add_child(b)
-		bits.append(b)
-	var tw := parent.create_tween()
-	for f in 5:
-		tw.tween_interval(0.1)
+	for k in [[0.24, 1.0], [0.17, 1.0], [0.06, 1.0], [0.0, 0.7], [0.0, 1.12], [0.0, 1.0]]:
 		tw.tween_callback(func():
-			for b in bits:
-				if is_instance_valid(b):
-					b.position += Vector3(randf_range(-0.03, 0.03), 0.06, randf_range(-0.03, 0.03))
-					b.scale *= 1.15
-			mat.albedo_color.a = maxf(0.0, mat.albedo_color.a - 0.16))
-	tw.tween_callback(func():
-		for b in bits:
-			if is_instance_valid(b):
-				b.queue_free())
+			n.transform = Transform3D(rest.basis * Basis.from_scale(Vector3(1.0, float(k[1]), 1.0)), rest.origin + Vector3(0.0, float(k[0]), 0.0)))
+		tw.tween_interval(STEP_SEC * 0.8)
+
+
+## Unrolled along the bed from its foot (the thing's own +Z, `long` metres), a roll at its
+## front that flattens as it lands.
+func _unroll(n: Node3D, long: float) -> void:
+	var rest := n.transform
+	n.visible = true
+	var tw := n.create_tween()
+	for k in [[0.45, 2.6], [0.68, 2.2], [0.88, 1.7], [1.04, 0.8], [1.0, 1.0]]:
+		tw.tween_callback(func():
+			n.transform = Transform3D(rest.basis * Basis.from_scale(Vector3(1.0, float(k[1]), float(k[0]))), rest.origin + rest.basis.z.normalized() * long * 0.5 * (1.0 - float(k[0]))))
+		tw.tween_interval(STEP_SEC)
 
 
 ## Everything this prep put in the room (the mess, its click bodies) and its overlay,
@@ -103,8 +109,62 @@ func dispose() -> void:
 	tasks = null
 
 
-func register(task_id: String, body: StaticBody3D, mess: Array, tidy: Array) -> void:
-	_nodes[task_id] = {"body": body, "mess": mess, "tidy": tidy}
+## A thing of the room's own to put right (its bed): what is seen of it before (`mess`) and
+## after (`tidy`), and on the way there: `stages` [{at: how much is done, off: [nodes], on:
+## [nodes]}]. A node's meta "unroll": it comes unrolled, that long (a blanket).
+func register(task_id: String, body: StaticBody3D, mess: Array, tidy: Array, stages: Array = []) -> void:
+	_nodes[task_id] = {"body": body, "mess": mess, "tidy": tidy, "stages": stages, "share": 0.0}
+	for s in stages:
+		for n in s["on"]:
+			if n != null and is_instance_valid(n):
+				n.visible = false
+
+
+## Job `task_id`'s things as they stand now: tidy, or as far as its work is. `live`: seen to
+## change (you or another warden did it a moment ago), else simply so.
+func _look(task_id: String, tidy: bool, live: bool) -> void:
+	var e: Dictionary = _nodes[task_id]
+	var want := {}       # node -> seen
+	for n in e["mess"]:
+		want[n] = not tidy
+	for s in e.get("stages", []):
+		var past: bool = not tidy and float(e.get("share", 0.0)) >= float(s["at"])
+		for n in s["off"]:
+			if past:
+				want[n] = false
+		for n in s["on"]:
+			want[n] = past or bool(want.get(n, false))
+	for n in e["tidy"]:
+		want[n] = tidy or bool(want.get(n, false))
+	var verb := str(e.get("verb", ""))
+	var mine: bool = tasks != null and tasks.was_mine(task_id)
+	for n in want.keys():
+		if n == null or not is_instance_valid(n) or bool(n.visible) == bool(want[n]):
+			continue
+		if not live:
+			n.visible = want[n]
+		elif not want[n]:
+			if e.get("dynamic", false) and verb in INTERIOR_TASKS.CLICK_VERBS and tasks != null:
+				_lift_out(n, tasks.taken_to(task_id))
+			elif e.get("dynamic", false):
+				_dust_out(n)
+			else:
+				n.visible = false
+		elif n.has_meta("unroll"):
+			_unroll(n, float(n.get_meta("unroll")))
+		else:
+			_drop_in(n)
+	if live and tidy and not mine and tasks != null:
+		tasks.done_by_other(task_id)
+
+
+## The work on `task_id` has come to `share` of it (interior_tasks).
+func _stage(share: float, task_id: String) -> void:
+	if not _nodes.has(task_id):
+		return
+	_nodes[task_id]["share"] = share
+	if not _was_tidy.get(task_id, false):
+		_look(task_id, false, share > 0.0)
 
 
 ## A place the mess can be: on the floor (`vertical` false: props lie at `pos`) or on a
@@ -123,8 +183,7 @@ func setup_tasks(host: Node, camera: Camera3D, viewport: SubViewport, _kind: Str
 
 
 ## Undone tasks show their mess; done ones (or a ready / occupied room) the tidy props.
-## A task done just now (it was untidy a moment ago, same room) is animated: the mess
-## shrinks away in three steps with a puff of dust, the tidy thing pops up in three.
+## A task done just now (it was untidy a moment ago, same room) is seen done (_look).
 func set_room(room: Dictionary) -> void:
 	var key := str(room.get("key", ""))
 	var same_room := key == _room_key
@@ -136,20 +195,7 @@ func set_room(room: Dictionary) -> void:
 		var tidy := tidy_all or done.has(task_id)
 		var just_now: bool = same_room and tidy and _was_tidy.get(task_id, true) == false
 		_was_tidy[task_id] = tidy
-		for n in _nodes[task_id]["mess"]:
-			if not is_instance_valid(n):
-				continue
-			if just_now and n.visible:
-				_poof_out(n)
-			else:
-				n.visible = not tidy
-		for n in _nodes[task_id]["tidy"]:
-			if not is_instance_valid(n):
-				continue
-			if just_now and not n.visible:
-				_pop_in(n)
-			else:
-				n.visible = tidy
+		_look(task_id, tidy, just_now)
 	if tasks != null:
 		tasks.set_room(room)
 
@@ -180,7 +226,7 @@ func _rebuild_if_changed(list: Array) -> void:
 				var meshes: Array = []
 				for n in _nodes[id]["mess"]:
 					_collect_meshes(n, meshes)
-				tasks.add_target(t, _nodes[id]["body"], meshes)
+				tasks.add_target(t, _nodes[id]["body"], meshes, _stage.bind(id))
 			continue
 		var spot: Dictionary = _spots.get(str(t.get("spot", id)), {})
 		if spot.is_empty():
@@ -190,7 +236,7 @@ func _rebuild_if_changed(list: Array) -> void:
 		var b: StaticBody3D = built["body"]
 		_built.append(root)
 		_built.append(b)
-		_nodes[id] = {"body": b, "mess": [root], "tidy": [], "dynamic": true}
+		_nodes[id] = {"body": b, "mess": [root], "tidy": [], "dynamic": true, "verb": str(t.get("verb", ""))}
 		if tasks != null:
 			var meshes2: Array = []
 			_collect_meshes(root, meshes2)
@@ -413,6 +459,7 @@ static func build_mess(parent: Node3D, pos: Vector3, kind: String, rng: RandomNu
 	return {"root": root, "body": b}
 
 
+const MESS_WEAR = preload("res://scripts/rooms/mess_wear.gd")
 const MESS_TEX := "res://assets/textury/mess/"
 static var _decal_mats: Dictionary = {}
 
@@ -475,9 +522,10 @@ static func decal(parent: Node3D, file: String, width: float, pos: Vector3, yaw 
 		var hl := m.duplicate() as StandardMaterial3D
 		hl.emission_enabled = true
 		hl.emission = Color(1.0, 0.85, 0.5)
-		hl.emission_energy_multiplier = 0.35
+		hl.emission_energy_multiplier = 0.16
 		hl.emission_texture = tex
 		_decal_mats[key] = [m, hl]
+		MESS_WEAR.picture_of(tex)
 	mi.material_override = _decal_mats[key][0]
 	mi.set_meta("hl_material", _decal_mats[key][1])
 	mi.set_meta("base_material", _decal_mats[key][0])
@@ -597,6 +645,16 @@ static func box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot 
 	var b := BoxMesh.new()
 	b.size = size
 	m.mesh = b
+	m.position = pos
+	m.rotation = rot
+	m.material_override = mat
+	parent.add_child(m)
+	return m
+
+
+static func cloth(parent: Node3D, pos: Vector3, mesh: Mesh, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
 	m.position = pos
 	m.rotation = rot
 	m.material_override = mat

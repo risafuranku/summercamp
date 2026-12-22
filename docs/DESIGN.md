@@ -893,7 +893,13 @@ Every held job shows your hand doing it (`scripts/ui/work_hand.gd`): a Build-eng
 bag, plunger, wrench, bare hand), rising from under the status bar and working the thing
 under the cursor or crosshair: circles for scrubbing, strokes for sweeping and mopping,
 picking up, patting the bed flat, plunging, turning the wrench, with suds, dust, drops
-or sparks flying. The mess itself jitters under the brush. All of it moves in steps,
+or sparks flying. **A mess goes where your tool goes** (22. 12. 2026): it loses its pixels
+under the brush, the broom pushes along what it does not take, bits of it fly off in its own
+colours, the mop leaves the floor wet for a while; what you pick up rises into your hand,
+the bed is made in stages (the pillow, the blanket half over it, made). Let go halfway and
+it stays half done, for you and for every other warden, who see and hear the same strokes.
+Out in the camp too: a branch loses its crown under the saw, a heap of rubbish thing by
+thing. All of it moves in steps,
 8-12 frames a second, never smooth: the guests' walk, the bonfire's flames and sparks,
 the desk fan, the wicket gate, the ripples where a fish jumps. That stutter is the look.
 

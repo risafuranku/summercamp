@@ -65,7 +65,7 @@ func _ready() -> void:
 	s.append_array(_burst("m_throw", 5, 0.1))
 	# Night: the torch; the tools in the right hand send it to the left.
 	s.append_array([["eval", "debug_jump_to(1, 22.5)"], ["wait", 3.0], ["shot", "n_night_torch"],
-		["eval", "_hud_manager.set_work_progress('BAGGING rubbish', 0.4)"], ["wait", 1.6], ["shot", "o_bag"],
+		["eval", "_hud_manager.set_work_progress('BAGGING RUBBISH', 0.4, 'Bagging')"], ["wait", 1.6], ["shot", "o_bag"],
 		["eval", "_hud_manager.clear_work_progress()"], ["wait", 0.8],
 		["eval", "_hud_manager.set_work_progress('REPAIRING lamp', 0.4)"], ["wait", 1.6], ["shot", "o_wrench"],
 		["eval", "_hud_manager.clear_work_progress()"], ["wait", 1.6], ["shot", "o_torch_back"],

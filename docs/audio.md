@@ -35,6 +35,14 @@ Buses, 3D sound, the mixer and the sounds' own rules.
   made for that. Ask the camp (`main._world_3d.get_viewport()`) or the player's position
   (`pa_horns._ear`).
 
+- **Work by hand has one voice for each pair of hands** (22. 12. 2026; playtest 25. 10.: "do not
+  spam sounds over each other"): a stroke's sound is short (0.3-0.6 s, three or so takes of it,
+  never the same twice in a row) and takes over from the last one on the same player:
+  `interior_tasks._stroke_sound` in a room, `camp/outdoor_work.gd` out in the camp, where the
+  other wardens' strokes come from where they stand. The takes are levelled by their loudest
+  50 ms, not by their average: a stroke among silence came out twice as loud as the rest.
+  Prompts `tools/audiogen/prompts_rooms.tsv`, `prompts_outdoor.tsv`.
+
 - **Footstep pitch modulation must stay subtle** (whoosh artifact otherwise).
 
 - **Music, the effects and the voices have their own volumes** (the settings' Audio tab,

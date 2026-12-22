@@ -75,7 +75,6 @@ var _main: Node
 var _rng := RandomNumberGenerator.new()
 var _target_id := -1
 var _work := 0.0
-var _work_player: AudioStreamPlayer3D
 var _loops: Dictionary = {}   # "x:y" -> AudioStreamPlayer3D
 var _life_t := 2.0
 ## How the last few events ended, for the other machine ({id, text, kind}); the ids of
@@ -439,9 +438,11 @@ func import_state(data: Dictionary) -> void:
 	_next_id = int(data.get("next_id", 1))
 	haunted = (data.get("haunted", {}) as Dictionary).duplicate() if data.get("haunted", {}) is Dictionary else {}
 	var was_open := {}
+	var worked := {}
 	for ev in _events:
 		if str(ev["state"]) == "open":
 			was_open[int(ev["id"])] = true
+			worked[int(ev["id"])] = float(ev.get("work", 0.0))
 	var incoming: Array = []
 	var ids := {}
 	# The rubbish whose sack is in your arms stays bagged here (carry.gd); any other "bagged"
@@ -458,10 +459,19 @@ func import_state(data: Dictionary) -> void:
 				ev_in["bagged"] = true
 			else:
 				ev_in.erase("bagged")
+			# (What was done of it here since the host sent this.)
+			if float(worked.get(int(ev_in["id"]), 0.0)) > float(ev_in.get("work", 0.0)):
+				ev_in["work"] = worked[int(ev_in["id"])]
 			incoming.append(ev_in)
 			ids[int(e["id"])] = true
 	for id in _props.keys():
 		if not ids.has(int(id)) or not was_open.has(int(id)):
+			# Finished by another warden: heard where it was.
+			var was := _event_by_id(int(id))
+			if float(worked.get(int(id), 0.0)) > 0.5 and OUTDOOR_KIND.has(str(was.get("kind", ""))):
+				var at_work = OUTDOOR.of(_world())
+				if at_work != null:
+					at_work.done(str(OUTDOOR_KIND[str(was["kind"])]), _event_pos(was))
 			_free_props(int(id))
 	if not ids.has(_target_id):
 		_target_id = -1
@@ -475,6 +485,9 @@ func import_state(data: Dictionary) -> void:
 			continue
 		if not was_open.has(id) or not _props.has(id):
 			_spawn_props(ev)
+		elif float(ev.get("work", 0.0)) > float(worked.get(id, 0.0)):
+			# (The last stroke before a hand let go comes only here: its "aw" is over by then.)
+			show_work(id, float(ev["work"]))
 		if tell and not was_open.has(id) and not _log_seen.has(id):
 			_tell_started(ev)
 	for entry in data.get("log", []):
@@ -770,6 +783,10 @@ func _close(ev: Dictionary, state: String, text: String) -> void:
 		while _log.size() > 8:
 			_log.pop_front()
 	_log_seen[int(ev["id"])] = true
+	if state == "done" and OUTDOOR_KIND.has(str(ev["kind"])) and _props.has(int(ev["id"])):
+		var at_work = OUTDOOR.of(_world())
+		if at_work != null:
+			at_work.done(str(OUTDOOR_KIND[str(ev["kind"])]), _event_pos(ev))
 	_free_props(int(ev["id"]))
 	if _target_id == int(ev["id"]):
 		_target_id = -1
@@ -828,13 +845,16 @@ func _update_target(delta: float, can_act: bool) -> void:
 			if score < best_score:
 				best_score = score
 				best = int(ev["id"])
+	_working = false
 	if best != _target_id:
 		_target_id = best
-		_work = 0.0
 		_clear_work()
 	var ev := _event_by_id(_target_id)
 	if ev.is_empty():
+		_work = 0.0
 		return
+	# What was done of it stays done, by you or by another warden.
+	_work = float(ev.get("work", 0.0))
 	var hold := float((RULES[str(ev["kind"])] as Dictionary).get("hold", 0.0))
 	if hold <= 0.0:
 		return
@@ -849,25 +869,64 @@ func _update_target(delta: float, can_act: bool) -> void:
 			pl.lock_look("day_events", true)
 		var motion: Vector2 = pl.take_gesture_motion() if pl != null and pl.has_method("take_gesture_motion") else Vector2.ZERO
 		var strokes: int = _gesture.feed(motion, delta, 360.0)
+		_working = true
 		if strokes > 0:
-			# One saw at a time: every stroke started the whole sawing clip again, a dozen of
-			# them over each other (playtest 25. 10.: "do not spam sounds over each other").
-			if str(ev["kind"]) == "tree":
-				_work_sound("saw_log.mp3", _event_pos(ev), -2.0)
 			_work += float(strokes) / float(GESTURE.strokes_for(hold))
-		elif _gesture.idle > 0.9:
-			_stop_work_sound()
+			var at_work = OUTDOOR.of(_world())
+			if at_work != null:
+				at_work.stroke(str(OUTDOOR_KIND.get(str(ev["kind"]), "bag")), OUTDOOR.spot(cam, _event_pos(ev)))
+			show_work(int(ev["id"]), _work)
 		var hud = _hud()
 		if hud != null and hud.has_method("set_work_progress"):
-			hud.set_work_progress("SAWING" if str(ev["kind"]) == "tree" else "BAGGING RUBBISH", _work)
+			_hud_up = true
+			if str(ev["kind"]) == "tree":
+				hud.set_work_progress(tr("SAWING"), _work, "Sawing")
+			else:
+				hud.set_work_progress(tr("BAGGING RUBBISH"), _work, "Bagging")
 			if hud.has_method("set_work_gesture"):
 				hud.set_work_gesture(_gesture.offset / 3.6, _gesture.kind if _gesture.idle > 2.4 else "", strokes > 0)
 		if _work >= 1.0:
 			if not (str(ev["kind"]) == "litter" and _sack_to_carry(ev)):
 				_resolve(ev)
-	elif _work > 0.0:
-		_work = 0.0
+	elif _hud_up:
 		_clear_work()
+
+
+const OUTDOOR = preload("res://scripts/camp/outdoor_work.gd")
+const OUTDOOR_KIND := {"tree": "saw", "litter": "bag"}
+## Your hands are on it now (E held), and the HUD has its bar up for it.
+var _working := false
+var _hud_up := false
+
+
+## So much of event `id` is done, by you or by another warden (coop_camp "aw"): its pieces go
+## one by one (_spawn_props "piece"), and whoever goes on goes on from there.
+func show_work(id: int, share: float, live := true) -> void:
+	var ev := _event_by_id(id)
+	if ev.is_empty() or str(ev["state"]) != "open":
+		return
+	ev["work"] = maxf(float(ev.get("work", 0.0)), minf(share, 0.99))
+	var root = _props.get(id, null)
+	if root == null or not is_instance_valid(root):
+		return
+	var pieces: Array = []
+	for n in (root as Node3D).find_children("*", "Node3D", true, false):
+		if n.has_meta("piece"):
+			pieces.append(n)
+	var gone := mini(int(float(ev["work"]) * float(pieces.size() + 1)), pieces.size())
+	for i in gone:
+		var piece := pieces[i] as Node3D
+		if piece.visible:
+			piece.visible = false
+			var at_work = OUTDOOR.of(_world()) if live else null
+			if at_work != null:
+				at_work.piece_gone(str(OUTDOOR_KIND.get(str(ev["kind"]), "bag")), piece.global_position)
+
+
+## Co-op: what you are at, how far it is and on which event ([] nothing).
+func coop_progress() -> Array:
+	var ev := _event_by_id(_target_id) if _working else {}
+	return [] if ev.is_empty() else [str(OUTDOOR_KIND.get(str(ev["kind"]), "bag")), snappedf(_work, 0.01), int(ev["id"])]
 
 
 const GESTURE = preload("res://scripts/ui/gesture.gd")
@@ -883,7 +942,7 @@ func _sack_to_carry(ev: Dictionary) -> bool:
 		return false
 	ev["bagged"] = true
 	_free_props(int(ev["id"]))
-	_work = 0.0
+	_working = false
 	_clear_work()
 	_report("Bagged. Into the dumpsters with it.", 0)
 	changed.emit()
@@ -899,30 +958,14 @@ func sack_binned(id: int) -> void:
 
 ## Co-op: what your hands are on now ("saw" a branch, "bag" the rubbish, "" nothing).
 func coop_work() -> String:
-	if _work <= 0.0:
+	if not _working or _work <= 0.0:
 		return ""
 	var ev := _event_by_id(_target_id)
 	return "" if ev.is_empty() else ("saw" if str(ev["kind"]) == "tree" else "bag")
 
 
-## The work's sound (the saw) from one player: it goes on while the strokes do, and is
-## not started again over itself.
-func _work_sound(file: String, pos: Vector3, db: float) -> void:
-	if _work_player != null and is_instance_valid(_work_player):
-		if _work_player.playing:
-			return
-		_work_player.queue_free()
-	_work_player = _sfx_at(file, pos, db, 30.0, true)
-
-
-func _stop_work_sound() -> void:
-	if _work_player != null and is_instance_valid(_work_player):
-		_work_player.queue_free()
-	_work_player = null
-
-
 func _clear_work() -> void:
-	_stop_work_sound()
+	_hud_up = false
 	var hud = _hud()
 	if hud != null and hud.has_method("clear_work_progress"):
 		hud.clear_work_progress()
@@ -950,6 +993,7 @@ func _spawn_props(ev: Dictionary) -> void:
 			for k in ["cans", "papers", "bottles"]:
 				var m: Dictionary = INTERIOR_PREP.build_mess(root, Vector3(rng.randf_range(-0.7, 0.7), 0.02, rng.randf_range(-0.7, 0.7)), k, rng)
 				(m["body"] as Node).queue_free()
+				(m["root"] as Node).set_meta("piece", true)
 		"raccoons":
 			_cylinder(root, Vector3(0, 0.45, 0), 0.3, 0.9, Color(0.42, 0.44, 0.42))
 			var lid := _cylinder(root, Vector3(0.4, 0.04, 0.2), 0.32, 0.04, Color(0.38, 0.4, 0.38))
@@ -1030,11 +1074,15 @@ func _spawn_props(ev: Dictionary) -> void:
 				blob.mesh = sm
 				blob.material_override = leaf
 				blob.position = Vector3(-1.6 - rng.randf_range(0.0, 1.4), r * 0.55, rng.randf_range(-0.7, 0.7))
+				blob.set_meta("piece", true)
 				fallen.add_child(blob)
 			for i in 3:
 				var twig := _cylinder(root, Vector3(rng.randf_range(-1.2, 1.2), 0.05, rng.randf_range(-0.8, 0.8)), 0.03, 0.8, Color(0.36, 0.26, 0.16))
 				twig.rotation = Vector3(0, rng.randf() * TAU, PI * 0.5)
 	_props[int(ev["id"])] = root
+	# (Begun before: a save, a warden who joined.)
+	if float(ev.get("work", 0.0)) > 0.0:
+		show_work(int(ev["id"]), float(ev["work"]), false)
 
 
 ## The office's delivery_driver.gd is there to draw the van and its man.

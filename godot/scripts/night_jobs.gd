@@ -323,15 +323,13 @@ func _plan(night_index: int, abs_minute: int) -> void:
 	# Different kinds of trouble before any repeats; only lamps can go twice (there are
 	# several).
 	var lamp_count := _coords_of(["lamp_post"]).size()
-	for _attempt in 24:
-		if kinds.size() >= count:
+	while kinds.size() < count:
+		var free: Array = pool.filter(func(k: String) -> bool:
+			return not k in ["breaker", "frozen", "sewer"] and _boy_job(k).is_empty() \
+				and (not kinds.has(k) or (k == "lamp" and kinds.count("lamp") < lamp_count)))
+		if free.is_empty():
 			break
-		var k: String = pool[_rng.randi_range(0, pool.size() - 1)]
-		if k == "breaker" or k == "frozen" or k == "sewer" or (kinds.has(k) and not (k == "lamp" and kinds.count("lamp") < lamp_count)):
-			continue
-		if not _boy_job(k).is_empty():
-			continue
-		kinds.append(k)
+		kinds.append(free[_rng.randi_range(0, free.size() - 1)])
 	kinds.shuffle()
 	var night_start := abs_minute - int(posmod(abs_minute, 1440)) + int(FIRST_HOUR * 60.0)
 	if posmod(abs_minute, 1440) < 12 * 60:

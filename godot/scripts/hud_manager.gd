@@ -456,11 +456,13 @@ func set_work_gesture(offset: Vector2, ghost: String, stroke: bool) -> void:
 
 ## The work's line under the crosshair (servicing / repairing a building) and how far it
 ## has got (since 21. 10. moved on by the gesture's strokes, not by holding).
-func set_work_progress(text: String, ratio: float) -> void:
+## `text` as it is to be read (already in the player's language), `verb` the work the hand
+## shows (work_hand.BY_VERB).
+func set_work_progress(text: String, ratio: float, verb := "Repairing") -> void:
 	_work_text = text
 	_work_ratio = clampf(ratio, 0.0, 1.0)
 	_refresh_work()
-	_work_hand_on(text)
+	_work_hand_on(verb)
 
 
 func clear_work_progress() -> void:
@@ -475,7 +477,7 @@ func clear_work_progress() -> void:
 ## The hand doing the work out in the camp (scripts/ui/work_hand.gd), at the crosshair.
 var _work_hand: Control
 
-func _work_hand_on(text: String) -> void:
+func _work_hand_on(verb: String) -> void:
 	if _hint_layer == null:
 		return
 	if _work_hand == null or not is_instance_valid(_work_hand):
@@ -487,14 +489,6 @@ func _work_hand_on(text: String) -> void:
 		_work_hand = load("res://scripts/ui/work_hand.gd").new()
 		_work_hand.name = "WorkHand"
 		layer.add_child(_work_hand)
-	var t := text.to_upper()
-	var verb := "Repairing"
-	if t.begins_with("SAWING"):
-		verb = "Sawing"
-	elif t.begins_with("BAGGING"):
-		verb = "Bagging"
-	elif t.begins_with("SERVICING"):
-		verb = "Fixing"
 	var vp := _hint_layer.get_viewport().get_visible_rect().size
 	_work_hand.start(verb, vp * 0.5 + Vector2(0, vp.y * 0.08))
 

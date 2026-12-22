@@ -58,7 +58,10 @@ Two to four wardens, the host's authority, and the split screen's instances.
   stands), so the other warden there is a second
   `remote_player.gd` (manual) in the open interior's room,
   put there by `InteriorManager.coop_partner` from the room the other machine reports
-  (`coop_room()`: key, kind, part, the job in hand). A new kind of room needs
+  (`coop_room()`: key, kind, part, the job in hand, and "ws", what is begun in it and not
+  done: job -> its steps, `rooms/mess_wear.gd`; `interior_tasks.coop_work` does the same to
+  your picture of it; `tools/clean_coop.py`). Work out in the camp goes with the state as
+  "aw" ([kind, how far, event id], `camp/outdoor_work.gd`). A new kind of room needs
   `_room_part` and `_room_tasks` to answer for it, or the two never meet in it.
 
 - **Co-op: the joining warden's hands** go to the host: `Coop.send_request(kind, data)` →

@@ -1,0 +1,24 @@
+room_sweep_1	0.6	assets/sfx/rooms/work/sweep_1.mp3	One single short stroke of an old straw broom across a dry wooden cabin floor, pushing grit, close, dry small room. One swish only. No voice, no music.
+room_sweep_2	0.6	assets/sfx/rooms/work/sweep_2.mp3	A single quick sweep of a stiff bristle broom over floorboards with sand under it, close, dry. One stroke only, then nothing. No music.
+room_sweep_3	0.6	assets/sfx/rooms/work/sweep_3.mp3	One short broom stroke on a wooden floor dragging a few crumbs and cigarette ends, close, small room. One stroke only. No music.
+room_mop_1	0.7	assets/sfx/rooms/work/mop_1.mp3	One single wet stroke of a string mop slapped down and dragged across a wooden floor, soggy and heavy, close, small room. One stroke only. No music.
+room_mop_2	0.7	assets/sfx/rooms/work/mop_2.mp3	A soaked cotton mop sliding once over linoleum, a wet slither with a little squelch, close. One stroke only. No music.
+room_mop_3	0.7	assets/sfx/rooms/work/mop_3.mp3	One heavy wet mop push across floorboards, water squeezed out of it, close, dry small room. One stroke only. No music.
+room_wipe_1	0.5	assets/sfx/rooms/work/wipe_1.mp3	One short wipe of a damp rag across an enamel sink, soft wet cloth rub, very close. One wipe only. No squeak, no music.
+room_wipe_2	0.5	assets/sfx/rooms/work/wipe_2.mp3	A damp cloth rubbed once firmly over a painted table top, short, very close, dry room. One wipe only. No music.
+room_scrape_1	0.5	assets/sfx/rooms/work/scrape_1.mp3	One short scrape of a flat metal scraper lifting dried food off floorboards, gritty, close. One scrape only. No music.
+room_scrape_2	0.5	assets/sfx/rooms/work/scrape_2.mp3	A putty knife scraped once along wood under something sticky, short and dull, close. One scrape only. No music.
+room_scrub_1	0.5	assets/sfx/rooms/work/scrub_1.mp3	One short hard stroke of a stiff wet scrubbing brush on ceramic tiles with soap, close, small tiled room. One stroke only. No music.
+room_scrub_2	0.5	assets/sfx/rooms/work/scrub_2.mp3	A wet hard-bristle hand brush scrubbed once across a rough wall, soapy, close. One stroke only. No music.
+room_bed_1	0.8	assets/sfx/rooms/work/bed_1.mp3	Quiet foley of a wool blanket: one gentle shake of the cloth in the air and it settles, soft airy fabric flutter, natural level, close microphone. No impact, no boom, no music.
+room_bed_2	0.6	assets/sfx/rooms/work/bed_2.mp3	Quiet foley of a hand patting a feather pillow once, a small soft puff of fabric, natural level, close microphone. No boom, no music.
+room_bed_3	0.7	assets/sfx/rooms/work/bed_3.mp3	Quiet foley of a palm sliding once over a rough wool blanket, smoothing it, a light dry textile rub, natural level, close microphone. No boom, no music.
+room_can_1	0.6	assets/sfx/rooms/work/take_can_1.mp3	Two empty aluminium beer cans picked up off a wooden floor into a bin bag, a short light tinny clink and a plastic rustle, close. No music.
+room_can_2	0.6	assets/sfx/rooms/work/take_can_2.mp3	An empty beer can crushed a little in the hand and dropped in a plastic bag, short, close, dry room. No music.
+room_glass_1	0.6	assets/sfx/rooms/work/take_glass_1.mp3	Two empty brown beer bottles gathered up by the necks, one short dull clink of glass on glass, close, wooden room. Nothing breaks. No music.
+room_glass_2	0.6	assets/sfx/rooms/work/take_glass_2.mp3	An empty glass bottle lifted off floorboards and put in a bag with other bottles, a short clunk and clink, close. No music.
+room_paper_1	0.5	assets/sfx/rooms/work/take_paper_1.mp3	A crisp packet and a paper wrapper scrunched up in one hand, one short dry crackle, very close. No music.
+room_paper_2	0.5	assets/sfx/rooms/work/take_paper_2.mp3	Crumpled paper picked up off the floor and stuffed in a bin bag, short, very close. No music.
+room_cloth_1	0.6	assets/sfx/rooms/work/take_cloth_1.mp3	A heap of worn clothes grabbed off the floor and stuffed in a plastic sack, a short soft rustle, close. No music.
+room_toy_1	0.6	assets/sfx/rooms/work/take_toy_1.mp3	A few small hard plastic toys scooped up off a wooden floor in one hand, a short light rattle, close. No beeps, no music.
+room_soft_1	0.6	assets/sfx/rooms/work/take_soft_1.mp3	Something soft, wet and rotten picked up by hand and dropped in a bag, one short squelch and a thud, close. No music.

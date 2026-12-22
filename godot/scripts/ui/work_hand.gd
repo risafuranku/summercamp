@@ -33,6 +33,7 @@ const BY_VERB := {
 	"Plunging": ["plunger", "plunge", "drops"],
 	"Fixing": ["wrench", "turn", "sparks"],
 	"Repairing": ["wrench", "turn", "sparks"],
+	"Changing the bulb": ["open", "turn", ""],
 	"Refilling": ["open", "pick", ""],
 	"Pulling": ["open", "pick", "drops"],
 	"Emptying": ["open", "pick", "drops"],
@@ -48,8 +49,8 @@ const TIPS := {
 }
 ## The same for the matched set (hand3_*: the tools sit elsewhere in those pictures).
 const TIPS3 := {
-	"brush": Vector2(0.06, 0.62), "broom": Vector2(0.12, 0.92), "mop": Vector2(0.12, 0.3),
-	"rag": Vector2(0.3, 0.16), "bag": Vector2(0.26, 0.74), "plunger": Vector2(0.18, 0.86),
+	"brush": Vector2(0.12, 0.5), "broom": Vector2(0.12, 0.92), "mop": Vector2(0.16, 0.62),
+	"rag": Vector2(0.24, 0.6), "bag": Vector2(0.26, 0.74), "plunger": Vector2(0.18, 0.86),
 	"wrench": Vector2(0.14, 0.1), "open": Vector2(0.24, 0.2), "clamp": Vector2(0.24, 0.26),
 }
 const PARTICLE_COLORS := {
@@ -61,6 +62,10 @@ const PARTICLE_COLORS := {
 }
 
 var _tex: Texture2D
+## The matched set's sleeve, on from the bottom of the hand's picture (arm3_<name>.png, made by
+## tools/artgen/hand_arms.py): drawn over it from ARM_UP of its rows above its bottom edge.
+var _arm: Texture2D
+const ARM_UP := 30.0
 var _verb := ""
 var _tip := Vector2(0.3, 0.28)
 var _motion := "pick"
@@ -92,17 +97,20 @@ func _init() -> void:
 	_rng.randomize()
 
 
-func start(verb: String, target: Vector2) -> void:
+## `bits`: the hand's own dust and drops fly off the work (not where the thing worked on has
+## its own: rooms/mess_bits.gd).
+func start(verb: String, target: Vector2, bits := true) -> void:
 	_target = target
 	if _active and verb == _verb:
 		return
 	_verb = verb
 	var spec: Array = BY_VERB.get(verb, ["open", "pick", "dust"])
 	_tex = _load(str(spec[0]))
+	_arm = _load_arm()
 	var matched := _tex != null and _tex.resource_path.get_file().begins_with("hand3_")
 	_tip = (TIPS3 if matched else TIPS).get(str(spec[0]), Vector2(0.3, 0.28))
 	_motion = str(spec[1])
-	_particles_kind = str(spec[2])
+	_particles_kind = str(spec[2]) if bits else ""
 	_target = target
 	_active = true
 	_frame = 0
@@ -138,6 +146,16 @@ func is_showing() -> bool:
 
 ## The tool's hand: the matched set (hand3_*, one glove and sleeve with the torch's) when
 ## it is there, else the older one.
+## The sleeve that goes with the hand's picture (null: an old picture without one).
+func _load_arm() -> Texture2D:
+	if _tex == null or not _tex.resource_path.get_file().begins_with("hand3_"):
+		return null
+	var path := _tex.resource_path.replace("hand3_", "arm3_")
+	if not _cache.has(path):
+		_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _cache[path]
+
+
 func _load(name: String) -> Texture2D:
 	if not _cache.has(name):
 		_cache[name] = null
@@ -175,7 +193,8 @@ func _process(delta: float) -> void:
 		_acc -= 1.0 / STEP_FPS
 		_step()
 		stepped = true
-	if stepped:
+	# Worked by the mouse, the tool is where the mouse is; only its bits go in steps.
+	if stepped or (_active and gesture_offset != Vector2.INF):
 		queue_redraw()
 
 
@@ -267,19 +286,26 @@ func _draw() -> void:
 		draw_rect(fist, Color(0.62, 0.5, 0.34))
 		return
 	var tsz := _tex.get_size() * scale
-	# The tool's working end sits about a third in from the sprite's top-left; put that on
-	# the target, keep the arm on the bottom edge (the sprite can rise above it, never float).
+	# The tool's working end on the target. Worked by the mouse the arm reaches after it, its
+	# sleeve going on to the edge of the view; else the arm stays on the bottom edge.
 	var tip := tsz * _tip
 	var pos := _target + _motion_offset() - tip
-	pos.x = clampf(pos.x, screen.x * 0.18, screen.x - tsz.x * 0.62)
-	pos.y = maxf(pos.y, screen.y - tsz.y)
-	pos.y += (1.0 - _raise) * tsz.y
+	var reaching := gesture_offset != Vector2.INF and _arm != null
+	if reaching:
+		pos.y = maxf(pos.y, screen.y * 0.06)
+		pos.y += (1.0 - _raise) * (screen.y - pos.y)
+	else:
+		pos.x = clampf(pos.x, screen.x * 0.18, screen.x - tsz.x * 0.62)
+		pos.y = maxf(pos.y, screen.y - tsz.y)
+		pos.y += (1.0 - _raise) * tsz.y
 	# On the hands' pixel grid, lit by the place (hands.gd).
 	var h := HANDS.of(self)
 	if h != null:
 		pos += (h.motion as Vector2) * scale * 0.5
 	pos = (pos / scale).floor() * scale
 	draw_texture_rect(_tex, Rect2(pos, tsz), false)
+	if reaching:
+		draw_texture_rect(_arm, Rect2(pos + Vector2(0.0, _tex.get_size().y - ARM_UP) * scale, _arm.get_size() * scale), false)
 	if ghost_kind != "" and _raise >= 1.0:
 		# The motion to make: the same hand see-through (one of Build's levels) going
 		# through it, and where it goes in dots.

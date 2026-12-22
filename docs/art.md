@@ -26,6 +26,10 @@ Grok, the figures, fonts and audio generation.
   `tools/artgen/figure_picks.json` (`mirror`, `order`, `k` per sheet). Never run two
   queues with the same ids, and never kill a `gen.sh` without its agent: a second agent
   at once swaps outputs, and a waiting copy of an id deletes the finished picture.
+- **The sleeves of the work hands** (22. 12. 2026): `tools/artgen/hand_arms.py` cuts
+  `assets/textury/hands_lo/arm3_*.png` out of the broom hand's own sleeve (its pixels only,
+  nothing drawn), one under each tool's hand, 110 rows long, so the hand can reach across the
+  room and the arm still comes from the screen's edge. After a new `hand3_*.png` run it again.
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in
   with `cursor-agent login`; `gen.sh` finds it under `%LOCALAPPDATA%\cursor-agent` or takes
   `CURSOR_AGENT`; the bare `agent` command may be the Grok CLI on some PCs):
