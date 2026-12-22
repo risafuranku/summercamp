@@ -7,6 +7,11 @@ extends RefCounted
 var os
 
 
+## What the bar at the top says, "" its own name.
+func title() -> String:
+	return ""
+
+
 ## Coming up on the screen, and going.
 func opened() -> void:
 	pass

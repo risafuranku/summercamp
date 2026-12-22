@@ -41,7 +41,7 @@ func _ready() -> void:
 		["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
 		["eval", "_pda._os.open_app('map')"], ["wait", 0.6], ["shot", "region"],
 		["eval", SELF + "._area_test()"], ["wait", 0.6], ["shot", "street_motel"],
-		["eval", "_pda._os.app_node('map').press('street')"], ["wait", 0.5], ["shot", "line"],
+		["eval", "_pda._os.app_node('map').press('mode:line')"], ["wait", 0.5], ["shot", "line"],
 		["eval", SELF + "._region_test()"], ["wait", 0.45],
 		["eval", "_pda.set('force_open', false)"], ["wait", 0.6], ["shot", "street_pin"],
 		["eval", TRIP + "._open_room('jednota')"], ["wait", 2.0], ["shot", "shop"],
@@ -84,20 +84,20 @@ func _ready() -> void:
 		_steps.append_array([
 			["player", 14, 8, 0.0], ["wait", 3.2], ["shot", "edge"],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
-			["eval", "_pda._os.open_app('inbox')"], ["wait", 0.5], ["shot", "inbox"],
-			["eval", SELF + "._follow()"], ["wait", 0.6], ["eval", SELF + "._check_frame(false)"], ["shot", "map"],
+			["eval", "_pda._os.open_app('tasks')"], ["wait", 0.5], ["shot", "tasks"],
+			["eval", SELF + "._tap_job()"], ["wait", 0.6], ["eval", SELF + "._check_frame(false)"], ["shot", "map"],
 			["eval", SELF + "._check_pan()"], ["until", SELF + "._pan_done", 12], ["wait", 0.2], ["shot", "panned"],
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.65], ["shot", "detail"],
 			["eval", "_pda.set('force_open', false)"], ["wait", 0.8], ["shot", "compass"],
 			["eval", SELF + "._guide_checks()"], ["wait", 0.8],
 			["eval", SELF + "._build()"], ["wait", 4.5],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.7],
-			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('live')"], ["wait", 0.6], ["shot", "work"],
-			["eval", SELF + "._follow()"], ["wait", 0.6], ["eval", SELF + "._check_frame(true)"], ["shot", "busy"],
+			["eval", "_pda._os.open_app('tasks')"], ["wait", 0.6], ["shot", "work"], ["eval", SELF + "._check_keys()"],
+			["eval", SELF + "._tap_job()"], ["wait", 0.6], ["eval", SELF + "._check_frame(true)"], ["shot", "busy"],
 			["eval", SELF + "._next_pin()"], ["wait", 0.6], ["eval", SELF + "._check_frame(true)"], ["shot", "next_pin"],
 			["eval", "_pda._os.app_node('map').press('zoom')"], ["wait", 0.6], ["shot", "close"],
 			["eval", "_pda._os.app_node('map').press('frame')"], ["wait", 0.3], ["eval", SELF + "._check_frame(true)"],
-			["eval", "_pda._os.app_node('map').press('calls')"], ["wait", 0.5], ["eval", SELF + "._check_return()"], ["shot", "return"],
+			["eval", SELF + "._tap_key('tasks')"], ["wait", 0.5], ["eval", SELF + "._check_return()"], ["shot", "return"],
 			["eval", SELF + "._arrivals()"], ["wait", 0.3], ["shot", "journal"],
 			["eval", SELF + "._pick_party()"], ["wait", 0.4], ["shot", "party"],
 			["eval", SELF + "._return_to_party()"], ["wait", 0.4], ["shot", "journal_back"],
@@ -180,12 +180,11 @@ func _arrivals() -> void:
 	var repair := {"id": "l14:8", "kind": "lamp", "cat": "work", "word": "Lamp", "fix": "14:8"}
 	os.guide.sync(_main, [repair], _queue, {}, {}, "10:00")
 	inbox.add(tr("Broken down"), 2, "repair", "10:00", "fix:14:8")
-	print("FIELD journal ", inbox.messages.size(), " unread ", inbox.unread())
-	if inbox.messages.size() != 3 or inbox.unread() != 3:
+	print("FIELD messages ", inbox.messages.size(), " unread ", os.unread())
+	if inbox.messages.size() != 3 or os.unread() != 3:
 		push_error("FIELD simultaneous arrivals collapsed or repair counted twice")
 	_log_id = inbox.messages.back().id
 	os.open_app("inbox")
-	inbox.press("log")
 
 
 func _pick_party() -> void:
@@ -210,14 +209,14 @@ func _return_to_party() -> void:
 	# Force a page change on the taller 1080p LCD as well.
 	for i in 16:
 		inbox.add(tr("Goods"), 0, "", "10:06")
-	os.app_node("map").press("calls")
+	_tap_key("inbox")
 
 
 func _room_keys() -> void:
 	var os = _main._pda._os
 	var inbox = os.app_node("inbox")
 	var found: bool = os._hits.any(func(h): return h[0] == "show:" + _log_id)
-	if not inbox._history or not found or inbox._page == 0:
+	if os.app != "inbox" or not found or inbox._page == 0:
 		push_error("FIELD lost the original journal message")
 	os.guide.sync(_main, [], [_queue[1]], {}, {}, "10:10")
 	if not os.guide.target.is_empty() or not os.guide.route.is_empty() or not os.guide.live.has("guest:872"):
@@ -288,7 +287,7 @@ func _build() -> void:
 	fixture.free()
 
 
-func _follow() -> void:
+func _tap_job() -> void:
 	var os = _main._pda._os
 	for hit in os._hits:
 		if str(hit[0]).begins_with("show:"):
@@ -301,6 +300,28 @@ func _follow() -> void:
 			print("FIELD tap ", hit[0], " -> ", os.app, " ", os.guide.target, " route ", os.guide.route.size())
 			return
 	push_error("FIELD missing live card")
+
+
+## Every app one tap from any other, its key on the glass (22. 12.).
+func _check_keys() -> void:
+	var os = _main._pda._os
+	for id in os.KEYS:
+		_tap_key(id)
+		if os.app != id:
+			push_error("FIELD the key of %s does not open it" % id)
+	_tap_key("tasks")
+
+
+func _tap_key(id: String) -> void:
+	var os = _main._pda._os
+	for hit in os._hits:
+		if hit[0] == "app:" + id:
+			if not Rect2(Vector2.ZERO, os.lcd).encloses(hit[1]):
+				push_error("FIELD key off the glass")
+			_stylus(hit[1].get_center(), true)
+			_stylus(hit[1].get_center(), false)
+			return
+	push_error("FIELD no key for " + id)
 
 
 var _wanted_pin := ""
@@ -350,8 +371,8 @@ func _check_return() -> void:
 	var hit := false
 	for region in os._hits:
 		hit = hit or region[0] == "show:" + _wanted_pin
-	if os.app != "inbox" or not hit:
-		push_error("FIELD lost the tracked call in the inbox")
+	if os.app != "tasks" or not hit:
+		push_error("FIELD lost the tracked job on the board")
 	var staff = load("res://scripts/staff/staff_runtime.gd").new()
 	staff._astar.region = Rect2i(0, 0, 5, 5)
 	staff._astar.update()
@@ -361,7 +382,7 @@ func _check_return() -> void:
 		if staff._open_cell(origin, origin + side * 2) != origin + side:
 			push_error("FIELD far side of the door")
 	staff.free()
-	print("FIELD back to ", _wanted_pin, " page ", os.app_node("inbox")._page + 1)
+	print("FIELD back to ", _wanted_pin, " page ", os.app_node("tasks")._page + 1)
 
 
 func _guide_checks() -> void:
@@ -384,6 +405,17 @@ func _guide_checks() -> void:
 	fixture.sync(_main, [], [], {}, {}, "10:20")
 	if not fixture.target.is_empty() or not fixture.route.is_empty():
 		push_error("FIELD resolved pin")
+	# What somebody on shift has in hand is on the board and silent; left to the warden it is
+	# news, once.
+	ev.who = "Milan"
+	var hush: bool = not fixture.sync(_main, [ev], [], {}, {}, "10:30") and fixture.live.d44.read and fixture.live.d44.group == "taken"
+	ev.who = ""
+	var told: bool = fixture.sync(_main, [ev], [], {}, {}, "10:40") and not fixture.live.d44.read
+	ev.who = "Milan"
+	fixture.sync(_main, [ev], [], {}, {}, "10:50")
+	ev.who = ""
+	if not hush or not told or fixture.sync(_main, [ev], [], {}, {}, "11:00"):
+		push_error("FIELD the staff's job buzzed, or the warden's did not once")
 	os.app_node("map").press("clear")
 	os.app_node("map").tap(os.app_node("map")._view.get_center())
 	if guide.target.is_empty():

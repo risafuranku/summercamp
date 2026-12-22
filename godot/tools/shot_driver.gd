@@ -1748,7 +1748,7 @@ const SCENARIOS := {
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.8],
 		["player", 12, 14, 0.0], ["wait", 1.0],
 		["eval", "_hud_manager.push_pager('Pager: the toilets are blocked again', 2, 'x')"], ["wait", 0.6],
-		["eval", "_pda._blink_left"], ["eval", "_pda._blink.position"], ["until", "_pda._blink.visible", 2.0], ["shot", "pda0_buzz"],
+		["until", "_pda._mark.visible", 2.0], ["eval", "_pda._mark.position"], ["shot", "pda0_buzz"],
 		["eval", "_pda.set('force_open', true)"], ["wait", 0.8], ["shot", "pda1_home"],
 		["eval", "_pda._os.open_app('inbox')"], ["wait", 0.4], ["shot", "pda2_inbox"],
 		["eval", "_pda._os.open_app('map')"], ["wait", 1.4], ["shot", "pda3_map"],
@@ -2699,6 +2699,22 @@ func _ready() -> void:
 	call_deferred("_detach_and_boot")
 
 
+## --full-hd: a small or hidden desktop cuts the launcher's --resolution to 720p without a word,
+## so the window is set again once the game stands.
+var _full_hd_due := "--full-hd" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
+
+
+func _go_full_hd() -> void:
+	var w := get_tree().root
+	w.mode = Window.MODE_WINDOWED
+	await get_tree().process_frame
+	w.borderless = true
+	w.size = Vector2i(1920, 1080)
+	for i in 8:
+		await get_tree().process_frame
+	print("SHOT DRIVER canvas ", w.get_visible_rect().size, " window ", w.size)
+
+
 func _detach_and_boot() -> void:
 	var root := get_tree().root
 	get_parent().remove_child(self)
@@ -2845,6 +2861,9 @@ func _condition_met(what: String) -> bool:
 
 
 func _run_step(step: Array) -> void:
+	if _full_hd_due and _main != null:
+		_full_hd_due = false
+		_go_full_hd()
 	var kind := str(step[0])
 	match kind:
 		"wait":

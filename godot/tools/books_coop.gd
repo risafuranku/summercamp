@@ -42,9 +42,9 @@ func _ready() -> void:
 			["coop_wait_file", "host_order"], ["wait", 1.5], ["release_order"], ["wait", 1.5], ["order_one", "butter"],
 			["coop_signal", "client_sent"], ["coop_wait_file", "host_shelves"], ["wait", 1.0], ["shelves"],
 			["eval", "_pda.set('force_open', true)"], ["wait", 0.6],
-			["eval", "_pda._os.open_app('inbox')"], ["eval", "_pda._os.app_node('inbox').press('log')"],
+			["eval", "_pda._os.open_app('inbox')"],
 			["wait", 0.5], ["shot", "client_receipts"], ["follow_supplies"], ["wait", 0.6],
-			["shot", "client_destination"], ["eval", "_pda._os.app_node('map').press('calls')"], ["wait", 0.5],
+			["shot", "client_destination"], ["eval", "_pda._os.open_app('inbox')"], ["wait", 0.5],
 			["check_journal"], ["shot", "client_journal"], ["eval", "_pda.set('force_open', false)"],
 			["coop_signal", "client_shelves"], ["eval", "get_tree().quit()"],
 		]
@@ -121,7 +121,9 @@ func _run_step(step: Array) -> void:
 			var note: String = VAN.restock_note(["Corn stand"], 15)
 			print("FOLLOWED ", found and obsolete.is_empty() and together and "150 Kč" in note and "Corn stand" not in note, " ", money, " ", more, " ", note)
 		"check_journal":
-			print("JOURNAL ", _main.get("_pda")._os.app_node("inbox")._history)
+			var pda_os = _main.get("_pda")._os
+			var led := "show:" + str(pda_os.guide.target.get("message", ""))
+			print("JOURNAL ", pda_os.app == "inbox" and (DisplayServer.get_name() == "headless" or pda_os._hits.any(func(h): return h[0] == led)))
 		"close_month":
 			var reviews: Array[Dictionary] = [{"rating": 5}, {"rating": 4}]
 			CoreRoot.apply_changes({"guest_reviews": reviews})

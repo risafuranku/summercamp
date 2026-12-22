@@ -33,68 +33,88 @@ func _at(p: Vector2) -> Vector2:
 	return (_frame.position + uv * _frame.size).round()
 
 
-func draw(r: Rect2, eye: Vector3, map) -> void:
+## Drawn in `r`; the place to write under it: the one under the stylus, else the chosen.
+func draw(r: Rect2, eye: Vector3, map) -> Dictionary:
 	var trip = os.main._interior_manager.town_trip()
-	if trip != null:
-		os.button(Rect2(18, r.position.y + 1, r.size.x - 69, 13), "380" if street else GEO.TOWN, "street")
 	if street and trip != null:
-		_plan.draw(os, map, _places, trip, r, eye)
-	else:
-		_region(r, eye)
-	var w := floorf(r.size.x * 0.49)
-	os.button(Rect2(1, r.end.y - 15, w, 14), os.tr("Alerts"), "calls")
-	os.button(Rect2(w + 2, r.end.y - 15, w, 14), os.tr("Clear pin"), "clear", not os.guide.target.is_empty())
+		return _plan.draw(os, map, _places, trip, r, eye)
+	return _region(r, eye)
 
 
-func _region(r: Rect2, eye: Vector3) -> void:
-	var guide = os.guide
-	var row := minf(18, floorf((r.size.y - 88) / maxf(1, _places.size())))
-	var area := Rect2(2, r.position.y + 17, r.size.x - 4, r.size.y - 36 - row * _places.size())
-	_frame = area.grow(-5)
-	os.frame(area)
-	os.text(5, area.position.y + 3, "380")
+## The road with its stops: the town's own doors are on its street plan.
+const STOPS := 4
+const NAMES_W := 34
+
+
+func _region(r: Rect2, eye: Vector3) -> Dictionary:
+	# The road keeps to the left: the names stand at the right of their stops.
+	_frame = Rect2(r.position + Vector2(8, 13), r.size - Vector2(8 + NAMES_W, 26))
+	os.frame(r)
 	var prev := _at(GUIDE.flat(_places[0].pos))
+	var road := PackedVector2Array([prev])
 	for pt in GEO.route():
 		var p := _at(pt)
 		if p != prev:
+			road.append((p + prev) * 0.5)
+			road.append(p)
 			os.draw_line(prev, p, os.mid(), 3)
 			os.draw_line(prev, p, os.ink(), 1)
 			prev = p
-	var y := area.end.y + 2
-	var me := GUIDE.flat(eye)
-	var current: Vector3 = guide.target.get("pos", Vector3.INF)
-	for i in _places.size():
+	var current: Vector3 = os.guide.target.get("pos", Vector3.INF)
+	var shown := {}
+	var tags: Array[Rect2] = []
+	var pins: Array = []
+	var at_pins: Array = _places.slice(0, STOPS).map(func(p): return _at(GUIDE.flat(p.pos)))
+	for i in mini(STOPS, _places.size()):
 		var spot: Dictionary = _places[i]
-		var xy := GUIDE.flat(spot.pos)
-		var pin := _at(xy)
-		var chosen: bool = current == spot.pos
-		if i <= 3:
-			os.fill(Rect2(pin - Vector2(2, 2), Vector2(5, 5)))
-			os.fill(Rect2(pin - Vector2.ONE, Vector2(3, 3)), os.glass())
+		var pin := _at(GUIDE.flat(spot.pos))
 		var hit := "area:%d" % i
-		# Stations have matching keys on the route and in the list. The town's
-		# individual doors are too close to pick separately at this scale.
-		if i <= 3:
-			os.hit(hit, Rect2(pin - Vector2(4, 4), Vector2(9, 9)))
-		var b := Rect2(2, y, r.size.x - 4, row - 1)
-		var on: bool = chosen or os._hover == hit
-		var color: Color = os.glass() if on else os.ink()
-		if on:
-			os.fill(b)
-		else:
-			os.hline(2, r.end.x - 2, b.end.y, os.mid())
-		var d := "%d m" % roundi(me.distance_to(xy))
-		var ty := y + floorf((row - 8) * 0.5)
-		os.text(5, ty, os.clip(str(spot.title), r.size.x - 15 - os.text_w(d)), color)
-		os.text_r(r.end.x - 5, ty, d, color)
-		os.hit(hit, b)
-		y += row
+		var hover: bool = os._hover == hit
+		var on: bool = hover or current == spot.pos
+		if hover or (on and shown.is_empty()):
+			shown = spot
+		# (What is at the stop stands in the bar under the map.)
+		var name: String = os.clip(str(spot.title).get_slice(" / ", 0), r.size.x * 0.62)
+		var tag := _free_tag(pin, Vector2(os.text_w(name) + 5, 11), r.grow(-2), road, tags, at_pins)
+		tags.append(tag)
+		os.fill(tag, os.ink() if on else os.glass())
+		os.text_c(tag, name, os.glass() if on else os.ink())
+		os.hit(hit, tag)
+		pins.append([hit, pin, on])
+	# Over the names: a stop is picked on the road as well as by its name.
+	for p in pins:
+		os.fill(Rect2(p[1] - Vector2(3, 3), Vector2(7, 7)))
+		os.fill(Rect2(p[1] - Vector2.ONE * (1 if p[2] else 2), Vector2.ONE * (3 if p[2] else 5)), os.glass())
+		os.hit(p[0], Rect2(p[1] - Vector2(5, 5), Vector2(11, 11)))
 	if current.is_finite():
-		var p := _at(GUIDE.flat(current))
-		os.frame(Rect2(p - Vector2(4, 4), Vector2(9, 9)))
-	var here := _at(me)
-	for j in range(-2, 3):
-		os.fill(Rect2(here.x - 2 + absi(j), here.y + j, 5 - 2 * absi(j), 1), os.ink() if os.blink() else os.mid())
+		var at := _at(GUIDE.flat(current))
+		os.frame(Rect2(at - Vector2(5, 5), Vector2(11, 11)))
+	var here := _at(GUIDE.flat(eye))
+	for j in range(-3, 4):
+		os.fill(Rect2(here.x - 3 + absi(j), here.y + j, 7 - 2 * absi(j), 1), os.ink() if os.blink() else os.mid())
+	if shown.is_empty() and current.is_finite():
+		return os.guide.target
+	return shown
+
+
+## At the right of its pin, over it where the road goes on to the right, else at the left.
+func _free_tag(pin: Vector2, size: Vector2, inside: Rect2, road: PackedVector2Array, tags: Array[Rect2], pins: Array) -> Rect2:
+	var best := Rect2(pin, size)
+	var least := INF
+	var tries := [Vector2(6, -5), Vector2(-5, -17), Vector2(-6 - size.x, -5), Vector2(6, 3), Vector2(6, -13), Vector2(-5, 7)]
+	for i in tries.size():
+		var tried := Rect2((pin + tries[i]).clamp(inside.position, inside.end - size), size)
+		var cost := i * 0.5
+		for t in tags:
+			cost += 100.0 * float(t.intersects(tried))
+		for p in pins:
+			cost += 100.0 * float(tried.intersects(Rect2(p - Vector2(4, 4), Vector2(9, 9))))
+		for n in road.size():
+			cost += float(tried.has_point(road[n]))
+		if cost < least:
+			least = cost
+			best = tried
+	return best
 
 
 func select(i: int) -> void:

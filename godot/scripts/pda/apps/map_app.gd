@@ -1,9 +1,12 @@
 extends "res://scripts/pda/apps/pda_app.gd"
 
 ## Paper survey on the STN glass. Cache the static ink, move only the warden,
-## pin and route. North up, as on the line 380 map.
+## pin and route. North up, as on the line 380 map. Since 22. 12. the paper has nearly the
+## whole glass: the camp, the line and the town are three keys beside it, under it one bar
+## with the place chosen, the arrows step through what waits.
 const PLAN := preload("res://scripts/ui/camp_plan.gd")
 const GUIDE := preload("res://scripts/pda/field_guide.gd")
+const GEO := preload("res://scripts/geo/geo_data.gd")
 const DOTS := ["lamp_post", "bench", "flower_bed", "gnome", "flagpole", "pa_pole", "picnic_table"]
 const HOUSE := ["  #    ", " ### # ", "#######", "#..#..#", "#.##.##", "#######"]
 const TENT := ["  #  ", " ### ", "#.#.#", "#####"]
@@ -20,7 +23,14 @@ const CANVAS := ["    #    ", "   ###   ", "  ###+#  ", " ##.##+# ", "##...##+#"
 const TRAILER := [" #######   ", "##+.##++#  ", "#...##..#  ", "###########", "  #  #     "]
 
 const DETAIL := 2.5
-const CHROME := 90
+## A walk too long for that is shown as close as it fits, down to this; under it the whole plan.
+const DETAIL_MIN := 1.35
+## From here on there is room for the big drawings of the houses.
+const DETAIL_BIG := 2.1
+## The keys beside the paper, and the bar with the place under it.
+const SIDE := 17
+const FOOT := 26
+const MODES := [["camp", "camp", "Camp plan"], ["line", "bus", "Line 380"], ["town", "town", ""]]
 var _area := false
 var _roads := preload("res://scripts/pda/route_380.gd").new()
 var _data := {}
@@ -28,6 +38,8 @@ var _plan := Rect2()
 var _scale := 1.0
 var _tiles := Vector2.ZERO
 var _zoom := false
+## How close `_zoom` is.
+var _detail := DETAIL
 var _focus := Vector2.ZERO
 var _paper: ImageTexture
 var _hash := 0
@@ -69,13 +81,31 @@ func _frame_route() -> void:
 	for point in guide.route:
 		bounds = bounds.expand(_local_cell(point))
 	bounds = bounds.expand(_local_cell(guide.target.pos))
-	var spare := _map_size() - bounds.size * _base_scale() * DETAIL
-	_zoom = spare.x >= 16 and spare.y >= 20
+	var room := _map_size() - Vector2(16, 20)
+	var walk := (bounds.size * _base_scale()).max(Vector2.ONE)
+	var fits := minf(room.x / walk.x, room.y / walk.y)
+	_zoom = fits >= DETAIL_MIN
+	_detail = minf(DETAIL, floorf(fits * 20.0) / 20.0) if _zoom else DETAIL
 	_focus = bounds.get_center() / _tiles
 
 
 func _map_size() -> Vector2:
-	return os.work().size - Vector2(6, CHROME)
+	return os.work().size - Vector2(SIDE + 7, FOOT + 6)
+
+
+func mode() -> String:
+	return "camp" if not _area else "town" if _roads.street else "line"
+
+
+## The place on the paper, or the key under the stylus: a mark alone has no name.
+func title() -> String:
+	var shown := mode()
+	if os._hover.begins_with("mode:"):
+		shown = os._hover.substr(5)
+	for m in MODES:
+		if m[0] == shown and str(m[2]) != "":
+			return os.tr(str(m[2]))
+	return GEO.TOWN
 
 
 func _base_scale() -> float:
@@ -85,7 +115,7 @@ func _base_scale() -> float:
 
 func _paper_if_needed() -> void:
 	# Refresh the expensive layers only when the actual site changed.
-	var stamp := hash([_tiles, _data.lake, _data.trees, _data.buildings, _data.paths, os.lcd, _zoom, os.lit > 0.5])
+	var stamp := hash([_tiles, _data.lake, _data.trees, _data.buildings, _data.paths, os.lcd, _zoom, _detail, os.lit > 0.5])
 	if stamp != _hash or _paper == null:
 		_hash = stamp
 		_bake()
@@ -117,7 +147,8 @@ func _stamp(img: Image, center: Vector2, rows: Array, wash: Color, ink: Color, h
 
 
 func _bake() -> void:
-	_scale = _base_scale() * (DETAIL if _zoom else 1.0)
+	_scale = _base_scale() * (_detail if _zoom else 1.0)
+	var big := _zoom and _detail >= DETAIL_BIG
 	var img := Image.create_empty(roundi(_tiles.x * _scale), roundi(_tiles.y * _scale), false, Image.FORMAT_RGBA8)
 	var glass: Color = os.glass()
 	var ink: Color = os.ink()
@@ -148,8 +179,8 @@ func _bake() -> void:
 	for cell in _data.trees:
 		var p := Vector2i(_cell_rect(cell).get_center())
 		var seed_value := posmod(cell.x * 73 + cell.y * 37 + cell.x * cell.y * 11, 23)
-		if seed_value < 8 or _zoom:
-			_stamp(img, p, TREE if _zoom or seed_value == 0 else PINE, glass, ink, half)
+		if seed_value < 8 or big:
+			_stamp(img, p, TREE if big or seed_value == 0 else PINE, glass, ink, half)
 		else:
 			img.set_pixelv(p, light)
 	# Continuous verges, lighter path through the middle.
@@ -157,7 +188,7 @@ func _bake() -> void:
 		img.fill_rect(_cell_rect(cell).grow(1).intersection(bounds), half)
 	for cell in _data.paths:
 		img.fill_rect(_cell_rect(cell), light)
-		if _zoom and _data.paths[cell]:
+		if big and _data.paths[cell]:
 			img.set_pixelv(_cell_rect(cell).get_center(), ink)
 	_hits.clear()
 	for b in _data.buildings:
@@ -165,22 +196,22 @@ func _bake() -> void:
 		if kind.begins_with("tree_"):
 			continue
 		var p := _px(Vector2(b.at) + Vector2(b.fp) * 0.5)
-		var pattern := LODGE if _zoom else HOUSE
+		var pattern := LODGE if big else HOUSE
 		if kind in DOTS:
 			pattern = ["#"]
 		elif kind.begins_with("tent"):
-			pattern = CANVAS if _zoom else TENT
+			pattern = CANVAS if big else TENT
 		elif kind.begins_with("caravan"):
-			pattern = TRAILER if _zoom else VAN
+			pattern = TRAILER if big else VAN
 		elif kind == "main_building":
-			pattern = DESK if _zoom else OFFICE
+			pattern = DESK if big else OFFICE
 		elif kind == "bonfire":
 			pattern = FIRE
 		elif kind in ["toilet_block", "shower_block"]:
 			pattern = WC
 		elif kind == "sports_field":
 			pattern = ["#######", "#..#..#", "##.#.##", "#..#..#", "#######"]
-		if not _zoom and kind != "main_building" and Vector2(b.fp).x * _scale < 4.5 and pattern == HOUSE:
+		if not big and kind != "main_building" and Vector2(b.fp).x * _scale < 4.5 and pattern == HOUSE:
 			pattern = [" # ", "###", "#.#", "###"]
 		_stamp(img, p, pattern, glass, ink, half)
 		_hits.append([p, b, Rect2(p - Vector2(floorf(pattern[0].length() * 0.5), floorf(pattern.size() * 0.5)), Vector2(pattern[0].length(), pattern.size()))])
@@ -203,38 +234,25 @@ func draw(r: Rect2) -> void:
 	var guide = os.guide
 	var me: Vector3 = os.main._player.global_position
 	var active: bool = not guide.target.is_empty()
-	var space := Rect2(Vector2(3, r.position.y + 16), _map_size())
+	var space := Rect2(r.position + Vector2(3, 3), _map_size())
+	var foot := Rect2(0, r.end.y - FOOT, r.size.x, FOOT)
+	var keys := Rect2(r.end.x - SIDE, space.position.y - 2, SIDE - 2, space.size.y + 4)
+	if _area:
+		var sheet := space.grow(2)
+		var place: Dictionary = _roads.draw(sheet, me, self)
+		# The roads run on past the sheet: its margins over them.
+		os.fill(Rect2(r.position, Vector2(sheet.position.x - r.position.x, r.size.y)), os.glass())
+		os.fill(Rect2(sheet.end.x, r.position.y, r.end.x - sheet.end.x, r.size.y), os.glass())
+		os.fill(Rect2(r.position, Vector2(r.size.x, sheet.position.y - r.position.y)), os.glass())
+		os.frame(sheet)
+		_keys(keys)
+		_footer(foot, me, place)
+		return
+	_keys(keys)
 	var actual := _paper.get_size()
 	_view = Rect2((space.get_center() - space.size.min(actual) * 0.5).floor(), space.size.min(actual))
 	var start := (_focus * actual - _view.size * 0.5).round().clamp(Vector2.ZERO, actual - _view.size)
 	_plan = Rect2(_view.position - start, actual)
-	var north: String = os.tr("N NE E SE S SW W NW").get_slice(" ", 0)
-	os.text(3, r.position.y + 3, north)
-	for i in 4:
-		os.fill(Rect2(12 - i, r.position.y + 4 + i, 1 + i * 2, 1))
-	os.fill(Rect2(12, r.position.y + 8, 1, 3))
-	os.button(Rect2(r.end.x - 49, r.position.y + 1, 47, 13), os.tr("Camp plan") if _area else os.tr("Area map"), "region")
-	if _area:
-		_roads.draw(r, me, self)
-		return
-	# Keep both the ruler and its legend clear of the zoom key on a 104 px LCD.
-	var ruler := Rect2(17, r.position.y + 1, r.end.x - 86, 13)
-	var units := _scale / float(os.main.grid_manager.tile_size)
-	for metres in [20, 10, 5, 2, 1]:
-		var span := roundf(float(metres) * units)
-		var legend := "%dm" % metres
-		if span + 1 > ruler.size.x or os.text_w(legend) > ruler.size.x:
-			continue
-		var left := floorf(ruler.get_center().x - span * 0.5)
-		os.fill(Rect2(left, ruler.position.y + 3, span, 1))
-		for x in [left, left + span]:
-			os.fill(Rect2(x, ruler.position.y + 1, 1, 3))
-		os.text_c(Rect2(ruler.position + Vector2(0, 4), Vector2(ruler.size.x, 9)), legend)
-		break
-	if _view.position.y >= space.position.y + 13:
-		var legend_box := Rect2(2, space.position.y, r.size.x - 4, _view.position.y - space.position.y - 2)
-		os.text_c(legend_box, os.clip(_data.title, legend_box.size.x - 2))
-	os.button(Rect2(r.end.x - 67, r.position.y + 1, 16, 13), "-" if _zoom else "+", "zoom")
 	os.frame(_view.grow(2))
 	os.draw_texture_rect_region(_paper, _view, Rect2(start, _view.size))
 	# The OS owns press/release, so a drag never also drops a pin.
@@ -275,7 +293,19 @@ func draw(r: Rect2) -> void:
 		_arrow(here, Vector2(sin(ang), -cos(ang)))
 	if active and _view.has_point(_world(guide.target.pos)):
 		_flag(_clip(_world(guide.target.pos), 4))
-	_footer(Rect2(1, _view.end.y + 5, r.size.x - 2, r.end.y - _view.end.y - 6), me)
+	_footer(foot, me, guide.target)
+
+
+## The camp, the line, the town; the zoom at the foot of them.
+func _keys(r: Rect2) -> void:
+	var y := r.position.y
+	for m in MODES:
+		if m[0] == "town" and os.main._interior_manager.town_trip() == null:
+			continue
+		os.key_button(Rect2(r.position.x, y, r.size.x, 15), str(m[1]), "mode:" + str(m[0]), mode() == m[0])
+		y += 17
+	if not _area:
+		os.button(Rect2(r.position.x, r.end.y - 15, r.size.x, 15), "-" if _zoom else "+", "zoom")
 
 
 ## Match the number on the key and the booking. Keep the numbers on the
@@ -357,52 +387,51 @@ func _flag(p: Vector2) -> void:
 	os.fill(Rect2(p.x - 2, p.y, 5, 1))
 
 
-func _footer(r: Rect2, eye: Vector3) -> void:
+## The place chosen (or, on the line and in the town, the one under the stylus): how far, a
+## line about it, which way. The arrows go through what waits in the camp.
+func _footer(r: Rect2, eye: Vector3, place: Dictionary) -> void:
+	os.fill(r, os.glass())
 	var target: Dictionary = os.guide.target
-	var y := r.position.y
-	if target.is_empty():
-		_arrow(Vector2(8, y + 6), Vector2(0.55, -0.84))
-		os.text(16, y + 2, os.tr("Your position"))
-		os.text(7, y + 14, "!")
-		os.text(16, y + 14, os.tr("Needs attention"))
-		os.hline(2, r.end.x - 2, y + 25, os.mid())
-		os.text(3, y + 28, os.clip(os.tr("Tap to set a pin."), r.size.x - 4))
-		os.button(Rect2(1, r.end.y - 14, r.size.x, 14), os.tr("Notifications"), "app:inbox")
-		return
-	var distance := roundi(GUIDE.flat(eye).distance_to(GUIDE.flat(target.pos)))
-	var d := "%d m" % distance
-	os.fill(Rect2(1, y, r.size.x, 12))
-	os.text(3, y + 2, os.clip(target.title, r.size.x - os.text_w(d) - 9), os.glass())
-	os.text_r(r.end.x - 2, y + 2, d, os.glass())
-	var lines: Array = os.wrap(str(target.detail), r.size.x - 4)
-	os.hit("frame", Rect2(1, y, r.size.x, 12))
-	var compass: PackedStringArray = os.tr("N NE E SE S SW W NW").split(" ")
-	var dir := posmod(roundi(GUIDE.bearing(os.guide.aim(eye) - eye) / (PI / 4.0)), 8)
-	var heading: String = compass[dir] if distance > 3 else os.tr("HERE")
+	var y := r.position.y + 1
+	var bar := Rect2(2, y, r.size.x - 4, 13)
 	var choices: Array[String] = []
 	for live in os.guide.live.values():
 		if live.pos.is_finite():
 			choices.append(live.id)
 	var current := choices.find(target.get("id", ""))
-	if current >= 0 and choices.size() > 1:
+	if not choices.is_empty() and not (current >= 0 and choices.size() == 1):
 		# Include the actual IDs in the hit areas. If somebody finishes the job
 		# between press and release the stylus must not select its new neighbour.
-		var row := Rect2(1, r.end.y - 29, 21, 14)
-		os.button(row, "<", "pick:" + choices[current - 1])
-		row.position.x = r.end.x - row.size.x
-		os.button(row, ">", "pick:" + choices[(current + 1) % choices.size()])
-		os.text_c(Rect2(23, row.position.y, r.size.x - 44, 14), "%d/%d  %s" % [current + 1, choices.size(), heading])
-	else:
-		os.hline(2, r.end.x - 2, r.end.y - 29, os.mid())
-		os.text(3, r.end.y - 26, os.tr("Heading"))
-		os.text_r(r.end.x - 3, r.end.y - 26, heading)
-	var available := maxi(0, floori((r.size.y - 43) / 9))
-	for i in mini(lines.size(), available):
-		var more := i == available - 1 and lines.size() > available
-		os.text(3, y + 14 + i * 9, os.clip(str(lines[i]) + ("..." if more else ""), r.size.x - 4))
-	var w := floorf(r.size.x * 0.46)
-	os.button(Rect2(1, r.end.y - 14, w, 14), os.tr("Alerts"), "calls")
-	os.button(Rect2(w + 2, r.end.y - 14, r.size.x - w - 1, 14), os.tr("Clear pin"), "clear")
+		var n := choices.size()
+		os.button(Rect2(2, y, 14, 13), "<", "pick:" + choices[posmod(current - 1, n) if current >= 0 else n - 1])
+		os.button(Rect2(r.end.x - 16, y, 14, 13), ">", "pick:" + choices[(current + 1) % n])
+		bar = Rect2(17, y, r.size.x - 34, 13)
+	if place.is_empty():
+		# What the arrows go through, and whose land it is.
+		if not choices.is_empty():
+			os.text_c(bar, "%s  %d" % [os.tr("To do"), choices.size()], os.ink())
+		os.text_c(Rect2(2, y + 14, r.size.x - 4, 10), os.clip(str(_data.title), r.size.x - 6), os.dim())
+		return
+	var chosen: bool = not target.is_empty() and place.pos == target.pos
+	var ink: Color = os.glass() if chosen else os.ink()
+	var distance := roundi(GUIDE.flat(eye).distance_to(GUIDE.flat(place.pos)))
+	var d := "%d m" % distance
+	if chosen:
+		os.fill(bar)
+		if not _area:
+			os.hit("frame", bar)
+	os.text(bar.position.x + 3, y + 3, os.clip(str(place.title), bar.size.x - os.text_w(d) - 10), ink)
+	os.text_r(bar.end.x - 3, y + 3, d, ink)
+	var right := r.end.x - 3
+	y += 15
+	if chosen:
+		os.button(Rect2(r.end.x - 13, y - 1, 11, 11), "x", "clear")
+		var compass: PackedStringArray = os.tr("N NE E SE S SW W NW").split(" ")
+		var dir := posmod(roundi(GUIDE.bearing(os.guide.aim(eye) - eye) / (PI / 4.0)), 8)
+		var heading: String = compass[dir] if distance > 3 else os.tr("HERE")
+		os.text_r(r.end.x - 17, y + 1, heading)
+		right = r.end.x - 21 - os.text_w(heading)
+	os.text(3, y + 1, os.clip(str(place.get("note", place.get("detail", ""))), right - 3), os.dim())
 
 
 func _select(entry: Dictionary) -> void:
@@ -471,6 +500,7 @@ func wheel(direction: int, p: Vector2) -> void:
 		return
 	if _view.has_point(p) and _zoom == (direction > 0):
 		_zoom = not _zoom
+		_detail = DETAIL
 		if _zoom:
 			_focus = (p - _plan.position) / _plan.size
 		_paper_if_needed()
@@ -502,12 +532,11 @@ func drag(p: Vector2) -> void:
 
 
 func press(id: String) -> void:
-	if id == "region":
-		_area = not _area
+	if id.begins_with("mode:"):
+		_area = id != "mode:camp"
 		if _area:
 			_roads.open()
-	elif id == "street":
-		_roads.street = not _roads.street
+			_roads.street = id == "mode:town"
 	elif id.begins_with("area:"):
 		_roads.select(int(id.substr(5)))
 	elif id == "paper" and not _dragged:
@@ -515,9 +544,8 @@ func press(id: String) -> void:
 		# or select another job which took its place.
 		if _pressed_mark == _mark_at(_grab):
 			tap(_grab)
-	elif id == "calls":
-		os.app_node("inbox").show_call(str(os.guide.target.get("message", os.guide.target.get("id", ""))))
 	elif id.begins_with("pick:"):
+		_area = false
 		_select(os.guide.resolve(id.substr(5)))
 	elif id == "frame" and not os.guide.target.is_empty():
 		_frame_route()
@@ -528,4 +556,5 @@ func press(id: String) -> void:
 		var point: Vector3 = os.guide.target.get("pos", os.main._player.global_position)
 		_focus = _local_cell(point) / _tiles
 		_zoom = not _zoom
+		_detail = DETAIL
 		_paper_if_needed()

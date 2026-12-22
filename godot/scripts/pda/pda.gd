@@ -5,35 +5,46 @@ extends CanvasLayer
 ## comes and goes with it, scripts/ui/inventory.gd sets `force_open`), its stylus the mouse,
 ## you walk slower, the camp goes on. Its system and apps are scripts/pda/pda_os.gd and
 ## scripts/pda/apps/. A message (hud_manager.push_pager -> `notify`) with the PDA away makes
-## it buzz in your pocket and a small picture of it blink in the corner until you look. At
-## night its backlight is on.
+## it buzz in your pocket and what it is about stand in the corner until you look
+## (pocket_mark.gd). At night its backlight is on.
 ##
-## The hand is Grok's (tools/artgen/pda_art.py, approved 24. 11.), drawn at the HUD's whole
-## pixel scale; the screen in it is SCREEN, two screen pixels to each of its own. The bag
-## opens on the right of the screen with it (inventory._origin).
+## The hand is a picture (tools/artgen/pda_art.py; since 22. 12. the short device, Richard:
+## "zvedly pda hrozne velky"), drawn at the HUD's whole pixel scale; the screen in it is SCREEN.
+## It is held low in the left corner: the status bar stays readable over the wrist, the middle
+## of the view stays free. The bag opens on the right of the screen with it (inventory._origin).
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
+## hud_manager.gd's STATUS_WARN: from here on a message wants something of you.
+const WARN := 2
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
 const OS_SCRIPT = preload("res://scripts/pda/pda_os.gd")
 const HAND_TEX := "res://assets/textury/hands/pda.png"
-const ICONS := "res://assets/textury/pda/icons.png"
-## The screen in the hand's picture (tools/artgen/pda_art.py prints it).
-const SCREEN := Rect2(233, 135, 69, 160)
-## The device's top edge in the picture (its top is kept on the screen, the buttons below
-## the glass may go off the bottom).
-const DEVICE_TOP := 85.0
+const MARK := preload("res://scripts/pda/pocket_mark.gd")
+const HANDS = preload("res://scripts/ui/hands.gd")
+## The glass in the hand's picture and the device's top edge (tools/artgen/pda_art.py prints both).
+const SCREEN := Rect2(151, 86, 84, 108)
+const DEVICE_TOP := 69.0
+## The backlight on the plastic and the fingers (Richard 22. 12.: at night only the glowing
+## screen and the hand faintly in its light, more of it under a lamp): the colour right at the
+## glass, and how many of the picture's pixels it reaches.
+const GLOW := Color(0.17, 0.33, 0.15)
+const GLOW_REACH := 74.0
+## The place's light (hands.gd) under which the backlight comes on by day too, and goes off again.
+const DARK_UNDER := 0.38
+const DARK_OVER := 0.5
+## The glass without its backlight takes the place's light, never below this.
+const GLASS_MIN := 0.82
+## What of the device stays over the status bar under the glass: its buttons.
+const BUTTONS_H := 21.0
+## The middle of the glass across the view.
+const AT_X := 0.24
 ## Never smaller than this: under it the glass is too narrow to read (a 720p window's client
 ## area is 681 high, where the HUD itself goes down to 2).
 const MIN_SCALE := 3
-## Screen pixels to one of the glass's.
-const LCD_PX := 2
 ## Up and down: seconds, eased out (nothing springs back at the end).
 const SLIDE_SEC := 0.18
 ## How fast you walk with it up.
 const WALK_K := 0.6
-## How long the small picture blinks after a buzz, and its blink.
-const BLINK_SEC := 14.0
-const BLINK_PERIOD := 0.45
 ## (ElevenLabs, tools/audiogen/prompts_pda.tsv, normalized to -23 LUFS.)
 const SOUNDS := {
 	"buzz": ["res://assets/sfx/pda/buzz.mp3", 2.0],
@@ -49,19 +60,21 @@ var force_open := false
 
 var _k := 0.0
 var _scale := 3
-var _built_for := Vector2.ZERO
+var _built_for := Vector3.ZERO
 var _root: Control
 var _hand: TextureRect
 var _os: Control
-var _blink: TextureRect
-var _blink_shadow: TextureRect
-var _blink_left := 0.0
-var _blink_t := 0.0
+var _mark: Control
+var _hands: Node
+var _in_dark := false
 var _streams := {}
 var _player_sfx: AudioStreamPlayer
 var _was_up := false
 var _last_buzz_ms := -100000
 var _last_beep_ms := -100000
+## What is unread, counted four times a second while the PDA is in the pocket.
+var _news := 0
+var _news_left := 0.0
 
 
 func setup(main_node: Node) -> void:
@@ -74,7 +87,7 @@ func _ready() -> void:
 	layer = 97
 	_root = Control.new()
 	_root.name = "PdaRoot"
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.clip_contents = true
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_hand = TextureRect.new()
@@ -89,22 +102,10 @@ func _ready() -> void:
 	_os.main = main
 	_os.set_sounds(play)
 	_hand.add_child(_os)
-	# The small picture in the corner after a buzz: the messages' bell off the PDA's own sheet.
-	_blink = TextureRect.new()
-	_blink.name = "Buzzed"
-	_blink.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_blink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_blink.visible = false
-	_blink.texture = _bell()
-	_blink.modulate = RETRO_UI.C_AMBER
-	_blink_shadow = TextureRect.new()
-	_blink_shadow.texture = _blink.texture
-	_blink_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_blink_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_blink_shadow.modulate = Color(0, 0, 0, 0.85)
-	_blink_shadow.visible = false
-	add_child(_blink_shadow)
-	add_child(_blink)
+	_mark = MARK.new()
+	_mark.name = "Buzzed"
+	_mark.visible = false
+	add_child(_mark)
 	_player_sfx = AudioStreamPlayer.new()
 	_player_sfx.bus = "Sfx" if AudioServer.get_bus_index("Sfx") >= 0 else "Master"
 	add_child(_player_sfx)
@@ -115,31 +116,18 @@ func _ready() -> void:
 	_root.visible = false
 
 
-## The messages' bell off the PDA's sheet, white (tinted by `modulate`: the sheet is ink).
-func _bell() -> Texture2D:
-	if not ResourceLoader.exists(ICONS):
-		return null
-	var img: Image = (load(ICONS) as Texture2D).get_image()
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	var bell := img.get_region(Rect2i(32, 0, 32, 32))
-	for y in 32:
-		for x in 32:
-			bell.set_pixel(x, y, Color(1, 1, 1, bell.get_pixel(x, y).a))
-	return ImageTexture.create_from_image(bell)
-
-
-## A message for the warden (hud_manager.push_pager): into the inbox; with the PDA away it
-## buzzes and its picture blinks in the corner.
+## A message for the warden (hud_manager.push_pager): among the messages; with the PDA away it
+## buzzes and what it is about stands in the corner. What only tells of something buzzes softly.
 func notify(text: String, kind: int, group := "", link := "") -> void:
 	var inbox = _os.app_node("inbox")
 	if inbox == null:
 		return
 	if group == "mail" and link.is_empty():
 		link = "desk"
-	inbox.add(text, kind, group, _os.clock_text(), link)
-	_signal_notice()
+	var about: Dictionary = _os.guide.live_entry(link)
+	var icon := str(about.get("icon", group if group != "" else "inbox"))
+	inbox.add(text, kind, group, _os.clock_text(), link, icon)
+	_signal_notice(icon, kind >= WARN or not about.is_empty())
 
 
 func reset_notices() -> void:
@@ -147,19 +135,18 @@ func reset_notices() -> void:
 	_os.guide.live.clear()
 	_os.guide.clear()
 	_os.app_node("inbox").messages.clear()
-	_blink_left = 0.0
-	_blink.visible = false
-	_blink_shadow.visible = false
+	_mark.visible = false
 
 
 func sync_notices(rows: Array, arrivals: Array, post: Dictionary, van: Dictionary) -> void:
 	if _os.guide.sync(main, rows, arrivals, post, van, _os.clock_text()):
-		_signal_notice()
+		var first: Dictionary = _os.guide.news[0]
+		_signal_notice(str(first.icon), first.group == "now")
 	elif _root.visible:
 		_os.queue_redraw()
 
 
-func _signal_notice() -> void:
+func _signal_notice(icon: String, pressing: bool) -> void:
 	if _root.visible and _k > 0.5:
 		_os.queue_redraw()
 		# A pager line and the half-second refresh can describe the same call.
@@ -168,17 +155,18 @@ func _signal_notice() -> void:
 			_last_beep_ms = now
 			play("beep")
 		return
-	buzz()
-	_blink_left = BLINK_SEC
+	_news_left = 0.0
+	buzz(pressing)
+	_mark.ring(icon)
 
 
 ## The buzz in your pocket: once for a message and its page (hud_manager.page) together.
-func buzz() -> void:
+func buzz(pressing := true) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_buzz_ms < 800:
 		return
 	_last_buzz_ms = now
-	play("buzz")
+	play("buzz" if pressing else "buzz_short")
 
 
 func play(sound: String) -> void:
@@ -204,22 +192,24 @@ func _process(delta: float) -> void:
 	_root.visible = _k > 0.0
 	if want and not _was_up:
 		play("up")
-		if _blink_left > 0.0 and _os.app_node("inbox").unread() > 0:
-			_os.open_app("inbox")
+		_os.raised()
+	elif _was_up and not want:
+		_os.lowered()
 	_was_up = want
-	_tick_blink(delta)
+	_tick_mark(delta)
 	_walk_slow()
 	if not _root.visible:
 		return
 	_layout()
 	var e := 1.0 - pow(1.0 - _k, 3.0)
 	var full_y := float(_hand.get_meta("up_y", 0.0))
-	_hand.position.y = roundf(lerpf(get_viewport().get_visible_rect().size.y + 8.0, full_y, e))
+	_hand.position.y = roundf(lerpf(_root.size.y - DEVICE_TOP * float(_scale), full_y, e))
+	_light_up()
 	if was != _k and _k >= 1.0:
 		_os.queue_redraw()
 	if _k >= 1.0:
 		_os.tick(delta)
-		# The glass's backlight: on at night, off by day (eased, it is a lamp).
+		# The glass's backlight: on at night and in the dark (eased, it is a lamp).
 		var lit_to := 1.0 if _is_dark() else 0.0
 		if not is_equal_approx(_os.lit, lit_to):
 			_os.lit = move_toward(_os.lit, lit_to, delta * 2.0)
@@ -229,54 +219,56 @@ func _process(delta: float) -> void:
 			HandCursor.want(HandCursor.STYLUS, self)
 
 
-## Placed for the window: the HUD's pixel scale, the glass as many of its own pixels as two
-## screen pixels each give, the hand right of the bag, the screen near the top.
+## Placed for the window: the HUD's pixel scale, the glass in whole pixels of its own (two to
+## one at 720p, three at 1080p: the same size of writing), the buttons under it on the status
+## bar's edge, the wrist behind the bar.
 func _layout() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	if vp == _built_for or _hand.texture == null:
+	var bar := _bar_height()
+	if Vector3(vp.x, vp.y, bar) == _built_for or _hand.texture == null:
 		return
-	_built_for = vp
+	_built_for = Vector3(vp.x, vp.y, bar)
 	_scale = maxi(MIN_SCALE, RETRO_UI.ui_scale(vp.y, vp.x))
-	var tex_size := _hand.texture.get_size()
-	_hand.size = tex_size * float(_scale)
-	# Left of the screen's middle (the bag opens on the right with it).
-	var screen_px := SCREEN.size * float(_scale)
-	var x := vp.x * 0.30 - SCREEN.get_center().x * float(_scale)
-	var top := maxf(12.0, minf((SCREEN.position.y - DEVICE_TOP + 3.0) * float(_scale), vp.y - screen_px.y - 12.0))
-	_hand.position.x = roundf(x)
-	_hand.set_meta("up_y", roundf(top - SCREEN.position.y * float(_scale)))
-	_os.lcd = Vector2i(int(screen_px.x) / LCD_PX, int(screen_px.y) / LCD_PX)
-	_os.position = SCREEN.position * float(_scale) + ((screen_px - Vector2(_os.lcd * LCD_PX)) * 0.5).floor()
+	var k := float(_scale)
+	_root.position = Vector2.ZERO
+	_root.size = Vector2(vp.x, vp.y - bar)
+	_hand.size = _hand.texture.get_size() * k
+	_hand.position.x = roundf(vp.x * AT_X - SCREEN.get_center().x * k)
+	var up_y := _root.size.y - (SCREEN.end.y + BUTTONS_H) * k
+	_hand.set_meta("up_y", roundf(maxf(up_y, 8.0 - DEVICE_TOP * k)))
+	var lcd_px := maxi(2, roundi(k * 2.0 / 3.0))
+	var glass := SCREEN.size * k
+	_os.lcd = Vector2i(int(glass.x) / lcd_px, int(glass.y) / lcd_px)
+	_os.position = SCREEN.position * k + ((glass - Vector2(_os.lcd * lcd_px)) * 0.5).floor()
 	_os.size = Vector2(_os.lcd)
-	_os.scale = Vector2(LCD_PX, LCD_PX)
+	_os.scale = Vector2(lcd_px, lcd_px)
 	_os.queue_redraw()
-	# The buzz's picture: in the bottom left corner, over the status bar.
+	var px := float(RETRO_UI.ui_scale(vp.y, vp.x))
+	_mark.place(Vector2(4.0 * px, vp.y - bar - 4.0 * px), px)
+
+
+## The status bar's, while there is one (indoors there is none).
+func _bar_height() -> float:
 	var hud = main.get("_hud_manager") if main != null else null
-	var bar_h: float = float(hud.call("get_bar_height_px")) if hud != null and hud.has_method("get_bar_height_px") else 0.0
-	var bs := float(maxi(1, RETRO_UI.ui_scale(vp.y, vp.x) - 1))
-	_blink.size = Vector2(32, 32) * bs
-	_blink.position = Vector2(8.0 * bs, vp.y - bar_h - _blink.size.y - 4.0 * bs)
-	_blink_shadow.size = _blink.size
-	_blink_shadow.position = _blink.position + Vector2(bs, bs)
+	if hud == null or not hud.has_method("get_bar_height_px") or hud.get("_world_visible") == false:
+		return 0.0
+	return float(hud.call("get_bar_height_px"))
 
 
-func _tick_blink(delta: float) -> void:
-	if _blink_left <= 0.0 or _k > 0.5:
-		if _blink.visible:
-			_blink.visible = false
-			_blink_shadow.visible = false
-		if _k > 0.5:
-			_blink_left = 0.0
+## In the corner while anything is unread and the PDA is in the pocket.
+func _tick_mark(delta: float) -> void:
+	if _k > 0.0 or not _world_hud_up():
+		_mark.visible = false
+		_news_left = 0.0
 		return
-	_blink_left -= delta
-	_blink_t += delta
-	var on := fmod(_blink_t, BLINK_PERIOD * 2.0) < BLINK_PERIOD and _blink_left > 0.0 and _world_hud_up()
-	if on != _blink.visible:
-		_blink.visible = on
-		_blink_shadow.visible = on
-		if on:
-			_built_for = Vector2.ZERO
-			_layout()
+	_news_left -= delta
+	if _news_left <= 0.0:
+		_news_left = 0.25
+		_news = _os.unread()
+		_mark.set_count(_news)
+	_mark.visible = _news > 0
+	if _mark.visible:
+		_layout()
 
 
 func _world_hud_up() -> bool:
@@ -296,11 +288,29 @@ func _allowed() -> bool:
 
 
 func _is_dark() -> bool:
-	var gm = INSTANCE.guests(main) if main != null else null
-	if gm == null:
-		return false
-	var h := int(gm.get("_last_known_hour"))
-	return h >= 20 or h < 6
+	var minute: int = _os.minute_of_day()
+	return _in_dark or minute >= 20 * 60 or minute < 6 * 60
+
+
+## The hand and the device in the light of the place, as everything else in your hands
+## (hands.gd: the sky, a lamp post, the room, your torch), and in the glass's own.
+func _light_up() -> void:
+	if _hands == null or not is_instance_valid(_hands):
+		_hands = HANDS.of(self)
+		if _hands == null:
+			return
+		var m: ShaderMaterial = _hands.material.duplicate()
+		m.set_shader_parameter("glow_box", Vector4(SCREEN.position.x, SCREEN.position.y, SCREEN.end.x, SCREEN.end.y))
+		m.set_shader_parameter("glow_reach", GLOW_REACH)
+		_hand.material = m
+	var mat := _hand.material as ShaderMaterial
+	mat.set_shader_parameter("light", _hands.material.get_shader_parameter("light"))
+	mat.set_shader_parameter("glow", Vector3(GLOW.r, GLOW.g, GLOW.b) * float(_os.lit))
+	var place: Color = _hands.light_raw
+	var bright := place.get_luminance()
+	_in_dark = bright < (DARK_OVER if _in_dark else DARK_UNDER)
+	var day := Color(maxf(place.r, GLASS_MIN), maxf(place.g, GLASS_MIN), maxf(place.b, GLASS_MIN))
+	_os.modulate = day.lerp(Color.WHITE, float(_os.lit))
 
 
 ## The arrows for the snake while it is up (W A S D keep walking you).

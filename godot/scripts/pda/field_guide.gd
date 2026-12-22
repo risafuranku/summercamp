@@ -8,6 +8,7 @@ const GEO := preload("res://scripts/geo/geo_data.gd")
 const PLAN := preload("res://scripts/ui/camp_plan.gd")
 
 var live := {}
+var news: Array = []
 var target := {}
 var route := PackedVector3Array()
 var _last_cell := Vector2i(-999, -999)
@@ -85,19 +86,26 @@ func _entry(row: Dictionary) -> Dictionary:
 			detail = _join(tr("Booked"), detail)
 	if n > 0:
 		title += " (%d)" % n
-	return {"id": id, "title": title, "detail": _detail(row, detail), "pos": pos,
-		"left": float(row.get("left", -1.0)), "fix": str(row.get("fix", "")), "stage": kind}
+	detail = _detail(row, detail)
+	return {"id": id, "title": title, "detail": detail, "pos": pos,
+		"left": float(row.get("left", -1.0)), "fix": str(row.get("fix", "")), "stage": kind,
+		"icon": "fix" if row.has("fix") and row.cat == "work" else kind,
+		"group": "now" if str(row.get("who", "")) == "" else "taken", "when": "", "note": detail}
 
 
 func _arrival(a: Dictionary) -> Dictionary:
 	var here := bool(a.at_gate)
 	var head := tr("Reception") if here else tr("On the way")
 	var mins := int(a.patience_left if here else a.minutes)
-	var detail := "%s %d min" % [head, mins]
+	var rooms: Array[String] = []
 	for room in a.rooms:
-		detail = _join(detail, str(room.label) + ("" if room.ready else "!"))
+		rooms.append(tr(str(room.label)))
+	var beds := ", ".join(rooms)
+	var detail := _detail(a, _join("%s %d min" % [head, mins], beds))
 	return {"id": "guest:%d" % int(a.id), "title": "%s (%d)" % [str(a.name), int(a.party_size)],
-		"detail": _detail(a, detail), "pos": _desk(), "stage": head}
+		"detail": detail, "pos": _desk(), "stage": head, "icon": "guest", "left": -1.0,
+		"group": "coming" if not here else "now" if str(a.get("who", "")) == "" else "taken",
+		"when": "" if here else "%d min" % mins, "note": detail if here else beds}
 
 
 func _delivery(id: String, row: Dictionary) -> Dictionary:
@@ -107,12 +115,17 @@ func _delivery(id: String, row: Dictionary) -> Dictionary:
 		detail = tr("Tomorrow")
 	elif row.has("today"):
 		detail = tr("Today")
+	var who := str(row.get("who", ""))
 	return {"id": id, "title": tr("Post" if id == "post" else "Wholesaler"),
-		"detail": _detail(row, detail), "pos": _desk(), "stage": detail, "left": float(row.left)}
+		"detail": _detail(row, detail), "pos": _desk(), "stage": detail, "left": float(row.left),
+		"icon": str(row.icon), "group": "coming" if not at_desk else "now" if who == "" else "taken",
+		"when": detail if row.has("tomorrow") or row.has("today") else "", "note": _detail(row, "")}
 
 
 ## Keep unread state across changes to the countdown or the number of people.
-## The courier reaching the desk, or making a cleaned bed, is a new stage.
+## The courier reaching the desk, or making a cleaned bed, is a new stage. What somebody on
+## shift sees to from the start is on the board and says nothing (22. 12.); left to the warden
+## later it is news then, once. `news`: what the last sync brought, the most pressing first.
 func sync(main: Node, rows: Array, arrivals: Array, post: Dictionary, van: Dictionary, now: String) -> bool:
 	_main = main
 	var entries: Array = []
@@ -128,15 +141,20 @@ func sync(main: Node, rows: Array, arrivals: Array, post: Dictionary, van: Dicti
 	for a in arrivals:
 		if not a.at_gate:
 			entries.append(_arrival(a))
-	var fresh := false
+	news = []
 	var next := {}
 	for item in entries:
 		var old: Dictionary = live.get(item.id, {})
-		var changed: bool = old.get("stage") != item.stage
-		item["read"] = not changed and old.get("read", false)
-		item["at"] = now if changed else old.at
-		fresh = fresh or changed
+		var moved: bool = old.get("stage") != item.stage
+		var told: bool = old.get("told", false) and not moved
+		var tell: bool = not told and item.group != "taken"
+		item["told"] = told or tell
+		item["read"] = not tell and (moved or old.get("read", false))
+		item["at"] = now if moved or tell else old.at
+		if tell:
+			news.append(item)
 		next[item.id] = item
+	news.sort_custom(func(a, b): return a.group == "now" and b.group != "now")
 	live = next
 	if target.has("supply"):
 		if resolve(str(target.supply)).is_empty():
@@ -149,7 +167,7 @@ func sync(main: Node, rows: Array, arrivals: Array, post: Dictionary, van: Dicti
 			_follow(update, str(target.get("message", "")))
 	if not target.is_empty():
 		_trace()
-	return fresh
+	return not news.is_empty()
 
 
 ## A repair can be announced by its site before the board assigns its row.

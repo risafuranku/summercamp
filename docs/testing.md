@@ -84,6 +84,7 @@ python godot/tools/dev_coop.py [OUT_DIR]    # developer mode for two: the host's
 python godot/tools/sponsor_coop.py [OUT_DIR] # a sponsor for two: the other accepts the letter (the deal in the host's camp), the host builds the board, the deal and the brewery's poster on both
 python godot/tools/tour_coop.py [OUT_DIR]   # the week's tour for two: the host's letter in the other's CampMail, accepted there, booked in the host's camp on the 380, come on both
 python godot/tools/goals_coop.py [OUT_DIR]  # a camp's goals for two: the till's goal met on the host is met and celebrated on the other machine
+python godot/tools/lamps_coop.py [OUT_DIR] [--headless]  # the camp's lamps for two: at dusk and after a power cut the same lamps catch in the same order on both machines, within a second
 python godot/tools/plot_coop.py [OUT_DIR]   # a sandbox's land for two: the other has the host's plot, buys a strip (the host pays, grown on both), a cabin off it is turned down
 python godot/tools/box_coop.py [OUT_DIR]    # the van's boxes for two: the other takes the host's pub's box (the host cannot then), carries it in: on the host's shelves, gone on both
 python godot/tools/books_coop.py [OUT_DIR]  # read the inspection in English and Czech, resume, race two orders for one shelf and pay one fee
@@ -197,7 +198,7 @@ Scenario `bookingcard` (24. 11.): a letter from each kind of guest and a temptin
 CampMail, each card shot on the CRT (`card_*.png`); with `--lang=cs` the Czech, which wraps
 more. The card must show no scrollbar.
 
-Scenario `pda` (24. 11.): a message buzzing in with the PDA away (the bell in the corner), the
+Scenario `pda` (24. 11.): a message buzzing in with the PDA away (its picture in the corner), the
 PDA up and each app (home, messages, plan, tasks, clock, snake), the backlight at night, down,
 and with the bag as TAB opens it (the bag on the right). Scenario `pa_pole`: a PA pole built by
 the office, seen by day, from afar and at night; `PA` evals say it plays the reception's set, and
@@ -251,7 +252,9 @@ Useful steps for the new loops: `topdown` (a camera above the camp, no fog), `op
 GuestManager method: `eval` cannot reach autoloads), `prep_all`. Steps include `build`, `book`, `hours`, `player`, `money`, `press`,
 `condition`, `break`, `look_at_enemy`, `crt_screen` (saves the terminal's own frame),
 `eval` (Expression against Main; autoload names are not reachable from it).
-Check visual changes at 1280x720 **and** 1920x1080.
+Check visual changes at 1280x720 **and** 1920x1080. For the second add `--full-hd` after `--`: a small or
+hidden desktop cuts `--resolution 1920x1080` to 720p without a word (22. 12.: 274 pictures, all of them
+1280x720). The log says `SHOT DRIVER canvas ... window ...`; look at a picture's size too.
 
 **Tuning a look: one boot, many tries** (22. 12.): `-- --steps=FIRST.json --follow=NEXT.json` keeps
 the game up after the first steps and runs NEXT.json each time it is written (`[]` ends it, so do
@@ -331,15 +334,15 @@ and timeouts as well as `SHOT DRIVER: done`. Use separate output folders.
 - The default route opens a card, checks the pin and route, changes a live location,
   resolves it, drops a manual pin, resets the session and opens a busy camp plan.
   Check the whole route on the LCD, cycle to the next call, zoom out, reframe, then
-  return to the correct page in the inbox. Try approaches to a blocked door from all four sides.
+  return to the correct page of the board by its key. Try approaches to a blocked door from all four sides.
   Look for FIELD pan 4/4 (four consecutive frames without rebuilding the paper),
   immediate reversal at the boundary, and a fast press and release with no motion event.
-  Two simultaneous parties and a lamp should produce three journal rows and three
-  unread calls. The selected party must survive a countdown change, return to its
-  journal page after sixteen new messages and lose the pin when only that party checks in.
+  Two simultaneous parties and a lamp should produce three messages and three
+  unread in all. A job the staff has in hand is silent, left to the warden it buzzes once. The selected party must survive a countdown change, return to its
+  message's page after sixteen new ones and lose the pin when only that party checks in.
 - Add `--town` for the 380. At the morning stop the local map has six targets and
   the public bus leaves at 10:22. Pick the motel label, check the pavement route,
-  switch to the regional list and check the stop. The rest covers receipt correction
+  switch to the line and check the stop. The rest covers receipt correction
   and payment with one fast coin click followed by automatic counting. The pocket
   shot has one slot for three items. Restore the bag before returning the middle
   item, then check both delivered items and the exact debit. The pump test switches

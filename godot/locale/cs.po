@@ -34597,9 +34597,6 @@ msgstr "Vyhodit"
 msgid "Expected"
 msgstr "Na cestě"
 
-msgid "Active"
-msgstr "V kempu"
-
 msgid "Developer mode"
 msgstr "Vývojářský režim"
 
@@ -34989,11 +34986,6 @@ msgstr "PŘESNOST"
 msgid "Notifications"
 msgstr "Hlášení"
 
-msgid "Journal"
-msgstr "Zprávy"
-
-msgid "All clear."
-msgstr "Vše vyřešeno."
 
 msgid "N NE E SE S SW W NW"
 msgstr "S SV V JV J JZ Z SZ"
@@ -35001,26 +34993,20 @@ msgstr "S SV V JV J JZ Z SZ"
 msgid "HERE"
 msgstr "TADY"
 
-msgid "Your position"
-msgstr "Vaše poloha"
+msgid "To do"
+msgstr "K vyřízení"
 
-msgid "Needs attention"
-msgstr "K vyřešení"
+msgid "In hand"
+msgstr "Už se řeší"
 
-msgid "Tap to set a pin."
-msgstr "Ťuknutím zvolíte cíl."
+msgid "Line 380"
+msgstr "Linka 380"
 
 msgid "Map pin"
 msgstr "Vlastní cíl"
 
 msgid "Clear pin"
 msgstr "Zrušit cíl"
-
-msgid "Alerts"
-msgstr "Hlášení"
-
-msgid "Tracked"
-msgstr "Sleduji"
 
 msgid "Waiting for service"
 msgstr "Čekají na obsluhu"
@@ -35039,9 +35025,6 @@ msgstr "Závora"
 
 msgid "The toilets are blocked again"
 msgstr "Záchody jsou zase ucpané"
-
-msgid "Heading"
-msgstr "Směr"
 
 msgid "Room keys"
 msgstr "Klíče od pokojů"
@@ -35196,9 +35179,6 @@ msgstr "Brána kempu"
 msgid "Camp plan"
 msgstr "Kemp"
 
-msgid "Area map"
-msgstr "Okolí"
-
 msgid "Chapel"
 msgstr "Kaple"
 
@@ -35227,7 +35207,7 @@ msgid "Rooms from %s"
 msgstr "Pokoje od %s"
 
 msgid "Return stop"
-msgstr "Zpáteční spoj"
+msgstr "Spoj zpět"
 
 msgid "Open wardrobe"
 msgstr "Otevřít skříň"

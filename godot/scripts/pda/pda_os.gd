@@ -2,20 +2,22 @@ extends Control
 
 ## "Okna CE" (Richard 24. 11., docs/player.md "PDA se stylusem"): the palmtop's own little
 ## system on its grey-green STN screen, in the spirit of the office's Okna 98: a title bar with
-## the time, the apps' icons on the home screen (Grok's 1-bit pictures,
-## tools/artgen/pda_art.py), the bar at the bottom with the window logo that takes you home.
-## One app at a time; each draws itself with the helpers here (scripts/pda/apps/*.gd).
+## the time, the bar at the bottom with the window logo (the home screen, Grok's 1-bit pictures,
+## tools/artgen/pda_art.py) and since 22. 12. a key for each app, one tap from any of them to
+## any other, how much is new at its corner. One app at a time; each draws itself with the
+## helpers here (scripts/pda/apps/*.gd).
 ##
-## Drawn in the screen's own pixels (`lcd`: 104 x 240 at 720p, wider and taller on bigger
-## windows: scripts/pda/pda.gd scales the node by whole pixels); the stylus is the mouse.
-## At night the backlight is on (`lit` 0..1). Nothing animates while nothing changes: the node
-## redraws on a change, a blink or an app's own clock (`wants_tick`).
+## Drawn in the screen's own pixels (`lcd`: 126 x 162 at 720p, 112 x 144 at 1080p:
+## scripts/pda/pda.gd scales the node by whole pixels); the stylus is the mouse. At night the
+## backlight is on (`lit` 0..1). Nothing animates while nothing changes: the node redraws on a
+## change, a blink or an app's own clock (`wants_tick`).
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const SHAPES = preload("res://scripts/ui/retro_ui_shapes.gd")
 const ICONS := "res://assets/textury/pda/icons.png"
 const ICON := 32
 const LOGO := "res://assets/textury/pda/logo.png"
+const GLYPHS := preload("res://scripts/pda/glyphs.gd")
 const FONT: FontFile = preload("res://assets/fonts/tiny5.fnt")
 const FONT_SIZE := 8
 const LINE := 9
@@ -25,28 +27,33 @@ const GLASS_LIT := Color8(128, 196, 118)
 const INK := Color8(30, 38, 22)
 const INK_LIT := Color8(16, 44, 20)
 const BAR_H := 11
-const TASK_H := 12
+const TASK_H := 15
 const BLINK_SEC := 0.5
 
 ## The apps in the order of their icons on the sheet.
 const APPS := [
 	["map", "Site plan", "res://scripts/pda/apps/map_app.gd"],
-	["inbox", "Notifications", "res://scripts/pda/apps/inbox_app.gd"],
+	["inbox", "Messages", "res://scripts/pda/apps/inbox_app.gd"],
 	["tasks", "Tasks", "res://scripts/pda/apps/tasks_app.gd"],
 	["clock", "Clock", "res://scripts/pda/apps/clock_app.gd"],
 	["snake", "Snake", "res://scripts/pda/apps/snake_app.gd"],
 ]
+## And of their keys in the bar: what is asked for most first.
+const KEYS := ["tasks", "map", "inbox", "clock", "snake"]
 
 var main: Node
-## The screen's size in its own pixels.
 var guide := preload("res://scripts/pda/field_guide.gd").new()
-var lcd := Vector2i(104, 240)
+## The screen's size in its own pixels.
+var lcd := Vector2i(126, 162)
 ## 0 the glass as it is, 1 the backlight full on.
 var lit := 0.0
 ## The app on the screen ("" the home screen).
 var app := ""
+## The app it was opened from.
+var from := ""
 var _apps: Dictionary = {}
 var _icons: Texture2D
+var _glyphs: Texture2D
 var _logo: Texture2D
 var _hits: Array = []
 var _down := ""
@@ -65,6 +72,8 @@ func _ready() -> void:
 		_icons = load(ICONS)
 	if ResourceLoader.exists(LOGO):
 		_logo = load(LOGO)
+	if ResourceLoader.exists(GLYPHS.SHEET):
+		_glyphs = load(GLYPHS.SHEET)
 	for a in APPS:
 		var inst = load(str(a[2])).new()
 		inst.os = self
@@ -86,6 +95,9 @@ func app_node(id: String):
 
 
 func open_app(id: String) -> void:
+	if app != "" and app != id and _apps.has(app):
+		_apps[app].closed()
+	from = app
 	app = id if _apps.has(id) else ""
 	if app != "":
 		_apps[app].opened()
@@ -97,6 +109,27 @@ func go_home() -> void:
 		_apps[app].closed()
 	app = ""
 	queue_redraw()
+
+
+## Up in the hand (pda.gd): on what is new, else where it was left; the jobs the first time.
+func raised() -> void:
+	if _apps["tasks"].unread() > 0:
+		open_app("tasks")
+	elif _apps["inbox"].unread() > 0:
+		open_app("inbox")
+	elif app in ["", "tasks", "inbox"]:
+		open_app("tasks" if app == "" else app)
+
+
+## Back in the pocket.
+func lowered() -> void:
+	if app != "":
+		_apps[app].closed()
+
+
+## All that is new: the jobs and the messages, one that is both once.
+func unread() -> int:
+	return _apps["tasks"].unread() + _apps["inbox"].unread()
 
 
 ## Each frame while the device is up (pda.gd): the blink, the app's own clock.
@@ -133,6 +166,11 @@ func ink() -> Color:
 ## The ink at half: what is greyed out, the grid of a page.
 func mid() -> Color:
 	return glass().lerp(ink(), 0.45)
+
+
+## The quieter writing: still read at a glance, by day too.
+func dim() -> Color:
+	return glass().lerp(ink(), 0.68)
 
 
 # ── drawing helpers (the apps draw with these) ───────────────────────────────
@@ -185,26 +223,40 @@ func _words(para: String) -> PackedStringArray:
 	return words
 
 
-func wrap(s: String, width: float) -> Array:
+## (`first`: the room on the first line, with a number standing at its end.)
+func wrap(s: String, width: float, first := 0.0) -> Array:
 	var lines: Array = []
+	var top := first if first > 0.0 else width
 	for para in s.split("\n"):
 		var line := ""
 		for word: String in _words(para):
 			var cand := word if line == "" else line + " " + word
-			if text_w(cand) <= width:
+			if text_w(cand) <= (top if lines.is_empty() else width):
 				line = cand
 				continue
 			if line != "":
 				lines.append(line)
 			line = word
-			while text_w(line) > width and line.length() > 1:
+			while text_w(line) > (top if lines.is_empty() else width) and line.length() > 1:
 				var cut := line.length() - 1
-				while cut > 1 and text_w(line.left(cut)) > width:
+				while cut > 1 and text_w(line.left(cut)) > (top if lines.is_empty() else width):
 					cut -= 1
 				lines.append(line.left(cut))
 				line = line.substr(cut)
 		lines.append(line)
 	return lines
+
+
+## `s` in at most `most` lines, the last cut short when there is more.
+func lines(s: String, width: float, most: int, first := 0.0) -> Array:
+	# (`self`: a bare wrap() is Godot's own, for numbers.)
+	var out: Array = self.wrap(s, width, first)
+	if out.size() <= most:
+		return out
+	var end := " ".join(PackedStringArray(out.slice(most - 1)))
+	out.resize(most - 1)
+	out.append(clip(end, first if most == 1 and first > 0.0 else width))
+	return out
 
 
 func frame(r: Rect2, col := Color(0, 0, 0, 0)) -> void:
@@ -234,6 +286,24 @@ func button(r: Rect2, label: String, id: String, enabled := true) -> void:
 		hit(id, r)
 
 
+## A square key with a mark on it, dark while it is the one chosen.
+func key_button(r: Rect2, mark: String, id: String, on := false) -> void:
+	var dark := on or (_down == id and _hover == id)
+	if dark:
+		SHAPES.round1_fill(self, r, 1.0, ink())
+	else:
+		SHAPES.round1_edge(self, r, 1.0, ink())
+	glyph(mark, r.position + ((r.size - Vector2.ONE * GLYPHS.SIZE) * 0.5).floor(), glass() if dark else ink())
+	hit(id, r)
+
+
+## The arrows under a list with more than one page.
+func pager(r: Rect2, page: int, count: int) -> void:
+	button(Rect2(r.position.x + 2, r.position.y, 22, r.size.y), "<", "prev", page > 0)
+	button(Rect2(r.end.x - 24, r.position.y, 22, r.size.y), ">", "next", page < count - 1)
+	text_c(Rect2(r.position.x + 24, r.position.y, r.size.x - 48, r.size.y), "%d / %d" % [page + 1, count], dim())
+
+
 func hit(id: String, r: Rect2) -> void:
 	_hits.append([id, r])
 
@@ -243,6 +313,14 @@ func icon(i: int, at: Vector2) -> void:
 	if _icons == null:
 		return
 	draw_texture_rect_region(_icons, Rect2(at, Vector2(ICON, ICON)), Rect2(i * ICON, 0, ICON, ICON), ink())
+
+
+## One of the little marks (glyphs.gd), its top left at `at`.
+func glyph(kind: String, at: Vector2, col := Color(0, 0, 0, 0)) -> void:
+	if _glyphs == null:
+		return
+	var n := GLYPHS.SIZE
+	draw_texture_rect_region(_glyphs, Rect2(at, Vector2(n, n)), Rect2(GLYPHS.index(kind) * n, 0, n, n), ink() if col.a <= 0.0 else col)
 
 
 ## The work area between the title bar and the task bar.
@@ -255,62 +333,56 @@ func work() -> Rect2:
 func _draw() -> void:
 	_hits.clear()
 	fill(Rect2(Vector2.ZERO, Vector2(lcd)), glass())
-	var title := "Okna CE"
-	if app != "":
-		title = tr(_app_name(app))
-	# The title bar: inverted, the time at its right.
-	fill(Rect2(0, 0, lcd.x, BAR_H))
-	var t := clock_text()
-	text(2, 2, clip(title, lcd.x - text_w(t) - 8), glass())
-	text_r(lcd.x - 2, 2, t, glass())
 	if app == "":
 		_draw_home(work())
 	else:
 		_apps[app].draw(work())
-	_draw_taskbar()
-
-
-func _draw_taskbar() -> void:
-	var y := lcd.y - TASK_H
-	hline(0, lcd.x, y)
-	var start := Rect2(1, y + 2, 13, TASK_H - 3)
-	if _logo != null:
-		draw_texture_rect(_logo, Rect2(start.position + Vector2(1, 0), Vector2(12, 9)), false, ink())
-	if _down == "home" and _hover == "home":
-		draw_rect(start, Color(ink(), 0.35))
-	hit("home", start)
-	# The messages not read yet, as the office's tray shows the post.
-	var unread: int = _apps["inbox"].unread()
-	var right := lcd.x - 2.0
-	if unread > 0 or app != "inbox":
-		var s := "%d" % unread if unread > 0 else ""
-		var r := Rect2(right - text_w(s) - 13, y + 2, text_w(s) + 13, TASK_H - 3)
-		if unread > 0 and blink():
-			fill(r)
-			_envelope(Vector2(r.position.x + 2, y + 4), glass())
-			text(r.position.x + 11, y + 2, s, glass())
-		else:
-			frame(r)
-			_envelope(Vector2(r.position.x + 2, y + 4), ink())
-			text(r.position.x + 11, y + 2, s)
-		hit("app:inbox", r)
-		right = r.position.x - 3
+	# The bars over it: a map may run under them.
+	var title := "Okna CE"
 	if app != "":
-		text(17, y + 2, clip(tr(_app_name(app)), right - 19))
+		title = _apps[app].title()
+		if title == "":
+			title = tr(_app_name(app))
+	fill(Rect2(0, 0, lcd.x, BAR_H))
+	var t := clock_text()
+	text(3, 2, clip(title, lcd.x - text_w(t) - 9), glass())
+	text_r(lcd.x - 3, 2, t, glass())
+	_draw_keys()
 
 
-## A little envelope, 7 x 5 (the tray's mark for unread messages).
-func _envelope(at: Vector2, col: Color) -> void:
-	draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(7, 5)), col, false, 1.0)
-	draw_line(at + Vector2(1, 1), at + Vector2(4, 3), col, 1.0)
-	draw_line(at + Vector2(7, 1), at + Vector2(4, 3), col, 1.0)
+## Home and the apps, the open one dark, how much is new in the first two of the lists.
+func _draw_keys() -> void:
+	var y := lcd.y - TASK_H
+	fill(Rect2(0, y, lcd.x, TASK_H), glass())
+	hline(0, lcd.x, y)
+	var step := float(lcd.x) / float(KEYS.size() + 1)
+	for i in KEYS.size() + 1:
+		var id := "home" if i == 0 else "app:" + str(KEYS[i - 1])
+		var x := floorf(step * i)
+		var r := Rect2(x, y + 1, floorf(step * (i + 1)) - x, TASK_H - 1)
+		var on := app == ("" if i == 0 else str(KEYS[i - 1]))
+		if on:
+			fill(r)
+		elif _down == id and _hover == id:
+			fill(r, mid())
+		var col := glass() if on else ink()
+		var news: int = _apps[KEYS[i - 1]].unread() if i > 0 and _apps[KEYS[i - 1]].has_method("unread") else 0
+		var at := r.position + ((r.size - Vector2.ONE * GLYPHS.SIZE) * 0.5).floor()
+		if news > 0:
+			at.x = r.position.x + 1
+			text(at.x + GLYPHS.SIZE + 1, r.position.y, str(news) if news < 10 else "+", col)
+		if i > 0:
+			glyph(str(KEYS[i - 1]), at, col)
+		elif _logo != null:
+			draw_texture_rect(_logo, Rect2(r.position + ((r.size - Vector2(12, 9)) * 0.5).floor(), Vector2(12, 9)), false, col)
+		hit(id, r)
 
 
 func _draw_home(r: Rect2) -> void:
-	var cols := maxi(2, int(r.size.x / 46.0))
+	var cols := maxi(2, int(r.size.x / 37.0))
 	var cw := floorf(r.size.x / float(cols))
 	var ch := float(ICON + LINE + 6)
-	var top := r.position.y + 6
+	var top := r.position.y + floorf((r.size.y - ch * ceilf(float(APPS.size()) / cols)) * 0.5) + 3
 	for i in APPS.size():
 		var id := str(APPS[i][0])
 		var cell := Rect2(r.position.x + float(i % cols) * cw, top + float(i / cols) * ch, cw, ch)
@@ -324,8 +396,8 @@ func _draw_home(r: Rect2) -> void:
 			icon(i, at)
 		var label := clip(tr(str(APPS[i][1])), cw - 2)
 		text_c(Rect2(cell.position.x, at.y + ICON + 1, cw, LINE), label)
-		if id == "inbox":
-			var n: int = _apps["inbox"].unread()
+		if _apps[id].has_method("unread"):
+			var n: int = _apps[id].unread()
 			if n > 0:
 				var s := "%d" % n
 				var b := Rect2(at.x + ICON - text_w(s) - 1, at.y - 2, text_w(s) + 4, LINE)
@@ -341,12 +413,23 @@ func _app_name(id: String) -> String:
 	return id
 
 
+## The minute of the day, the one the camp and the status bar go by.
+func minute_of_day() -> int:
+	return posmod(int(float(main.get("_time_of_day_hours")) * 60.0), 1440) if main != null else 0
+
+
+func day() -> int:
+	return maxi(1, int(main.get("_day_index"))) if main != null else 1
+
+
 ## The camp's clock as the office's has it ("21:07").
 func clock_text() -> String:
-	var gm = INSTANCE.guests(main) if main != null else null
-	if gm == null:
-		return "--:--"
-	return "%02d:%02d" % [int(gm.get("_last_known_hour")), int(gm.get("_last_known_minute"))]
+	return "%02d:%02d" % [minute_of_day() / 60, minute_of_day() % 60] if main != null else "--:--"
+
+
+func metres_to(there: Vector3) -> int:
+	var way: Vector3 = there - main._player.global_position
+	return roundi(Vector2(way.x, way.z).length())
 
 
 # ── the stylus ───────────────────────────────────────────────────────────────

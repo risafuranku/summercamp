@@ -89,17 +89,27 @@ func _trace(eye: Vector3, guide) -> void:
 		prev = p
 
 
-func draw(os, map, places: Array, trip, r: Rect2, eye: Vector3) -> void:
+## Drawn in `r`; the place to write under it: the one under the stylus, else the chosen, else
+## the stop home. The doors have the whole of it, the street runs on past its edges.
+func draw(os, map, places: Array, trip, r: Rect2, eye: Vector3) -> Dictionary:
 	_os = os
 	_ink = os.ink()
 	_mid = os.mid()
 	_paper = os.glass()
 	_pale = _paper.lerp(_ink, 0.2)
-	_box = Rect2(3, r.position.y + 17, r.size.x - 6, r.size.y - 62)
+	_box = r.grow(-1)
 	_village = trip.village_frame()
-	var center := _village * Vector3(-23, 0, 0)
-	_center = Vector2(center.x, center.z)
-	_scale = minf((_box.size.x - 5) / 113.0, (_box.size.y - 6) / 202.0)
+	# As close as every door, the stop and the warden allow.
+	var around := Rect2()
+	for item in places:
+		if item.has("door") or item.has("stop"):
+			var at_door := Vector2(item.pos.x, item.pos.z)
+			around = around.expand(at_door) if around.position != Vector2.ZERO else Rect2(at_door, Vector2.ZERO)
+	if trip.in_village(eye):
+		around = around.expand(Vector2(eye.x, eye.z))
+	around = around.grow(9)
+	_center = around.get_center()
+	_scale = minf(_box.size.x / around.size.x, _box.size.y / around.size.y)
 	_ground(trip)
 	var guide = os.guide
 	var selected: int = -1
@@ -149,13 +159,9 @@ func draw(os, map, places: Array, trip, r: Rect2, eye: Vector3) -> void:
 	if show < 0:
 		show = stop
 	if show < 0:
-		return
-	var info: Dictionary = places[show]
-	var bottom := _box.end.y + 3
-	var distance := "%d m" % roundi(Vector2(eye.x, eye.z).distance_to(Vector2(info.pos.x, info.pos.z)))
-	var name: String = os.tr("Return stop") if info.has("stop") else info.title
-	os.fill(Rect2(1, bottom, r.size.x - 2, 12))
-	os.text(3, bottom + 2, os.clip(name, r.size.x - 9 - os.text_w(distance)), _paper)
-	os.text_r(r.end.x - 3, bottom + 2, distance, _paper)
-	var hours: String = trip.map_hours(info)
-	os.text(3, bottom + 14, os.clip(hours, r.size.x - 6))
+		return {}
+	var info: Dictionary = places[show].duplicate()
+	if info.has("stop"):
+		info.title = os.tr("Return stop")
+	info["note"] = trip.map_hours(info)
+	return info

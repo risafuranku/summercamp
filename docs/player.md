@@ -188,57 +188,70 @@ Kolo 3:
   z dnešní TAB obrazovky (Verin seznam v příběhu, co čeká v kempu); čas, předpověď a odpočet do
   zamčení PC ve 20:00; jedna malá hra na krácení času, třeba had.
 
-Hotovo 24. 11.: PDA (`scripts/pda/`). Drží se s batohem (TAB držet = nahoře, ťuknout = zůstane,
-`inventory._set_forced` nastaví `pda.force_open`), v levé ruce vlevo od středu, batoh se s ním
-otevírá vpravo (`inventory._origin`; vlevo ho rukavice zakrývala), aspoň 3× (na 720p
-v okně by HUD jel 2× a displej by byl moc úzký), displej celý vidět, tlačítka pod ním můžou
-vyjet pod spodní okraj. Ruka je Grokova (`tools/artgen/pda_art.py`: `hands/pda.png`, z ní stylus
-jako kurzor `ui/cursor_stylus.png` = `HandCursor.STYLUS`, ikony aplikací `pda/icons.png`, logo
-`pda/logo.png`). Displej má vlastní pixely (2 obrazovkové na jeden; 104 x 240 při 3×, víc při
-větším okně), kreslí ho `pda_os.gd` („Okna CE“: titulek s časem, domov s ikonami, lišta s oknem
-domů a obálkou nepřečtených) a aplikace `apps/`: Plánek (`map_app`, data `scripts/ui/camp_plan.gd`,
-co potřebuje tebe bliká, ťuknutí napíše, co to je a jak na tom je), Zprávy (`inbox_app`, sem jde
-`hud_manager.push_pager`; stejná skupina nahradí nepřečtenou), Úkoly (`tasks_app`: Věřin seznam,
-dnešní/noční práce, co čeká v kempu a kde, hosté u brány a na cestě), Hodiny (`clock_app`: čas,
-den, počasí teď a jak dlouho, co přijde, když už je vidět, odpočet do zavření Builderu ve 20:00) a
-Had (`snake_app`, stylus nebo šipky). Zpráva s PDA v kapse: zavrní (`hud_manager.page` a zpráva
-dohromady jednou) a vlevo dole bliká jantarový zvonek 14 s. S PDA nahoře chodíš na 60 %
-(`player_controller.pda_speed_mult`). V noci 20-6 h podsvícení zezelená. Zvuky ElevenLabs
-(`tools/audiogen/prompts_pda.tsv`). Snímky `shot_driver --scenario=pda`.
+Hotovo 24. 11., přestavěno 22. 12. (Richard: „je to hrozně clunky a nepřehledný, zvedlý pda
+hrozně velký“): PDA (`scripts/pda/`). Drží se s batohem (TAB držet = nahoře, ťuknout = zůstane,
+`inventory._set_forced` nastaví `pda.force_open`), v levé ruce, batoh se s ním otevírá vpravo.
+
+- **Velikost:** krátké PDA v levém dolním rohu, střed displeje na 24 % šířky, zápěstí za
+  stavovou lištou. Lištu nikdy nezakryje (`pda._root` končí nad ní), střed obrazu zůstane volný.
+  Aspoň 3× (v okně 720p jede HUD 2× a displej by byl moc úzký).
+- **Displej** má vlastní pixely: 126 × 162 po dvou při 720p, 112 × 144 po třech při 1080p. Písmo
+  je tak na obou stejně velké. Rozvržení aplikací musí sedět v obou.
+- **Lišta dole:** okno (domů) a klávesa každé aplikace, z kterékoli do kterékoli jedno ťuknutí.
+  Otevřená je tmavá, u Úkolů a Zpráv je počet nepřečtených. Aplikace si nic takového nekreslí.
+- **Zvednutí** (`pda_os.raised`): nepřečtená práce otevře Úkoly, jinak nepřečtená zpráva Zprávy,
+  jinak zůstane, co bylo otevřené naposled.
+- **Úkoly a Zprávy** mají stejný řádek (`apps/list_app.gd`): značka (`glyphs.gd`), co to je, jedno
+  číslo vpravo (metry, minuty, čas), pod tím tiše zbytek. Nové má značku na tmavém čtverci, dokud
+  z aplikace neodejdeš, sledovaný řádek je tmavý celý. Víc řádků = stránky, nikdy posuvník.
+- **Hodiny** jdou podle `main._time_of_day_hours`, stejně jako stavová lišta.
+- **Obrázky:** ruka `hands/pda.png`, ikony `pda/icons.png`, logo a značky 11 × 11
+  `pda/glyphs.png` z `tools/artgen/pda_art.py` (vypíše i `SCREEN` a `DEVICE_TOP` pro `pda.gd`; po
+  přegenerování spustit `--import`, jinak hra ukazuje starý obrázek). Značka je bílá, barvu dá displej.
+- **Světlo** (Richard 22. 12.: „v noci bude vidět jen svítící displej a lehce osvícena ruka od
+  něj, nebo podle toho jestli je hráč pod lampou“): ruka i přístroj berou světlo místa jako
+  ostatní věci v ruce (`hands.gd`), k tomu záři displeje (`glow` v `hand_ps1.gdshader`, `pda._light_up`).
+  Podsvícení svítí 20–6 h a kdykoli je kolem tma. Bez něj displej tmavne s místem.
+- S PDA nahoře chodíš na 60 % (`player_controller.pda_speed_mult`). Zvuky ElevenLabs (`tools/audiogen/prompts_pda.tsv`). Snímky `shot_driver --scenario=pda`.
+- Past: `wrap()` v GDScriptu je vestavěná funkce pro čísla. Zalomení textu volej `self.wrap()`,
+  zvenku `os.wrap()`.
 
 ## Hlášení a navigace od 16. 12. 2026
 
-Po zabzučení otevře TAB první stránku s nepřečteným hlášením, dokud bliká zvonek.
-Na kartě aktivních hlášení jsou příjezdy, obsluha, zásoby, pošta i práce v kempu.
-Deník uchová posledních 40 zpráv. Změna odpočtu nebo počtu čekajících znovu nezvoní.
+V kapse PDA zavrní a vlevo dole nad lištou ukáže barevný obrázek toho, oč jde (`pocket_mark.gd`),
+s počtem nepřečtených. Pár vteřin bliká, pak klidně svítí, dokud se nepodíváš. Naplno vrní jen to,
+co po tobě něco chce, zprávy na vědomí krátce a tiše (`pda.buzz(pressing)`).
+
+Úkoly (`tasks_app`) jsou živá nástěnka ve třech skupinách: K vyřízení, Na cestě (hosté, pošta,
+závoz) a Už se řeší. Co má od začátku na starosti zaměstnanec, je na nástěnce a nezvoní. Zazvoní
+jednou, až to zbude na tebe. Zprávy (`inbox_app`) jen oznamují a uchovají posledních 40. Změna
+odpočtu nebo počtu čekajících znovu nezvoní.
 Příjezd hosta na recepci je nová událost. Každá skupina má vlastní odkaz
 `guest:ID`, který zanikne po ubytování nebo odjezdu. Zápis do deníku a aktivní
 úkol včetně odkazu na poruchu `fix:` sdílejí přečtení. Počítají se jednou.
-Přečtení úkol nevyřeší. Hlášení pod mapou se vrací na řádek, ze kterého
+Přečtení úkol nevyřeší. Z mapy se do Úkolů i Zpráv vrátíš na řádek, ze kterého
 jsi přišel, i po dalších zprávách nebo změně zbývajícího času.
 
 Zpráva o čekajících míří na živou frontu. Potvrzení zásob pro jednu provozovnu,
 poslední objednávky a denní uzávěrka míří k jejím dveřím. Bez podniku nebo po
 změně jeho druhu už zpráva nenabízí cestu. Zamítnutá objednávka a společný
-závoz pro více míst vedou do kanceláře. Hlášení pod plánkem vrací do deníku
-na stránku původní zprávy. Částka se na displeji zalomí společně s měnou.
+závoz pro více míst vedou do kanceláře. Částka se na displeji zalomí společně s měnou.
 
 Kliknutí na hlášení s místem otevře plánek a označí cíl. Při výběru se automaticky
 přiblíží, pokud se do výřezu vejde celá cesta. Klepnutí na název cíle pod plánkem
-vrátí tento výřez i po posunutí. Šipky procházejí aktivní hlášení s místem,
-tlačítko Hlášení vyhledá právě sledovanou položku. Vlastní cíl lze položit
+vrátí tento výřez i po posunutí. Šipky procházejí práci s místem. Vlastní cíl lze položit
 i kliknutím do plánku. Kolečko nebo + a − mění měřítko, přiblíženou mapu posuneš
 tažením. Výřez se překresluje při pohybu stylusu a u okraje reaguje hned
 i na pohyb zpět. Zmizí-li pod stylusem hlášení, klepnutí se zruší.
-Přepínač Okolí otevře trasu linky 380 s výběrem zastávek a podniků.
+Vpravo od mapy jsou tři klávesy: kemp, linka 380 se zastávkami, plán Liblic.
 Venkovní kompas ukazuje další směr, údaj v metrech měří přímou vzdálenost k cíli.
 Bez zvoleného cíle se na něm může ukázat místo z Věřina seznamu. Nová práce
 se ohlásí přes PDA, směr nezmění. Po zrušení značky se seznam zase uplatní.
 Sever je −Z. Cesta v kempu využívá průchozí políčka personálu bez ukládání tras
 hráče do jeho mezipaměti. Mimo kemp se orientuje podle silnice a brány.
 
-Po příjezdu do Liblic otevře PDA plán ulic. Tlačítko 380 nebo kolečko přepne
-na celou linku. Klepnutím na název nebo vchod vybereš cíl. Tečkovaná trasa
+Po příjezdu do Liblic otevře PDA plán ulic, přiblížený na dveře podniků, zastávku
+a tebe. Klávesa autobusu nebo kolečko přepne na celou linku. Klepnutím na název nebo vchod vybereš cíl. Tečkovaná trasa
 vede po bližším chodníku, kompas ukazuje k odbočení. Kiosek na návsi slouží
 k samoobslužnému tankování, práci u stojanu nabízí Benzina u odbočky na kemp.
 Dole je otevírací doba vybraného podniku. U zastávky najdeš čas nejbližšího
