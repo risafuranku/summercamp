@@ -163,6 +163,17 @@ var _money: int = 0
 var _money_known: bool = false
 var _last_change := 0
 var _money_flash: float = 0.0
+## The cash counts to its new sum like a till's drum: what it shows now, where it set off
+## and how long ago (past CASH_ROLL it stands still).
+const CASH_ROLL := 0.6
+const CASH_ROLL_STEP := 1.0 / 20.0
+## The change jumps in from above its line (whole pixels of the pixel font, a step each).
+const CASH_HOP := [-4, 1, 0]
+const CASH_FLASH := 2.0
+var _money_shown: int = 0
+var _money_from: int = 0
+var _money_roll := CASH_ROLL
+var _money_roll_drawn := -1
 var _day: int = 1
 var _time_str: String = "09:00"
 var _phase: int = PHASE_DAY
@@ -1423,55 +1434,93 @@ func _apply_money(amount: int) -> void:
 		return
 	_last_change = amount - _money if _money_known else 0
 	_money = amount
+	if not _money_known:
+		_money_shown = amount
 	_money_known = true
 	if _last_change != 0:
-		_money_flash = 2.0
+		_money_flash = CASH_FLASH
+		_money_from = _money_shown
+		_money_roll = 0.0
+		_money_roll_drawn = -1
+	_refresh_cash()
+
+
+## The drum turning: quick away, slower onto the last digits, in steps.
+func _update_cash_roll(delta: float) -> void:
+	if _money_roll >= CASH_ROLL:
+		return
+	_money_roll += delta
+	var step := int(_money_roll / CASH_ROLL_STEP)
+	if step == _money_roll_drawn and _money_roll < CASH_ROLL:
+		return
+	_money_roll_drawn = step
+	var t := clampf(_money_roll / CASH_ROLL, 0.0, 1.0)
+	var gone := 1.0 - pow(1.0 - t, 3.0)
+	_money_shown = _money if t >= 1.0 else _money_from + int(roundf(float(_money - _money_from) * gone))
 	_refresh_cash()
 
 
 func _refresh_cash() -> void:
 	if _cash_value == null or not _money_known:
 		return
-	_fit_cash(_cash_value, _money, false)
-	_cash_value.add_theme_color_override("font_color", RETRO_UI.C_RED_LIGHT if _money < 0 else RETRO_UI.C_AMBER)
+	# Sized for the longer of the two sums, so the face does not change while it counts.
+	var widest := _money
+	if _money_roll < CASH_ROLL and str(_money_from).length() > str(_money).length():
+		widest = _money_from
+	_fit_cash(_cash_value, _money_shown, false, widest)
+	_cash_value.add_theme_color_override("font_color", RETRO_UI.C_RED_LIGHT if _money_shown < 0 else RETRO_UI.C_AMBER)
 	if _money_flash > 0.0:
 		_fit_cash(_cash_delta, _last_change, true)
 		_cash_delta.add_theme_color_override("font_color", RETRO_UI.C_GREEN if _last_change > 0 else RETRO_UI.C_RED_LIGHT)
-		_cash_delta.modulate.a = minf(_money_flash, 1.0)
+		_place_cash_delta()
 
 
 ## The cell has a fixed width even before the first container sort on a joining peer.
 ## Give the numerals priority. Move the unit upstairs before trying the small face.
-func _fit_cash(field: Label, amount: int, change: bool) -> void:
-	var prefix := "-" if amount < 0 else ("+" if change else "")
-	var text := LANG.money("%s$%s" % [prefix, _format_money(absi(amount))])
+func _fit_cash(field: Label, amount: int, change: bool, widest: int = amount) -> void:
+	var text := _cash_text(amount, change)
+	var wide := _cash_text(widest, change)
 	var room := _vp(CELL_WIDTHS["cash"] - 6)
 	var font := RETRO_UI.FONT_LABEL if change else RETRO_UI.FONT_BIG
 	var size := RETRO_UI.SIZE_LABEL if change else RETRO_UI.SIZE_BIG
 	var baseline := ROW_FOOTER if change else ROW_VALUE
-	var too_wide := RETRO_UI.text_width(text, font, size, _scale) > room
+	var too_wide := RETRO_UI.text_width(wide, font, size, _scale) > room
 	if not change:
 		_cash_caption.text = "CASH ($)" if too_wide else "CASH"
 		if too_wide:
 			text = text.replace(" Kč", "").replace("$", "")
-			too_wide = RETRO_UI.text_width(text, font, size, _scale) > room
+			wide = wide.replace(" Kč", "").replace("$", "")
+			too_wide = RETRO_UI.text_width(wide, font, size, _scale) > room
 	if too_wide:
 		font = RETRO_UI.FONT_TEXT
 		size = RETRO_UI.SIZE_TEXT
 		if not change:
 			baseline -= 2
-		if RETRO_UI.text_width(text, font, size, _scale) > room:
+		if RETRO_UI.text_width(wide, font, size, _scale) > room:
 			text = text.replace(" Kč", "").replace("$", "").replace(",", "").replace(" ", "")
 	RETRO_UI.style_label(field, font, size, RETRO_UI.C_AMBER, _scale, not change)
 	RETRO_UI.place_on_baseline(field, baseline, _scale)
 	field.text = text
 
 
+func _cash_text(amount: int, change: bool) -> String:
+	var prefix := "-" if amount < 0 else ("+" if change else "")
+	return LANG.money("%s$%s" % [prefix, _format_money(absi(amount))])
+
+
+## The change's line: it drops onto it in three steps, and goes in three.
+func _place_cash_delta() -> void:
+	var hop := mini(int((CASH_FLASH - _money_flash) * 20.0), CASH_HOP.size() - 1)
+	RETRO_UI.place_on_baseline(_cash_delta, ROW_FOOTER + int(CASH_HOP[maxi(hop, 0)]), _scale)
+	_cash_delta.modulate.a = ceilf(clampf(_money_flash / 0.3, 0.0, 1.0) * 3.0) / 3.0
+
+
 func _update_money_flash(delta: float) -> void:
+	_update_cash_roll(delta)
 	if _money_flash <= 0.0 or _cash_delta == null:
 		return
 	_money_flash -= delta
-	_cash_delta.modulate.a = clampf(_money_flash, 0.0, 1.0)
+	_place_cash_delta()
 	if _money_flash <= 0.0:
 		_cash_delta.text = ""
 

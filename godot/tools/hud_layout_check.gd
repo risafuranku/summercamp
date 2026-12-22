@@ -190,6 +190,7 @@ func _check_cash(hud: Node, size: Vector2i, failures: Array[String]) -> void:
 		var previous := 1234
 		for amount in [59332, 40000, -1234567, 1250, 1234]:
 			hud.call("on_money_changed", amount)
+			_check_cash_roll(hud, size, previous, int(amount), failures)
 			for pass_i in 2:
 				# The second pass has no measured cell yet (join or a resize mid-purchase).
 				if pass_i == 1:
@@ -216,6 +217,24 @@ func _check_cash(hud: Node, size: Vector2i, failures: Array[String]) -> void:
 						failures.append("%s %s: '%s' touches cash bezel" % [size, locale, showing])
 			previous = amount
 	lang.apply("en")
+
+
+## The drum on its way: inside the cell, never past the sum, and at rest on it.
+func _check_cash_roll(hud: Node, size: Vector2i, from: int, to: int, failures: Array[String]) -> void:
+	var room: float = (HUD_MANAGER_SCRIPT.CELL_WIDTHS["cash"] - 6) * int(hud.get("_scale"))
+	var last := from
+	for i in 20:
+		hud.call("_update_cash_roll", 0.05)
+		var shown := int(hud.get("_money_shown"))
+		if (to > from and (shown < last or shown > to)) or (to < from and (shown > last or shown < to)):
+			failures.append("%s: the cash went %d -> %d on the way from %d to %d" % [size, last, shown, from, to])
+		last = shown
+		var l := hud.get("_cash_value") as Label
+		var width := l.get_theme_font("font").get_string_size(l.tr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+		if width > room:
+			failures.append("%s: '%s' touches the bezel on its way" % [size, l.text])
+	if last != to:
+		failures.append("%s: the cash stopped at %d, not %d" % [size, last, to])
 
 
 func _collect_labels(node: Node, out: Array[String] = []) -> Array[String]:

@@ -69,6 +69,10 @@ game takes the camera. The loader itself stops processing when hidden.
   the mouse in `_process` (room tasks, the scrubbing, a signature, a station's hand) must
   look at it.
 
+- **The cash on the HUD counts** (22. 12.): `hud_manager._apply_money` sets the drum off, `_update_cash_roll`
+  turns it in steps to the new sum in `CASH_ROLL`. What a test or a script reads right after a payment
+  is the label on its way: read `_money`, or wait 0.6 s. The face is sized for the longer sum.
+
 - **Mouse clicks never reach `_unhandled_input`** outdoors: the world's
   SubViewportContainer takes them. Read clicks in `_input`. A ray from a camera inside a
   SubViewport needs the window mouse scaled into that viewport (`lake_trip._mouse_in_cam_viewport`).
