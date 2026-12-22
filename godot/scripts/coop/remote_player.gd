@@ -114,7 +114,7 @@ func setup(p_model: int, p_color: int, p_manual := false) -> void:
 	# down with it lit could not be found by it; 22. 11.)
 	_beam = SpotLight3D.new()
 	_beam.name = "TorchBeam"
-	_beam.light_energy = _torch("flashlight_energy", 6.5) * THEIR_TORCH
+	_beam.light_energy = _torch("flashlight_energy", 7.8) * THEIR_TORCH
 	_beam.spot_range = _torch("flashlight_range", 20.0)
 	_beam.spot_angle = _torch("flashlight_angle", 19.0)
 	_beam.spot_attenuation = _torch("flashlight_attenuation", 0.5)

@@ -89,7 +89,7 @@ var _hurt_t := 0.0
 ## A torch with a narrow beam (playtest: "claustrophobic"): a hot spot that carries (it
 ## has to light the corn, playtest 17. 10.), a dim halo round it, and only a hand's
 ## breadth of fill, so the night is close on every side.
-@export var flashlight_energy: float = 6.5
+@export var flashlight_energy: float = 7.8
 @export var flashlight_range: float = 20.0
 @export var flashlight_angle: float = 19.0
 @export var flashlight_attenuation: float = 0.5

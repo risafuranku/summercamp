@@ -98,6 +98,8 @@ const DAY_MID_HOUR: float = 6.5
 const GOLDEN_FULL_HOUR: float = 17.0
 ## How much of that low sun gets through a cloudy evening, by the weather.
 const LOW_SUN_SHUT := {WEATHER_FOG: 0.55, WEATHER_LIGHT_RAIN: 0.30, WEATHER_RAIN: 0.12, WEATHER_STORM: 0.12}
+## How much of the evening's colour goes out of the shade while it snows.
+const SNOW_SHADE_GREY := 0.38
 ## The haze under October's grey lid (times how light it is).
 const LID_HAZE := Color(0.88, 0.99, 1.14)
 const EVENING_MID_HOUR: float = 18.0
@@ -931,7 +933,7 @@ func apply_weather_profile(force_sky_snap: bool = false, base_profile: Dictionar
 	var ambient_col: Color = base_profile["ambient_color"]
 	var ambient_luma = (ambient_col.r * 0.2126) + (ambient_col.g * 0.7152) + (ambient_col.b * 0.0722)
 	var ambient_gray = Color(ambient_luma, ambient_luma, ambient_luma, ambient_col.a)
-	env.ambient_light_color = ambient_col.lerp(ambient_gray, clampf(sky_desaturation * 0.75, 0.0, 1.0)).lerp(w["tint"], float(w["tint_mix"]) * 0.5)
+	env.ambient_light_color = ambient_col.lerp(ambient_gray, clampf(sky_desaturation * 0.75 + float(w["shade_grey"]), 0.0, 1.0)).lerp(w["tint"], float(w["tint_mix"]) * 0.5)
 	env.fog_enabled = fog_enabled
 	env.fog_density = fog_density + fog_boost + walk_fog_boost
 	env.fog_sky_affect = fog_sky_affect
@@ -968,7 +970,7 @@ func _weather_params(state: int, night: bool) -> Dictionary:
 	var p := {
 		"fog_mix": 0.0, "fog_density": 0.0, "fog_sky_affect": 0.0, "fog_color": _base_fog_light_color,
 		"sun": 1.0, "ambient": 1.0, "desat": 0.0, "dark": 0.0, "grain": 0.0, "vignette": 0.0,
-		"tint": Color(0, 0, 0, 1), "tint_mix": 0.0, "night_sky_affect_cap": 0.14,
+		"tint": Color(0, 0, 0, 1), "tint_mix": 0.0, "night_sky_affect_cap": 0.14, "shade_grey": 0.0,
 	}
 	match state:
 		WEATHER_WINDY:
@@ -1005,6 +1007,12 @@ func _weather_params(state: int, night: bool) -> Dictionary:
 	# it comes through (red bars lay across the path in the pouring rain).
 	if lid or LOW_SUN_SHUT.has(state):
 		p["sun"] = float(p["sun"]) * lerpf(1.0, 0.45 if lid else float(LOW_SUN_SHUT[state]), _low_sun_k())
+	# Snow takes the shade's and the haze's colour whole: under a shut sky the evening's
+	# violet lay on it as a flat bright blue, and the rose haze turned the white woods pink.
+	if state in [WEATHER_LIGHT_RAIN, WEATHER_RAIN, WEATHER_STORM] and Season.precip_is_snow(season_day, _time_of_day_hours):
+		var haze: Color = p["fog_color"]
+		p["fog_color"] = haze.lerp(LID_HAZE * haze.get_luminance(), 0.85 * _low_sun_k())
+		p["shade_grey"] = SNOW_SHADE_GREY * _low_sun_k()
 	if night:
 		p["sun"] = float(p["sun"]) * 0.58
 		p["ambient"] = float(p["ambient"]) * 0.52
