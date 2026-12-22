@@ -3,7 +3,7 @@
 and the pub the other ordered stand as sites on both machines, and as the cabin and the pub
 on both once the host's clock has done their work.
 
-    python godot/tools/site_coop.py [OUT_DIR]
+    python godot/tools/site_coop.py [OUT_DIR] [--headless]
 """
 import json
 import os
@@ -17,12 +17,14 @@ PROJECT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PROJECT, "..", "tools"))
 import hidden_desktop as HIDDEN  # noqa: E402
 GODOT = os.environ.get("GODOT", "C:/Users/arnold/Downloads/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe")
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "/tmp"), "site_coop")
+HEADLESS = "--headless" in sys.argv
+_args = [a for a in sys.argv[1:] if a != "--headless"]
+OUT = _args[0] if _args else os.path.join(os.environ.get("TEMP", "/tmp"), "site_coop")
 
 
 def run(role):
     log = open(os.path.join(OUT, "%s.log" % role), "w", encoding="utf-8")
-    return HIDDEN.popen([GODOT, "--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/site_coop.tscn", "--",
+    return HIDDEN.popen([GODOT] + (["--headless"] if HEADLESS else []) + ["--audio-driver", "Dummy", "--path", PROJECT, "--resolution", "1280x720", "res://tools/site_coop.tscn", "--",
                              "--role=%s" % role, "--out=%s" % OUT], stdout=log, stderr=subprocess.STDOUT)
 
 

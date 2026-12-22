@@ -2,10 +2,9 @@
 
 ## TODO
 
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: počítač a Builder, stavění.
 - [ ] Hlavní menu: absolutní polish (Richard 22. 12.; dělá na tom samostatný agent).
 - [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
-- [ ] Celá smyčka: uklízení chatek a správa kempu.
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: uklízení chatek a správa kempu.
 - [ ] Celá smyčka: kukuřice, hospoda a další podniky včetně miniher.
 - [ ] Celá smyčka: zaměstnanci.
 - [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
@@ -51,6 +50,7 @@
 
 ## DONE
 
+- [x] Builder 98: jeden panel vedle mapy (peníze, minimapa, nástroje, karty s obrázky) místo lišt a oken přes ni, cena u kurzoru, les kolem pozemku, hlášky jen výsledek, česky (552884ec).
 - [x] Rezervace: kreslený formulář s razítkem v poště, hodina v dopise platí, příjezdy na čáře dne v GuestRacku, česká jména, riziko noci už nepočítá přijatou partu dvakrát, nápis „POŠTA“ v liště se vejde, počet lamp rizika v ladicím okně (3c9b8fe1).
 - [x] PDA přestavěné: menší v ruce, nástěnka úkolů místo hlášení, v noci svítí jen displej a ruka od něj, pod lampou víc (25e36062, test lamp pro dva 728638ec).
 - [x] Lampy se za soumraku a po návratu proudu chytají jedna po druhé od recepce, se zvukem zářivky, v co-opu stejně (0dfd06a3).
