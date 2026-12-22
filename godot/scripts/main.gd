@@ -2578,13 +2578,18 @@ func _apply_time_from_clock(force_interior_sync: bool = false, force_sky_snap: b
 		or (lamp_and_flashlight_active != _lamp_flashlight_active) \
 		or (grid_power_available != _lamp_grid_power_available)
 	if lamp_phase_changed:
+		# Dusk come by the clock's own run, or the power back: lamp after lamp. A load or a jump
+		# into the night finds them lit.
+		var since_dusk := season_hour() - LAMP_FLASHLIGHT_START_HOUR
+		var in_turn: bool = (since_dusk >= 0.0 and since_dusk < 0.1) \
+			or (_lamp_flashlight_active and grid_power_available and not _lamp_grid_power_available)
 		_lamp_flashlight_active = lamp_and_flashlight_active
 		_lamp_grid_power_available = grid_power_available
 		if _player != null and _player.has_method("set_torch_night"):
 			# The night the torch's cell is spent in (by day it has no end: playtest 14. 11.).
 			_player.set_torch_night(lamp_and_flashlight_active and not _menu_mode)
 		if building_manager != null and building_manager.has_method("set_lamps_active"):
-			building_manager.set_lamps_active(lamp_and_flashlight_active and grid_power_available)
+			building_manager.set_lamps_active(lamp_and_flashlight_active and grid_power_available, in_turn)
 	if _interior_manager != null and _interior_manager.has_method("set_grid_power_available"):
 		_interior_manager.set_grid_power_available(grid_power_available)
 	if _audio_manager != null and _audio_manager.has_method("refresh_ambient_audio"):

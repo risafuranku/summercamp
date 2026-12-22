@@ -16,9 +16,12 @@ extends Node
 ##   refuses (changing nothing) without the cash;
 ## - the toilets and showers get dirty with use (soil_building), stink when dirty, guests
 ##   pick a cleaner block, cleaning puts them back to 100%;
-## - outdoor attractions close in rain.
+## - outdoor attractions close in rain;
+## - the camp's lamps catch one after another out from the reception at dusk, all at once
+##   after a jump, and one a night's guest put out stays dark.
 
 const RULES = preload("res://core/systems/maintenance_rules.gd")
+const BUILDING_MANAGER = preload("res://scripts/building_manager.gd")
 const NEEDS = preload("res://core/systems/guest_needs_system.gd")
 
 var _failures: Array[String] = []
@@ -131,6 +134,8 @@ func _ready() -> void:
 	var dry := _facility("bonfire", {"failures": state.failures, "power_available": true, "weather": 0})
 	_expect(not dry.is_empty() and bool(dry["working"]), "bonfire works in clear weather")
 
+	await _check_lamps()
+
 	fs.enabled = false
 	print("")
 	if _failures.is_empty():
@@ -141,6 +146,53 @@ func _ready() -> void:
 		for f in _failures:
 			print("  - " + f)
 		get_tree().quit(1)
+
+
+func _check_lamps() -> void:
+	var bm: Node3D = BUILDING_MANAGER.new()
+	add_child(bm)
+	bm.call("_ensure_structures_root")
+	var root: Node3D = bm.get("_structures_root")
+	var office := Node3D.new()
+	root.add_child(office)
+	office.position = Vector3(20, 0, 0)
+	bm.call("_tag_structure", office, Vector2i(10, 0), Vector2i(2, 2), "main_building", true)
+	# Put up in no order: 30, 5, 15, 10 and 22 m from the reception.
+	for d in [30, 5, 15, 10, 22]:
+		var lamp := Node3D.new()
+		root.add_child(lamp)
+		lamp.position = Vector3(20, 0, d)
+		bm.call("_tag_structure", lamp, Vector2i(10, d), Vector2i(1, 1), "lamp_post", false)
+		var spot := SpotLight3D.new()
+		lamp.add_child(spot)
+		bm.call("_register_lamp_runtime", lamp, spot, null, null, null)
+	var lit := func() -> int: return (bm.call("lit_lamp_positions") as Array).size()
+	bm.call("set_lamps_active", true)
+	_expect(lit.call() == 5, "after a jump into the night every lamp is lit (%d of 5)" % lit.call())
+	bm.call("set_lamps_active", false)
+	_expect(lit.call() == 0, "by day none is")
+
+	bm.call("set_lamps_active", true)
+	bm.call("darken_lamp_near", Vector3(20, 0, 15), 1.0, 3600.0)
+	bm.call("set_lamps_active", false)
+	var caught: Array = []
+	bm.connect("lamp_struck", func(at: Vector3) -> void: caught.append(int(roundf(at.z))))
+	bm.call("set_lamps_active", true, true)
+	_expect(lit.call() == 0, "at dusk they start dark (%d lit)" % lit.call())
+	# The clock says the same again on its next minute: no short cut.
+	bm.call("set_lamps_active", true)
+	_expect(lit.call() == 0, "and wait their turn (%d lit)" % lit.call())
+	var most_at_once := 0
+	var before := 0
+	var until := Time.get_ticks_msec() + 4000
+	while caught.size() < 4 and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		most_at_once = maxi(most_at_once, caught.size() - before)
+		before = caught.size()
+	_expect(caught == [5, 10, 22, 30], "they catch out from the reception, the dark one left out (%s)" % str(caught))
+	_expect(most_at_once == 1, "one at a time (%d)" % most_at_once)
+	_expect(lit.call() == 4, "four of five are lit in the end (%d)" % lit.call())
+	bm.queue_free()
 
 
 func _place(type: String, origin: Vector2i) -> void:

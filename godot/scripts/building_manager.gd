@@ -29,6 +29,13 @@ var _structures_root: Node3D
 var _texture_style
 var _models = null
 var _lamps_active: bool = false
+## A tube caught (dusk, the power back, a blackout's end): where, for its sound
+## (ambient/world_sounds.gd).
+signal lamp_struck(at: Vector3)
+## The camp lights lamp after lamp out from the reception, this far apart, a big camp faster:
+## all of them within LAMPS_ALL_WITHIN.
+const LAMP_STEP := 0.45
+const LAMPS_ALL_WITHIN := 7.0
 var _lamp_runtime: Dictionary = {}
 var _lamp_rng := RandomNumberGenerator.new()
 var _lamp_flicker_roll_timer: float = 60.0
@@ -79,8 +86,11 @@ func _process(delta: float) -> void:
 		# A director's blackout ends: the lamp stutters back on.
 		if float(entry.get("dark_until", 0.0)) > 0.0 and float(entry["dark_until"]) <= Time.get_ticks_msec() / 1000.0:
 			entry["dark_until"] = 0.0
+			entry["waits_turn"] = false
 			entry["flicker_remaining"] = 0.7
 			_apply_lamp_entry_base_state(entry, _lamps_active)
+			if _lamps_active and not _is_lamp_entry_broken(entry):
+				lamp_struck.emit(lamp_bulb_at((entry["root"] as Node3D).global_position))
 		# A bulb near its end stutters now and then between the rolls.
 		var tired := 1.0 - _wear_of(entry)
 		if _lamps_active and tired > 0.5 and float(entry.get("flicker_remaining", 0.0)) <= 0.0 and _lamp_rng.randf() < delta * (tired - 0.5) * 0.5:
@@ -252,7 +262,10 @@ func _is_lamp_entry_broken(entry: Dictionary) -> bool:
 	return _broken_lamps.has("%d:%d" % [(origin as Vector2i).x, (origin as Vector2i).y])
 
 
-func set_lamps_active(active: bool) -> void:
+## `in_turn`: one after another (dusk, the power back), else all at once (a load, a jump).
+func set_lamps_active(active: bool, in_turn: bool = false) -> void:
+	if active and in_turn and not _lamps_active:
+		_line_up_lamps()
 	_lamps_active = active
 	_lamp_flicker_roll_timer = _lamp_rng.randf_range(54.0, 68.0)
 	var lamp_ids = _lamp_runtime.keys()
@@ -266,6 +279,36 @@ func set_lamps_active(active: bool) -> void:
 		entry["flicker_phase"] = _lamp_rng.randf_range(0.0, TAU)
 		_apply_lamp_entry_base_state(entry, _lamps_active)
 		_lamp_runtime[lamp_id] = entry
+
+
+## Each lamp dark till its turn. By where it stands, no dice: every warden sees the same
+## lamp catch next.
+func _line_up_lamps() -> void:
+	var from := Vector3.ZERO
+	for c in _structures_root.get_children() if _structures_root != null else []:
+		if str(c.get_meta("building_type", "")) == "main_building":
+			from = (c as Node3D).global_position
+			break
+	var now := Time.get_ticks_msec() / 1000.0
+	var line: Array = []
+	for lamp_id in _lamp_runtime.keys():
+		var e: Dictionary = _lamp_runtime[lamp_id]
+		var root = e.get("root", null)
+		if not is_instance_valid(root) or not (root is Node3D) or not (root as Node3D).is_inside_tree():
+			continue
+		# One the granny or a blackout holds dark stays theirs.
+		if float(e.get("dark_until", 0.0)) > now and not bool(e.get("waits_turn", false)):
+			continue
+		var at: Vector3 = (root as Node3D).global_position
+		line.append([snappedf(at.distance_to(from), 0.01), _lamp_key(e), e])
+	line.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else str(a[1]) < str(b[1]))
+	var step := minf(LAMP_STEP, LAMPS_ALL_WITHIN / maxf(1.0, line.size()))
+	for i in line.size():
+		var e: Dictionary = line[i][2]
+		# Not a metronome: each a little off its beat.
+		var off := float(hash(line[i][1]) % 100) / 100.0
+		e["dark_until"] = now + step * (float(i) + 0.6 * off) + 0.05
+		e["waits_turn"] = true
 
 
 func clear_structures() -> void:

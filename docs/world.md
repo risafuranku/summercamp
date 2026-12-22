@@ -141,6 +141,13 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
   low sun hardly gets through (`weather_visuals.LOW_SUN_SHUT`), a grey day's haze has no gold
   (`LID_HAZE`). Look at an evening in the rain, in snow and on a grey day after any change of the
   evening's profiles.
+- **Snow takes the shade's and the haze's colour whole**: while it snows both go grey in the
+  evening (`shade_grey`, `SNOW_SHADE_GREY`), or the white woods stand pink in the rose haze.
+- **The camp's lamps catch one after another** (22. 12.), out from the reception, when dusk comes
+  by the clock or the power is back (`building_manager.set_lamps_active(on, in_turn)`,
+  `_line_up_lamps`): by their place, no dice, so all the wardens see the same. A load or a jump
+  finds them lit. Until its turn a lamp is dark for the rules too (`dark_until`), and
+  `lamp_struck` gives its tube the sound (`world_sounds.gd`).
 - **In a bank of fog** the view goes through `materials/mist_veil.gdshader`, drawn in the world's
   small viewport (its pixels are the game's, the palette goes over it).
 - **The panoramas are turned half round in the sky shader**: their west is at u 0.25, Godot's

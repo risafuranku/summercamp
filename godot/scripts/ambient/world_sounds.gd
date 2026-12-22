@@ -2,7 +2,8 @@ extends Node3D
 
 ## The camp's own sounds, from where they come from (ElevenLabs, assets/sfx/world/), on the
 ## outdoor bus (so a room muffles them like the rest of the outside):
-##   - every lit lamp post buzzes, close under it (the nearest few);
+##   - every lit lamp post buzzes, close under it (the nearest few), and its tube is heard
+##     catching when it comes on (BuildingManager.lamp_struck);
 ##   - the generator thrums in its shed while the camp has power;
 ##   - the lake laps at the jetty, and at night the frogs start along the shore;
 ##   - in the wind the trees round you rustle and creak, a gust sweeps across now and then
@@ -26,6 +27,8 @@ const INSTANCE = preload("res://scripts/instance/instance.gd")
 const SFX := "res://assets/sfx/world/"
 const BUS := "OutdoorAmbience"
 const LAMP_HUMS := 4
+const LAMP_STRIKE := "res://assets/sfx/splash/neon_strike.mp3"
+const LAMP_STRIKE_FAR := 38.0
 ## The rooms' drip (room_weather.gd), off the eaves after the rain here; the rain on a
 ## tent's canvas (room_weather.gd's too), from outside here.
 const DRIP := "res://assets/sfx/weather/roof_drip.mp3"
@@ -40,6 +43,8 @@ const WALL_HZ := 750.0
 var player_getter: Callable
 
 var _lamps: Dictionary = {}        # lamp instance id -> AudioStreamPlayer3D
+var _strikes: Array = []           # one-shot players for the tubes catching
+var _strike_next := 0
 var _gens: Dictionary = {}         # generator instance id -> AudioStreamPlayer3D
 var _flags: Dictionary = {}        # flagpole instance id -> {player, t}
 var _washrooms: Dictionary = {}    # block instance id -> {tube, drip}
@@ -81,6 +86,15 @@ func _ready() -> void:
 		p.max_distance = 70.0
 		add_child(p)
 		_wind.append(p)
+	var strike = load(LAMP_STRIKE) if ResourceLoader.exists(LAMP_STRIKE) else null
+	for i in 3:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = BUS
+		p.unit_size = 2.5
+		p.max_distance = LAMP_STRIKE_FAR
+		p.stream = strike
+		add_child(p)
+		_strikes.append(p)
 	var lst = load(SFX + "trees_loop.ogg") if ResourceLoader.exists(SFX + "trees_loop.ogg") else null
 	if lst is AudioStreamOggVorbis:
 		(lst as AudioStreamOggVorbis).loop = true
@@ -155,6 +169,8 @@ func _scan(here: Vector3) -> void:
 	if root == null:
 		return
 	var bm = root.get("building_manager")
+	if bm != null and bm.has_signal("lamp_struck") and not bm.is_connected("lamp_struck", _lamp_struck):
+		bm.connect("lamp_struck", _lamp_struck)
 	var structures: Node = bm.get_node_or_null("Structures") if bm != null else null
 	if structures != null:
 		for c in structures.get_children():
@@ -187,6 +203,19 @@ func _scan(here: Vector3) -> void:
 			_lake = _loop_player(jetty, "lake_lapping.mp3", at + Vector3(0, -0.1, 4.0), 4.0, 30.0)
 			_rain_lake = _loop_player(jetty, "rain_lake.mp3", at + Vector3(0, 0.2, 8.0), 6.0, 40.0)
 			_frogs = _loop_player(jetty, "frogs_night.mp3", at + Vector3(-12.0, -0.1, 2.0), 8.0, 70.0)
+
+
+## A lamp's tube catching, by where it hangs.
+func _lamp_struck(at: Vector3) -> void:
+	var player: Node3D = player_getter.call() if player_getter.is_valid() else null
+	if player == null or player.global_position.distance_to(at) > LAMP_STRIKE_FAR:
+		return
+	var p: AudioStreamPlayer3D = _strikes[_strike_next % _strikes.size()]
+	_strike_next += 1
+	p.global_position = at
+	p.volume_db = _rng.randf_range(-7.0, -4.0)
+	p.pitch_scale = _rng.randf_range(0.9, 1.1)
+	p.play()
 
 
 ## What plays now: the lit lamps nearest you, the generator if there is power, the lake,
