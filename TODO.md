@@ -2,9 +2,9 @@
 
 ## TODO
 
-- [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: Jednota a kuželna včetně miniher (základ ze stánku už mají).
-- [ ] Celá smyčka: zaměstnanci.
+- [ ] Oblečení správců: ke každé části (hlava, top, kalhoty, boty) 4 další varianty (Richard 22. 12.). Nejdřív dva vzorky, Kšiltovka a Vesta: `python tools/artgen/warden_new.py all head_cap top_vest`; ImageGen v Codexu ale potřebuje placený účet (23. 12. je přihlášený tarif free). Po schválení zbylých 14 (`warden_new.py all`).
+- [ ] Vlastní tělo z první osoby (`scripts/ui/body_view.gd`) v oblečení, které má správce na sobě; póza s pytlem zepředu je větší než ostatní.
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: zaměstnanci.
 - [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
 - [ ] Celá smyčka: autobus a vesnice.
 - [ ] Celá smyčka: grafika, audio, ambience, hudba a rádio.
@@ -49,6 +49,8 @@
 
 ## DONE
 
+- [x] Jednota, kuželna a hospodské hry: zboží jde na regál po kusech z krabice, nůž u lahůdek ukrajuje a je vidět na váhu, taška a drobné letí k hostovi, pivo v bufetu teče do sklenice pod hubicí, kuželka v jámě visí v ruce, ve sklepě ruka drží kliku a páku; soupeř u karet si sedne naproti, šipky doletí a zachvějí se, automat má páku v ruce. Hlava se u stanice neotočí, když sahám ke kraji (f9ae59ed).
+- [x] Správce se skládá z hlavy, topu, kalhot a bot, které jdou libovolně míchat, a v co-opu ho ostatní vidí stejně; na stránce správce živá postava a šipky u každé části (cdbdc02d).
 - [x] Bistro: řízky a klobásy se obracejí obloukem, koš se noří a odkapává, guláš se točí za vařečkou, dřez s vodou a pěnou, škrabka se třese s bramborami uvnitř, páka krouhače jde dolů s rukou, obalování se noří do misek, jídlo dopadá na talíř, druhý hráč vidí totéž (dcc3f73c).
 - [x] Hospoda: půllitr s pivem a pěnou v ruce, proud a přelití, nůž na pěnu, půllitr sjede po pultu k hostovi, lahve se naklánějí, mytí ve vodě s pěnou, sudy s váhou a syčením, ruka drží to, co drží, druhý hráč vidí totéž (0e26d896).
 - [x] Stánek s kukuřicí a společný základ stanic: věci v ruce mají váhu a dopadnou, list se ohýbá za pěstí a utrhne, klas je ponořený ve vodě, cákance, sůl a máslo létají (i druhému hráči), pára v pramíncích, rukávy až k okraji, v noci svítí lampa i na ruku (5018cfc5).
