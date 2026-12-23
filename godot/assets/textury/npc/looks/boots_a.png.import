@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c16w5ltevyw1x"
+path="res://.godot/imported/boots_a.png-bbd80f26a04cf06414a855ce0d7c4e6b.image"
+
+[deps]
+
+source_file="res://assets/textury/npc/looks/boots_a.png"
+dest_files=["res://.godot/imported/boots_a.png-bbd80f26a04cf06414a855ce0d7c4e6b.image"]
+
+[params]
+

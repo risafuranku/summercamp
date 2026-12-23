@@ -1,0 +1,26 @@
+{
+	"head": [
+		{"id": "a", "base": "a", "name": "Dark hair", "who": "Pepa"},
+		{"id": "b", "base": "b", "name": "Wool cap", "who": "Ondra"},
+		{"id": "c", "base": "c", "name": "Ponytail", "who": "Jana", "she": true},
+		{"id": "d", "base": "d", "name": "Glasses", "who": "Bara", "she": true}
+	],
+	"top": [
+		{"id": "a", "base": "a", "name": "Cagoule"},
+		{"id": "b", "base": "b", "name": "Anorak"},
+		{"id": "c", "base": "c", "name": "Bomber"},
+		{"id": "d", "base": "d", "name": "Parka"}
+	],
+	"pants": [
+		{"id": "a", "base": "a", "name": "Old jeans"},
+		{"id": "b", "base": "b", "name": "Cargos"},
+		{"id": "c", "base": "c", "name": "Blue jeans"},
+		{"id": "d", "base": "d", "name": "Slacks"}
+	],
+	"boots": [
+		{"id": "a", "base": "a", "name": "Wellies"},
+		{"id": "b", "base": "b", "name": "Hikers"},
+		{"id": "c", "base": "c", "name": "Tall boots"},
+		{"id": "d", "base": "d", "name": "Lace-ups"}
+	]
+}

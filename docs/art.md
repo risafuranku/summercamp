@@ -125,6 +125,27 @@ Grok, the figures, fonts and audio generation.
   -s read-only -i ref.png - < prompt.txt`, the prompt telling it to call `image_gen` and touch no
   files (its sandbox does not start under the Claude app); the pictures land in
   `~/.codex/generated_images/<session>/`. Its "seamless" is a wish too: `ground_tex.tileable`.
+  "image_gen is not available" (or it reaches for Canva) means that Codex is signed in to a
+  ChatGPT account on the free plan (23. 12.): the session's log says `plan_type`.
+- **The wardens' wardrobe** (`tools/artgen/`): the four drawn wardens cut into heads, tops,
+  trousers and boots, which the game puts together (`scripts/coop/looks/`, coop.md).
+  `warden_parts.py` makes the label maps (`parts/<a-d>/`, checked by hand, put right in
+  `parts/fixes.json`), `warden_wardrobe.py` the pieces and the seams (trousers go on under the
+  jacket and down to any boot; sat, knelt and lying the legs are the top's own in the
+  trousers' shades; a head goes where that top had its own), `warden_pack.py pack` writes
+  `assets/textury/npc/looks/` (about 5 minutes, then `--import`), `warden_pack.py match DIR`
+  holds the pictures the game made (`looks_check -- --dump=DIR --looks=3-2-1-0`) against the
+  tool's: they have to be the same to the pixel, so a change in `compose()` goes into
+  `look_composer.gd` too.
+  **A new part is a line** in `prompts_wardrobe.tsv` (part, id, whose pictures it is painted
+  over, name, what it looks like), its Czech name through `tools/i18n/fill.py`, and
+  `python tools/artgen/warden_new.py all <part>_<id>`: it lays the base's frames out on sheets,
+  has ImageGen repaint only that part, finds each cut-out again, cuts the new cloth back onto
+  the old pixels (the outline, the hands and what they hold stay) and packs. A head is painted
+  about 24 times, once for each way it is turned, and those are used in every frame, so a face
+  does not change from step to step. Look at `out/wardrobe/<part>_<id>/look.png` (before and
+  after, all frames). New parts are added at the end of `parts/wardrobe.json` and never
+  reordered: their numbers are in saves.
 
 Licensing: most world textures are rips from Redneck Rampage (`assets/textury/redneck/RRTX*`).
 Fine for a private prototype, a blocker for any public release; replace them with generated

@@ -1,0 +1,10 @@
+{
+"a": ["stand","bat","climb","cigar","desk","guitar","smoke","swing","tap","till","pour","row","sit","write_back","crawl_side","kick",
+ "fix/2/0","fix/3/0","fix/4/0","stand/0/0","stand/1/0","stand/2/0","stand/3/0","stand/4/0","idle/0/0","idle/0/3","walk/0/0","walk/0/1","walk/0/2","walk/0/3","walk/1/0","walk/1/3","walk/2/0","walk/3/1","walk/3/2","walk/3/3","walk/4/1","run/0/1","run/1/0","run/1/2","run/1/3","run/2/0","run/2/2","run/3/2","run/4/3","sweep/3/0","sit/4/0"],
+"b": ["bat","bottle","cigar","crawl_side","fish","fix","guitar","kick","row","sit","swing","till",
+ "stand/0/0","stand/1/0","stand/3/0","idle/0/0","idle/0/1","idle/0/2","idle/0/3","walk/0/0","walk/0/1","walk/0/2","walk/0/3","walk/1/0","walk/1/1","walk/1/2","walk/2/0","walk/2/1","walk/2/3","walk/3/0","walk/3/1","walk/3/2","walk/3/3","walk/4/0","walk/4/1","walk/4/2","walk/4/3","run/0/2","run/1/0","run/1/1","run/1/2","run/1/3","run/2/0","run/2/1","run/2/2","run/2/3","run/3/0","run/3/1","run/3/2","run/3/3","run/4/1","fix/0/0","fix/3/0","sit/0/0"],
+"c": ["stand","bat","bottle","climb","cook","desk","desk_side","guitar","kick","light","pour","row","till","tap","sit",
+ "fix/0/0","stand/0/0","stand/3/0","stand/4/0","idle/0/0","idle/0/3","walk/0/1","walk/0/2","walk/0/3","walk/1/0","walk/1/1","walk/1/2","walk/1/3","walk/2/0","run/0/1","run/0/3","run/1/0","run/1/1","run/1/2","run/1/3","sit/0/0"],
+"d": ["stand","bat","bottle","climb","cook","cigar","crawl_side","desk_side","fix","kick","saw","sit","smoke","swing","wash","write","write_back","write_side",
+ "fix/0/0","stand/0/0","stand/3/0","stand/4/0","sit/0/0"]
+}

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bl54r18x2nn3g"
+path="res://.godot/imported/top_b.png-3929c7ad7f6bd9bb5be8be7a40a7165f.image"
+
+[deps]
+
+source_file="res://assets/textury/npc/looks/top_b.png"
+dest_files=["res://.godot/imported/top_b.png-3929c7ad7f6bd9bb5be8be7a40a7165f.image"]
+
+[params]
+

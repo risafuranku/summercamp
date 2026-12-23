@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b218lc2usdwr6"
+path="res://.godot/imported/head_c.png-506a611dff6ca360c6b6c53d8f15a403.image"
+
+[deps]
+
+source_file="res://assets/textury/npc/looks/head_c.png"
+dest_files=["res://.godot/imported/head_c.png-506a611dff6ca360c6b6c53d8f15a403.image"]
+
+[params]
+

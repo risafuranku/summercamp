@@ -14,8 +14,8 @@ extends Translation
 ##     order, or by {0} {1}... in the translation where Czech wants them in another order;
 ##     a %s value is itself looked up; {jeden|dva|pět} picks the form for the number
 ##     before it (1, 2-4, else); {g:zemřel|zemřela} the warden's grammatical gender
-##     (Czech past tense talks to you as a man or a woman: Jana's and Bara's figures
-##     are women, set_figure());
+##     (Czech past tense talks to you as a man or a woman, by the head the warden wears:
+##     set_figure());
 ##   - a line wrapped in what is not a word ("<  Windbreaker  >", "- Done -"), and text of
 ##     several lines line by line;
 ##   - money in crowns (the user, 21. 10.): the game counts in dollars, Czech shows
@@ -31,8 +31,7 @@ const LANGS := ["en", "cs"]
 const NAMES := {"en": "English", "cs": "Čeština"}
 const FLAGS := {"en": "res://assets/textury/ui/flag_en.png", "cs": "res://assets/textury/ui/flag_cs.png"}
 
-## The warden figures who are women (scripts/coop/warden_looks.gd NAMES: Jana, Bara).
-const FEMININE_FIGURES := [2, 3]
+const WARDROBE := preload("res://scripts/coop/looks/warden_wardrobe.gd")
 
 static var current := "en"
 ## The audit (`-- --lang-audit`, the tools): every text asked for in Czech that found no
@@ -74,9 +73,10 @@ static func apply(lang: String) -> void:
 	TranslationServer.set_locale(lang)
 
 
-## The warden's figure (its gender for the Czech past tense).
+## The warden's look (its gender for the Czech past tense: the head's, whatever they have
+## on); -1 when never chosen.
 static func set_figure(model: int) -> void:
-	var f := model in FEMININE_FIGURES
+	var f := model >= 0 and WARDROBE.she(model)
 	if f == feminine:
 		return
 	feminine = f

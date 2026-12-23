@@ -1,7 +1,8 @@
 extends Node3D
 
 ## The other warden as you see them (co-op, scripts/coop/coop.gd): a sprite like the
-## guests' in the look they chose (scripts/coop/warden_looks.gd: who, the jacket), seen
+## guests' in the look they chose (scripts/coop/warden_looks.gd: the head, the top, the
+## trousers, the boots, the jacket's colour), seen
 ## from eight sides as in Doom (scripts/figures/doom_figure.gd: they face where they look,
 ## the state's yaw), walking and running in frames by the ground they cover, a blob
 ## shadow, the torch in their hand lighting where they look, and their steps on the grass.
@@ -30,7 +31,7 @@ const STANDING := ["stand", "sweep", "crouch", "kick", "bat", "climb", "fix", "f
 ## How tall each pose is drawn (its picture is that tall from top to bottom edge).
 const POSE_HEIGHT := {"stand": 1.74, "row": 1.3, "sweep": 1.6, "crouch": 1.2, "prone": 0.62, "desk": 1.32,
 	"sit": 1.3, "guitar": 1.3, "eat": 1.3, "swing": 1.36, "kick": 1.7, "bat": 1.6, "climb": 1.86,
-	"fix": 1.72, "fish": 1.72, "saw": 1.35, "bag": 1.45,
+	"fix": 1.72, "fish": 1.72, "saw": 1.12, "bag": 1.45,
 	"tap": 1.72, "pour": 1.72, "wash": 1.72, "cook": 1.72, "till": 1.72, "write": 0.92,
 	"bedfoot": 0.7}
 ## Poses drawn lying down: how long the picture is from side to side.
@@ -75,6 +76,9 @@ var _last_pos := Vector3.INF
 var _walked := 0.0
 ## Where a room's copy faces (show_at), zero: toward the one looking.
 var _face := Vector3.ZERO
+## The look asked for is still being put together (warden_looks.gd warm()): drawn as they
+## were till then, or not at all when they have just come.
+var _look_due := false
 ## Standing still this long (seconds), and when the idle is next due.
 var _still := 0.0
 var _idle_from := 0.0
@@ -157,24 +161,30 @@ func setup(p_model: int, p_color: int, p_manual := false) -> void:
 	visible = false
 
 
-## Who they are and their jacket (they chose it on the CO-OP page).
+## What they have on and their jacket's colour (the WARDENS page, on their machine). It is
+## put together away from the frame and worn as soon as it is done (_wear).
 func set_look(p_model: int, p_color: int) -> void:
-	model = p_model
+	model = LOOKS.valid(p_model)
 	color = p_color
-	var set := LOOKS.figure_set(model)
-	if set.is_empty():
-		if _doom != null:
-			_doom.release()
-			_sprite.remove_meta("doom")
-		_doom = null
-	elif _doom == null or _doom.data != set:
-		_doom = DOOM.new(_sprite, set, SPRITE_HEIGHT_M * FIGURE_SCALE, LOOKS.atlas(model, color))
-		# Seated (not on their feet) at full size, as their old pictures are.
-		for a in (set.get("anims", {}) as Dictionary):
-			if not (str(a) in STANDING or str(a) in ["walk", "run", "idle"]):
-				_doom.anim_k[a] = 1.0 / FIGURE_SCALE
-	else:
-		_doom.set_texture(LOOKS.atlas(model, color))
+	_look_due = true
+	LOOKS.warm(model, color)
+	_wear()
+
+
+## The look asked for, when all its pictures are there.
+func _wear() -> void:
+	if not _look_due or not LOOKS.ready(model, color):
+		return
+	_look_due = false
+	var set := LOOKS.figure_set(model, color)
+	var was := _doom
+	_doom = DOOM.new(_sprite, set, SPRITE_HEIGHT_M * FIGURE_SCALE)
+	# Seated (not on their feet) at full size, as their single pictures are.
+	for a in (set.get("anims", {}) as Dictionary):
+		if not (str(a) in STANDING or str(a) in ["walk", "run", "idle"]):
+			_doom.anim_k[a] = 1.0 / FIGURE_SCALE
+	if was != null:
+		_doom.yaw = was.yaw
 	_apply_pose(pose, true)
 
 
@@ -194,6 +204,8 @@ func _apply_pose(p: String, force := false) -> void:
 			_shadow.visible = not (pose in ["row", "bed", "bedfoot", "write"])
 			return
 		_doom.release()
+	if _look_due and _doom == null:
+		return
 	var tex := LOOKS.texture(model, color, pose)
 	_sprite.texture = tex
 	if tex != null:
@@ -247,6 +259,7 @@ func show_at(pos: Vector3, p_pose: String, torch_on := false, face := Vector3.ZE
 
 func _process(delta: float) -> void:
 	_time += delta
+	_wear()
 	if manual:
 		_tick_way(delta)
 		_animate_work(delta)

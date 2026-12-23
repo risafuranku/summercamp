@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://pr7ilgsnbh4f"
+path="res://.godot/imported/legs.png-58d0b18b40a56120306c2b062e3b6c8a.image"
+
+[deps]
+
+source_file="res://assets/textury/npc/looks/legs.png"
+dest_files=["res://.godot/imported/legs.png-58d0b18b40a56120306c2b062e3b6c8a.image"]
+
+[params]
+

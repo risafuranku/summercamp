@@ -273,11 +273,23 @@ Two to four wardens, the host's authority, and the split screen's instances.
   (`COOP_BACK_END`), never across it. Test: `python godot/tools/office_figs_coop.py`
   (standing, at the desk, desk to PC and back, a picture every 0.15 s, the shoulder).
 
-- **Warden looks** (`warden_looks.gd`): a jacket colour is the jacket's pixels moved to
-  another hue, found by hue band, rows per pose and boxes left out (boots of the same
-  green: `JACKETS`); a new warden or pose needs its entry, checked on a sheet of all
-  colours. `Texture2D.get_image()` hands back the texture's own image: duplicate it
-  before changing it, or every colour after the first comes out the same.
+- **Warden looks** (`warden_looks.gd` over `scripts/coop/looks/`): a warden is a head, a top,
+  trousers and boots, any with any, and the jacket's colour. It is still one number and a
+  colour everywhere (profiles, `_hello`, the bus, the map): `warden_look.gd` keeps 0..3 for
+  the four as they were drawn, so old saves and an older machine look the same, and packs a
+  mix into one int (`1<<24 | head | top<<6 | trousers<<12 | boots<<18`); `valid()` turns a
+  part this machine does not have into one it has. What there is: `warden_wardrobe.gd`
+  (data only, `assets/textury/npc/looks/`, how it is made: art.md). Putting it together:
+  `look_composer.gd`, on a worker thread: a whole warden is about 100 pictures, 30-80 ms.
+  Whoever draws one that walks about calls `warm()` and changes when `ready()`
+  (`remote_player._wear`: until then what they had on, or nothing if they have just come);
+  asking for `figure_set()` without it waits on the frame. Eight whole wardens are kept.
+  The Czech speaks of a warden by the head (`WARDROBE.she`).
+  Checks: `looks_check` (every part in every pose, old saves, the names' width),
+  `python godot/tools/looks_coop.py` (three wardens, the third later: each drawn pixel for
+  pixel as on their own machine).
+  `Texture2D.get_image()` hands back the texture's own image: duplicate it before changing
+  it, or every colour after the first comes out the same.
 
 - **Co-op on the bus**: the ride's state carries the bus's place (`bus_ride.coop_state` "bt", "v", "d"); the other machine shows it as `town_trip._mate_bus` (eased between the 15 Hz states, taking over from the stop's bus that pulled away with them). `town_trip.debug_mate` feeds it a state for screenshots.
 

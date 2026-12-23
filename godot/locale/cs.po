@@ -35457,3 +35457,135 @@ msgstr "Otevřít kemp"
 #. manual
 msgid "NEW BULB"
 msgstr "NOVÁ ŽÁROVKA"
+
+#. manual
+msgid "HEAD"
+msgstr "HLAVA"
+
+#. manual
+msgid "TOP"
+msgstr "TOP"
+
+#. manual
+msgid "TROUSERS"
+msgstr "KALHOTY"
+
+#. manual
+msgid "BOOTS"
+msgstr "BOTY"
+
+#. manual
+msgid "Wool cap"
+msgstr "Čepice"
+
+#. manual
+msgid "Anorak"
+msgstr "Anorak"
+
+#. manual
+msgid "Parka"
+msgstr "Parka"
+
+#. manual
+msgid "Dark hair"
+msgstr "Rozcuch"
+
+#. manual
+msgid "Cagoule"
+msgstr "Větrovka"
+
+#. manual
+msgid "Bomber"
+msgstr "Bunda"
+
+#. manual
+msgid "Old jeans"
+msgstr "Rifle"
+
+#. manual
+msgid "Cargos"
+msgstr "Kapsáče"
+
+#. manual
+msgid "Blue jeans"
+msgstr "Džíny"
+
+#. manual
+msgid "Slacks"
+msgstr "Tesilky"
+
+#. manual
+msgid "Wellies"
+msgstr "Holínky"
+
+#. manual
+msgid "Hikers"
+msgstr "Pohorky"
+
+#. manual
+msgid "Tall boots"
+msgstr "Kozačky"
+
+#. manual
+msgid "Lace-ups"
+msgstr "Kanady"
+
+#. manual
+msgid "Full beard"
+msgstr "Plnovous"
+
+#. manual
+msgid "Scarf"
+msgstr "Šátek"
+
+#. manual
+msgid "Blonde"
+msgstr "Blondýna"
+
+#. manual
+msgid "Vest"
+msgstr "Vesta"
+
+#. manual
+msgid "Flannel"
+msgstr "Flanelka"
+
+#. manual
+msgid "Jumper"
+msgstr "Svetr"
+
+#. manual
+msgid "Raincoat"
+msgstr "Pláštěnka"
+
+#. manual
+msgid "Cords"
+msgstr "Manšestr"
+
+#. manual
+msgid "Army"
+msgstr "Vojenské"
+
+#. manual
+msgid "Canvas"
+msgstr "Plátěné"
+
+#. manual
+msgid "Leathers"
+msgstr "Kožené"
+
+#. manual
+msgid "Trainers"
+msgstr "Botasky"
+
+#. manual
+msgid "Clogs"
+msgstr "Pantofle"
+
+#. manual
+msgid "Felt boots"
+msgstr "Důchodky"
+
+#. manual
+msgid "Westerns"
+msgstr "Kovbojky"

@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ##   user://profiles/last.json                      {"profile": id, "camp": id}
 ##   user://profiles/<profile>/profile.json         {"name", "created", "look_model", "look_color", "lang"}
-##       (the look: which warden figure and jacket colour, scripts/coop/warden_looks.gd;
+##       (the look: what the warden is made of as one number, scripts/coop/looks/warden_look.gd,
+##       0..3 a whole warden from before the parts; the jacket's colour, coop/warden_looks.gd;
 ##       the other warden in co-op sees it and the name; lang: the warden's language,
 ##       "en" or "cs", scripts/lang.gd, set for the whole game when the warden is chosen)
 ##   user://profiles/<profile>/camps/<camp>/camp.json
@@ -164,7 +165,8 @@ static func rename_profile(pid: String, name: String) -> void:
 	_write(path, p)
 
 
-## The warden's look: {m: figure, c: jacket colour}; m -1 when never chosen.
+## The warden's look: {m: head, top, trousers and boots in one number, c: jacket colour};
+## m -1 when never chosen.
 static func profile_look(pid: String = profile_id) -> Dictionary:
 	var p := _read(profile_dir(pid).path_join("profile.json"))
 	return {"m": int(p.get("look_model", -1)), "c": int(p.get("look_color", 0))}

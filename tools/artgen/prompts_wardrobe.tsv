@@ -1,0 +1,17 @@
+# part	id	base	name	who	she	cloth	what
+head	cap	a	Cap	Franta			A man of about fifty: a faded dark green trucker cap with a bent brim, worn low, a small plain light patch on its front and no lettering; grey-brown hair cut short under it at the sides and the nape; a thick grey-brown moustache; stubble; heavy tired eyes.
+head	beard	b	Full beard	Karel			A man of about forty: no hat; thinning dark brown hair combed back from a high forehead; a full, unkempt dark brown beard with grey in it that covers the jaw and reaches the collar; thick eyebrows.
+head	scarf	d	Scarf	Marta	she		A woman of about fifty-five: a faded dark red cotton headscarf with a small pale pattern tied under the chin, a little grey hair showing at the forehead; a lined, stern face; no glasses.
+head	blonde	c	Blonde	Lenka	she		A woman of about thirty: straight ash-blonde hair to the shoulders, loose, parted in the middle, darker at the roots; no hat; pale lips, tired eyes; no ponytail.
+top	vest	a	Vest			175-235	A thick quilted body warmer (padded vest without sleeves, horizontal stitched channels) in dark petrol blue, worn open over a heavy grey hooded sweatshirt: the sleeves and the hood are the sweatshirt's plain mid-grey cotton. The shirt in the opening stays. No badge.
+top	flannel	c	Flannel			335-20	A thick checked lumberjack overshirt, dark brick red with black checks, worn open over a grey hooded sweatshirt: the hood is the sweatshirt's plain mid-grey cotton, the sleeves are the checked shirt's. The shirt in the opening stays. No badge.
+top	jumper	b	Jumper			185-250	A heavy ribbed wool army jumper in dark navy blue with plain darker cloth patches on the shoulders and the elbows; round the neck, where the hood was, a thick rolled grey wool collar. The strap and the bag stay as they are.
+top	raincoat	d	Raincoat			38-62	A long rubberised fisherman's raincoat in dull mustard yellow, with big flat pockets, dark press studs and hard wet folds; its hood lies on the back. The shirt in the opening and the bag stay as they are.
+pants	cords	a	Cords				Worn corduroy trousers in dark rust brown with fine vertical ribs, bald at the knees.
+pants	army	b	Army				Heavy olive drab army trousers with a flat pocket on the thigh, faded at the knees.
+pants	canvas	c	Canvas				Stiff sand-coloured canvas work trousers with double knees and dark stains.
+pants	leather	d	Leathers				Old black leather motorcycle trousers, dull, with grey scuffs and a few hard highlights on the thighs and knees.
+boots	trainers	b	Trainers				Worn grey-white leather trainers with a thick dirty white sole and one plain dark blue stripe on the side.
+boots	clogs	d	Clogs				Heavy black rubber garden clogs with thick grey wool socks showing above them.
+boots	felt	a	Felt boots				Old people's ankle boots of dark brown felt with a zip up the front and a thick black rubber sole.
+boots	western	c	Westerns				Pointed brown leather cowboy boots with a stitched shaft and a low slanted heel, scuffed and muddy.

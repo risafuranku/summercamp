@@ -184,7 +184,7 @@ func look_of(id: int) -> Dictionary:
 func name_of(id: int) -> String:
 	var look := look_of(id)
 	var n := str(look.get("n", ""))
-	return n if n != "" else str(LOOKS.NAMES[posmod(int(look.get("m", 1)), LOOKS.count())])
+	return n if n != "" else LOOKS.default_name(int(look.get("m", 1)))
 
 
 ## The first other warden's name (from the days of two).
@@ -351,12 +351,12 @@ func my_look() -> Dictionary:
 			c = int(own["c"])
 	if m < 0:
 		m = my_slot
-	return {"m": posmod(m, LOOKS.count()), "c": posmod(c, LOOKS.color_count()), "n": n}
+	return {"m": LOOKS.valid(m), "c": posmod(c, LOOKS.color_count()), "n": n}
 
 
 ## A look for this run only, not the warden's (the harnesses), told to the others.
 func set_my_look(model: int, color: int) -> void:
-	look_model = posmod(model, LOOKS.count())
+	look_model = LOOKS.valid(model)
 	look_color = posmod(color, LOOKS.color_count())
 	_look_override = true
 	announce_look()
@@ -709,7 +709,7 @@ func _screen(frame: PackedByteArray) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _hello(look: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	var l := {"m": posmod(int(look.get("m", 1)), LOOKS.count()), "c": posmod(int(look.get("c", 0)), LOOKS.color_count()), "n": str(look.get("n", "")).strip_edges().left(24)}
+	var l := {"m": LOOKS.valid(int(look.get("m", 1))), "c": posmod(int(look.get("c", 0)), LOOKS.color_count()), "n": str(look.get("n", "")).strip_edges().left(24)}
 	if not wardens.has(id):
 		# Not on the host's roster yet: kept for when they are (_roster).
 		_early_looks[id] = l
