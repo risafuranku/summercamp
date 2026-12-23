@@ -91,6 +91,7 @@ var _glass: StandardMaterial3D
 ## The front wheels' angle the line gives (+ left), as far as his hands have got it round,
 ## his wheel, and the lean out of the bend; the step they were last moved on.
 const STEER_RATIO := 17.0
+const IDLE_DB := -13.0
 const WHEEL_TILT := 22.0
 var _steer := 0.0
 var _steer_shown := 0.0
@@ -112,7 +113,7 @@ func _ready() -> void:
 	_idle.stream = _loop(load(SFX + "idle.mp3") if ResourceLoader.exists(SFX + "idle.mp3") else null)
 	_idle.unit_size = 6.0
 	_idle.max_distance = 70.0
-	_idle.volume_db = -6.0
+	_idle.volume_db = IDLE_DB
 	_idle.position = Vector3(0, 1.0, LENGTH * 0.4)
 	add_child(_idle)
 	_one = AudioStreamPlayer3D.new()
@@ -146,6 +147,8 @@ func is_door_open() -> bool:
 func set_inside_visible(on: bool) -> void:
 	if _inside != null:
 		_inside.visible = on
+	# On board you hear its engine through the floor (bus_ride.gd), not by the front wheel too.
+	_idle.volume_db = IDLE_DB if on else IDLE_DB - 12.0
 
 
 func open_door(open: bool, quiet := false) -> void:
@@ -153,7 +156,7 @@ func open_door(open: bool, quiet := false) -> void:
 		return
 	_door_target = 1.0 if open else 0.0
 	if not quiet:
-		play(SFX + ("door_open.mp3" if open else "door_close.mp3"), -2.0)
+		play(SFX + ("door_open.mp3" if open else "door_close.mp3"), -9.0)
 	if _click != null:
 		if open:
 			_click.set_meta("building_type", "trip_bus")

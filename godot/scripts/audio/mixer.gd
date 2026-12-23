@@ -41,6 +41,11 @@ func _ready() -> void:
 			AudioServer.add_bus(1)
 			AudioServer.set_bus_name(1, bus)
 			AudioServer.set_bus_send(1, "Master")
+	# When a scare lays five sounds on each other the sum went 2 dB over and crackled: the
+	# last thing on Master holds it under full scale, and does nothing the rest of the time.
+	var hold := AudioEffectHardLimiter.new()
+	hold.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, hold)
 	AudioServer.bus_layout_changed.connect(_route_buses)
 	AudioServer.bus_renamed.connect(func(_i: int, _old: StringName, _new: StringName) -> void: _route_buses())
 	get_tree().node_added.connect(_on_node_added)

@@ -1801,12 +1801,12 @@ func _show_round(bus: Node3D, key: String, e: Dictionary, xf: Transform3D) -> vo
 		# The driver smokes at the end of the line while there is time for it.
 		bus.set_driver_out(stand == "camp" and key != _ride_key and float(st.get("since", 0.0)) > 3.0 / 60.0 and float(st.get("left", 0.0)) > 5.0 / 60.0)
 		if was == "":
-			bus.play("res://assets/sfx/bus/arrive.mp3", -10.0)
+			bus.play("res://assets/sfx/bus/arrive.mp3", -15.0)
 	else:
 		bus.set_driver_out(false)
 		bus.open_door(false, true)
 		if was != "" and was != "?":
-			bus.play("res://assets/sfx/bus/depart.mp3", -5.0)
+			bus.play("res://assets/sfx/bus/depart.mp3", -13.0)
 	_line_was[key] = stand
 
 

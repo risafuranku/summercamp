@@ -3574,12 +3574,14 @@ func _tick_ambience(delta: float) -> void:
 		add_child(_amb)
 	var want := ""
 	var db := -18.0
-	if _current_profile == "rest" and _restaurant_room == "kitchen":
+	if not _grid_power_available and not (_current_profile == "staff" and _staff_room != null and str(_staff_room.get("room")) == "boiler"):
+		pass      # the power gone: the hum you had stopped hearing stops
+	elif _current_profile == "rest" and _restaurant_room == "kitchen":
 		want = AMB_KITCHEN
 		db = -15.0
 	elif _current_profile == "vecerka" and _active_subroom == "shop":
-		want = AMB_TUBES
-		db = -30.0
+		want = AMB_TUBES if _manual_lights_on or _time_state == TIME_DAY else ""
+		db = -13.0
 	elif _current_profile == "staff" and _staff_room != null:
 		var boiler := str(_staff_room.get("room")) == "boiler"
 		want = AMB_BOILER if boiler else AMB_FRIDGE

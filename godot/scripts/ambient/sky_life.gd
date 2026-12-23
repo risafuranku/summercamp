@@ -131,7 +131,7 @@ func _update_owl(at: Vector3, night: bool, dt: float) -> void:
 		_owl_snd = AudioStreamPlayer3D.new()
 		if ResourceLoader.exists(SFX + "owl_hoot.mp3"):
 			_owl_snd.stream = load(SFX + "owl_hoot.mp3")
-		_owl_snd.volume_db = -6.0
+		_owl_snd.volume_db = -10.0
 		_owl_snd.unit_size = 8.0
 		_owl_snd.max_distance = 90.0
 		add_child(_owl_snd)

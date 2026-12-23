@@ -58,7 +58,7 @@ const CRICKETS_FADE_SECONDS: float = 15.0
 const AMBIENCE_NIGHT_START_HOUR: float = 18.0
 const CRICKETS_START_HOUR: float = AMBIENCE_NIGHT_START_HOUR
 const CRICKETS_END_HOUR: float = BALANCE_CONFIG.DAY_START_HOUR
-const CRICKET_VARIANT_VOLUME_DB: float = -2.5
+const CRICKET_VARIANT_VOLUME_DB: float = -13.0
 const CRICKET_VARIANT_MIN_INTERVAL_SECONDS: float = 24.0
 const CRICKET_VARIANT_MAX_INTERVAL_SECONDS: float = 38.0
 const CRICKET_VARIANT_PITCH_MIN: float = 0.98
@@ -132,15 +132,17 @@ const PRE_STORM_THUNDER_WAIT := Vector2(45.0, 12.0)
 const PRE_STORM_THUNDER_RADIUS := Vector2(105.0, 140.0)
 var _pre_storm_thunder_wait := 20.0
 const WEATHER_CALM_RAIN_ACTIVE_DB: float = -18.5
-const WEATHER_RAIN_ACTIVE_DB: float = -12.5
+const WEATHER_RAIN_ACTIVE_DB: float = -8.0
 const WEATHER_RAIN_INSIDE_ACTIVE_DB: float = -22.0
 ## (The storm louder from 25. 10.: "the storm really intense".)
 const WEATHER_RAIN_STORM_ACTIVE_DB: float = -12.0
 const WEATHER_WIND_STORM_ACTIVE_DB: float = -13.0
 const WEATHER_INTERIOR_DUCK_DB: float = -6.0
 const WEATHER_RAIN_INSIDE_INTERIOR_BOOST_DB: float = 1.5
-const WEATHER_THUNDER_NEAR_VOLUME_DB: float = -9.0
-const WEATHER_THUNDER_FAR_VOLUME_DB: float = -13.0
+## Over the storm's rain by ear (tools/mix_listen.py --only storm): a near one 7-20 dB over it,
+## a far one about as loud as it. (Their file at `unit_size` metres.)
+const WEATHER_THUNDER_NEAR_VOLUME_DB: float = -8.0
+const WEATHER_THUNDER_FAR_VOLUME_DB: float = 0.0
 const WEATHER_THUNDER_MIN_INTERVAL_SECONDS: float = 4.5
 const WEATHER_THUNDER_MAX_INTERVAL_SECONDS: float = 11.0
 const WEATHER_THUNDER_INITIAL_MIN_INTERVAL_SECONDS: float = 1.3
@@ -540,9 +542,9 @@ func _setup_weather_layers() -> void:
 		if player != null:
 			player.volume_db = WEATHER_LOOP_SILENT_DB
 
-	_configure_thunder_player(_sfx_thunder_near_a, 120.0, 7.0)
-	_configure_thunder_player(_sfx_thunder_near_b, 120.0, 7.0)
-	_configure_thunder_player(_sfx_thunder_far, 260.0, 12.0)
+	_configure_thunder_player(_sfx_thunder_near_a, 500.0, 26.0)
+	_configure_thunder_player(_sfx_thunder_near_b, 500.0, 26.0)
+	_configure_thunder_player(_sfx_thunder_far, 900.0, 75.0)
 
 
 func _setup_dynamic_ambience_layers() -> void:

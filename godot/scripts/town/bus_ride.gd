@@ -131,6 +131,10 @@ static var _scenes: Dictionary = {}
 const TALK := "res://assets/sfx/bus/talk/"
 const WALK_PATH = preload("res://scripts/ui/walk_path.gd")
 const SFX_STEPS := "res://assets/sfx/rooms/steps_wood.mp3"
+## The engine's loops at full speed, each by its own file's loudness, so changing over does not
+## jump: about -37 dB(A) in the cabin, the rattle and the draught a little under it, and the
+## talk 6-10 over it (tools/mix_listen.py --only bus).
+const ENGINE_DB := {"idle": -25.0, "climb": -20.0, "cruise": -11.0}
 ## Old Vacek from Pristoupim (Grok npc/bus_vacek_sit, _back, _turn, _walk): gets on
 ## there now and then by day, sits by you and tells you things (bus_talk.tsv v*).
 const VACEK := {"id": "vacek", "voice": "soused", "g": "m", "name": "Old Vacek"}
@@ -415,7 +419,7 @@ func open_ride(at_stop: String, hour: float, fog: float, raining: bool) -> void:
 	_cam_base = _cam.rotation
 	_look = INTERIOR_LOOK.new(115.0, 26.0, 34.0)
 	_ride.stream = _loop(load(SFX + "idle.mp3"))
-	_ride.volume_db = -14.0
+	_ride.volume_db = ENGINE_DB["idle"]
 	_ride.play()
 	# Somebody on board wants Pristoupim now and then (by day, when it is still ahead);
 	# old Vacek waits there for it now and then. The run's dice (_life_rng): the same in
@@ -661,10 +665,10 @@ func _process(delta: float) -> void:
 				if not _at_request() and str(_boarder.get("phase", "")) == "sat":
 					_start_talk("vo")
 				if _at_request():
-					_play_two("karosa_gravel.mp3", -6.0)
-					_play("karosa_indicator.mp3", -14.0)
+					_play_two("karosa_gravel.mp3", -17.0)
+					_play("karosa_indicator.mp3", -8.0)
 				else:
-					_play("brake_inside.mp3", -15.0)
+					_play("brake_inside.mp3", -24.0)
 			else:
 				var was := _speed
 				var want := _cruise_now()
@@ -675,9 +679,9 @@ func _process(delta: float) -> void:
 			if _speed <= 0.05:
 				_speed = 0.0
 				_set_door(true)
-				_play("door_open.mp3", -2.0)
+				_play("door_open.mp3", -11.0)
 				_ride.stream = _loop(load(SFX + "idle.mp3"))
-				_ride.volume_db = -14.0
+				_ride.volume_db = ENGINE_DB["idle"]
 				_ride.play()
 				if _at_request() and _stop_who != "you":
 					# It only stops at Pristoupim: somebody gets off (a villager, the
@@ -724,12 +728,12 @@ func _process(delta: float) -> void:
 		_place_rig()
 	if _state == RIDING or _state == STOPPING:
 		var sp := clampf(_speed / CRUISE, 0.0, 1.0)
-		_ride.volume_db = lerpf(-12.0, -4.0, sp)
+		_ride.volume_db = float(ENGINE_DB.get(_engine, ENGINE_DB["cruise"])) + lerpf(-7.0, 0.0, sp)
 		_ride.pitch_scale = lerpf(0.85, 1.05, sp)
 		if _rattle != null and _rattle.playing:
-			_rattle.volume_db = lerpf(-30.0, -11.0, sp) + _bump * 140.0
+			_rattle.volume_db = lerpf(-40.0, -23.0, sp) + _bump * 140.0
 		if _wind != null and _wind.playing:
-			_wind.volume_db = lerpf(-40.0, -17.0, sp)
+			_wind.volume_db = lerpf(-52.0, -32.0, sp)
 			_wind.pitch_scale = lerpf(0.8, 1.1, sp)
 		_update_engine()
 	if _state in [RIDING, STOPPING, PAUSED]:
@@ -774,7 +778,7 @@ func _update_bumps(delta: float) -> void:
 					STEP_MOTION.kick(pane, Vector3.RIGHT, turns)
 			# A real pothole now and then: the thump and the whole body clattering.
 			if _bump > 0.034:
-				_play_two("karosa_pothole.mp3", -9.0)
+				_play_two("karosa_pothole.mp3", -2.0)
 	_bump = maxf(0.0, _bump - delta * 0.12)
 	var tick := floorf(Time.get_ticks_msec() / 83.0)
 	if int(tick) != _needle_step and not _cab_needles.is_empty():
@@ -997,7 +1001,7 @@ func _try_sit(i: int) -> void:
 	keys.append({"pos": pos, "rot": rot})
 	_walking = true
 	_play_steps()
-	_play("door_close.mp3", -2.0)
+	_play("door_close.mp3", -11.0)
 	_walk_tw = WALK_PATH.play(self, _cam, keys, 1.1 + 0.55 * absf(row - from.z))
 	_walk_tw.tween_callback(func():
 		_walking = false
@@ -1016,9 +1020,9 @@ func _try_sit(i: int) -> void:
 func _depart() -> void:
 	_set_door(false)
 	_state = RIDING
-	_play("start_inside.mp3", -2.0)
+	_play("start_inside.mp3", -14.0)
 	_ride.stream = _loop(_sfx("karosa_cruise.mp3", "ride.mp3"))
-	_ride.volume_db = -12.0
+	_ride.volume_db = float(ENGINE_DB["cruise"]) - 7.0
 	_ride.play()
 	# _update_engine picks the loop for the road it pulls away on.
 	_engine = ""
@@ -1033,7 +1037,7 @@ func _depart() -> void:
 		var polka := _sfx("radio_polka.mp3")
 		if polka != null:
 			_radio.stream = _loop(polka)
-			_radio.volume_db = -21.0
+			_radio.volume_db = -29.0
 			_radio.play()
 	if line_mode:
 		if str(_ticket.get("to", "")) == "PRISTOUPIM":
@@ -1061,7 +1065,7 @@ func _at_request() -> bool:
 ## A red STOP button: the buzzer, STOJIME lights up, the driver will pull in at
 ## Podlesi, if it is still ahead and far enough to stop for.
 func _press_stop() -> void:
-	_play_two("karosa_stop_bell.mp3", -4.0)
+	_play_two("karosa_stop_bell.mp3", -18.0)
 	if line_mode:
 		_line_ask("you")
 		return
@@ -1101,7 +1105,7 @@ func _rider_off() -> void:
 func _shift(was: float) -> void:
 	if _gear_at < GEARS.size() and was < float(GEARS[_gear_at]) and _speed >= float(GEARS[_gear_at]):
 		_gear_at += 1
-		_play_two("karosa_gear.mp3", -8.0)
+		_play_two("karosa_gear.mp3", -16.0)
 
 
 ## The engine loop by the road: labouring up through the forest above the camp on the
@@ -1118,7 +1122,7 @@ func _update_engine() -> void:
 	if st == null:
 		return
 	if _engine != "":
-		_play_two("karosa_gear.mp3", -8.0)
+		_play_two("karosa_gear.mp3", -16.0)
 	_engine = want
 	_ride.stream = _loop(st)
 	_ride.play()
@@ -1163,7 +1167,7 @@ func _update_traffic(_delta: float) -> void:
 	if cell != _truck_cell:
 		_truck_cell = cell
 		if _hash01(cell, 5) < 0.45:
-			_play_two("karosa_truck.mp3", -13.0)
+			_play_two("karosa_truck.mp3", -19.0)
 
 
 ## The life on board as the ride goes: what _plan_life put down, and the conversation's
@@ -1209,7 +1213,7 @@ func _update_life(delta: float) -> void:
 			if path != "":
 				var st: AudioStream = load(path)
 				secs = st.get_length() + 0.4
-				_sound_at(_driver_mouth if str(line.get("role", "")) == "driver" else _mouth, line["at"], path, -5.0)
+				_sound_at(_driver_mouth if str(line.get("role", "")) == "driver" else _mouth, line["at"], path, 0.0)
 			# Old Vacek turns round to you while he talks.
 			var who = line.get("who")
 			if who is Sprite3D and is_instance_valid(who) and bool(line.get("face", false)):
@@ -1293,7 +1297,7 @@ func _turn_round(who: Sprite3D, pick: int) -> void:
 	who.set_meta("turn", 4.2)
 	var path := _talk_path(str(line["file"]))
 	if str(line["voice"]) == str(who.get_meta("voice", "")) and path != "":
-		_sound_at(_mouth, _head(who), path, -4.0)
+		_sound_at(_mouth, _head(who), path, 0.0)
 	_say("%s: \"%s\"" % [str(who.get_meta("name", "Passenger")), line["en"]], 3.8)
 
 
@@ -1620,7 +1624,7 @@ func _driver(key: String, fallback := "") -> void:
 	if path != "":
 		var st: AudioStream = load(path)
 		secs = st.get_length() + 0.5
-		_sound_at(_driver_mouth, DRIVER_HEAD, path, -3.0)
+		_sound_at(_driver_mouth, DRIVER_HEAD, path, 0.0)
 	_say("Driver: \"%s\"" % en, secs)
 
 
@@ -1879,10 +1883,10 @@ func _line_pull_in() -> void:
 			_board_pick = _life_rng.randi()
 			_board_story = "v2" if line_to == "camp" else ("v1" if _life_rng.randf() < 0.55 else "v3")
 		_set_stojime(true)
-		_play_two("karosa_gravel.mp3", -6.0)
-		_play("karosa_indicator.mp3", -14.0)
+		_play_two("karosa_gravel.mp3", -17.0)
+		_play("karosa_indicator.mp3", -8.0)
 	else:
-		_play("brake_inside.mp3", -15.0)
+		_play("brake_inside.mp3", -24.0)
 		# Old Vacek's goodbye as it pulls in at the end of the line.
 		if _line_next == line_to and str(_boarder.get("phase", "")) == "sat":
 			_start_talk("vo")
@@ -1892,9 +1896,9 @@ func _line_pull_in() -> void:
 func _line_arrive() -> void:
 	_speed = 0.0
 	_set_door(true)
-	_play("door_open.mp3", -2.0)
+	_play("door_open.mp3", -11.0)
 	_ride.stream = _loop(load(SFX + "idle.mp3"))
-	_ride.volume_db = -14.0
+	_ride.volume_db = ENGINE_DB["idle"]
 	_ride.play()
 	var here := _line_stand
 	var pole := here.begins_with("p_")
@@ -1997,7 +2001,7 @@ func _merge_stops() -> void:
 				_stop_at = float(md["sa"])
 			_stop_who = "mate"
 			_set_stojime(true)
-			_play_two("karosa_stop_bell.mp3", -4.0)
+			_play_two("karosa_stop_bell.mp3", -18.0)
 
 
 ## Someone sat in seat i: the seated sprite as tall as a sitting grown-up, its seat
@@ -2121,11 +2125,11 @@ func _build() -> void:
 	add_child(_wind)
 	_radio = AudioStreamPlayer.new()
 	add_child(_radio)
-	# The people on board, where they sit: quiet under the engine.
+	# The people on board, where they sit: over the engine from a seat or two away.
 	for k in 2:
 		var m := AudioStreamPlayer3D.new()
-		m.unit_size = 2.5
-		m.max_db = 0.0
+		m.unit_size = 3.5
+		m.max_db = 3.0
 		m.attenuation_filter_cutoff_hz = 9000.0
 		_rig.add_child(m)
 		if k == 0:
@@ -2133,8 +2137,8 @@ func _build() -> void:
 		else:
 			_mouth2 = m
 	_driver_mouth = AudioStreamPlayer3D.new()
-	_driver_mouth.unit_size = 3.0
-	_driver_mouth.max_db = 0.0
+	_driver_mouth.unit_size = 4.0
+	_driver_mouth.max_db = 3.0
 	_driver_mouth.position = DRIVER_HEAD
 	_rig.add_child(_driver_mouth)
 	# What is said (the driver), along the bottom.

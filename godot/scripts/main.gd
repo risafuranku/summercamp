@@ -101,7 +101,7 @@ var _pending_world_seed := 0
 const MENU_THEME_PATH := "res://assets/music/title.mp3"
 ## On the web the menu's theme plays in the browser, off the engine's one thread (scripts/audio/long_player.gd).
 const LONG_PLAYER = preload("res://scripts/audio/long_player.gd")
-const MENU_THEME_VOLUME_DB := -2.5
+const MENU_THEME_VOLUME_DB := -7.0
 const SAVE_VERSION := 3
 const AUTOSAVE_INTERVAL_SEC := 60.0
 const WINDOW_TITLE := "Cursed Camp Manager Simulator"

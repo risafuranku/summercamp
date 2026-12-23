@@ -43,7 +43,24 @@ Buses, 3D sound, the mixer and the sounds' own rules.
   50 ms, not by their average: a stroke among silence came out twice as loud as the rest.
   Prompts `tools/audiogen/prompts_rooms.tsv`, `prompts_outdoor.tsv`.
 
+- **Footsteps are a deep dull thud and nothing else** (Richard 22. 12.: „jenom hluboký dun dun
+  většinou, ať to neruší“; the sharp ones sounded „jak kosti nebo šípy“). One module for everybody's:
+  `scripts/audio/step_sounds.gd` (`take(surface)`, `land()`, `surface_at(...)`), your own on the
+  bob, the other wardens' a stride apart in 3D, the ones behind you at night. The takes are made
+  by `tools/audiogen/steps_deep.py RAW_DIR` from the raw recordings (rows `prompts_steps.tsv`):
+  between about 95 and 700 Hz, the start softened, a little drive so a laptop plays them too,
+  levelled by ear (-36 to -30 dB(A)). Nothing over 1 kHz. The walk across a room
+  (`rooms/steps_wood.mp3`) goes through the same script. The enemies' steps are theirs: they
+  warn, so they stay sharp.
 - **Footstep pitch modulation must stay subtle** (whoosh artifact otherwise).
+- **The mix is measured where it plays**: `python godot/tools/mix_listen.py [--only camp,night]`
+  boots the game headless, stands and walks in the camp by day, at dusk, at night, in rain, sits
+  in the pub, the bistro, the Jednota, the office, the bus, and says how loud each bus is by ear
+  and what sounded loudest. Run it after any change of levels.
+  Where the places stand by ear (Master, dB(A), 23. 12.): the camp by day -35, the bus -36 with
+  the talk 6-10 over its engine, the pub -29, the bistro -38, the office with its radio -33, a
+  storm -32, the night -50 with single calls out of it. A hard limiter on Master (`mixer.gd`)
+  holds the scares under full scale; it is not there to make things louder.
 
 - **Music, the effects and the voices have their own volumes** (the settings' Audio tab,
   24. 11.): `GameSettings.set_channel_volume("music" | "sfx" | "voices")`, kept in
