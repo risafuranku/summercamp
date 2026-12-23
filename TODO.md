@@ -4,9 +4,7 @@
 
 - [ ] Oblečení správců: ke každé části (hlava, top, kalhoty, boty) 4 další varianty (Richard 22. 12.). Nejdřív dva vzorky, Kšiltovka a Vesta: `python tools/artgen/warden_new.py all head_cap top_vest`; ImageGen v Codexu ale potřebuje placený účet (23. 12. je přihlášený tarif free). Po schválení zbylých 14 (`warden_new.py all`).
 - [ ] Vlastní tělo z první osoby (`scripts/ui/body_view.gd`) v oblečení, které má správce na sobě; póza s pytlem zepředu je větší než ostatní.
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: noční nepřátelé, minihra v kukuřici a v kanálech.
-- [ ] Celá smyčka: autobus a vesnice.
-- [ ] Celá smyčka: grafika, audio, ambience, hudba a rádio.
+- [ ] Zvuk: po úpravě hlasitostí znovu změřit Jednotu, hospodu, noc a Holku (`python godot/tools/mix_listen.py --only rooms,night,girl`), `coop_check` po změně kroků a poslech ušima.
 - [ ] Textury místo těch z Redneck Rampage (asi 60, skoro všechny přes `scripts/texture_style.gd`, cesta `scripts/path_tiles.gd`). Dva vzorky (cesta, prkna chatky) čekají na Richarda, pak dávka.
 - [ ] Jeden večer v kempu, feel (docs/DESIGN.md, Decisions 22. 12.): pohyb a ruce, práce a odměny, noc a strach, počítač. Podle natočených záběrů, co-op u všeho viditelného.
 - [ ] Vzhled večera převést na zbytek hry (pokoje, vesnice, Liblice), až se Richardovi bude líbit.
@@ -49,6 +47,12 @@
 
 ## DONE
 
+- [x] Hlasitosti změřené přímo ve hře: jízda autobusem tišší než řeč v něm, hrom nad deštěm, titulní hudba, sova a cvrček níž, útok Holky už nepřebuzuje (cfd648b1).
+- [x] Holka: obličej se rozevře na vlastních tesácích (73f665f6).
+- [x] Kroky jako hluboké tlumené dunění, stejně pro hráče, ostatní správce i to, co jde za ním (2e595ac4).
+- [x] Autobus: české titulky ke všem hovorům, jízdenka a cedule drží text (fb73555f). Vesnice prohlédnutá beze změn.
+- [x] Kanály: čitelná mapa posledního dělníka, tvor se vynoří zespodu (06e10b4b).
+- [x] Noc v kukuřici: ztracený host jde za rukou, strašák zvedá hlavu, oba správci vidí totéž (e70c79e1).
 - [x] Zaměstnanci: chodí ze všech stran, zametají a opravují vlastníma rukama, do chatek a na záchody jdou dveřmi, které se otevřou; v jejich místnosti jde zapnout televize, otevřít skříňky a lednička a vidí to všichni; kniha lidí a knihy podniků vyplní obrazovku (911a7de7).
 - [x] Jednota, kuželna a hospodské hry: zboží jde na regál po kusech z krabice, nůž u lahůdek ukrajuje a je vidět na váhu, taška a drobné letí k hostovi, pivo v bufetu teče do sklenice pod hubicí, kuželka v jámě visí v ruce, ve sklepě ruka drží kliku a páku; soupeř u karet si sedne naproti, šipky doletí a zachvějí se, automat má páku v ruce. Hlava se u stanice neotočí, když sahám ke kraji (f9ae59ed).
 - [x] Správce se skládá z hlavy, topu, kalhot a bot, které jdou libovolně míchat, a v co-opu ho ostatní vidí stejně; na stránce správce živá postava a šipky u každé části (cdbdc02d).
