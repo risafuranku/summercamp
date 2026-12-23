@@ -6,6 +6,11 @@ Guests, weather, trees, the map, Lesna and Liblice, the lake.
 
 ## Traps
 
+- **A world made again: the old one gives up its names first** (23. 12.). `queue_free` leaves
+  the old nodes in the tree to the end of the frame, so the new "CornField" beside them came
+  out as "@Node3D@…" and every `find_child("CornField")` came back empty: after loading a camp
+  or joining one nobody was ever lost in the corn. `world_generator._let_go(root)` renames
+  the old children before freeing them; use it wherever a root is filled again.
 - **"%s is at reception." when they are at the counter** (Richard 24. 11.: „posuň to až když
   budou fakt na recepci“): `EventBus.guest_at_desk(id)` from `guest_agents` as the party's
   figure goes in through the reception's door (the first two of the queue; the rest wait at

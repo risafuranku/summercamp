@@ -8,12 +8,15 @@ extends SceneTree
 
 const LANG := preload("res://scripts/lang.gd")
 
+const SPOKEN := ["res://assets/sfx/bus/talk/talk.json"]
+
 var _fails := 0
 
 
 func _init() -> void:
 	_mechanics()
 	_catalogue()
+	_spoken()
 	print("LANG CHECK: %s (%d failures)" % ["OK" if _fails == 0 else "FAILED", _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -86,6 +89,24 @@ func _mechanics() -> void:
 
 
 ## Every translation of the real catalogue keeps its values.
+## What people say aloud (the talk.json files: Czech in the ear, "en" the subtitle) has its
+## Czech in the catalogue: the whole bus talked Czech over English subtitles until 23. 12. 2026.
+func _spoken() -> void:
+	var t = (load(LANG.SCRIPT_PATH) as GDScript).new()
+	t.locale = "cs"
+	t._read(LANG.PO)
+	var n := 0
+	for path in SPOKEN:
+		var scenes: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary)["scenes"]
+		for id in scenes:
+			for line in scenes[id]:
+				n += 1
+				if str(t._exact.get(str(line["en"]), "")) == "":
+					_fails += 1
+					print("FAIL no Czech subtitle: %s %s" % [id, line["en"]])
+	print("spoken lines: %d" % n)
+
+
 func _catalogue() -> void:
 	var t = (load(LANG.SCRIPT_PATH) as GDScript).new()
 	t.locale = "cs"

@@ -96,13 +96,33 @@ func _ticket_rect() -> Rect2:
 	return hand
 
 
+## The line's ticket in `r`, its print `k` times the font's own size; `at`: the time it was
+## punched, "" before. The one here and the one in your hand on the ride (bus_ride.gd).
+static func draw_ticket(c: Control, r: Rect2, at: String, k := 1) -> void:
+	c.draw_rect(Rect2(r.position + Vector2(2, 2) * k, r.size), Color(0, 0, 0, 0.35))
+	c.draw_rect(r, Color(0.92, 0.9, 0.82))
+	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 2 * k)), Color(0.36, 0.5, 0.74))
+	if r.size.x <= 40.0 * k:
+		return
+	var f: Font = RETRO_UI.FONT_TEXT
+	var ink_c := Color(0.2, 0.2, 0.5)
+	ink(c, f, r.position + Vector2(4, 11) * k, "ČSAD  380", ink_c, Color(0, 0, 0, 0), 8 * k)
+	ink(c, f, r.position + Vector2(4, 19) * k, "JÍZDENKA", ink_c, Color(0, 0, 0, 0), 8 * k)
+	ink(c, f, r.position + Vector2(4, 27) * k, "NEPŘESTUPNÍ", ink_c, Color(0, 0, 0, 0), 8 * k)
+	if at == "":
+		return
+	# The punch's holes and the time printed along the edge.
+	for h in [Vector2(54, 6), Vector2(62, 6), Vector2(70, 6), Vector2(58, 13), Vector2(66, 13), Vector2(62, 20)]:
+		c.draw_rect(Rect2(r.position + h * k, Vector2(3, 3) * k), Color(0.08, 0.06, 0.05))
+	ink(c, f, r.position + Vector2(4, 36) * k, "%s  380/07" % at, Color(0.62, 0.12, 0.1), Color(0, 0, 0, 0), 8 * k)
+
+
 func _paint(c: Control) -> void:
 	if picture == null:
 		c.draw_rect(Rect2(0, 0, W, PIC_H), Color(0.14, 0.12, 0.1))
 		c.draw_rect(Rect2(70, 33, 90, 197), Color(0.86, 0.44, 0.1))
 		c.draw_rect(SLOT, Color(0.05, 0.05, 0.05))
 		c.draw_rect(ARROW, Color(0.05, 0.08, 0.05))
-	var f: Font = RETRO_UI.FONT_TEXT
 	# The lamp and the window: lit for the cvak, a tick instead of the arrow after.
 	if _state in ["cvak", "out"]:
 		c.draw_rect(LAMP.grow(-4), Color(1.0, 0.86, 0.4, 0.55))
@@ -115,19 +135,7 @@ func _paint(c: Control) -> void:
 	if _state == "cvak":
 		# In the slot: only its end shows.
 		r = Rect2(r.position, Vector2(r.size.x, maxf(2.0, r.size.y - 12.0)))
-	c.draw_rect(Rect2(r.position + Vector2(2, 2), r.size), Color(0, 0, 0, 0.35))
-	c.draw_rect(r, Color(0.92, 0.9, 0.82))
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color(0.36, 0.5, 0.74))
-	if r.size.x > 40.0:
-		var ink_c := Color(0.2, 0.2, 0.5)
-		ink(c, f, r.position + Vector2(4, 11), "ČSAD  380", ink_c)
-		ink(c, f, r.position + Vector2(4, 19), "JÍZDENKA", ink_c)
-		ink(c, f, r.position + Vector2(4, 27), "NEPŘESTUPNÍ", ink_c)
-		if _state == "done":
-			# The punch's holes and the time printed along the edge.
-			for h in [Vector2(54, 6), Vector2(62, 6), Vector2(70, 6), Vector2(58, 13), Vector2(66, 13), Vector2(62, 20)]:
-				c.draw_rect(Rect2(r.position + h, Vector2(3, 3)), Color(0.08, 0.06, 0.05))
-			ink(c, f, r.position + Vector2(4, 36), "%s  380/07" % stamp, Color(0.62, 0.12, 0.1))
+	draw_ticket(c, r, stamp if _state == "done" else "")
 	if hovered() != "":
 		for h in _hotspots():
 			if str(h["id"]) == hovered():

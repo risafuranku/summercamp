@@ -189,6 +189,10 @@ func _paint(c: Control) -> void:
 	for i in 6:
 		var t := str(rows[i][0])
 		var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		if picture != null and tw > LABEL.x - 2.0:
+			# A longer word on a longer label: the picture's own, drawn out to both sides.
+			var from := Rect2(LABEL_X - 2, _row_y(i) - 1, LABEL.x + 3, LABEL.y + 2)
+			c.draw_texture_rect_region(picture, from.grow_individual(3, 0, 3, 0), from)
 		ink(c, f, Vector2(LABEL_X + floorf((LABEL.x - tw) * 0.5), _row_y(i) + 9.0), t, Color(0.16, 0.12, 0.1))
 		if not _choice.is_empty() and str(rows[i][1]) == str(_choice[1]):
 			c.draw_rect(Rect2(Vector2(LABEL_X - 1, _row_y(i) - 1), LABEL + Vector2(2, 2)), Color(0.8, 0.12, 0.08), false, 1.0)

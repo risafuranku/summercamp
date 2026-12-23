@@ -35597,3 +35597,283 @@ msgstr "volná"
 #. manual
 msgid "+ LOCKER"
 msgstr "+ SKŘÍŇKA"
+
+#. manual
+msgid "Get me out of here."
+msgstr "Dostaň mě odsud."
+
+#. manual
+msgid "So, Jarousek, got your potatoes in yet?"
+msgstr "Tak co, Jaroušku, už máte brambory doma?"
+
+#. manual
+msgid "Half. The rain soaked the lot again."
+msgstr "Ále, půlku. Ten déšť mi to zase všecko rozmočil."
+
+#. manual
+msgid "Same here. And the wireworm this year, terrible."
+msgstr "U nás taky. A drátovec letos, to je hrůza."
+
+#. manual
+msgid "Driver, does it stop at Pristoupim?"
+msgstr "Pane řidič, staví to v Přistoupimi?"
+
+#. manual
+msgid "If you press, it stops. If you don't, it doesn't."
+msgstr "Když zmáčknete, tak staví. Když ne, tak ne."
+
+#. manual
+msgid "They say there'll be bananas at the Jednota on Thursday."
+msgstr "Ve čtvrtek prej přivezou do Jednoty banány."
+
+#. manual
+msgid "Bananas? Then I'd better be there at seven."
+msgstr "Banány? To abych tam byla v sedm."
+
+#. manual
+msgid "Last year it was ten kilos for the whole village."
+msgstr "Loni jich bylo deset kilo na celou vesnici."
+
+#. manual
+msgid "The transmitter is humming in the radio again. I hear it in the cupboard all night."
+msgstr "Ten vysílač zase bručí v rádiu. Celou noc to slyším v kredenci."
+
+#. manual
+msgid "It's the weather."
+msgstr "To je tím počasím."
+
+#. manual
+msgid "Or they're up to something there again."
+msgstr "Nebo tam zase něco dělaj."
+
+#. manual
+msgid "You go all the way up to the camp?"
+msgstr "Vy jezdíte až nahoru ke kempu?"
+
+#. manual
+msgid "To the end of the line."
+msgstr "Až na konečnou."
+
+#. manual
+msgid "Does anybody get off there?"
+msgstr "A vystupuje tam někdo?"
+
+#. manual
+msgid "By day, yes. After dark, no. Nobody."
+msgstr "Ve dne jo. Po tmě ne. Nikdo."
+
+#. manual
+msgid "Were you at the Vavras' funeral?"
+msgstr "Byla jste na pohřbu u Vávrů?"
+
+#. manual
+msgid "I was. It was nice. The whole village came."
+msgstr "Byla. Hezky to bylo. Přišla celá vesnice."
+
+#. manual
+msgid "Even the one from the camp was there. At the back, by the wall."
+msgstr "I ten z kempu tam stál. Vzadu u zdi."
+
+#. manual
+msgid "Driver, stop for me by the pub in Liblice."
+msgstr "Pane řidič, v Liblicích u hospody mi zastavte."
+
+#. manual
+msgid "I don't stop there. The stop's by Marek's."
+msgstr "Tam nestavím. Zastávka je u Marků."
+
+#. manual
+msgid "By Marek's then. It's only a step anyway."
+msgstr "Tak u Marků. To je stejně kousek."
+
+#. manual
+msgid "You're from the camp, aren't you? It shows."
+msgstr "Vy jste z toho kempu, že jo? Je to na vás vidět."
+
+#. manual
+msgid "Do you know the time? Mine have stopped."
+msgstr "Nevíte, kolik je hodin? Mně se zastavily."
+
+#. manual
+msgid "If you're going to the lake, don't look into the water."
+msgstr "Jestli jedete k jezeru, tak se nekoukejte do vody."
+
+#. manual
+msgid "Sorry. I thought you were someone else."
+msgstr "Promiňte. Zdálo se mi, že jste někdo jiný."
+
+#. manual
+msgid "You're going to the end too? Then I'm sorry for you."
+msgstr "Vy taky až na konečnou? Tak to vás lituju."
+
+#. manual
+msgid "Afternoon. Liblice, please."
+msgstr "Dobrej den. Do Liblic, prosím."
+
+#. manual
+msgid "Yeah, yeah. Sit down."
+msgstr "Jo jo. Sedněte si."
+
+#. manual
+msgid "May I? This one's free, isn't it?"
+msgstr "Můžu? Tady je volno, ne?"
+
+#. manual
+msgid "See those two masts? That's Liblice B. Three hundred and fifty-five metres, the tallest thing in the country."
+msgstr "Vidíte ty dva stožáry? To je Liblice Bé. Tři sta padesát pět metrů, nejvyšší stavba u nás."
+
+#. manual
+msgid "My dad built them, in seventy-six. He said up top you can hear the whole thing singing."
+msgstr "Můj táta je stavěl, v sedmdesátým šestým. Říkal, že nahoře je slyšet, jak to celý zpívá."
+
+#. manual
+msgid "And at night, when the wind blows, the radio hisses even where it ought to be quiet."
+msgstr "A v noci, když fouká, tak to v rádiu šumí i tam, kde má bejt ticho."
+
+#. manual
+msgid "They say it picks up things nobody's sending. But you know. Talk."
+msgstr "Prej to chytá i to, co nikdo nevysílá. Ale to víte, řeči."
+
+#. manual
+msgid "You're from the lake, aren't you? The camp."
+msgstr "Vy jste od toho jezera, že jo? Z kempu."
+
+#. manual
+msgid "The whole district used to swim there. Now not even the mushroom pickers go."
+msgstr "Tam se dřív koupalo celý okolí. Teď tam nechodí ani houbaři."
+
+#. manual
+msgid "The Hronek boy went fishing there in eighty-four. They found the rod. Not him."
+msgstr "Hronkovic kluk tam šel v osmdesátým čtvrtým na ryby. Prut našli. Jeho ne."
+
+#. manual
+msgid "Never mind. Nice place to stay, is it?"
+msgstr "No nic. Hezky se vám tam bydlí, ne?"
+
+#. manual
+msgid "A poor year for mushrooms. Dry, and what does come up, the slugs get."
+msgstr "Letos je to s houbama bída. Sucho, a co vyroste, to sežerou slimáci."
+
+#. manual
+msgid "Vondra's at that Skoda of his again. It'll never run. I've told him for twenty years."
+msgstr "Vondra si zase hraje s tou svou Škodou. Ta už nepojede. Říkám mu to dvacet let."
+
+#. manual
+msgid "And Mrs Marek at the Jednota has yesterday's rolls again. Still, at least she has some."
+msgstr "A Marková má v Jednotě zase rohlíky ze včerejška. Ale co, aspoň že má."
+
+#. manual
+msgid "I'm Vacek, by the chapel. If you ever need anything, everyone knows where I live."
+msgstr "Já jsem Vacek, od kapličky. Kdybyste něco potřebovali, každej ví, kde bydlím."
+
+#. manual
+msgid "Well, here we are. Take care. And don't go near the water tonight."
+msgstr "Tak, a jsme tady. Mějte se. A večer nechoďte k vodě."
+
+#. manual
+msgid "Pristoupim, Liblice. Punch it, the orange box."
+msgstr "Přistoupim, Liblice. Cvakněte si to v tý oranžový krabičce."
+
+#. manual
+msgid "I don't do change."
+msgstr "Na drobný nejsem."
+
+#. manual
+msgid "We go when we go."
+msgstr "Pojedem, až pojedem."
+
+#. manual
+msgid "The camp? It's the end. Nobody gets off before."
+msgstr "Do kempu? To je konečná. Dřív nikdo nevystupuje."
+
+#. manual
+msgid "Machine. Not me."
+msgstr "Automat. Ne já."
+
+#. manual
+msgid "Last one tonight. Sit down."
+msgstr "Poslední dneska. Sedněte si."
+
+#. manual
+msgid "Sit where I can see you."
+msgstr "Sedněte si, kde vás vidím."
+
+#. manual
+msgid "Don't open the window."
+msgstr "Neotvírejte okno."
+
+#. manual
+msgid "We don't stop in the forest. Whatever waves."
+msgstr "V lese nestavíme. Ať mává, kdo chce."
+
+#. manual
+msgid "Pristoupim."
+msgstr "Přistoupim."
+
+#. manual
+msgid "Pristoupim, on request."
+msgstr "Přistoupim, na znamení."
+
+#. manual
+msgid "Too late. I'm not a tram."
+msgstr "Pozdě. Nejsem tramvaj."
+
+#. manual
+msgid "Next stop is the end of the line."
+msgstr "Příští je konečná."
+
+#. manual
+msgid "That one's taken. Look."
+msgstr "Tam se sedí. Koukejte."
+
+#. manual
+msgid "Your mate coming or what?"
+msgstr "Jede ten váš kámoš, nebo co?"
+
+#. manual
+msgid "Three. You haven't got three? Then walk."
+msgstr "Tři. Nemáte tři? Tak pěšky."
+
+#. manual
+msgid "Three, with the surcharge. Punch it."
+msgstr "Tři, s přirážkou. Cvakněte si to."
+
+#. manual
+msgid "Punch it first. The orange box, by the door."
+msgstr "Nejdřív si to cvakněte. Oranžová krabička u dveří."
+
+#. manual
+msgid "Ticket. From the machine at the stop, or from me with the surcharge."
+msgstr "Jízdenku. Z automatu na zastávce, nebo ode mě s přirážkou."
+
+#. manual
+msgid "Half fare? How old are you? Get a proper one."
+msgstr "Poloviční? Kolik je vám let? Kupte si pořádnou."
+
+#. manual
+msgid "That's for a dog. You're not a dog. Are you?"
+msgstr "Ta je pro psa. Vy nejste pes. Nebo jo?"
+
+#. manual
+msgid "Lstibor. Yours is the other side, to the camp."
+msgstr "Lstiboř. Vy jedete na druhou stranu, do kempu."
+
+#. manual
+msgid "Hear her? Like a sewing machine full of nails. But she goes."
+msgstr "Slyšíte ji? Jak šicí stroj plnej hřebíků. Ale jede."
+
+#. manual
+msgid "There used to be a checkpoint here on the twelve. The police stood by that poplar."
+msgstr "Tady na dvanáctce bejvala kontrola. Esenbáci stáli támhle u toho topolu."
+
+#. manual
+msgid "That transmitter. At night I hear the radio in my teeth. Marie said it was the fillings."
+msgstr "Ten vysílač. V noci z něj slyším rádio i v zubech. Marie říkala, že to jsou plomby."
+
+#. manual
+msgid "I'll take you to the lake, but I'm not getting out. Don't hold it against me."
+msgstr "K jezeru vás vezu, ale z auta nevylezu. To mi nevyčítejte."
+
+#. manual
+msgid "There. Out you get. And lock up before dark."
+msgstr "Tak. Vystupte. A zamkněte se, než se setmí."

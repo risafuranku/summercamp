@@ -13,6 +13,7 @@ extends "res://scripts/closeup/closeup_view.gd"
 
 signal started
 
+const LANG = preload("res://scripts/lang.gd")
 const PIC := "res://assets/textury/town/closeup_engine.png"
 const SND := "res://assets/sfx/hamlet/"
 const BATTERY := "res://assets/textury/town/ham_battery.png"
@@ -238,7 +239,7 @@ func _paint(c: Control) -> void:
 	var kx := KEY.position + Vector2(8, 15)
 	c.draw_circle(kx, 4.0, Color(0.72, 0.66, 0.5))
 	c.draw_rect(Rect2(kx + Vector2(3, -1), Vector2(16, 3)), Color(0.72, 0.66, 0.5))
-	ink(c, RETRO_UI.FONT_LABEL, KEY.position + Vector2(13, 27), "KEY", RETRO_UI.C_BONE_DIM)
+	ink(c, RETRO_UI.FONT_LABEL, KEY.position + Vector2(13, 27), LANG.t("KEY"), RETRO_UI.C_BONE_DIM)
 	# Black smoke when it runs.
 	if bool(car.get("running", false)):
 		var step := floorf(_smoke_t * 12.0) / 12.0

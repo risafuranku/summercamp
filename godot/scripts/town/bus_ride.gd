@@ -2163,7 +2163,7 @@ func _build() -> void:
 	_ticket_card = Control.new()
 	_ticket_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ticket_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_ticket_card.size = Vector2(150, 70)
+	_ticket_card.size = PUNCH_CLOSEUP.TICKET * 2.0
 	_ticket_card.position = Vector2(40, -120)
 	_ticket_card.rotation = deg_to_rad(-7.0)
 	_ticket_card.visible = false
@@ -2172,19 +2172,8 @@ func _build() -> void:
 
 
 func _draw_ticket_card() -> void:
-	var c := _ticket_card
-	c.draw_rect(Rect2(4, 6, 140, 60), Color(0, 0, 0, 0.35))
-	c.draw_rect(Rect2(0, 0, 140, 60), Color(0.9, 0.88, 0.8))
-	c.draw_rect(Rect2(0, 0, 140, 3), Color(0.72, 0.7, 0.62))
-	var f: Font = RETRO_UI.FONT_TEXT
-	var ink := Color(0.2, 0.2, 0.5)
-	c.draw_string(f, Vector2(8, 18), "ČSAD  380", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
-	c.draw_string(f, Vector2(8, 36), "JÍZDENKA  NEPŘESTUPNÍ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
-	if bool(_ticket.get("punched", false)):
-		# The punch's holes and the time it printed.
-		for hole in [Vector2(112, 12), Vector2(122, 12), Vector2(132, 12), Vector2(117, 22), Vector2(127, 22)]:
-			c.draw_rect(Rect2(hole, Vector2(4, 4)), Color(0.12, 0.1, 0.08))
-		c.draw_string(f, Vector2(8, 52), str(_ticket.get("at", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.6, 0.12, 0.1))
+	PUNCH_CLOSEUP.draw_ticket(_ticket_card, Rect2(Vector2.ZERO, PUNCH_CLOSEUP.TICKET * 2.0),
+			str(_ticket.get("at", "")) if bool(_ticket.get("punched", false)) else "", 2)
 
 
 func _build_cabin() -> void:
@@ -2431,8 +2420,8 @@ func _dress_cabin(cabin: Node3D, driver: Node3D, driver_parts: Array) -> void:
 		_stojime.emission = Color(0, 0, 0)
 		_stojime.emission_texture = sj
 		_stojime.emission_energy_multiplier = 0.0
-		_box(cabin, Vector3(-0.35, 2.02, FLOOR_Z.x + 0.1), Vector3(0.62, 0.2, 0.06), _mat("stojime_box", "", Color(0.08, 0.08, 0.08)))
-		_quad(cabin, Vector3(-0.35, 2.02, FLOOR_Z.x + 0.135), Vector2(sj.get_width(), sj.get_height()) / 120.0, 0.0, _stojime)
+		_box(cabin, Vector3(-0.35, 2.02, FLOOR_Z.x + 0.1), Vector3(0.62, 0.26, 0.06), _mat("stojime_box", "", Color(0.08, 0.08, 0.08)))
+		_quad(cabin, Vector3(-0.35, 2.02, FLOOR_Z.x + 0.135), Vector2(sj.get_width(), sj.get_height()) / 142.0, 0.0, _stojime)
 	var ns := _town_tex("no_smoking")
 	if ns != null:
 		_quad(cabin, Vector3(0.6, 1.98, FLOOR_Z.x + 0.12), Vector2(0.16, 0.16), 0.0, _tex_mat(ns, true))
