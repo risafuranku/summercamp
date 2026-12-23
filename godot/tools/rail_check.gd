@@ -86,7 +86,7 @@ func _round(bar: Node) -> void:
 	await get_tree().create_timer(0.4).timeout
 	var picked: Dictionary = tap.big_ticket()
 	_expect(picked.id != first.id and rail._active == slot and not rail._cards.has(slot), "the picked slip hangs big and only there")
-	_expect(rail._cards.has(rail.index_orders(orders).get(first.id, first.id)), "the one put back is on the rail again")
+	_expect(rail._cards.has(rail.index_orders(tap.rail_tickets()).get(first.id, first.id)), "the one put back is on the rail again")
 	await _photo("picked")
 	var last: Dictionary = orders.back()
 	if rail._cards.has(rail.NEXT):
