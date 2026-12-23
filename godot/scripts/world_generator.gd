@@ -1476,8 +1476,7 @@ func _spawn_horizon(map_size: Vector2, map_center: Vector3, grass_tex: Texture2D
 
 func _clear_generated_nodes() -> void:
 	_ensure_roots()
-	for child in _terrain_root.get_children():
-		child.queue_free()
+	_let_go(_terrain_root)
 	_clear_nature_nodes_and_occupancy()
 
 
@@ -1494,7 +1493,15 @@ func _clear_nature_nodes_and_occupancy() -> void:
 				continue
 			if occupant.is_in_group("trees") or occupant.name == "Tree":
 				_grid_manager.set_tile_occupied(coord, false, null)
-	for child in _nature_root.get_children():
+	_let_go(_nature_root)
+
+
+## The old world out of `root`. It goes at the end of the frame, so its names are taken off it
+## now: the new corn field came out as "@Node3D@..." beside the old "CornField" and nothing
+## found it by its name after a camp was loaded or joined (no one was ever lost in the corn).
+func _let_go(root: Node) -> void:
+	for child in root.get_children():
+		child.name = "Gone"
 		child.queue_free()
 
 

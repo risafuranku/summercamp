@@ -112,6 +112,17 @@ Two to four wardens, the host's authority, and the split screen's instances.
     the neck, coming apart in their light, his neck round a corner: theirs alone; his
     catch on the host not on the other's). A scare made for where the quarry stands (the
     neck round a corner) is private too: from anywhere else it reads as a prop.
+  - a job of the night that is not an enemy (the corn) reaches a warden through
+    `scripts/night/night_warden.gd`: `all(main)` is every warden out now, this machine's own
+    and the stand-ins, and each has `sees`, `fx`, `hear`, `hurt`, `told`, which go to that one
+    machine. (A `send_night_event` without a peer goes to everybody: until 22. 12. a hit in the
+    corn hurt every warden, and the boy whispered only on the host's.)
+  - someone drawn from every side (`figures/doom_figure.gd`) goes over as who they are, what
+    they do and which way they face (`"fig"` in `coop_night._snapshot_root`), and every machine
+    draws them from where its own warden stands; something flat on the ground goes by its
+    name (`coop_decal`). What the host leads about that every machine has one of (the field's
+    scarecrow) is hidden here while the host's is shown (`coop_night._lead_about`).
+    `tools/corn_coop.py` checks it.
 
 - **Co-op till**: the other machine's money is the host's plus its own changes not yet
   counted there (`main._coop_follow_till`: any change of `state.money` on that machine goes

@@ -13,8 +13,17 @@ const HIT_AT := 1.0
 
 
 ## The face `t` s in: {"on", "w" and "h" (its size against the screen's height, 1 = all of
-## it), "rot" (radians), "shake" (a share of the screen's height), "dark" (0-1 over it)}.
+## it), "rot" (radians), "shake" (a share of the screen's height), "dark" (0-1 over it),
+## "off" (shares of the screen: the picture ends at his collar, and that edge stays under
+## the screen's)}.
 static func step(t: float) -> Dictionary:
+	var st := _step(t)
+	if bool(st["on"]):
+		st["off"] = Vector2(0.0, maxf(0.0, (1.0 - float(st["h"])) * 0.5 + absf(float(st["rot"])) * 0.4))
+	return st
+
+
+static func _step(t: float) -> Dictionary:
 	if t < 0.0 or t >= LEN:
 		return {"on": false}
 	var st := floorf(t * 12.0) / 12.0
@@ -44,7 +53,7 @@ static func lay(rect: TextureRect, t: float, screen: Vector2) -> bool:
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.size = size
 	rect.pivot_offset = size * 0.5
-	rect.position = ((screen - size) * 0.5 + shake).floor()
+	rect.position = ((screen - size) * 0.5 + shake + (s["off"] as Vector2) * screen).floor()
 	rect.rotation = float(s["rot"])
 	var d := 1.0 - float(s["dark"])
 	rect.modulate = Color(d, d, d, 1.0)

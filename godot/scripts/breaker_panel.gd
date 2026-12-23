@@ -341,7 +341,7 @@ func _boy_tick(delta: float) -> void:
 					if not ups.is_empty():
 						_up[ups[randi() % ups.size()]] = false
 						_play("board_toggle.mp3", -9.0, 0.85)
-						_boy_sfx(BOY_DIR + "giggle_2.mp3", -12.0, 1.1)
+						_boy_sfx(BOY_DIR + "giggle_2.mp3", -1.0, 1.1)
 
 
 ## While he looks: the board's input is his to see.

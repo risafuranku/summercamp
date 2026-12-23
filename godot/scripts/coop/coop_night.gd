@@ -583,8 +583,16 @@ func _snapshot_root(root: Node, prefix: String, out: Array, with_root := false, 
 		var key := prefix + "/" + str(root.get_path_to(n))
 		if n is Sprite3D:
 			var sp := n as Sprite3D
-			var tex = FX_TEX.encode(sp.texture)
+			# Someone drawn from every side goes over as who they are, what they do and
+			# which way they face: each machine shows them from where its own warden stands.
+			var fig = sp.get_meta("doom") if sp.has_meta("doom") else null
+			var drawn: bool = fig is DOOM and (fig as DOOM).held() and str((fig as DOOM).data.get("name", "")) != ""
+			var tex = "" if drawn else FX_TEX.encode(sp.texture)
 			if tex == null:
+				continue
+			if drawn:
+				out.append({"k": key, "t": "s", "fig": [str(fig.data["name"]), fig.anim, fig.frame, snappedf(fig.yaw, 0.01), fig.height_m],
+					"xf": sp.global_transform, "v": _shown_below(sp, root, for_quarry), "mod": sp.modulate, "sh": sp.shaded, "bb": int(sp.billboard), "tag": str(sp.get_meta("coop_tag", ""))})
 				continue
 			out.append({"k": key, "t": "s", "tex": tex, "xf": sp.global_transform, "v": _shown_below(sp, root, for_quarry),
 				"px": sp.pixel_size, "off": sp.offset, "fh": sp.flip_h, "fv": sp.flip_v, "mod": sp.modulate, "sh": sp.shaded, "bb": int(sp.billboard),
@@ -596,6 +604,9 @@ func _snapshot_root(root: Node, prefix: String, out: Array, with_root := false, 
 			out.append({"k": key, "t": "a", "st": a.stream.resource_path, "pos": a.global_position, "db": float(a.get_meta("coop_db", a.volume_db)), "pt": a.pitch_scale,
 				"md": a.max_distance, "us": a.unit_size, "at": a.get_playback_position(), "bus": str(a.bus), "cut": a.has_meta("coop_cut"),
 				"lp": a.stream is AudioStreamMP3 and (a.stream as AudioStreamMP3).loop})
+		elif n is MeshInstance3D and n.has_meta("coop_decal"):
+			# Something flat on the ground (interior_prep.decal): what it is and how wide.
+			out.append({"k": key, "t": "d", "d": n.get_meta("coop_decal"), "xf": (n as Node3D).global_transform})
 		elif n is Light3D:
 			var l := n as Light3D
 			out.append({"k": key, "t": "l", "spot": n is SpotLight3D, "xf": l.global_transform, "v": _shown_below(l, root, for_quarry), "c": l.light_color,
@@ -749,20 +760,31 @@ func show_view(items: Array) -> void:
 					sp.double_sided = true
 					_mirror_root.add_child(sp)
 					_mirror[key] = sp
-				var tex_key := str(it["tex"])
-				if sp.texture == null or str(sp.get_meta("tex_key", "")) != tex_key:
-					sp.texture = FX_TEX.decode(it["tex"])
-					sp.set_meta("tex_key", tex_key)
 				sp.global_transform = it["xf"]
 				sp.visible = bool(it["v"])
-				sp.pixel_size = float(it["px"])
-				sp.offset = it["off"]
-				sp.flip_h = bool(it["fh"])
-				sp.flip_v = bool(it.get("fv", false))
 				sp.modulate = it["mod"]
 				sp.shaded = bool(it["sh"])
 				sp.billboard = int(it["bb"]) as BaseMaterial3D.BillboardMode
 				sp.set_meta("coop_tag", str(it.get("tag", "")))
+				if it.has("fig"):
+					_show_figure(sp, it["fig"])
+					continue
+				if sp.region_enabled:
+					sp.region_enabled = false
+					sp.remove_meta("doom")
+				var tex_key := str(it["tex"])
+				if sp.texture == null or str(sp.get_meta("tex_key", "")) != tex_key:
+					sp.texture = FX_TEX.decode(it["tex"])
+					sp.set_meta("tex_key", tex_key)
+				sp.pixel_size = float(it["px"])
+				sp.offset = it["off"]
+				sp.flip_h = bool(it["fh"])
+				sp.flip_v = bool(it.get("fv", false))
+			"d":
+				if n == null or not is_instance_valid(n):
+					n = INTERIOR_PREP.decal(_mirror_root, str(it["d"][0]), float(it["d"][1]), Vector3.ZERO)
+					_mirror[key] = n
+				(n as Node3D).global_transform = it["xf"]
 			"a":
 				var a := n as AudioStreamPlayer3D
 				if a == null or not is_instance_valid(a):
@@ -815,6 +837,44 @@ func show_view(items: Array) -> void:
 				else:
 					(gone as Node).queue_free()
 			_mirror.erase(key)
+	_lead_about()
+
+
+## Someone with pictures from every side, seen from this warden's own eye.
+func _show_figure(sp: Sprite3D, f: Array) -> void:
+	var fig = sp.get_meta("doom") if sp.has_meta("doom") else null
+	if not (fig is DOOM) or str((fig as DOOM).data.get("name", "")) != str(f[0]):
+		var set := DOOM.set_of(str(f[0]))
+		if set.is_empty():
+			return
+		sp.flip_v = false
+		fig = DOOM.new(sp, set, float(f[4]))
+		sp.set_meta("tex_key", "")
+	fig.set_anim(str(f[1]))
+	fig.frame = int(f[2])
+	fig.yaw = float(f[3])
+	var cam := _eye_cam()
+	if cam != null:
+		fig.show(cam.global_position)
+
+
+## The scarecrow in this machine's own field is not there while the host's is led about
+## (night/corn_scarecrow.gd): there is one, and everyone sees it where it is.
+var _own_scarecrow: Node3D
+
+
+func _lead_about() -> void:
+	var led := tagged_near("corn_scarecrow", Vector3.ZERO, INF) != null
+	if led == (_own_scarecrow != null and is_instance_valid(_own_scarecrow)):
+		return
+	if not led:
+		_own_scarecrow.visible = true
+		_own_scarecrow = null
+		return
+	var field = main.call("_corn_field") if main.has_method("_corn_field") else null
+	_own_scarecrow = field.get("scarecrow") if field != null else null
+	if _own_scarecrow != null:
+		_own_scarecrow.visible = false
 
 
 # ── the scare on this machine, from the host's enemies ───────────────────────
@@ -912,6 +972,8 @@ func _on_ext(what: String, args: Array) -> void:
 
 const POLAROID := preload("res://scripts/enemies/polaroid.gd")
 const FLASH_SHADOW := preload("res://scripts/enemies/flash_shadow.gd")
+const DOOM = preload("res://scripts/figures/doom_figure.gd")
+const INTERIOR_PREP = preload("res://scripts/interior_prep.gd")
 var _polaroid: CanvasLayer
 ## Sounds in this warden's room kept by their key (play_2d with a key, stop_2d).
 var _keyed_2d := {}
@@ -1063,6 +1125,16 @@ func proxy(peer := 0) -> Node3D:
 	return _proxies.get(who_of(peer), {}).get("body")
 
 
+## The host: the stand-ins of the wardens who are out in the night now (night_warden.gd).
+func stand_ins_out() -> Array:
+	var out: Array = []
+	for who in _proxies.keys():
+		var b = _proxies[who].get("body")
+		if b != null and is_instance_valid(b) and _is_out(str(who)):
+			out.append(b)
+	return out
+
+
 func mirror_count() -> int:
 	var n := 0
 	for v in _mirror.values():
@@ -1078,6 +1150,7 @@ func clear_mirror() -> void:
 	_mirror.clear()
 	_presences.clear()
 	_drain_hold = 0.0
+	_lead_about()
 
 
 ## On a joining machine, for its threat senses (main._update_threat_senses): the nearest
@@ -1101,6 +1174,11 @@ func on_event(kind: String, data: Array) -> void:
 			main.damage_player(int(data[0]))
 		"feed":
 			main._night_roll.on_enemy_notice(str(data[0]))
+		"quote":
+			# Somebody the host's night put beside this warden says something.
+			var hq = main.get("_hud_manager")
+			if hq != null and data.size() > 2:
+				hq.show_quote(str(data[0]), str(data[1]), float(data[2]))
 		"heard":
 			_heard(int(data[0]) if not data.is_empty() else 1)
 		"fx":

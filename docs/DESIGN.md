@@ -708,14 +708,19 @@ night between 21:00 and 04:30 and pages you for each (HUD: TONIGHT, plus the way
   corridor and calls out every few seconds; press E and they follow you, walk them out
   through the gate (+15 mood). The scarecrow is in there: it never moves while you can
   see it, and steps one tile closer whenever you cannot, faster the longer you take
-  (`scripts/corn_hunt.gd`). Hold the flashlight on it a moment and it is somewhere far
-  off the next time you look away. If it reaches you: a hit, and the guest bolts back
-  into the corn. Left until dawn, they walk out alone and won't say what they saw (-18).
+  (`scripts/night/corn_scarecrow.gd`). Hold the flashlight on it a moment: its head comes
+  up, once, and it is somewhere far off the next time you look away. If it reaches you,
+  its sacking face comes in over your shoulder on the side it came from and only looks,
+  with not a sound from anywhere; then its mouth is sewn, and the straw hits. The guest
+  screams and runs off through the corn to the end of another corridor (22. 12.; before,
+  they were simply somewhere else). Left until dawn, they walk out alone and won't say what they saw (-18).
   The way in is readable: what they dropped (cans, a sock, a bottle) lies along the path
   from the gate to them, and their lighter clicks on and off, a small warm glow over the
-  stalks. Following you, they talk ("Is it still behind us?"). The crickets go quiet
-  when the scarecrow is near; when it moves, leaves and husks come down where it went
-  through; held in the light it tilts its head, once. Mist lies in the corridors at
+  stalks. They stand with their back to the way in and turn round when you come near;
+  following you they walk, their steps in the husks behind you, and talk ("Is it still
+  behind us?"). The crickets go quiet when the scarecrow is near; when it moves, leaves
+  and husks come down where it went through; close to you and unseen, its head has come
+  round your way. No line on the screen says any of it. Mist lies in the corridors at
   night, thickest before dawn. On the TAB plan the gate and the field are drawn, and the
   job is circled there.
 

@@ -294,6 +294,28 @@ func world_tile(p: Vector3) -> Vector2i:
 	return Vector2i(int(floor((p.x - maze_rect.position.x) / TILE)), int(floor((p.z - maze_rect.position.y) / TILE)))
 
 
+## The path tile someone at `p` is on: the way in when they are not in the maze.
+func maze_tile(p: Vector3) -> Vector2i:
+	var t := world_tile(p)
+	return t if maze_open.has(t) else entrance
+
+
+## A path tile far from all of `avoid` (dead ends first), a little by chance.
+func far_tile(avoid: Array) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_d := -1.0
+	var ends: Array = dead_ends()
+	for t in (ends if not ends.is_empty() else maze_open.keys()):
+		var d := INF
+		for a in avoid:
+			d = minf(d, Vector2(t).distance_to(Vector2(a)))
+		d += randf() * 3.0
+		if d > best_d:
+			best_d = d
+			best = t
+	return best
+
+
 func in_maze(p: Vector3) -> bool:
 	return maze_rect.has_point(Vector2(p.x, p.z))
 

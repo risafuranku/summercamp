@@ -1157,8 +1157,6 @@ func client_interact() -> void:
 	# The guest lost in the corn (the host's): take them by the arm.
 	if _corn_guest_near() != null:
 		INSTANCE.coop(main).send_request("corn_take", [])
-		if main._hud_manager != null:
-			main._hud_manager.push_status("They grab your sleeve. \"Get me out of here.\"", 1)
 		return
 	# The day's events (the host's, shown here): sorted out through the host.
 	if main._day_events != null and not main._is_any_interior_open() and main._day_events.try_interact():

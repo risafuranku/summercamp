@@ -23,7 +23,7 @@ func face_now() -> String:
 	var h = _main.get("_corn_hunt")
 	if h == null:
 		return "no hunt"
-	h._boy_strike(_main.get("_player"))
+	h.game.strike(load("res://scripts/night/night_warden.gd").new(_main, _main.get("_player")))
 	return "his face"
 
 
@@ -84,10 +84,10 @@ const START := [
 
 const HEAT_STEPS := [
 	["eval", "start_corn_hunt({'boy': 3, 'boy_of': {}})"], ["eval", "debug_goto_corn_gate(-3.0)"], ["wait", 2.0],
-	["eval", "_corn_hunt.set('_whisper_t', 99.0)"],
-	["eval", "_corn_hunt.set('last_hint', 'cold')"], ["wait", 2.2], ["shot", "h1_cold"],
-	["eval", "_corn_hunt.set('last_hint', 'warm')"], ["wait", 2.2], ["shot", "h2_warm"],
-	["eval", "_corn_hunt.set('last_hint', 'hot')"], ["wait", 2.2], ["shot", "h3_burning"],
+	["eval", "_corn_hunt.game.set('whisper_t', 99.0)"],
+	["eval", "_corn_hunt.game.set('last_hint', 'cold')"], ["wait", 2.2], ["shot", "h1_cold"],
+	["eval", "_corn_hunt.game.set('last_hint', 'warm')"], ["wait", 2.2], ["shot", "h2_warm"],
+	["eval", "_corn_hunt.game.set('last_hint', 'hot')"], ["wait", 2.2], ["shot", "h3_burning"],
 ]
 
 const FACE_STEPS := [

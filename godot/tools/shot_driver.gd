@@ -1272,8 +1272,8 @@ const SCENARIOS := {
 	],
 	"cornhunt": [
 		["wait_menu"], ["call", "_on_menu_new_game_pressed", []], ["wait_gameplay"], ["wait", 1.0], ["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 0.6],
-		["money", 9000], ["clear", 16, 3, 4, 4], ["build", "tent_1", 17, 4, 0], ["prep_all"], ["book", "Pepa", "drunk", 1, 2, 0], ["hours", 0.1], ["wait", 1.5],
-		["eval", "debug_jump_to(1, 23.0)"], ["wait", 1.0],
+		["money", 9000], ["clear", 16, 3, 4, 4], ["build", "tent_1", 17, 4, 0], ["prep_all"], ["hours", 0.1], ["wait", 1.5], ["torch", true],
+		["eval", "debug_jump_to(1, 23.0)"], ["wait", 4.5], ["eval", "get_node('/root/GuestManager').debug_check_in_party('Pepa', 'drunk', 1, 2)"],
 		["eval", "start_corn_hunt({})"], ["eval", "[_corn_hunt.guest_name, _corn_hunt._guest.global_position, _corn_field().scarecrow.global_position]"],
 		["eval", "debug_goto_corn_gate(-3.0)"], ["wait", 2.0], ["shot", "h0_corn_night"],
 		["eval", "debug_corn_face(_corn_hunt._trail[0].global_position, 3.0)"], ["wait", 1.0], ["shot", "h0b_trail"],

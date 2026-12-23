@@ -11,6 +11,8 @@ const PLAYER_SCRIPT = preload("res://scripts/player_controller.gd")
 const GRID_MANAGER_SCRIPT = preload("res://scripts/grid_manager.gd")
 const BUILDING_MANAGER_SCRIPT = preload("res://scripts/building_manager.gd")
 const WORLD_GENERATOR_SCRIPT = preload("res://scripts/world_generator.gd")
+## Your sleeves on the leaves as you push through the corn.
+const CORN_BRUSH := [preload("res://assets/sfx/world/corn_brush_1.mp3"), preload("res://assets/sfx/world/corn_brush_2.mp3")]
 const ECONOMY_MANAGER_SCRIPT = preload("res://scripts/economy_manager.gd")
 const AUDIO_MANAGER_SCRIPT = preload("res://scripts/audio_manager.gd")
 const ENEMY_DISTORTION_SHADER = preload("res://materials/enemy_noise_distortion.gdshader")
@@ -979,14 +981,12 @@ func _update_corn_wading(delta: float) -> void:
 	var moving: bool = in_corn and _player is CharacterBody3D and (_player as CharacterBody3D).velocity.length() > 0.6
 	if _corn_rustle == null:
 		_corn_rustle = AudioStreamPlayer.new()
-		_corn_rustle.volume_db = -9.0
-		var path := "res://assets/sfx/world/corn_rustle.mp3"
-		if ResourceLoader.exists(path):
-			_corn_rustle.stream = load(path)
+		_corn_rustle.volume_db = -13.0
 		_screen.add_child(_corn_rustle)
 	_corn_rustle_t -= delta
-	if moving and _corn_rustle_t <= 0.0 and _corn_rustle.stream != null:
+	if moving and _corn_rustle_t <= 0.0:
 		_corn_rustle_t = randf_range(0.45, 0.8)
+		_corn_rustle.stream = CORN_BRUSH[randi() % CORN_BRUSH.size()]
 		_corn_rustle.pitch_scale = randf_range(0.85, 1.15)
 		_corn_rustle.play()
 

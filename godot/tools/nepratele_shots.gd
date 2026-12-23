@@ -59,6 +59,8 @@ func _ready() -> void:
 		["wait_menu"], ["call", "_on_menu_new_camp", ["Tour", 4242, false, true, {"threats": true, "weather": false, "events": false, "wear": false, "money": 20000}]],
 		["wait_gameplay"], ["wait", 3.0],
 		["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 1.0],
+		# (Open ground: a spruce at your shoulder threw its shadow down the beam, over them.)
+		["clear", 7, 2, 11, 12], ["wait", 1.0],
 		["player", 12, 12, 0.0],
 		["eval", "debug_jump_to(2, 22.5)"], ["wait", 3.0],
 		["eval", "_stop_active_enemy_brain()"], ["wait", 0.5],
