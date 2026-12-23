@@ -24,6 +24,7 @@ const SPARE_MAX := 6
 ## Where the spent keg goes (station pixels), out of the bottom of the picture.
 const ROLL_OUT := Vector2(420, 560)
 const ROLL_SEC := 0.5
+const STEAM := preload("res://scripts/business/station_steam.gd")
 ## The bottom of the beer hose on the wall (pub_layout: BeerHose), in this node's space.
 const HOSE_FROM := Vector3(0.0, 0.8, -0.2)
 const HOSE_BITS := 7
@@ -52,6 +53,10 @@ var _pipe: MeshInstance3D
 var _spare_kegs: Array = []
 var _spent_keg: Sprite3D
 var _spent_t := -1.0
+var _spent_from := PALLET
+## The gas over the keg as its head comes off.
+var _puff
+var _was_on := false
 var _roll_from := Vector2.ZERO
 var _hose: Array = []
 ## Rolled by hand: "" nothing, "spare" a full keg to the pallet, "spent" the spent one off it.
@@ -63,6 +68,8 @@ func _build() -> void:
 	_keg = psprite("keg", KEG_M)
 	_head = psprite("coupler", 0.16)
 	_valve = psprite("valve", 0.14)
+	_puff = STEAM.make(self, local_at(PALLET, KEG_M), Vector2(0.24, 0.3), 5)
+	_puff.target = 0.0
 	for i in SPARE_MAX:
 		_spare_kegs.append(psprite("keg", KEG_M))
 	_spent_keg = psprite("keg_empty", KEG_M)
@@ -124,17 +131,27 @@ func _show() -> void:
 	var pallet := str(k["pallet"])
 	_keg.visible = pallet != "none"
 	pretex(_keg, "keg_empty" if pallet == "empty" else "keg", KEG_M)
-	# Rolled across from the rack, in the four steps the room moves in.
-	var roll := ceilf(_roll / ROLL_SEC * 4.0) / 4.0
-	put(_keg, _mouse_free if _carry == "spent" and _mouse_free.x > -500.0 else PALLET.lerp(_roll_from, roll), 0.0)
+	if _carry == "spent":
+		hold(_keg, 0.0, 3.0)
+		_keg.rotation.z += _rock(_keg.position.x)
+	else:
+		# Rolled across from the rack on its rim: it rocks, and settles as it stops.
+		var roll := pow(_roll / ROLL_SEC, 2.0)
+		put(_keg, PALLET.lerp(_roll_from, roll), 0.0)
+		_keg.rotation.z = _rock(_keg.position.x) * minf(1.0, _roll / ROLL_SEC * 2.0)
 	var spares: int = taproom.spares(building_key)
 	for i in _spare_kegs.size():
 		var s: Sprite3D = _spare_kegs[i]
 		s.visible = i < spares
-		put(s, _mouse_free if _carry == "spare" and i == mini(spares, SPARE_MAX) - 1 and _mouse_free.x > -500.0 else SPARE_AT + Vector2(SPARE_STEP * float(i), 0.0), 0.02)
+		if _carry == "spare" and i == mini(spares, SPARE_MAX) - 1:
+			hold(s, 0.0, 3.0)
+			s.rotation.z += _rock(s.position.x)
+		else:
+			put(s, SPARE_AT + Vector2(SPARE_STEP * float(i), 0.0), 0.02)
 	_spent_keg.visible = _spent_t >= 0.0
 	if _spent_keg.visible:
-		put(_spent_keg, PALLET.lerp(ROLL_OUT, floorf(_spent_t / ROLL_SEC * 5.0) / 5.0), 0.0)
+		put(_spent_keg, _spent_from.lerp(ROLL_OUT, pow(_spent_t / ROLL_SEC, 1.4)), 0.0)
+		_spent_keg.rotation.z = _rock(_spent_keg.position.x)
 	_chalk.visible = pallet == "full" and _roll <= 0.0
 	_chalk.text = "%d" % int(k["line"])
 	_left_meter.visible = pallet == "full" and _roll <= 0.0
@@ -144,11 +161,19 @@ func _show() -> void:
 	# the height of its top (over it, it hung out of the picture and could not be got
 	# back: Richard, 20. 10.).
 	var on := bool(k["coupled"]) and pallet != "none"
+	if _was_on and not on and pallet != "none":
+		_puff.gust()
+	_was_on = on
 	var up := KEG_M * 0.98 if on else KEG_M * 0.72
 	var at := PALLET if on else PALLET + HEAD_HANG
 	if _twist >= 0.0:
-		up = KEG_M + 0.1 - floorf(_twist / TWIST_SEC * 4.0) / 4.0 * 0.08
+		# Screwed down: half a turn there, a grip further back, and down a thread each.
+		var down := clampf(_twist / TWIST_SEC, 0.0, 1.0)
+		up = KEG_M + 0.1 - down * 0.08
 		at = PALLET
+		_head.rotation.y = sin(down * TAU * 1.5) * 0.7
+	else:
+		_head.rotation.y = 0.0
 	put(_head, at, up)
 	_lay_hose(_head.position + Vector3(0.0, 0.15, 0.0))
 	# The quick coupler (gear): its own head on the hose.
@@ -160,7 +185,12 @@ func _show() -> void:
 		pretex(_head, "coupler", 0.16)
 	var gas := float(k["gas"])
 	set_meter(_gauge, gas, Vector2(PUB.GAS_LOW, PUB.GAS_HIGH), RETRO_UI.C_GREEN if PUB.gas_band(gas) == "OK" else RETRO_UI.C_RED)
-	_valve.rotation.z = floorf(gas * 6.0) / 6.0 * 2.4
+	_valve.rotation.z = gas * 2.4
+
+
+## A keg walked on its rim: over from side to side with the way it goes (metres).
+static func _rock(x: float) -> float:
+	return sin(x * 26.0) * 0.05
 
 
 ## Down from the wall and over to the head, the way a hose hangs.
@@ -205,6 +235,8 @@ func _press(id: String) -> void:
 				taproom.set_keg(building_key, {"coupled": false})
 				sfx("gas_hiss", -8.0, 1.3)
 				sfx("coupler", -8.0)
+				# What was under the gas spits as the head comes off.
+				burst("foam", PALLET, KEG_M, Vector3(-0.2, 0.5, 0.2), 1.4)
 			elif str(k["pallet"]) == "full":
 				_twist = 0.0
 			else:
@@ -246,6 +278,7 @@ func _release(id: String) -> void:
 	mark_target(Rect2())
 	var at := _mouse_free
 	if had == "spent" and (was_click() or at.distance_to(PALLET) >= ROLLED_OFF):
+		_spent_from = PALLET if was_click() else at
 		taproom.set_keg(building_key, {"pallet": "none", "line": 0})
 		_spent_t = 0.0
 		sfx("keg_roll", -6.0)
@@ -278,6 +311,7 @@ func _tick(delta: float) -> void:
 		_twist += delta * (3.5 if BUSINESS.has_gear(building_key, "coupler") else 1.0)
 		if _twist >= TWIST_SEC:
 			_twist = -1.0
+			hop(_head)
 			taproom.set_keg(building_key, {"coupled": true})
 			sfx("coupler", -6.0, 0.9)
 			sfx("gas_hiss", -12.0)
@@ -341,8 +375,17 @@ func big_ticket() -> Dictionary:
 
 ## The bare glove on the keg, the head and the valve (a grip, a press).
 func hand_tool() -> String:
-	var id := _held if _held != "" else _hover
-	return "press" if id == "valve" else "open"
+	return "open"
+
+
+## On the head while it is screwed on, on the wheel while it is turned.
+func hand_anchor() -> Vector3:
+	if _held == "coupler" and _twist >= 0.0:
+		return _head.position + Vector3(0.02 * sin(_twist / TWIST_SEC * TAU * 1.5), 0.05, 0.05)
+	if _held == "valve":
+		return _valve.position + Vector3(0, 0.07, 0.02) + Vector3(0, 0.05, 0).rotated(Vector3(0, 0, 1), _valve.rotation.z * 0.4)
+	return super.hand_anchor()
+
 
 # ── debug (tools/pub_check.gd) ───────────────────────────────────────────────
 
@@ -359,7 +402,7 @@ func debug_click(id: String) -> void:
 ## The others see the head twisted on, the kegs rolled and the one you roll by hand
 ## (station3d coop_view).
 func _coop_vars() -> Array:
-	return ["_twist", "_spent_t", "_roll", "_roll_from", "_carry", "_valve_from"]
+	return ["_twist", "_spent_t", "_spent_from", "_roll", "_roll_from", "_carry", "_valve_from"]
 
 
 func _coop_sprites() -> Array:

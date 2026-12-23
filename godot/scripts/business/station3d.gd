@@ -814,6 +814,17 @@ func _point_hand() -> void:
 		return
 	_hands_ui.set("tool", hand_tool())
 	_hands_ui.set("on_work", _held != "" or _hover != "" or _mouse.x >= 0.0)
+	var on := hand_anchor()
+	var at := Vector2(-1, -1)
+	if on != Vector3.INF and camera != null and is_instance_valid(camera):
+		at = camera.unproject_position(to_global(on)) * _hands_ui.get_viewport().get_visible_rect().size / camera.get_viewport().get_visible_rect().size
+	_hands_ui.set("anchor", at)
+
+
+## Where the hand is while the work has it (this node's space): on a lever it draws, round a
+## bottle that pours. Vector3.INF: with the pointer.
+func hand_anchor() -> Vector3:
+	return Vector3.INF
 
 
 func _find_hover() -> void:
@@ -946,6 +957,10 @@ static var _hint_mats: Dictionary = {}
 
 func show_hint(h: Dictionary) -> void:
 	_forget_gone()
+	if _held != "":
+		# In the hand already: its own colours, the place it goes to is lit instead.
+		_hint_off()
+		return
 	var n = h.get("node", null)
 	if n is Sprite3D and is_instance_valid(n) and (n as Sprite3D).texture != null:
 		if _hint_on is Sprite3D and _hint_on == n:
@@ -1153,6 +1168,7 @@ func press() -> void:
 		return
 	_held = _hover
 	_glint_off()
+	_hint_off()
 	_point_hand()
 	if _hands_ui != null and is_instance_valid(_hands_ui):
 		_hands_ui.call("act", true)

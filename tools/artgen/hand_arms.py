@@ -68,12 +68,28 @@ def bare(px):
 # Drawn into a picture and the station's own now (the butter the brush leaves): the columns
 # left of the first number, down to the second, cut off it.
 CUT = {"st_brush_stroke.png": (21, 42)}
+# The tap's own faucet drawn into the hand on its handle: the room has one, and this one hid
+# the mug under it. Every grey pixel in this box, and the dark rim it leaves.
+FAUCET = {"st_tap.png": (0, 31, 29, 76), "st_tap_act.png": (0, 31, 30, 76)}
+
+
+def off_faucet(px, box):
+	x0, y0, x1, y1 = box
+	rgb = px[y0:y1, x0:x1, :3].astype(int)
+	glove = (rgb[:, :, 0] - rgb[:, :, 2] > 26) & (rgb[:, :, 0] > 58) & (rgb[:, :, 1] - rgb[:, :, 2] > 12)
+	glove[42 - y0:, :26 - x0] = False
+	glove[:, :12] = False
+	px[y0:y1, x0:x1][~glove] = 0
 
 
 def main():
 	for name, (across, down) in CUT.items():
 		px = load(name).copy()
 		px[:down, :across] = 0
+		Image.fromarray(px).save(os.path.join(LO, name))
+	for name, box in FAUCET.items():
+		px = load(name).copy()
+		off_faucet(px, box)
 		Image.fromarray(px).save(os.path.join(LO, name))
 	broom = load("hand3_broom.png")
 	bh = broom.shape[0]

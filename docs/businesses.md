@@ -192,6 +192,16 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
     room's pixels; the small puff sprites read as grey balls.
   - *an empty place under the pointer* is lit round its edge (`_frame_mat`), never filled: the
     fill hid the cobs in the crate.
+  - *the thing in the hand* is never lit as the next step (`show_hint` goes out while something
+    is held): it hid what the bottle or the mug holds.
+- **The pub's stations** (23. 12. 2026, `scripts/pub/`): the mug under the tap, its beer and its
+  foam are three sprites moved as one; a full one served slides down the bar to its guest
+  (`SLIDE_SEC`), so the harness waits for it. The knife is held with its handle to the right
+  (`KNIFE_TURN`), clear of the head it cuts. The sink's water is one picture
+  (`pub/sink_water.png`, `tools/artgen/sink_water.py`) over the rim's top: under 0.016 it is
+  inside the rim and is not seen.
+- **The PDA's mark at a station** stands over the station's own bar: `pda.gd _bar_height()` asks
+  the frame in the group `station_frame` for `bar_px()`, or it covers the BACK button.
 - **The husking**: the cob lies stem left, tip right (`husk_station.across`), so the leaf bent
   from the stem to the fist (four pieces of its picture, `_show_peel`) stays clear of a hand
   that comes in from the right.
@@ -201,6 +211,10 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   station's member is `_hands_ui` (the stove has its own `_hand`, a sprite). Where a tool
   works is its picture's topmost end (`_tip_of`), or `ACT_TIPS` where the act picture works
   elsewhere (the brush on its side, the shaker turned over, the fist under what it holds).
+  The hand goes every frame and only its pictures change twelve times a second. A station
+  whose hand is on a thing that moves by itself (the tap's lever, the bottle, the keg's
+  wheel, the foam knife) says where that is in `hand_anchor()` (its own space,
+  `Vector3.INF` for the pointer).
   Its sleeve is `hands_lo/armst_<tool>.png` (docs/art.md). At the corn stand the bulb lights it
   (`corn_stand_life`, `Hands.glow`). Shot drivers move the pointer with
   `station.debug_mouse_to(design px)` (a warped mouse does not always reach the window

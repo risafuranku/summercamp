@@ -533,6 +533,16 @@ func _icon(path: String) -> Texture2D:
 
 # ── drawing ──────────────────────────────────────────────────────────────────
 
+## How much of the screen's bottom the bar takes, in screen pixels (what else stands in that
+## corner keeps over it: pda.gd).
+func bar_px() -> float:
+	if _c == null or station == null:
+		return 0.0
+	var s := _c.get_viewport_rect().size
+	var k := maxi(1, int(floor(minf(s.x / float(W), s.y / float(H)))))
+	return s.y - (floorf((s.y - float(H * k)) * 0.5) + float((H - BAR_H) * k))
+
+
 func _draw() -> void:
 	var s := _c.get_viewport_rect().size
 	_k = maxi(1, int(floor(minf(s.x / float(W), s.y / float(H)))))
@@ -1040,7 +1050,7 @@ func _draw_mirror() -> void:
 	var cw := 15.0
 	var w := 7.0 + rows.size() * cw
 	var h := 44.0
-	var r := Rect2(6, H - BAR_H - h - 22, w, h)
+	var r := Rect2(6, H - BAR_H - h - 30, w, h)
 	_c.draw_rect(r, Color(0.2, 0.18, 0.15))
 	_bevel(r, false)
 	for i in rows.size():

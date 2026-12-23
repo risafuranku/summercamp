@@ -16,6 +16,8 @@ extends CanvasLayer
 const HANDS = preload("res://scripts/ui/hands.gd")
 const DIR := "res://assets/textury/hands_lo/"
 const FPS := 12.0
+## How fast the hand closes on where it is wanted (a second).
+const FOLLOW := 26.0
 ## tool -> its pictures: rest, act (pressed). Where a picture's tool works (the tongs'
 ## tips, the fingertip, the cup's rim) is its topmost end (`_tip_of`), put towards the
 ## pointer. A tool whose pictures are not there yet falls back to the bare glove ("open").
@@ -43,7 +45,8 @@ const TOOLS := {
 
 ## Where the act picture works when that is not where the rest one does (shares of it): the
 ## bristles on their side, the shaker turned over, the fist under what it holds (it hid it).
-const ACT_TIPS := {"st_brush_stroke": Vector2(0.2, 0.42), "st_salt_shake": Vector2(0.25, 0.54), "st_grab": Vector2(0.4, 0.0)}
+const ACT_TIPS := {"st_brush_stroke": Vector2(0.2, 0.42), "st_salt_shake": Vector2(0.25, 0.54), "st_grab": Vector2(0.4, 0.0),
+	"st_tap": Vector2(0.33, 0.24), "st_tap_act": Vector2(0.33, 0.24)}
 ## The sleeve covers this many of the picture's last rows (hand_arms.py UP).
 const ARM_UP := 30.0
 
@@ -60,6 +63,13 @@ var _jolt := Vector2.ZERO
 var _tex: Dictionary = {}
 var _tips: Dictionary = {}
 var _acc := 0.0
+## Where the work itself has the hand (screen pixels; x < 0: at the pointer): on the tap's
+## lever, round the bottle that pours (station3d.hand_anchor).
+var anchor := Vector2(-1, -1)
+var _now_pic := ""
+var _now_tool: Dictionary = {}
+var _now_lift := 0.0
+var _down := false
 var _pos := Vector2(-1, -1)
 ## The press, phased: "" at rest, "wind", "act" (while held), "follow".
 var _phase := ""
@@ -204,12 +214,20 @@ func _process(delta: float) -> void:
 		_pos = Vector2(-1, -1)
 		return
 	_acc += delta
-	if _acc < 1.0 / FPS:
-		return
-	_acc = 0.0
+	if _acc >= 1.0 / FPS or _now_pic == "":
+		_acc = minf(maxf(0.0, _acc - 1.0 / FPS), 1.0 / FPS)
+		_beat()
+	_go(delta)
+
+
+## The pictures change on twelves, as every hand's in the game; the hand itself goes with the
+## pointer at the full rate (on twelves it dragged behind what it carried).
+func _beat() -> void:
 	if tool != _shown_tool:
 		_shown_tool = tool
 		_swap = 1 if _pos.x >= 0.0 else 0
+	_down = _swap > 0
+	_swap = maxi(0, _swap - 1)
 	var d := _tool_of(tool)
 	# The phase, a tick at a time.
 	var pic := str(d["rest"])
@@ -236,6 +254,14 @@ func _process(delta: float) -> void:
 			d = fd
 			pic = str(fd["act"])
 			lift = 0.0
+	_now_tool = d
+	_now_pic = pic
+	_now_lift = lift
+
+
+func _go(delta: float) -> void:
+	var pic := _now_pic
+	var d := _now_tool
 	var t := _tex_of(pic)
 	if t == null:
 		_rect.visible = false
@@ -243,11 +269,11 @@ func _process(delta: float) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var k := HANDS.px(vp.y)
 	var size := t.get_size() * k
-	var mouse: Vector2 = load("res://scripts/business/station3d.gd").mouse_of(get_viewport())
+	var mouse: Vector2 = anchor if anchor.x >= 0.0 else load("res://scripts/business/station3d.gd").mouse_of(get_viewport())
 	var tip := _work_point(d, pic)
 	var want := mouse - tip * size
 	# The picture changed (the brush laid over): what it works with stays where it was.
-	if _pic != pic and _pos.x >= 0.0 and _tex_of(_pic) != null and _swap <= 0:
+	if _pic != pic and _pos.x >= 0.0 and _tex_of(_pic) != null and not _down:
 		_pos += _work_point(d, _pic) * _tex_of(_pic).get_size() * k - tip * size
 	_pic = pic
 	# As far up as the sleeve goes on, and never below half of it; off the work it sinks out
@@ -257,18 +283,16 @@ func _process(delta: float) -> void:
 	want.y = clampf(want.y, vp.y - reach, vp.y - size.y * 0.55)
 	if not on_work and not _held:
 		want.y = vp.y - size.y * 0.42
-	if _swap > 0:
+	if _down:
 		want.y = vp.y - size.y * 0.3
-		_swap -= 1
 	want.x = clampf(want.x, -size.x * 0.25, vp.x - size.x * 0.75)
-	want.y -= lift * k
+	want.y -= _now_lift * k
 	want += _jolt * k
-	_jolt = Vector2.ZERO
+	_jolt *= exp(-16.0 * delta)
 	if _pos.x < 0.0:
 		_pos = Vector2(want.x, vp.y)
-	# After the pointer in steps, most of the way each tick.
-	_pos += (want - _pos) * 0.6
-	if (want - _pos).length() < float(k):
+	_pos += (want - _pos) * (1.0 - exp(-FOLLOW * delta))
+	if (want - _pos).length() < 0.5:
 		_pos = want
 	var mo: Vector2 = _hands.motion if _hands != null and is_instance_valid(_hands) else Vector2.ZERO
 	_rect.texture = t

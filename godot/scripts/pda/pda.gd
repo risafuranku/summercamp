@@ -249,6 +249,10 @@ func _layout() -> void:
 
 ## The status bar's, while there is one (indoors there is none).
 func _bar_height() -> float:
+	# At a station its own bar runs along the bottom, with BACK in this corner.
+	for n in get_tree().get_nodes_in_group("station_frame"):
+		if n is CanvasLayer and (n as CanvasLayer).visible and n.get_viewport() == get_viewport():
+			return float(n.call("bar_px"))
 	var hud = main.get("_hud_manager") if main != null else null
 	if hud == null or not hud.has_method("get_bar_height_px") or hud.get("_world_visible") == false:
 		return 0.0

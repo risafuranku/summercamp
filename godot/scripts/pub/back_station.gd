@@ -23,6 +23,7 @@ const BOTTLE_M := 0.3
 const AT_GLASS := Rect2(106, 134, 180, 150)
 const GUESTS_Y := 104.0
 const GUESTS := Rect2(90, 18, 340, 70)
+const SLIDE_SEC := 0.62
 
 var _bottle := ""
 var _fill := 0.0
@@ -30,6 +31,7 @@ var _spill := 0.0
 var _pouring := false
 var _tip := 0.0
 var _slide := -1.0
+var _over_t := 0.0
 ## In the hand: "" nothing, a bottle's name, "glass" the poured glass.
 var _carry := ""
 var _foot := GLASS_AT
@@ -127,13 +129,16 @@ func _show() -> void:
 		if b == _carry:
 			hold(s, 0.08, 1.5)
 		elif b == _bottle and _slide < 0.0:
-			# Up in the hand beside the glass, tipping over it as it pours (in steps): its
-			# mouth just over the rim, the bottle turning about its foot.
-			var a := floorf(_tip * 4.0) / 4.0 * 1.75
+			# Up in the hand beside the glass, tipping over it as it pours: its mouth just
+			# over the rim, the bottle turning about its foot.
+			var a := smoothstep(0.0, 1.0, _tip) * 1.75
 			var l := BOTTLE_M * (0.86 if b == "kofola" else 1.0) * 0.94
 			var mouth_up := _glass_m() + 0.035
 			s.rotation.z = a
-			put(s, GLASS_AT + Vector2(6.0 + l * sin(a) / metres_x(1.0), 0.0), maxf(0.1, mouth_up - l * cos(a)))
+			# At rest it stands by the glass; up from there as it is taken to pour.
+			var over := GLASS_AT.x + 6.0 + l * sin(a) / metres_x(1.0)
+			var k := smoothstep(0.0, 0.5, _tip)
+			put(s, Vector2(lerpf(GLASS_AT.x + 44.0, over, k), GLASS_AT.y - 8.0 * (1.0 - k)), lerpf(LIFT, maxf(0.1, mouth_up - l * cos(a)), k))
 		else:
 			s.rotation.z = 0.0
 			put(s, Vector2(BOTTLE_X[i], FOOT_Y), LIFT)
@@ -145,11 +150,17 @@ func _show() -> void:
 	if not has_glass:
 		return
 	var foot := _foot
+	var up := LIFT
 	if _slide >= 0.0:
-		# Over the bar to them: away across the top, in steps.
-		foot.y -= floorf(_slide / 0.5 * 6.0) / 6.0 * 200.0
+		# Along the bar to them, slower and slower, and up in their hand at its end.
+		var ks := clampf(_slide / SLIDE_SEC, 0.0, 1.0)
+		foot = foot.lerp(Vector2(foot.x, 26.0), 1.0 - pow(1.0 - minf(1.0, ks / 0.72), 3.0))
+		up += pow(maxf(0.0, ks - 0.72) / 0.28, 2.0) * 0.16
 	pretex(_glass, "glass_tall" if _tall() else "shot_empty", _glass_m())
-	put(_glass, foot, LIFT)
+	if _carry == "glass":
+		hold(_glass, 0.05, 1.0)
+	else:
+		put(_glass, foot, up)
 	pretex(_glass_fill, "glass_kofola" if _tall() else "shot_full", _glass_m())
 	var tex := _glass_fill.texture
 	if tex != null:
@@ -157,8 +168,8 @@ func _show() -> void:
 		var h := maxf(1.0, floorf(H * clampf(_fill, 0.0, 1.0) * 0.9))
 		_glass_fill.region_rect = Rect2(0, H - h, tex.get_width(), h)
 		_glass_fill.offset = Vector2(0, h * 0.5)
-		put(_glass_fill, foot, LIFT)
-		_glass_fill.position.z += 0.003
+		GRIP.along(_glass_fill, _glass, Vector3(0, 0, 0.003))
+		_glass_fill.scale = _glass.scale
 		var line := PUB.LINE_TALL if _tall() else PUB.LINE_SHOT
 		set_meter(_line, _fill, Vector2(line - 0.06, line + 0.06), RETRO_UI.C_AMBER if _fill < line + 0.06 else RETRO_UI.C_RED)
 	if _stream.visible:
@@ -167,8 +178,10 @@ func _show() -> void:
 		if t2 != null:
 			# From the bottle's mouth over the rim down to what is in the glass.
 			var len_px := floorf(maxf(0.02, _glass_m() + 0.035 - _glass_m() * _fill * 0.9) / _stream.pixel_size)
-			_stream.region_rect = Rect2(0, 0, t2.get_width(), minf(len_px, t2.get_height()))
-			_stream.offset = Vector2(0, minf(len_px, t2.get_height()) * 0.5)
+			var high := float(t2.get_height())
+			len_px = minf(len_px, high)
+			_stream.region_rect = Rect2(0, high - len_px - fposmod(_t * 60.0, maxf(1.0, high - len_px + 1.0)), t2.get_width(), len_px)
+			_stream.offset = Vector2(0, len_px * 0.5)
 			_stream.modulate = Color(0.3, 0.18, 0.1) if _bottle == "kofola" else SPIRIT_TINT.get(_bottle, Color(1, 1, 1))
 			put(_stream, foot + Vector2(4, 0), LIFT + 0.01)
 			_stream.position.y += _glass_m() * _fill * 0.9
@@ -235,6 +248,8 @@ func _release(id: String) -> void:
 			_serve()
 		else:
 			sfx("glass_down", -18.0, 1.2)
+			hop(_glass)
+			_foot = GLASS_AT
 	elif had != "" and (was_click() or AT_GLASS.grow(24.0).has_point(held_px(0.08))):
 		_bottle = had
 		_fill = 0.0
@@ -246,8 +261,9 @@ func _release(id: String) -> void:
 
 func _tick(delta: float) -> void:
 	# The glass goes with the hand along the bar; let go short of them, back to its place.
-	if _carry == "glass" and _mouse_free.x > -500.0:
-		_foot = Vector2(clampf(_mouse_free.x, 30.0, 610.0), clampf(_mouse_free.y, 24.0, 300.0))
+	if _carry == "glass":
+		var under := design_of(_glass.position)
+		_foot = Vector2(clampf(under.x, 30.0, 610.0), clampf(under.y, 24.0, 300.0))
 	elif _carry != "glass" and _slide < 0.0:
 		_foot = _foot.lerp(GLASS_AT, 1.0 - exp(-18.0 * delta))
 	_tip = move_toward(_tip, 1.0 if _pouring else 0.0, delta * 6.0)
@@ -256,9 +272,13 @@ func _tick(delta: float) -> void:
 		if _fill > 1.0:
 			_spill += _fill - 1.0
 			_fill = 1.0
+			_over_t -= delta
+			if _over_t <= 0.0:
+				_over_t = 0.12
+				burst("tea" if _bottle in ["rum", "kofola"] else "splash", GLASS_AT + Vector2(0, 5), _glass_m() * 0.95, Vector3(0, -0.2, 0.12), 0.7 if _bottle in ["rum", "kofola"] else 0.2)
 	if _slide >= 0.0:
 		_slide += delta
-		if _slide > 0.5:
+		if _slide > SLIDE_SEC:
 			_slide = -1.0
 			_bottle = ""
 			_fill = 0.0
@@ -312,6 +332,15 @@ func _closing() -> void:
 func hand_tool() -> String:
 	return "open"
 
+
+## Round the bottle while it pours: the fist turns over with it.
+func hand_anchor() -> Vector3:
+	var s: Sprite3D = _bottles.get(_bottle)
+	if _held != "pour" or s == null:
+		return super.hand_anchor()
+	return s.position + Vector3(0, BOTTLE_M * 0.16, 0.02).rotated(Vector3(0, 0, 1), s.rotation.z)
+
+
 # ── debug (tools/pub_check.gd, tools/pub_shots.gd) ───────────────────────────
 
 func debug_pour(bottle: String, fill: float) -> void:
@@ -333,4 +362,6 @@ func _coop_vars() -> Array:
 
 
 func _coop_sprites() -> Array:
+	if _carry == "glass":
+		return ["_glass", "_glass_fill"]
 	return ["_bottles:" + _carry] if _bottles.has(_carry) else []

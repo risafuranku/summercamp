@@ -47,6 +47,10 @@ const HANDLE_UP := 0.375
 const MUG_M := 0.18
 const IN_BOTTOM := 0.94
 const IN_RIM := 0.08
+## The head's width of its picture, and how far left the glass is of the mug's middle (its
+## handle is on the right).
+const FOAM_WIDE := 0.8
+const FOAM_X := -0.018
 ## The hands (station3d): where a mug off the board may be let go, the line past which one is
 ## over the bar to the guests and the strip that lights up for it, the top of the mug and how
 ## far along it the knife goes for a cut.
@@ -55,6 +59,10 @@ const GUESTS_Y := 104.0
 const GUESTS := Rect2(150, 18, 340, 70)
 const OVER_MUG := Rect2(235, 130, 110, 90)
 const CUT_PX := 26.0
+const SLIDE_SEC := 0.62
+const KNIFE_SEC := 0.3
+## The knife in the hand: its handle over to the right, clear of the mug.
+const KNIFE_TURN := PI + 1.1
 
 var _tap2: Sprite3D
 var _mug := false
@@ -78,6 +86,10 @@ var _hand_mug: Sprite3D
 var _foot := MUG_FOOT
 var _cut_x := -9999.0
 var _cough := 0.0
+## The next splash over the rim, and the drops the spout still lets go.
+var _over_t := 0.0
+var _drips := 0
+var _drip_t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _pour_loop: AudioStreamPlayer
 
@@ -87,6 +99,8 @@ var _foam_spr: Sprite3D
 var _stream: Sprite3D
 var _puddle_spr: Sprite3D
 var _knife: Sprite3D
+## The knife as the fist has it: the blade up, over the rim.
+var _knife_up: Sprite3D
 var _board_mugs: Array = []
 var _handle: Sprite3D
 var _handle_pivot: Node3D
@@ -114,6 +128,9 @@ func _build() -> void:
 	_hand_mug.visible = false
 	_knife = psprite("knife", 0.16, true)
 	put(_knife, KNIFE_AT, 0.006)
+	_knife_up = psprite("knife", 0.16)
+	_knife_up.rotation.z = KNIFE_TURN
+	_knife_up.visible = false
 	_level_meter = meter(7, 22)
 	_level_meter.pixel_size *= 0.62
 	_level_meter.position = local_at(MUG_FOOT + Vector2(-40, 0), 0.008)
@@ -240,14 +257,19 @@ func _show() -> void:
 	_beer_spr.visible = _mug and _beer > 0.01
 	_foam_spr.visible = _mug and _foam > 0.01
 	# The bar's stations stand side by side: a column only at the one you are at.
-	_level_meter.visible = _mug and is_open() and _carry != "full"
+	_level_meter.visible = _mug and is_open() and _carry != "full" and _slide < 0.0
 	var foot := _foot
+	var up := 0.004
 	if _slide >= 0.0:
-		# Over the bar to the guest, sliding (smooth).
-		var ks := clampf(_slide / 0.5, 0.0, 1.0)
-		foot.y -= (1.0 - pow(1.0 - ks, 2.0)) * 220.0
+		# Along the bar to the guest, slower and slower, and up in their hand at its end.
+		var ks := clampf(_slide / SLIDE_SEC, 0.0, 1.0)
+		foot = foot.lerp(Vector2(clampf(foot.x, 190.0, 268.0), 26.0), 1.0 - pow(1.0 - minf(1.0, ks / 0.72), 3.0))
+		up += pow(maxf(0.0, ks - 0.72) / 0.28, 2.0) * 0.16
 	if _mug:
-		put(_mug_spr, foot, 0.004)
+		if _carry == "full":
+			hold(_mug_spr, 0.05, 1.8)
+		else:
+			put(_mug_spr, foot, up)
 		var tex := _beer_spr.texture
 		if tex != null:
 			var H := float(tex.get_height())
@@ -257,13 +279,13 @@ func _show() -> void:
 			_beer_spr.region_rect = Rect2(0, H - h, W, h)
 			_beer_spr.offset = Vector2(0, h * 0.5)
 			# Over the empty mug's picture, a hair nearer the eye (no flicker between them).
-			put(_beer_spr, foot, 0.004)
-			_beer_spr.position.z += 0.003
+			GRIP.along(_beer_spr, _mug_spr, Vector3(0, 0, 0.003))
+			_beer_spr.scale = _mug_spr.scale
 			# The head on the beer, as thick as the foam is.
 			var level_m := MUG_M * ((1.0 - IN_BOTTOM) + inside * clampf(_beer, 0.0, 1.0))
 			var foam_m := MUG_M * inside * clampf(_foam, 0.0, 1.0 - _beer)
-			_foam_spr.scale = Vector3(1.0, maxf(0.15, foam_m / 0.05), 1.0)
-			_foam_spr.position = local_at(foot, 0.004) + Vector3(0, level_m, 0.005)
+			_foam_spr.scale = Vector3(FOAM_WIDE, maxf(0.15, foam_m / 0.05), 1.0)
+			GRIP.along(_foam_spr, _mug_spr, Vector3(0, 0, 0.005) + Vector3(FOAM_X, level_m * _mug_spr.scale.y, 0).rotated(Vector3(0, 0, 1), _mug_spr.rotation.z))
 		_pour_meter(_level_meter, _beer, _foam, _want_now())
 	# The stream from the spout down into the mug while it runs.
 	var running: bool = _mug and absf(_lever) > 0.5 and _slide < 0.0 and taproom.tap_trouble(building_key) == ""
@@ -276,17 +298,22 @@ func _show() -> void:
 		var tex2 := _stream.texture
 		if tex2 != null:
 			var px := maxf(1.0, floorf(len / _stream.pixel_size))
-			_stream.region_rect = Rect2(0, 0, tex2.get_width(), minf(px, tex2.get_height()))
-			_stream.offset = Vector2(0, minf(px, tex2.get_height()) * 0.5)
+			var high := float(tex2.get_height())
+			px = minf(px, high)
+			# It runs: the picture goes down the stream.
+			_stream.region_rect = Rect2(0, high - px - fposmod(_t * 60.0, maxf(1.0, high - px + 1.0)), tex2.get_width(), px)
+			_stream.offset = Vector2(0, px * 0.5)
 			_stream.position = local_at(MUG_FOOT, 0.004) + Vector3(0, level, 0.002)
-	# The handle drawn towards you or pushed away (smooth).
-	_handle_pivot.rotation.z = _lever * 0.55
-	if _held == "knife" and _went >= CLICK_PX:
-		_knife.position = held_at(0.2)
+	# The handle drawn towards you or pushed away, a hair to the side.
+	_handle_pivot.rotation = Vector3(_lever * 0.62, 0.0, _lever * 0.16)
+	var in_hand := _held == "knife" and _went >= CLICK_PX
+	_knife.visible = not in_hand and _knife_t < 0.0
+	_knife_up.visible = not _knife.visible
+	put(_knife, KNIFE_AT, 0.006)
+	if in_hand:
+		hold(_knife_up, 0.19, 0.8)
 	elif _knife_t >= 0.0:
-		put(_knife, MUG_FOOT + Vector2(-30 + _knife_t / 0.35 * 60.0, -6), 0.16)
-	else:
-		put(_knife, KNIFE_AT, 0.006)
+		put(_knife_up, MUG_FOOT + Vector2(-34 + _knife_t / KNIFE_SEC * 70.0, -4), MUG_M + 0.01)
 
 
 # ── what can be used ─────────────────────────────────────────────────────────
@@ -310,11 +337,20 @@ func _spots() -> Array:
 ## The tap's handle in the fist, the bare glove for the mugs, the money for the bill.
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
-	if id == "handle":
+	if _held == "handle":
 		return "tap"
 	if id.begins_with("bill:"):
 		return "coin" if bool(_bill.get("taken")) else "open"
 	return "open"
+
+
+## The fist on the handle goes where the handle goes.
+func hand_anchor() -> Vector3:
+	if _held == "knife" and _went >= CLICK_PX:
+		return _knife_up.position + Vector3(0, 0.15, 0.01).rotated(Vector3(0, 0, 1), _knife_up.rotation.z)
+	if _held != "handle":
+		return super.hand_anchor()
+	return _handle_pivot.position + _handle_pivot.basis * Vector3(0, 0.1, 0.01)
 
 
 func _handle_verb() -> String:
@@ -367,7 +403,8 @@ func _press(id: String) -> void:
 			_cut_x = -9999.0
 
 
-func _cut_head() -> void:
+func _cut_head(way := 1.0) -> void:
+	burst("foam", MUG_FOOT + Vector2(way * 14.0, 0), MUG_M * 0.97, Vector3(way * 0.55, 0.15, 0.1), 1.3 if _foam > 0.04 else 0.3)
 	_foam = maxf(0.0, _foam - 0.12)
 	sfx("scrape", -14.0, 1.4)
 
@@ -377,8 +414,9 @@ func _drag(at: Vector2) -> void:
 		if _cut_x < -9000.0:
 			_cut_x = at.x
 		elif absf(at.x - _cut_x) >= CUT_PX:
+			var way := signf(at.x - _cut_x)
 			_cut_x = at.x
-			_cut_head()
+			_cut_head(way)
 	if _held != "handle" or _grab_y < 0.0 or _vp_mouse.y < 0.0:
 		return
 	# Towards you (down the screen) draws the beer, away pushes the foam: a tenth of the
@@ -402,6 +440,8 @@ func _release(id: String) -> void:
 	if id == "handle":
 		if absf(_lever) > 0.5:
 			sfx("tap_close", -6.0)
+			_drips = 3
+			_drip_t = 0.1
 		_grab_y = -1.0
 		if _guided:
 			_lever = 0.0
@@ -421,6 +461,8 @@ func _release(id: String) -> void:
 			_serve()
 		else:
 			sfx("glass_down", -16.0)
+			hop(_mug_spr)
+			_foot = MUG_FOOT
 
 
 func _put_mug() -> bool:
@@ -438,6 +480,7 @@ func _put_mug() -> bool:
 	_spilled = 0.0
 	sfx("glass_down", -10.0, randf_range(0.95, 1.05))
 	hop(_mug_spr)
+	_drips = 0
 	return true
 
 
@@ -460,8 +503,9 @@ func _tick(delta: float) -> void:
 	if _hand_mug.visible:
 		hold(_hand_mug)
 	# The mug goes with the hand along the bar; let go short of the guests, back under the tap.
-	if _carry == "full" and _mouse_free.x > -500.0:
-		_foot = Vector2(clampf(_mouse_free.x, 30.0, 610.0), clampf(_mouse_free.y, 24.0, 300.0))
+	if _carry == "full":
+		var under := design_of(_mug_spr.position)
+		_foot = Vector2(clampf(under.x, 30.0, 610.0), clampf(under.y, 24.0, 300.0))
 	elif _carry != "full" and _slide < 0.0:
 		_foot = _foot.lerp(MUG_FOOT, 1.0 - exp(-18.0 * delta))
 	if _held != "handle":
@@ -483,15 +527,28 @@ func _tick(delta: float) -> void:
 	_pour_loop.volume_db = move_toward(_pour_loop.volume_db, (-7.0 if _lever > 0.0 else -13.0) if pouring else -60.0, delta * 120.0)
 	if _pour_loop.volume_db <= -59.0 and _pour_loop.playing:
 		_pour_loop.stop()
-	_cough = maxf(0.0, _cough - delta)
+	if pouring:
+		# The note climbs as the mug fills.
+		_pour_loop.pitch_scale = (1.0 if _lever > 0.0 else 1.3) * (0.92 + 0.3 * clampf(_beer + _foam, 0.0, 1.0))
+	elif _drips > 0:
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drips -= 1
+			_drip_t = 0.22 + 0.2 * float(3 - _drips)
+			burst("beer", MUG_FOOT, SPOUT_UP, Vector3(0, -0.5, 0), 0.25)
+	if _cough > 0.0:
+		var was := _cough
+		_cough = maxf(0.0, _cough - delta)
+		if floorf(was * 8.0) != floorf(_cough * 8.0):
+			burst("foam", MUG_FOOT, SPOUT_UP, Vector3(0, -0.5, 0.2), 0.8)
 	_puddle = maxf(0.0, _puddle - delta * 0.004)
 	if _knife_t >= 0.0:
 		_knife_t += delta
-		if _knife_t > 0.35:
+		if _knife_t > KNIFE_SEC:
 			_knife_t = -1.0
 	if _slide >= 0.0:
 		_slide += delta
-		if _slide > 0.5:
+		if _slide > SLIDE_SEC:
 			_slide = -1.0
 			_mug = false
 			_beer = 0.0
@@ -534,6 +591,10 @@ func _pour(delta: float, pouring: bool, flat: bool) -> void:
 		_beer -= over - off_foam
 		_spilled += over
 		_puddle = minf(1.0, _puddle + over * 2.5)
+		_over_t -= delta
+		if _over_t <= 0.0:
+			_over_t = 0.11
+			burst("foam" if off_foam > over * 0.5 else "beer", MUG_FOOT + Vector2(_rng.randf_range(-20.0, 20.0), 6.0), MUG_M * 0.95, Vector3(0, -0.25, 0.12), 0.7)
 
 
 ## The mug's gauge beside it (the user 4. 11.: "when someone wants a snyt, show how the
@@ -618,8 +679,6 @@ func _serve() -> void:
 	sfx("glass_down", -8.0)
 	sfx("pencil", -12.0)
 	# A mark on their mat (the pencil in your hand a moment), the money when they go.
-	var col := RETRO_UI.C_AMBER_LIGHT if int(verdict["tip"]) > 0 else RETRO_UI.C_BONE
-	pop("|", MUG_FOOT + Vector2(0, -120), col, true)
 	if _hands_ui != null and is_instance_valid(_hands_ui):
 		_hands_ui.call("flash", "pencil", 4)
 	score_card(verdict, PUB.label(str(best["drink"])), _with_patience(best))
@@ -650,7 +709,12 @@ func _coop_vars() -> Array:
 
 
 func _coop_sprites() -> Array:
-	return ["_hand_mug"]
+	var out := ["_hand_mug"]
+	if _carry == "full":
+		out.append_array(["_mug_spr", "_beer_spr", "_foam_spr"])
+	if _held == "knife":
+		out.append_array(["_knife", "_knife_up"])
+	return out
 
 
 func _opened() -> void:

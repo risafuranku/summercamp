@@ -32,7 +32,8 @@ Grok, the figures, fonts and audio generation.
   room and the arm still comes from the screen's edge. After a new `hand3_*.png` run it again.
   The hands at the stations (`st_*.png`) get theirs as `armst_*.png` by the same run, each at
   its own arm's slope; `CUT` in it takes off what a picture has drawn on it and the station
-  makes itself (the butter under the brush).
+  makes itself (the butter under the brush), and `FAUCET` / `off_faucet()` the tap painted
+  behind the hand on the lever (`st_tap*`).
 - **The water in the corn stand's pot** is a cut of the pot's own picture
   (`tools/artgen/pot_water.py` -> `corn/pot_water.png`), laid half see-through over the cobs.
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in

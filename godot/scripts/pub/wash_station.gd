@@ -43,6 +43,7 @@ var _pile: Array = []
 var _mug: Sprite3D
 var _mug_dirt: Sprite3D
 var _bubbles: Array = []
+var _drip_t := 0.0
 var _bubble_spr: Array = []
 var _shine: Sprite3D
 
@@ -63,11 +64,12 @@ func _build() -> void:
 		b.visible = false
 		_bubble_spr.append(b)
 	_shine = meter(5, 18)
-	_shine.position = local_at(Vector2(WATER.position.x - 16, WATER_AT.y), 0.1)
+	_shine.pixel_size *= 0.62
+	_shine.position = local_at(WATER_AT + Vector2(-46, 0), ON_BRUSH + 0.03)
 
 
-## The sink: a steel rim let into the bar top, the water in it (camp/galvanized.png,
-## camp/lake_water.png greyed), plain boxes the room's way.
+## The sink: a steel rim let into the bar top (camp/galvanized.png), the water in it with
+## the suds round its edge (pub/sink_water.png, tools/artgen/sink_water.py).
 func _build_sink() -> void:
 	var c := local_at(WATER.get_center(), 0.0)
 	var w := metres_x(WATER.size.x)
@@ -80,14 +82,10 @@ func _build_sink() -> void:
 	rim.material_override = K_SURF.surface("galvanized", 0.3, Color(0.85, 0.87, 0.9))
 	rim.position = c + Vector3(0, 0.008, 0)
 	add_child(rim)
-	var water := MeshInstance3D.new()
-	water.name = "SinkWater"
-	var q := BoxMesh.new()
-	q.size = Vector3(w, 0.004, d)
-	water.mesh = q
-	water.material_override = K_SURF.surface("lake_water", 0.4, Color(0.55, 0.6, 0.58))
-	water.position = c + Vector3(0, 0.018, 0)
-	add_child(water)
+	var top := psprite("sink_water", w, true)
+	if top.texture != null:
+		top.pixel_size = w / float(top.texture.get_width())
+	put(top, WATER.get_center(), 0.024)
 
 
 func _show() -> void:
@@ -112,14 +110,12 @@ func _show() -> void:
 		hold(_mug, 0.06, 1.3)
 		GRIP.along(_mug_dirt, _mug, Vector3(0, 0, 0.003))
 	else:
-		# On the brush upside down, pushed down along it in steps as you scrub.
-		var down := 0.0
-		if _scrubbing and _last.y >= 0.0:
-			down = -STROKE_DOWN * (float(int(_t * 10.0) % 2))
-		put(_mug, WATER_AT, ON_BRUSH + down)
-		put(_mug_dirt, WATER_AT, ON_BRUSH + down)
+		# On the brush upside down, up and down along it with your hand, and turned on it.
+		var by := (_last - WATER_AT) if _scrubbing and _last.y >= 0.0 else Vector2.ZERO
+		put(_mug, WATER_AT, ON_BRUSH - clampf(0.5 + by.y / 50.0, 0.0, 1.0) * STROKE_DOWN)
 		_mug.position.z += 0.02
-		_mug_dirt.position.z += 0.023
+		_mug.rotation.z = clampf(by.x / 60.0, -1.0, 1.0) * 0.14
+		GRIP.along(_mug_dirt, _mug, Vector3(0, 0, 0.003))
 	_mug.flip_v = _in_water and not in_hand
 	_mug_dirt.flip_v = _mug.flip_v
 	put(_brush, WATER_AT, -0.04)
@@ -129,7 +125,7 @@ func _show() -> void:
 		spr.visible = i < _bubbles.size()
 		if spr.visible:
 			var b: Dictionary = _bubbles[i]
-			put(spr, b["at"], 0.04 + floorf(float(b["t"]) / 0.7 * 5.0) / 5.0 * 0.08)
+			put(spr, b["at"], 0.04 + float(b["t"]) / 0.7 * 0.08)
 	_shine.visible = _in_water and not in_hand and is_open()
 	if _shine.visible:
 		set_meter(_shine, 1.0 - _dirt, Vector2(-1, -1), RETRO_UI.C_GREEN)
@@ -182,6 +178,7 @@ func _drag(at: Vector2) -> void:
 		_bubbles.append({"at": at + Vector2(randf_range(-14, 14), randf_range(-8, 8)), "t": 0.0})
 	if randf() < d / 120.0:
 		sfx("scrub", -14.0, randf_range(0.9, 1.15))
+		burst("suds", WATER_AT + Vector2(randf_range(-16, 16), 6), 0.05, Vector3(0, 0.1, 0), 0.6)
 	if _dirt <= 0.0:
 		pop("CLEAN", WATER_AT + Vector2(0, -50), RETRO_UI.C_GREEN_LIGHT)
 		sfx("tick", -10.0, 1.4)
@@ -200,6 +197,7 @@ func _release(_id: String) -> void:
 		_in_water = true
 		_dirt = 1.0
 		sfx("splash", -8.0)
+		burst("splash", WATER_AT, 0.03, Vector3.ZERO, 0.9)
 	elif what == "clean":
 		if _far and not RACK.grow(30.0).has_point(at):
 			return
@@ -207,9 +205,16 @@ func _release(_id: String) -> void:
 		_in_water = false
 		pop("+1", RACK.get_center() + Vector2(0, -60), RETRO_UI.C_GREEN_LIGHT)
 		sfx("glass_down", -8.0)
+		burst("drip", RACK.get_center(), 0.03, Vector3(0, 0.3, 0), 4.0)
 
 
 func _tick(delta: float) -> void:
+	# Out of the water it drips on its way to the rack.
+	if _hand_what == "clean":
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drip_t = 0.16
+			burst("drip", design_of(_mug.position), _mug.position.y)
 	for b in _bubbles:
 		b["t"] = float(b["t"]) + delta
 	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return float(b["t"]) < 0.7)
