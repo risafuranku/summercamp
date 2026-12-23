@@ -2,10 +2,10 @@ extends "res://scripts/corn/corn_station.gd"
 
 ## The drinks at the corn stand (the brief of 20. 10.: "a small cheap drink: lemonade in
 ## a bag with a straw, or iced tea from the barrel into a cup"), worked on the little table
-## at the stand's end (scripts/corn/stand_layout.gd "drinks", its Build picture
-## corn/st_drinks.png): the stack of cups, the drip grate, the tray of bags and straws;
-## standing on it the orange barrel of iced tea with its tap and the big bottle of
-## raspberry lemonade. Things are sprites at the room's pixel.
+## at the stand's end (scripts/corn/stand_layout.gd "drinks"): the stack of cups, the barrel
+## of iced tea on its block with the tap over the drip grate, the big bottle of raspberry
+## lemonade, the straws in their tin and the tray of bags. Models since 23. 12.
+## (tools/blender/props_stand.py; what fills is cut to how full it is: station_bodies.gd).
 ##   the cups    carry one to the grate under the barrel's tap (a click too)
 ##   the tap     hold: the tea runs into the cup (its column: the green window is right;
 ##               over the top it runs onto the grate)
@@ -17,37 +17,48 @@ extends "res://scripts/corn/corn_station.gd"
 ##   BIN         (the frame) what is on the table into the bin
 
 const DRINK_TEX := "res://assets/textury/corn/"
-## On the table (design px across its picture, stand_layout.SURFACES "drinks").
-## Where the Build picture (corn/st_drinks.png) has them: the stack of cups at the back
-## left, the round drip grate before it, the tray of bags (its back) and straws (its front)
-## on the right; the barrel stands behind the grate, the bottle in the middle.
-const CUPS := Rect2(14, 44, 76, 110)
-const GRATE_AT := Vector2(152, 222)
-const BARREL_AT := Vector2(188, 150)
-const TAP := Rect2(110, 30, 156, 180)
-const BAG_AT := Vector2(372, 250)
-const BOTTLE_AT := Vector2(340, 130)
-const BOTTLE := Rect2(296, 30, 90, 170)
-const BAGS := Rect2(540, 64, 84, 150)
-const STRAWS := Rect2(462, 170, 96, 140)
+## On the table (design px across it, stand_layout.SURFACES "drinks": 1.25 mm a px).
+const CUPS := Rect2(10, 76, 72, 92)
+const GRATE_AT := Vector2(178, 238)
+## (The barrel's tap comes out 0.128 toward you, its mouth 0.114 up: over the grate.)
+const BARREL_AT := Vector2(178, 136)
+const TAP_MOUTH := 0.114
+const ON_GRATE := 0.01
+const BAG_AT := Vector2(352, 240)
+const BOTTLE_AT := Vector2(322, 100)
+const STRAWS := Rect2(372, 44, 76, 84)
+const BAGS := Rect2(462, 20, 160, 220)
 const HAND := Rect2(120, 0, 400, 40)
 const CUP_M := 0.1
 const BAG_M := 0.16
 ## Where a new cup or bag may be let go; past this line of the table it is over the counter.
-const CUP_ZONE := Rect2(70, 130, 170, 180)
-const BAG_ZONE := Rect2(290, 170, 170, 170)
+const CUP_ZONE := Rect2(94, 160, 168, 170)
+const BAG_ZONE := Rect2(270, 160, 164, 170)
 const OVER_COUNTER_Y := 70.0
+## The bottle tipped over the bag: how far round, how high its foot is, and how long it takes
+## there and back; its mouth is this far from its foot.
+const TIP := deg_to_rad(112.0)
+const TIP_UP := 0.31
+const TIP_SEC := 0.24
+const BOTTLE_LONG := 0.258
 
 ## What is on the table: {kind: tea|limo, fill, tied, spilt} ({} none).
 var _drink: Dictionary = {}
 var _pouring := false
-var _barrel: Sprite3D
-var _bottle: Sprite3D
+var _barrel: Node3D
+var _bottle: Node3D
+var _cups: Node3D
+var _bags: Node3D
+var _straws: Node3D
+## 0 the bottle stands, 1 it is tipped over the bag.
+var _tip := 0.0
+var _tip_t := 0.0
 var _cup_empty: Sprite3D
 var _cup_full: Sprite3D
 var _bag_empty: Sprite3D
 var _bag_full: Sprite3D
-var _stream: Sprite3D
+## What runs: kind -> its model.
+var _streams: Dictionary = {}
 var _fill: Sprite3D
 var _rng := RandomNumberGenerator.new()
 ## In the hand: "" nothing, "cup" / "bag" a new one off its pile, "drink" the one on the table.
@@ -64,32 +75,31 @@ func _build() -> void:
 	for n in ["tea", "limo"]:
 		var p := MARKS + "mark_%s.png" % n
 		_icons[n] = load(p) if ResourceLoader.exists(p) else null
-	_barrel = _stand("drink_barrel", 0.26)
-	put(_barrel, BARREL_AT, 0.0)
-	_bottle = _stand("drink_bottle", 0.26)
-	# Its own material, so it can be drawn over the table while it pours (below).
-	_bottle.set_meta("retro_skip", true)
-	put(_bottle, BOTTLE_AT, 0.0)
+	model("drip_grate", GRATE_AT)
+	_barrel = model("tea_barrel", BARREL_AT)
+	_bottle = model("limo_bottle", BOTTLE_AT)
+	_cups = model("cup_stack", CUPS.get_center())
+	_bags = model("bag_tray", BAGS.get_center())
+	_straws = model("straw_jar", STRAWS.get_center())
+	for kind in ["tea", "limo"]:
+		_streams[kind] = KIT.prop(self, "pour_" + kind, Vector3.ZERO, 0.0, 1.0, false)
+		(_streams[kind] as Node3D).visible = false
 	_cup_empty = _stand("cup_empty", CUP_M)
 	_cup_full = _stand("cup_tea", CUP_M)
 	_cup_full.region_enabled = true
 	_bag_empty = _stand("bag_empty", BAG_M)
 	_bag_full = _stand("bag_limo", BAG_M)
 	_bag_full.region_enabled = true
-	_stream = _stand("stream_tea", 0.12)
 	_fill = meter(5, 18)
 	_hand_spr = _stand("cup_empty", CUP_M)
-	for s in [_cup_empty, _cup_full, _bag_empty, _bag_full, _stream, _fill, _hand_spr]:
+	for s in [_cup_empty, _cup_full, _bag_empty, _bag_full, _fill, _hand_spr]:
 		(s as Node3D).visible = false
 
 
-## A thing standing on the table on its foot, facing you.
+## A thing standing on the table on its foot.
 func _stand(name: String, metres: float) -> Sprite3D:
 	var s := sprite(DRINK_TEX + name + ".png", metres, false)
-	if s.texture != null:
-		s.offset = Vector2(0, float(s.texture.get_height()) * 0.5)
-	# Turned to your eye round its upright (corn_station.csprite).
-	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	on_foot(s)
 	return s
 
 
@@ -146,8 +156,8 @@ func next_hint() -> Dictionary:
 		elif not bool(_drink["tied"]):
 			if fill < CORN.FILL_OK.x:
 				return {"node": _bottle, "gesture": "hold"}
-			return {"node": _bag_full, "gesture": "drag", "to": STRAWS.get_center()}
-		return {"node": (_cup_full if kind == "tea" else _bag_full), "gesture": "drag", "to": HAND.get_center()} if not t.is_empty() else {}
+			return {"node": _bag_empty, "gesture": "drag", "to": STRAWS.get_center()}
+		return {"node": (_cup_empty if kind == "tea" else _bag_full), "gesture": "drag", "to": HAND.get_center()} if not t.is_empty() else {}
 	if not t.is_empty():
 		if str(t.get("kind", "")) == "tea":
 			return {"rect": CUPS, "gesture": "drag", "to": GRATE_AT}
@@ -169,36 +179,35 @@ func _show() -> void:
 	var tea := on and str(_drink["kind"]) == "tea"
 	var limo := on and str(_drink["kind"]) == "limo"
 	var fill := clampf(float(_drink.get("fill", 0.0)), 0.0, 1.0)
+	var tied := limo and bool(_drink["tied"])
 	_cup_empty.visible = tea
 	_cup_full.visible = tea and fill > 0.02
-	_bag_empty.visible = limo and fill < 0.3
-	_bag_full.visible = limo and (fill >= 0.3)
+	_bag_empty.visible = limo and not tied
+	_bag_full.visible = limo and (tied or fill > 0.02)
 	if tea:
-		put(_cup_empty, GRATE_AT, 0.006)
-		_fill_region(_cup_full, fill, GRATE_AT)
+		put(_cup_empty, GRATE_AT, ON_GRATE)
+		_fill_to(_cup_full, fill)
+		put(_cup_full, GRATE_AT, ON_GRATE + IN_CUP)
 	if limo:
-		put(_bag_empty, BAG_AT, 0.004)
-		_fill_region(_bag_full, fill if not bool(_drink["tied"]) else 1.0, BAG_AT)
+		put(_bag_empty, BAG_AT, 0.0)
+		_fill_to(_bag_full, 1.0 if tied else fill, tied)
+		put(_bag_full, BAG_AT, 0.0 if tied else IN_CUP)
 	if _carry == "drink" and on and _open:
-		var main: Sprite3D = _cup_empty if tea else _bag_empty
+		var main: Sprite3D = _cup_empty if tea else (_bag_full if tied else _bag_empty)
 		hold(main, CARRY_LIFT, 1.3)
-		GRIP.along(_cup_full if tea else _bag_full, main, Vector3(0.0, 0.0, 0.003))
-	# The tea or the lemonade running while the tap is held or the bottle tipped.
-	_stream.visible = _pouring and on
-	if _stream.visible:
-		retex(_stream, DRINK_TEX + ("stream_tea" if tea else "stream_limo") + ".png", 0.12)
-		put(_stream, (GRATE_AT if tea else BAG_AT) + Vector2(0, -6), 0.11 if tea else 0.17)
-		_stream.position.z -= 0.004
-	# The bottle tips over the bag while it pours (its picture lies over, never turned:
-	# it moves to the bag's mouth).
-	put(_bottle, BOTTLE_AT if not (_pouring and limo) else BAG_AT + Vector2(-64, -30), 0.0 if not (_pouring and limo) else 0.12)
-	# Lifted over the bag it is drawn over the table it stood on (it cut into the table's
-	# edge as it poured: playtest 21. 10.), tipped a little toward the bag's mouth.
-	_bottle.no_depth_test = _pouring and limo
-	_bottle.render_priority = 2 if _pouring and limo else 0
-	_bottle.rotation.z = deg_to_rad(-40.0) if _pouring and limo else 0.0
-	# Tipped to pour it is held as it is (a billboard would stand it upright).
-	_bottle.billboard = BaseMaterial3D.BILLBOARD_DISABLED if _pouring and limo else BaseMaterial3D.BILLBOARD_FIXED_Y
+		if not tied:
+			GRIP.along(_cup_full if tea else _bag_full, main, Vector3(0.0, IN_CUP, 0.0))
+	_tip_bottle(_pouring and limo)
+	# The tea or the lemonade running while the tap is held or the bottle tipped: from the
+	# mouth down to what is in there already.
+	for kind in _streams:
+		var run: Node3D = _streams[kind]
+		run.visible = _running() and str(_drink["kind"]) == kind
+		if run.visible:
+			var foot := (ON_GRATE + IN_CUP + 0.0905 * fill) if tea else (IN_CUP + 0.13 * fill)
+			var from := TAP_MOUTH if tea else _mouth().y
+			run.position = local_at(GRATE_AT, foot) if tea else Vector3(_mouth().x, foot, _mouth().z)
+			run.scale = Vector3(1.0, maxf(0.01, from - foot) / 0.1, 1.0)
 	_fill.visible = on and not bool(_drink.get("tied", false)) and _carry != "drink"
 	if _fill.visible:
 		var at := (GRATE_AT if tea else BAG_AT) + Vector2(46, 0)
@@ -207,17 +216,43 @@ func _show() -> void:
 		set_meter(_fill, fill, CORN.FILL_OK, col, fill > 1.0 - 0.001)
 
 
-## The full picture shown from its foot up to `fill` (the cup filling, the bag swelling).
-func _fill_region(s: Sprite3D, fill: float, at: Vector2) -> void:
+## What is poured sits this far up in its cup (its bag).
+const IN_CUP := 0.004
+
+
+## What is in the cup (the bag) up to `fill`; `whole`: the tied bag, all of it.
+func _fill_to(s: Sprite3D, fill: float, whole := false) -> void:
 	var tex := s.texture
 	if tex == null:
 		return
 	var h := float(tex.get_height())
-	var shown := maxf(1.0, ceilf(h * fill))
+	var shown := maxf(0.4, h * fill)
+	s.region_enabled = not whole
 	s.region_rect = Rect2(0, h - shown, tex.get_width(), shown)
-	s.offset = Vector2(0, shown * 0.5)
-	put(s, at, 0.0)
-	s.position.z += 0.003
+	s.offset = Vector2(0, (h if whole else shown) * 0.5)
+	BODIES.follow(s)
+
+
+## The bottle taken over to the bag and tipped into it, or set back.
+func _tip_bottle(over: bool) -> void:
+	_tip = move_toward(_tip, 1.0 if over else 0.0, clampf(_t - _tip_t, 0.0, 0.2) / TIP_SEC)
+	_tip_t = _t
+	var k := smoothstep(0.0, 1.0, _tip)
+	var round_to := -TIP * smoothstep(0.3, 1.0, _tip)
+	var tipped := local_at(BAG_AT, TIP_UP) - Vector3(sin(TIP) * BOTTLE_LONG, 0.0, 0.0)
+	_bottle.position = local_at(BOTTLE_AT).lerp(tipped, k) + Vector3(0.0, sin(k * PI) * 0.05, 0.0)
+	_bottle.rotation = Vector3(0.0, 0.0, round_to)
+	KIT.shade_of(_bottle, _tip <= 0.0)
+
+
+## Where the bottle's mouth is.
+func _mouth() -> Vector3:
+	return _bottle.transform * Vector3(0.0, BOTTLE_LONG, 0.0)
+
+
+## It runs: the tap held, the bottle far enough over.
+func _running() -> bool:
+	return _pouring and not _drink.is_empty() and (str(_drink["kind"]) == "tea" or _tip > 0.9)
 
 
 # ── what can be used ─────────────────────────────────────────────────────────
@@ -227,8 +262,8 @@ func _spots() -> Array:
 	if _drink.is_empty():
 		var tea := maxi(0, BUSINESS.stock_of(building_key, "tea"))
 		var limo := maxi(0, BUSINESS.stock_of(building_key, "limo"))
-		out.append({"id": "cups", "rect": CUPS, "verb": "A cup under the tap (%d of tea)" % tea if tea > 0 else "The barrel is dry: order iced tea in the books"})
-		out.append({"id": "bags", "rect": BAGS, "verb": "A bag for lemonade (%d)" % limo if limo > 0 else "No lemonade: order it in the books"})
+		out.append({"id": "cups", "rect": CUPS, "on": [_cups], "verb": "A cup under the tap (%d of tea)" % tea if tea > 0 else "The barrel is dry: order iced tea in the books"})
+		out.append({"id": "bags", "rect": BAGS, "on": [_bags], "verb": "A bag for lemonade (%d)" % limo if limo > 0 else "No lemonade: order it in the books"})
 	else:
 		var kind := str(_drink["kind"])
 		var fill := float(_drink["fill"])
@@ -238,12 +273,12 @@ func _spots() -> Array:
 			if not bool(_drink["tied"]):
 				out.append({"id": "bottle", "node": _bottle, "verb": "Hold to pour the lemonade in" if fill < CORN.FILL_OK.x else "Full to the line"})
 				if fill >= 0.5:
-					out.append({"id": "straws", "rect": STRAWS, "verb": "Tie it round a straw"})
+					out.append({"id": "straws", "rect": STRAWS, "on": [_straws], "verb": "Tie it round a straw"})
 		var t := current_ticket()
 		var verb := "Over the counter"
 		if not t.is_empty():
 			verb = "Over the counter to %s" % first_name(str(t["name"]))
-		var node: Sprite3D = (_cup_full if _cup_full.visible else _cup_empty) if kind == "tea" else (_bag_full if _bag_full.visible else _bag_empty)
+		var node: Sprite3D = _cup_empty if kind == "tea" else (_bag_full if bool(_drink["tied"]) else _bag_empty)
 		out.append({"id": "drink", "node": node, "verb": verb})
 		out.append({"id": "hand", "rect": HAND, "verb": verb})
 	return out
@@ -288,8 +323,7 @@ func _pick_up(kind: String, what: String, tex: String, metres: float, zone: Rect
 		return
 	_carry = what
 	retex(_hand_spr, DRINK_TEX + tex + ".png", metres)
-	if _hand_spr.texture != null:
-		_hand_spr.offset = Vector2(0, float(_hand_spr.texture.get_height()) * 0.5)
+	on_foot(_hand_spr)
 	hold(_hand_spr)
 	_hand_spr.visible = true
 	mark_target(zone)
@@ -340,7 +374,7 @@ func _coop_sprites() -> Array:
 func _tick(delta: float) -> void:
 	if _hand_spr.visible:
 		hold(_hand_spr)
-	if not _pouring or _drink.is_empty():
+	if not _running():
 		return
 	var rate := float(CORN.DRINKS[str(_drink["kind"])]["rate"])
 	var was := float(_drink["fill"])
@@ -351,7 +385,7 @@ func _tick(delta: float) -> void:
 		var over := float(_drink["fill"]) > 1.0
 		_spit_t = 0.06 if over else 0.13
 		var tea := str(_drink["kind"]) == "tea"
-		burst(str(_drink["kind"]), (GRATE_AT if tea else BAG_AT) + Vector2(0, 4), 0.03 + 0.09 * minf(1.0, was), Vector3.ZERO, 1.4 if over else 0.5)
+		burst(str(_drink["kind"]), (GRATE_AT if tea else BAG_AT), (0.02 + 0.09 * minf(1.0, was)) if tea else (0.01 + 0.13 * minf(1.0, was)), Vector3.ZERO, 1.4 if over else 0.5)
 	if was <= 1.0 and float(_drink["fill"]) > 1.0:
 		say("", "It runs over the top.")
 
@@ -441,6 +475,7 @@ func debug_pour(seconds: float) -> void:
 	if _drink.is_empty():
 		return
 	_pouring = true
+	_tip = 1.0
 	var left := seconds
 	while left > 0.0:
 		_tick(minf(0.05, left))

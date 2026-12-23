@@ -1025,6 +1025,8 @@ func _over_bill(mouse: Vector2) -> bool:
 
 
 func _hover_at(mouse: Vector2) -> String:
+	if HandCursor.taken(self):
+		return ""
 	var detail := place.begins_with("motel") or place in ["jednota", "kiosk"]
 	var edge := _at_exit(mouse)
 	if edge and not detail:

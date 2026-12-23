@@ -13,7 +13,6 @@ extends RefCounted
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const SUPPLIES = preload("res://scripts/business/business_runtime.gd")
 const LANG = preload("res://scripts/lang.gd")
-const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
 var main: Node
 
 
@@ -43,19 +42,12 @@ func wire() -> void:
 	# stand goes to the other machine (which does it again, apply_fact).
 	EventBus.BuildConfirmed.connect(func(t: String, at: Vector2i, rot: int) -> void:
 		if INSTANCE.coop(main).is_host():
-			# A site (ordered in Builder 98, construction_rules) goes up as one there too.
-			var site: bool = INSTANCE.core(main).get_state().sites.has(CONSTRUCTION.key(at))
-			INSTANCE.coop(main).send_fact("build", [t, at, rot, site])
+			INSTANCE.coop(main).send_fact("build", [t, at, rot])
 	)
 	# The camp's land bought bigger (plot_rules.gd): the same plot on every machine.
 	EventBus.PlotBought.connect(func(_side: String, _cost: int) -> void:
 		if INSTANCE.coop(main).is_host():
 			INSTANCE.coop(main).send_fact("plot", [INSTANCE.core(main).get_state().plot])
-	)
-	# A site's work done on the host's clock: the building stands on every machine.
-	INSTANCE.bus(main).site_finished.connect(func(_t: String, at: Vector2i, _rot: int) -> void:
-		if INSTANCE.coop(main).is_host():
-			INSTANCE.coop(main).send_fact("site_done", [at])
 	)
 	EventBus.DemolishConfirmed.connect(func(rect: Rect2i, _n: int, _fee: int, _refund: int) -> void:
 		if INSTANCE.coop(main).is_host():
@@ -866,6 +858,9 @@ func apply_fact(kind: String, data: Array) -> void:
 	if kind == "room":
 		room_state(str(data[0]), data[1])
 		return
+	if kind == "work_done":
+		main.work_news.hear(str(data[0]), data[1], int(data[2]))
+		return
 	if kind == "supply_receipt":
 		if data.size() >= 4 and int(data[0]) == main.multiplayer.get_unique_id():
 			var accepted := bool(data[1])
@@ -896,13 +891,8 @@ func apply_fact(kind: String, data: Array) -> void:
 		# The host built it at its PC: the god cursor brings it down here too.
 		"build":
 			_god_from_peer(true)
-			if data.size() >= 4 and bool(data[3]):
-				INSTANCE.core(main).builder_authority._on_request_order(str(data[0]), data[1], int(data[2]))
-			else:
-				INSTANCE.core(main).builder_authority._on_request_build(str(data[0]), data[1], int(data[2]))
+			INSTANCE.core(main).builder_authority._on_request_build(str(data[0]), data[1], int(data[2]))
 			_god_from_peer(false)
-		"site_done":
-			INSTANCE.core(main).actions.finish_site(data[0])
 		"goal":
 			# A goal met in the host's camp: its celebration here too (the books come in the pulse).
 			if main._goal_watch != null and data.size() > 0:
@@ -955,11 +945,7 @@ func request(kind: String, data: Array) -> void:
 			EventBus.BuildRejected.connect(cb)
 			_god_from_peer(true)
 			# (The land: the other's Builder 98 bought a strip, request "plot".)
-			# Ordered in the other's Builder 98: a site where it takes the workers hours.
-			if data.size() >= 4 and bool(data[3]):
-				EventBus.RequestOrder.emit(str(data[0]), data[1], int(data[2]))
-			else:
-				EventBus.RequestBuild.emit(str(data[0]), data[1], int(data[2]))
+			EventBus.RequestBuild.emit(str(data[0]), data[1], int(data[2]))
 			_god_from_peer(false)
 			EventBus.BuildRejected.disconnect(cb)
 			if not turned.is_empty():
@@ -1073,31 +1059,24 @@ func _forward_builds(on: bool) -> void:
 		return
 	build_forwarding = on
 	var b := Callable(auth, "_on_request_build")
-	var o := Callable(auth, "_on_request_order")
 	var pl := Callable(auth, "_on_request_plot")
 	var fpl := Callable(self, "_send_plot")
 	var d := Callable(auth, "_on_request_demolish")
 	var fb := Callable(self, "_send_build")
-	var fo := Callable(self, "_send_order")
 	var fd := Callable(self, "_send_demolish")
 	if on:
 		if EventBus.RequestBuild.is_connected(b):
 			EventBus.RequestBuild.disconnect(b)
-		if EventBus.RequestOrder.is_connected(o):
-			EventBus.RequestOrder.disconnect(o)
 		if EventBus.RequestPlot.is_connected(pl):
 			EventBus.RequestPlot.disconnect(pl)
 		if EventBus.RequestDemolish.is_connected(d):
 			EventBus.RequestDemolish.disconnect(d)
 		EventBus.RequestBuild.connect(fb)
-		EventBus.RequestOrder.connect(fo)
 		EventBus.RequestPlot.connect(fpl)
 		EventBus.RequestDemolish.connect(fd)
 	else:
 		if EventBus.RequestBuild.is_connected(fb):
 			EventBus.RequestBuild.disconnect(fb)
-		if EventBus.RequestOrder.is_connected(fo):
-			EventBus.RequestOrder.disconnect(fo)
 		if EventBus.RequestPlot.is_connected(fpl):
 			EventBus.RequestPlot.disconnect(fpl)
 		if EventBus.RequestDemolish.is_connected(fd):
@@ -1120,14 +1099,6 @@ func _send_plot(side: String) -> void:
 		INSTANCE.core(main).builder_authority._on_request_plot(side)
 		return
 	INSTANCE.coop(main).send_request("plot", [side])
-
-
-func _send_order(t: String, at: Vector2i, rot: int) -> void:
-	if not INSTANCE.coop(main).is_client():
-		_forward_builds(false)
-		INSTANCE.core(main).builder_authority._on_request_order(t, at, rot)
-		return
-	INSTANCE.coop(main).send_request("build", [t, at, rot, true])
 
 
 func _send_demolish(rect: Rect2i) -> void:

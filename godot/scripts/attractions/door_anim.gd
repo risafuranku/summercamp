@@ -10,6 +10,7 @@ extends RefCounted
 ## door). A building without a door leaf (a tent) has none to swing: people duck in under
 ## the flap (the agents squash the sprite).
 
+const RETRO := preload("res://scripts/retro_materials.gd")
 const FPS := 12.0
 ## Out toward you (the buildings are solid boxes: swung in, the leaf vanished into the
 ## wall); behind it a dark doorway shows while it stands open.
@@ -227,7 +228,9 @@ static func _hang(door: MeshInstance3D) -> bool:
 		# (A card hung on it, a Sprite3D, too: the pub's OTEVRENO stayed in the air.)
 		if c == door or c == hole or not (c is MeshInstance3D or c is Label3D or c is Sprite3D):
 			continue
-		var at: Vector3 = to_leaf * (c as Node3D).position
+		# (By the model, not where the eye has pulled it: first opened by a guest with you some
+		# way off, the toilets' M and Z stayed in the air: playtest 23. 12.)
+		var at: Vector3 = to_leaf * RETRO.own_place(c)
 		if absf(at.x) > box.size.x * 0.5 or absf(at.y) > box.size.y * 0.5 or absf(at.z) > 0.12:
 			continue
 		if c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh:

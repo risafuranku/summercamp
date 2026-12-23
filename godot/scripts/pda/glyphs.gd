@@ -15,7 +15,8 @@ const ORDER := [
 const SAME := {
 	"mail": "inbox", "note": "crate", "parcel": "crate", "delivery": "van", "breaker": "bill",
 	"corn": "stand", "repair": "fix", "arrivals": "guest", "vera": "flag", "night_jobs": "fix",
-	"day_events": "flag",
+	"day_events": "flag", "room": "clean", "guests": "guest", "mended": "fix", "job": "bill",
+	"found": "stand", "came_alone": "stand",
 }
 ## The weather's, by its state (weather_system.gd).
 const WEATHER := ["sun", "wind", "fog", "drizzle", "rain", "storm", "anomaly"]

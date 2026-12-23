@@ -682,7 +682,6 @@ func _tell_started(ev: Dictionary) -> void:
 	var hud = _hud()
 	if hud != null and hud.has_method("push_pager"):
 		hud.push_pager(tr("Pager: %s") % tr(_start_line(ev)), 2, "day_events", "van" if str(ev.kind) == "delivery" else "d%s" % str(ev.id))
-	_page()
 
 
 func _start_line(ev: Dictionary) -> String:
@@ -711,6 +710,9 @@ func coop_resolve(id: int) -> void:
 
 
 func _resolve(ev: Dictionary, by := "") -> void:
+	var news = _news()
+	if news != null:
+		ev["by"] = news.NOBODY if by != "" or str(ev["kind"]) == "delivery" else news.doer()
 	if coop_follow:
 		# Done in the host's camp (what it pays and how the guests take it); here, how it went.
 		INSTANCE.coop(self).send_request("day_event", [int(ev["id"])])
@@ -792,7 +794,9 @@ func _close(ev: Dictionary, state: String, text: String) -> void:
 		_target_id = -1
 		_work = 0.0
 		_clear_work()
-	if not text.is_empty():
+	# (Whoever sorted it out knows: work_news.gd. What the boy's family says is said to them.)
+	var news = _news()
+	if not text.is_empty() and (state != "done" or str(ev["kind"]) == "lost_kid" or news == null or not news.mine(int(ev.get("by", -1)))):
 		_report(text, 1 if state == "done" else 3)
 	# Sorted: the same sound as a room's job done (interior_tasks), on every machine.
 	if state == "done":
@@ -1574,6 +1578,10 @@ func _hud():
 	return _main.get("_hud_manager") if _main != null else null
 
 
+func _news() -> RefCounted:
+	return _main.get("work_news") if _main != null else null
+
+
 func _report(text: String, kind: int) -> void:
 	var hud = _hud()
 	if hud != null:
@@ -1582,9 +1590,3 @@ func _report(text: String, kind: int) -> void:
 		# its own inside "Pager: %s" is looked up before it goes in (a lookup does not go two
 		# deep: a branch's line with its place in it stayed English, 4. 11.).
 		hud.push_status(tr(text), kind, "day_events")
-
-
-func _page() -> void:
-	var hud = _hud()
-	if hud != null and hud.has_method("page"):
-		hud.page()

@@ -173,65 +173,34 @@ func rail_clicked(id: String) -> void:
 	sfx("tick", -16.0, 0.9)
 
 
-## A guest's tab (rail_tickets): their face and mark at the top; in the middle what they
-## want now, its word under it, or the bill when they want to pay (the tab lit gold); the
-## strokes of what they have had in pencil; their patience along the bottom.
+## A guest's tab (rail_tickets): their face and number at the top; in the middle what they
+## want now, or the bill when they want to pay (the tab turns gold); the strokes of what they
+## have had in pencil; their patience along the foot.
 func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
 	if str(t.get("kind", "")) != "tab":
 		super.draw_ticket(c, t, size)
 		return
-	var paper := _paper_tex()
-	if paper != null:
-		c.draw_texture_rect(paper, Rect2(Vector2.ZERO, size), false)
-	else:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.88, 0.76))
 	var paying := t.has("bill")
 	var wanting := t.has("want")
-	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
+	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0) if wanting or paying else 1.0
+	# Paying: they are going, a click sees them off.
+	var gold := Color(1.0, 0.8, 0.36) if int(_t * 2.0) % 2 == 0 else Color(1.0, 0.9, 0.62)
+	SLIP.head_small(c, t, size, TICKET_RAIL.mark(t), left, _t, gold if paying else Color.WHITE)
 	if paying:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.78, 0.2, 0.32))
-	elif wanting and left < 0.2:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.1, 0.05, 0.18))
-	FACES.draw(c, Vector2(2, 2), 1, left if (wanting or paying) else 1.0, _face_of(t), _t)
-	var f: Font = RETRO_UI.FONT_TEXT
-	_mark_ticket(c, t, Vector2(13, 1))
-	var ic: Texture2D = null
-	var word := ""
-	if paying:
-		ic = bill_slip(_bill_marks(t["bill"]))
-		word = "BILL"
+		SLIP.picture(c, {"icon": bill_slip(_bill_marks(t["bill"]))}, Rect2(7, 14, 18, 18))
 	elif wanting:
-		var drink := str((t["want"] as Dictionary).get("drink", ""))
-		ic = _icons.get(str(DRINK_ICONS.get(drink, "mark_mug")))
-		word = str(SHORT.get(drink, drink.to_upper()))
-	if ic != null:
-		var sc := minf(1.0, 14.0 / maxf(ic.get_width(), ic.get_height()))
-		var isz := (ic.get_size() * sc).floor()
-		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - isz.x) * 0.5), 11.0 + floorf((14.0 - isz.y) * 0.5)), isz), false)
-	if word != "":
-		var tw := tr(word).to_upper()
-		var ww := f.get_string_size(tw, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		c.draw_string(f, Vector2(maxf(1.0, floorf((size.x - ww) * 0.5)), 32), tw, HORIZONTAL_ALIGNMENT_LEFT, size.x - 2, 8, Color(0.16, 0.12, 0.1))
+		SLIP.picture(c, ticket_items(t["want"])[0], Rect2(7, 14, 18, 18))
 	# The strokes, as on the beer mat: four and the fifth across them.
 	var pencil := Color(0.2, 0.19, 0.22)
-	var n := mini(int(t.get("strokes", 0)), 15)
-	for i in n:
-		var gx := 3.0 + float(i / 5) * 10.0
+	for i in mini(int(t.get("strokes", 0)), 10):
+		var gx := 4.0 + float(i / 5) * 12.0
 		var k := i % 5
 		if k < 4:
-			c.draw_rect(Rect2(gx + float(k) * 2.0, 33, 1, 5), pencil)
+			c.draw_rect(Rect2(gx + float(k) * 2.0, 34, 1, 5), pencil)
 		else:
-			c.draw_line(Vector2(gx - 1.0, 37.5), Vector2(gx + 7.0, 33.5), pencil, 1.0)
+			c.draw_line(Vector2(gx - 1.0, 38.5), Vector2(gx + 8.0, 34.5), pencil, 1.0)
 	if wanting or paying:
-		var band := int(t.get("band", 0))
-		var col: Color = [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)]
-		RETRO_UI.draw_segments(c, Rect2(3, size.y - 5, size.x - 6, 3), left if band < 2 or int(_t * 4.0) % 2 == 0 else 0.0, 6, col)
-	if paying:
-		# Lit: they are going, a click sees them off.
-		var lit := Color(0.85, 0.55, 0.08) if int(_t * 2.0) % 2 == 0 else Color(1.0, 0.82, 0.3)
-		c.draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), lit, false, 1.0)
-	if not paying or bool(t.get("hot", false)):
-		_edge_ticket(c, t, size)
+		SLIP.patience(c, Rect2(4, size.y - 5, size.x - 8, 2), left, int(t.get("band", 0)), _t)
 
 
 ## A bill settled in one click: what the marks come to, the round sum they asked for as

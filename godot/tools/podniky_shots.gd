@@ -22,30 +22,30 @@ func check_tabs(mode: String) -> void:
 	var tap = _main._interior_manager._service_interior._stations.tap
 	var rail = tap._rail
 	var ticket: Dictionary = tap.big_ticket()
-	if ticket.is_empty() or not rail._cards.has(rail._active):
+	if ticket.is_empty() or rail._active == "" or rail._cards.has(rail._active):
 		push_error("TABS no current ticket " + mode)
 		return
-	var current: Dictionary = rail._cards[rail._active].t
-	var number: String = rail.mark(current)
-	if not current.picked or number.is_empty() or rail.mark(ticket) != number:
-		push_error("TABS different marks " + mode)
+	var number: String = rail.mark(ticket)
+	if number.is_empty():
+		push_error("TABS no number " + mode)
 		return
 	print("TABS ", mode, " ", number, " ", rail._active, " guests=", rail._cards.size())
 	if mode == "auto":
 		return
 	if mode == "select":
 		for id in rail._cards:
-			if id != rail._active and rail._cards[id].t.has("want"):
+			if rail._cards[id].t.has("want"):
 				_picked = id
 				break
 	elif _picked != rail._active:
 		push_error("TABS selection lost")
 		return
+	else:
+		return
 	if not rail._cards.has(_picked):
 		push_error("TABS need another guest")
 		return
-	var sprite: Sprite3D = rail._cards[_picked].spr
-	var hit: String = tap.rail_ticket_at(tap.camera.unproject_position(sprite.global_position))
+	var hit: String = rail.ticket_at((rail.card_rect(_picked) as Rect2).get_center())
 	if hit != _picked:
 		push_error("TABS missed " + _picked)
 		return

@@ -34347,14 +34347,6 @@ msgstr "Efekty"
 msgid "Talk: hold, co-op (a click: the walkie)"
 msgstr "Mluvit: držet, co-op (klik: vysílačka)"
 
-#: scripts/crt_map_panel.gd (25. 11.: a building going up, Builder 98's line)
-msgid "%d:%d  %s  -  going up, %d:%02d of work left"
-msgstr "%d:%d  %s  -  staví se, zbývá %d:%02d práce"
-
-#: data/buildings/site.tres (25. 11.: a building going up)
-msgid "Building site"
-msgstr "Staveniště"
-
 #: scripts/day_events.gd (25. 11.: the van's boxes by the barrier)
 msgid "Boxes by the barrier"
 msgstr "Krabice u závory"
@@ -35445,10 +35437,6 @@ msgstr "v kempu: %d"
 #. manual
 msgid "Not enough money."
 msgstr "Málo peněz."
-
-#. manual
-msgid "building site"
-msgstr "staveniště"
 
 #. manual
 msgid "Open the camp"

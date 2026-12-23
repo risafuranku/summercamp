@@ -230,8 +230,6 @@ var _music_director: Node
 var _caretaker: Node
 ## The camp's PA poles playing the reception's radio (scripts/audio/pa_horns.gd, 24. 11.).
 var _pa_horns: Node
-## The workers' hours on the sites going up (scripts/camp/construction_works.gd, 25. 11.).
-var _construction: Node
 ## The van's boxes on the pallet by the barrier (scripts/business/delivery_pallet.gd, 25. 11.).
 var _pallet: Node3D
 ## The stakes at the edge of a sandbox camp's land (scripts/camp/plot_stakes.gd, 25. 11.).
@@ -588,8 +586,6 @@ func _setup_night_jobs() -> void:
 				INSTANCE.coop(self).send_request("breaker", [fault])
 		)
 		_breaker_panel.closed.connect(func():
-			if _breaker_panel.was_fixed() and _hud_manager != null:
-				_hud_manager.push_status("Power back on. The breaker job is done.", 1)
 			if _breaker_from_shed:
 				_breaker_from_shed = false
 				var shed = _interior_manager.get("_service_interior") if _interior_manager != null else null
@@ -1795,8 +1791,7 @@ func _on_guest_at_desk(guest_id: int) -> void:
 
 
 func _on_guest_checked_in(guest: Dictionary) -> void:
-	if _hud_manager != null:
-		_hud_manager.push_pager("%s checked in." % str(guest.get("name", "A guest")), 1)
+	work_news.tell("guests", [str(guest.get("name", "A guest"))])
 
 
 func _on_guest_gave_up(row: Dictionary) -> void:
@@ -1805,8 +1800,7 @@ func _on_guest_gave_up(row: Dictionary) -> void:
 
 
 func _on_room_prepared(key: String) -> void:
-	if _hud_manager != null:
-		_hud_manager.push_status("%s is ready." % INSTANCE.guests(self).room_label(key), 1, "rooms")
+	work_news.tell("room", [key])
 
 
 func _sync_hud_health() -> void:
@@ -1829,6 +1823,8 @@ const NIGHT_ROLL = preload("res://scripts/night/night_roll.gd")
 const NIGHT_SWELL = preload("res://core/systems/night_swell.gd")
 const PLOT_RULES = preload("res://core/systems/plot_rules.gd")
 var _night_roll: RefCounted = NIGHT_ROLL.new(self)
+## Work done in the camp, told to whoever did not do it (scripts/camp/work_news.gd).
+var work_news: RefCounted = preload("res://scripts/camp/work_news.gd").new(self)
 
 
 func _sync_liminal_forecast_hud(force: bool = false) -> void:
@@ -1918,6 +1914,7 @@ func _on_corn_hunt_finished(rescued: bool) -> void:
 		# (boy_brain claimed).
 		if rescued:
 			_corn_job["rescued"] = true
+			_corn_job["by"] = int(hunt.led_by)
 			for b in _enemy_brains:
 				if b != null and b.has_method("boy_found"):
 					b.boy_found()
@@ -1925,13 +1922,14 @@ func _on_corn_hunt_finished(rescued: bool) -> void:
 		return
 	if rescued:
 		_corn_job["rescued"] = true
-		INSTANCE.guests(self).apply_guest_event(int(hunt.guest_id), 15.0, "You came for me. In the dark. Thank you.")
-		if _hud_manager != null:
-			_hud_manager.push_status("%s is back in the camp, shaking. (mood +15)" % who, 1)
+		const THANKS := "You came for me. In the dark. Thank you."
+		INSTANCE.guests(self).apply_guest_event(int(hunt.guest_id), 15.0, THANKS)
+		# Said to whoever led them out; the other wardens read that they are back.
+		hunt.WARDEN.new(self, hunt.leader if hunt.leader != null else _player).told(who, THANKS, 0.0)
+		work_news.tell("found", [who], int(hunt.led_by))
 	else:
 		INSTANCE.guests(self).apply_guest_event(int(hunt.guest_id), -18.0, "Nobody came. Something stood by me all night.")
-		if _hud_manager != null:
-			_hud_manager.push_status("At first light %s walked out of the corn alone. They won't say what they saw." % who, 3)
+		work_news.tell("came_alone", [who], work_news.NOBODY)
 	hunt.queue_free()
 
 
@@ -2653,11 +2651,6 @@ func _setup_audio() -> void:
 		_pa_horns.name = "PaHorns"
 		_pa_horns.main = self
 		_screen.add_child(_pa_horns)
-	if _construction == null or not is_instance_valid(_construction):
-		_construction = preload("res://scripts/camp/construction_works.gd").new()
-		_construction.name = "ConstructionWorks"
-		_construction.main = self
-		_screen.add_child(_construction)
 	if (_pallet == null or not is_instance_valid(_pallet)) and _world_3d != null:
 		_pallet = preload("res://scripts/business/delivery_pallet.gd").new()
 		_pallet.name = "DeliveryPallet"

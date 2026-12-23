@@ -144,78 +144,48 @@ func grams() -> float:
 	return n
 
 
-## A deli order on the rail: the name, what (its picture), how many deka.
+## A deli order on the rail: who, what (its picture), how much; the weight in red when the
+## shop has not that much.
 func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
-	var paper: Texture2D = load("res://assets/textury/bistro/ticket.png") if ResourceLoader.exists("res://assets/textury/bistro/ticket.png") else null
-	if paper != null:
-		c.draw_texture_rect(paper, Rect2(Vector2.ZERO, size), false)
-	else:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.88, 0.76))
-	var f: Font = RETRO_UI.FONT_TEXT
-	FACES.draw(c, Vector2(2, 2), 1, float(t.get("left", 1.0)), str(t.get("name", "")), _t)
-	_mark_ticket(c, t, Vector2(13, 1))
-	_edge_ticket(c, t, size)
-	var ic := pic(JTEX + str(SLICE_TEX.get(str(t.get("good", "")), "")) + ".png")
-	if ic != null:
-		var sc := minf(1.0, 14.0 / maxf(ic.get_width(), ic.get_height()))
-		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - ic.get_width() * sc) * 0.5), 13), (ic.get_size() * sc).floor()), false)
-	var w := LANG.f("%d g", int(t.get("want", 0)))
-	var ww := f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var ink := Color(0.65, 0.08, 0.03) if bool(t.get("shortage", false)) else Color(0.16, 0.12, 0.1)
-	c.draw_string(f, Vector2(floorf((size.x - ww) * 0.5), size.y - 6), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-	var band := int(t.get("band", 0))
-	var bar := Rect2(3, size.y - 3, size.x - 6, 2)
-	c.draw_rect(bar, Color(0.1, 0.08, 0.06))
-	c.draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * float(t.get("left", 1.0))), bar.size.y)), [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][band])
+	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
+	SLIP.head_small(c, t, size, TICKET_RAIL.mark(t), left, _t)
+	SLIP.picture(c, {"icon": pic(JTEX + str(SLICE_TEX.get(str(t.get("good", "")), "")) + ".png")}, Rect2(8, 14, 16, 16))
+	c.draw_string(RETRO_UI.FONT_TEXT, Vector2(0, size.y - 8), LANG.f("%d g", int(t.get("want", 0))), HORIZONTAL_ALIGNMENT_CENTER, size.x - 1, 8, SLIP.RED if bool(t.get("shortage", false)) else SLIP.INK)
+	SLIP.patience(c, Rect2(4, size.y - 5, size.x - 8, 2), left, int(t.get("band", 0)), _t)
 
 
 ## The order big: who, what, how much, what is on the scale against it.
 func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
-	var paper: Texture2D = load("res://assets/textury/bistro/ticket.png") if ResourceLoader.exists("res://assets/textury/bistro/ticket.png") else null
-	if paper != null:
-		c.draw_texture_rect(paper, r, false)
-	else:
-		c.draw_rect(r, Color(0.92, 0.88, 0.76))
+	SLIP.head(c, r, t, TICKET_RAIL.mark(t), _t)
 	var x := r.position.x + 7
-	var y := r.position.y + 18
-	var ink := Color(0.16, 0.12, 0.1)
-	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(x, y), first_name(str(t["name"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 8, SLIP_INK)
-	_mark_ticket(c, t, Vector2(r.end.x - 23, y - 8), true)
+	var y := r.position.y + 42
+	var wide := r.size.x - 14
 	var text: Font = RETRO_UI.FONT_TEXT
 	var wanted := int(t.want)
 	var g := roundi(grams())
 	var d := RULES.deli_difference(g, wanted)
-	var green := Color(0.06, 0.37, 0.12)
-	var red := Color(0.58, 0.09, 0.03)
 	var on_mark := absf(d) <= RULES.DELI_GREEN
-	var col := green if on_mark else (red if d > 0 else ink)
-	var good := str(t.good)
-	var label := tr(str(RULES.DELI[good]["label"])).to_upper()
-	c.draw_string(text, Vector2(x, y + 15), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12, 8, ink)
-	var target := LANG.f("%d DEKA", int(wanted / 10))
-	c.draw_string(text, Vector2(x, y + 27), target, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-	c.draw_string(text, Vector2(x, y + 27), "%d g" % wanted, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 8, ink)
-	c.draw_string(RETRO_UI.FONT_BIG, Vector2(x, y + 47), "%d g" % g, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 10, col)
-	var track := Rect2(x, y + 53, r.size.x - 14, 7)
+	var col: Color = SLIP.GREEN if on_mark else (SLIP.RED if d > 0 else SLIP.INK)
+	c.draw_string(text, Vector2(x, y), tr(str(RULES.DELI[str(t.good)]["label"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, wide, 8, SLIP.INK)
+	c.draw_string(text, Vector2(x, y + 11), LANG.f("%d DEKA", int(wanted / 10)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, SLIP.INK)
+	c.draw_string(text, Vector2(x, y + 11), "%d g" % wanted, HORIZONTAL_ALIGNMENT_RIGHT, wide, 8, SLIP.PALE)
+	# What is on the scale, big, and where it stands on the way to the weight asked for.
+	c.draw_string(RETRO_UI.FONT_BIG, Vector2(x, y + 28), "%d g" % g, HORIZONTAL_ALIGNMENT_CENTER, wide, 10, col)
+	var track := Rect2(x, y + 33, wide, 5)
 	var goal := floorf(track.size.x / 1.25)
-	c.draw_rect(track, Color(0.66, 0.58, 0.42))
-	var cursor := clampf(roundf((1.0 + d) * goal), 0.0, track.size.x)
-	c.draw_rect(Rect2(track.position, Vector2(cursor, 7)), Color8(182, 121, 51))
 	var span := roundf(goal * RULES.DELI_GREEN)
-	c.draw_rect(Rect2(track.position + Vector2(goal - span, 0), Vector2(2 * span + 1, 7)), green)
-	c.draw_rect(Rect2(track.position + Vector2(cursor - 1, -2), Vector2(2, 11)), ink)
-	c.draw_rect(Rect2(track.position + Vector2(cursor - 1, 1), Vector2(2, 5)), Color(1.0, 0.95, 0.84))
+	c.draw_rect(track, Color(SLIP.INK, 0.2))
+	c.draw_rect(Rect2(track.position + Vector2(goal - span, 0), Vector2(2 * span + 1, 5)), Color(SLIP.GREEN, 0.45))
+	var cursor := clampf(roundf((1.0 + d) * goal), 0.0, track.size.x)
+	c.draw_rect(Rect2(track.position + Vector2(0, 1), Vector2(cursor, 3)), col)
+	c.draw_rect(Rect2(track.position + Vector2(maxf(0.0, cursor - 1), -2), Vector2(2, 9)), SLIP.INK)
 	var note := tr("WRAPPED") if bool(_on.get("wrapped", false)) else tr("WRAP IT")
 	if not _enough(t):
 		note = tr("SHORTAGE")
-		col = red
+		col = SLIP.RED
 	elif not on_mark:
 		note = LANG.f("%d G SHORT" if d < 0 else "%d G OVER", absi(wanted - g))
-	c.draw_string(text, Vector2(x, y + 76), note, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 8, col)
-	var band := 0 if int(t.get("age", 0)) < RULES.DELI_WAIT / 2 else (1 if int(t.get("age", 0)) < RULES.DELI_WAIT - 5 else 2)
-	var bar := Rect2(r.position.x + 6, r.end.y - 8, r.size.x - 12, 4)
-	c.draw_rect(bar, Color(0.1, 0.08, 0.06, 0.8))
-	c.draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * (1.0 - clampf(float(t.get("age", 0)) / float(RULES.DELI_WAIT), 0.0, 1.0))), bar.size.y)), [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][band])
+	c.draw_string(text, Vector2(x, y + 51), note, HORIZONTAL_ALIGNMENT_CENTER, wide, 8, col)
 
 
 # ── what it looks like ───────────────────────────────────────────────────────

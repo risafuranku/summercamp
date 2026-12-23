@@ -423,7 +423,7 @@ func _in_sight(w, eye: Camera3D = null, px := Vector2.ZERO, margin := 0.35) -> b
 
 ## What is under the pointer (a ray from the room's camera), null nothing.
 func _collider_under(screen: Vector2) -> Node:
-	if _viewport == null or _interior_camera == null:
+	if _viewport == null or _interior_camera == null or HandCursor.taken(self):
 		return null
 	var size := get_viewport().get_visible_rect().size
 	var local := Vector2(screen.x / size.x * float(_viewport.size.x), screen.y / size.y * float(_viewport.size.y))

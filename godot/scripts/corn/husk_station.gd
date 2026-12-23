@@ -1,9 +1,9 @@
 extends "res://scripts/corn/corn_station.gd"
 
 ## The husking at the corn stand (DESIGN.md §7b "The corn stand"), worked on the stand's
-## counter beside the pot: the crate of cobs in their husks at the left, the table, the
-## bowl the husked ones go in and the bucket for the husks at the right (the stand's Build
-## picture, corn/st_husk.png). Things are sprites at the room's pixel.
+## counter beside the pot: the crate of cobs in their husks at the left (as many in it as the
+## stand has), the table, the bowl the husked ones go in and the tub for the husks at the
+## right. Models since 23. 12. (tools/blender/props_stand.py).
 ##   the crate   carry a cob in its husk to the table (one off the books' cobs); a click too
 ##   the cob     hold the button on it and pull away: the leaf peels back from the tip after
 ##               your fist, the cob gives with it, and it tears off and flies into the bucket
@@ -15,7 +15,10 @@ extends "res://scripts/corn/corn_station.gd"
 const CRATE := Rect2(10, 15, 165, 265)
 const TABLE_AT := Vector2(320, 196)
 const BOWL := Rect2(488, 30, 115, 110)
-const BOWL_SPOTS := [Vector2(520, 70), Vector2(548, 64), Vector2(576, 72), Vector2(530, 96), Vector2(560, 100), Vector2(544, 84)]
+## The cobs in it [from its middle, how high, turned]: one along its bottom, one either side,
+## the rest heaped on them.
+const BOWL_SPOTS := [[Vector2(0, 2), 0.044, 0.1], [Vector2(-2, -20), 0.058, -0.12], [Vector2(3, 24), 0.058, 0.16],
+	[Vector2(-5, -9), 0.092, 0.5], [Vector2(6, 13), 0.094, 0.3], [Vector2(0, 2), 0.128, -0.45]]
 const BUCKET := Rect2(482, 155, 155, 160)
 ## The cob on the table (a quarter bigger than the crate's from 2. 11., S25: "it is tiny,
 ## mostly you look at the corn"); the husked ones in the bowl stay as they were.
@@ -34,7 +37,11 @@ const RUB := 18.0
 ## The cob on the table: {leaves, silk} ({} none). Yours alone (taken off the books).
 var _cob: Dictionary = {}
 var _cob_spr: Sprite3D
+## The leaves still on it, each round its own quarter of it; how far the cob is turned about
+## its length (the next leaf comes up under the hand).
 var _leaf_spr: Array = []
+var _roll := 0.0
+var _roll_t := 0.0
 var _silk_spr: Array = []
 var _bowl_spr: Array = []
 var _flying: Array = []          # {sprite, from, to: Vector3, t, turn, spin}
@@ -52,21 +59,30 @@ var _rub_from := Vector2(-1, -1)
 
 
 ## The husking table once bought, under the cob being husked.
-var _gear_table: Sprite3D
+var _gear_table: Node3D
+## What stands on this end of the counter; the crate's cobs, the first out first.
+var bowl_model: Node3D
+var _crate: Node3D
+var _tub: Node3D
+var _crate_cobs: Array = []
 
 
 func _build() -> void:
 	super._build()
 	_rng.randomize()
-	_gear_table = sprite("res://assets/textury/camp/gear_husktable.png", 0.42, true)
-	put(_gear_table, TABLE_AT, 0.002)
+	_gear_table = model("husk_board", TABLE_AT)
 	_gear_table.visible = false
+	_crate = model("stand_crate", CRATE.get_center())
+	_fill_crate()
+	bowl_model = model("stand_bowl", BOWL.get_center())
+	_tub = model("stand_bucket", BUCKET.get_center())
+	_fill_tub()
 	_cob_spr = across("cob_raw", COB_M)
 	_cob_spr.visible = false
 	_hand_cob = across("cob_husk", COB_M)
 	_hand_cob.visible = false
 	for i in CORN.LEAVES:
-		var l := across("husk_leaf", COB_M * 0.95, 0.16 if i % 2 == 0 else -0.16)
+		var l := across("husk_shell", COB_M)
 		l.visible = false
 		_leaf_spr.append(l)
 	for i in PEEL:
@@ -81,14 +97,39 @@ func _build() -> void:
 	for i in CORN.SILK:
 		# (Hanging off the tip, its root at the cob.)
 		var s := across("silk", 0.055, 0.35 * float(i - 1))
-		if s.texture != null:
-			s.offset = Vector2(0, float(s.texture.get_height()) * 0.4)
+		on_foot(s)
 		s.visible = false
 		_silk_spr.append(s)
 	for i in BOWL_SPOTS.size():
-		var b := lying("cob_raw", BOWL_COB_M, 0.25 if i % 2 == 0 else -0.2)
+		var b := lying("cob_raw", BOWL_COB_M, float(BOWL_SPOTS[i][2]))
 		b.visible = false
 		_bowl_spr.append(b)
+
+
+## The cobs in the crate, three layers of them lying across it, each a little its own way
+## (the same on every machine).
+func _fill_crate() -> void:
+	var jit := RandomNumberGenerator.new()
+	jit.seed = 98
+	for layer in 3:
+		var n := 7 - layer
+		for i in n:
+			var c := KIT.prop(_crate, "cob_husk", Vector3(jit.randf_range(-0.03, 0.03), 0.048 + 0.05 * float(layer), (float(i) - float(n - 1) * 0.5) * 0.066), 0.0, 0.93, false)
+			var tip := 1.0 if jit.randf() < 0.5 else -1.0
+			c.basis = Basis(Vector3.UP, jit.randf_range(-0.13, 0.13)) * Basis(Vector3.BACK, PI * 0.5 * tip) * Basis(Vector3.UP, jit.randf_range(0.0, TAU)) * Basis().scaled(Vector3.ONE * 0.93)
+			c.position.x += 0.1 * tip
+			_crate_cobs.push_front(c)
+
+
+## The husks already in the tub.
+func _fill_tub() -> void:
+	var jit := RandomNumberGenerator.new()
+	jit.seed = 12
+	for i in 9:
+		var l := KIT.prop(_tub, "husk_leaf", Vector3.ZERO, 0.0, 0.9, false)
+		var yaw := TAU * float(i) / 9.0 + jit.randf_range(-0.3, 0.3)
+		l.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5 - jit.randf_range(0.0, 0.3)) * Basis().scaled(Vector3.ONE * 0.9)
+		l.position = Basis(Vector3.UP, yaw) * Vector3(jit.randf_range(-0.05, 0.05), 0.03 + 0.007 * float(i), -0.1)
 
 
 # ── what the state looks like ────────────────────────────────────────────────
@@ -97,26 +138,28 @@ func _show() -> void:
 	if stand == null or building_key == "":
 		return
 	_gear_table.visible = BUSINESS.has_gear(building_key, "table")
+	var stock := BUSINESS.stock_of(building_key, "cobs")
+	for i in _crate_cobs.size():
+		(_crate_cobs[i] as Node3D).visible = stock < 0 or _crate_cobs.size() - i <= stock
 	var n := int(stand.bowl(building_key))
 	for i in _bowl_spr.size():
 		var b: Sprite3D = _bowl_spr[i]
 		b.visible = i < n
-		put(b, BOWL_SPOTS[i], 0.04 + float(i / 3) * 0.025)
-		b.position.z += 0.002 * float(i)
+		put(b, BOWL.get_center() + (BOWL_SPOTS[i][0] as Vector2), float(BOWL_SPOTS[i][1]))
 	var on := not _cob.is_empty()
 	_cob_spr.visible = on
 	if on:
 		var leaves := int(_cob["leaves"])
-		cretex(_cob_spr, "cob_husk" if leaves > 0 else "cob_raw", COB_M)
+		_turn_cob(leaves)
 		if _carry != "clean":
-			put(_cob_spr, TABLE_AT, 0.03)
+			put(_cob_spr, TABLE_AT, 0.06 if _gear_table.visible else 0.043)
 			_cob_spr.position += _nudge
 		# What is on it goes with it (down from the hand, and as it is pulled about).
 		var at := _cob_spr.position
 		for i in _leaf_spr.size():
 			var l: Sprite3D = _leaf_spr[i]
 			l.visible = i < leaves and not (_peeling() and i == leaves - 1)
-			l.position = at + Vector3(metres_x(-4.0 + (i % 2) * 8.0), 0.006 if i % 2 == 0 else -0.004, 0.003 + 0.002 * float(i))
+			l.position = at
 			l.scale = _cob_spr.scale
 		var silk := int(_cob["silk"])
 		for i in _silk_spr.size():
@@ -143,14 +186,36 @@ func _show() -> void:
 const FLY_SEC := 0.46
 
 
+## The cob turned about its length so that the next leaf to pull (the last of `leaves`) lies
+## open to the eye over the counter; the leaves go round with it.
+func _turn_cob(leaves: int) -> void:
+	var up := -atan2(cam_up, cam_back)
+	var all := maxi(1, int(stand.leaves(building_key)))
+	var apart := TAU / float(all)
+	if leaves > 0:
+		var goal := up - apart * float(leaves - 1)
+		var past := clampf(_t - _roll_t, 0.0, 0.2)
+		_roll = lerp_angle(_roll, goal, 1.0 - exp(-13.0 * past)) if _cob_spr.visible and past < 0.2 else goal
+	_roll_t = _t
+	_roll_body(_cob_spr, _roll)
+	for i in _leaf_spr.size():
+		_roll_body(_leaf_spr[i], _roll + apart * float(i))
+
+
+static func _roll_body(s: Sprite3D, by: float) -> void:
+	var body := BODIES.of(s)
+	if body != null:
+		body.rotation.y = by
+
+
 func _peeling() -> bool:
 	return _pull_from.x >= 0.0 and not _cob.is_empty() and int(_cob["leaves"]) > 0 and _open
 
 
 ## A thing lying on the table the way the cob does: its stem at the left, its tip at the
 ## right (the hand comes in from the right: the leaf it peels lies open to the eye).
-func across(name: String, metres: float, tilt := 0.0) -> Sprite3D:
-	return lying(name, metres, PI + tilt)
+func across(name: String, metres: float, yaw := 0.0) -> Sprite3D:
+	return lying(name, metres, yaw, true)
 
 
 ## How far the leaf in the fist is pulled, 0..1 (1: it comes off).
@@ -194,7 +259,7 @@ func _show_peel() -> void:
 		var a := pts[i]
 		var b := pts[i + 1]
 		var mid := (a + b) * 0.5
-		s.position = stem + Vector3(mid.x, 0, 0) + up * mid.y + out * (0.008 + 0.004 * float(i))
+		s.position = stem + Vector3(mid.x, 0, 0) + up * mid.y + out * (0.042 + 0.002 * float(i))
 		s.rotation = Vector3(-lean, 0.0, -PI * 0.5 + atan2(b.y - a.y, b.x - a.x))
 
 
@@ -206,7 +271,7 @@ func _spots() -> Array:
 		return out
 	if _cob.is_empty():
 		var n := maxi(0, BUSINESS.stock_of(building_key, "cobs"))
-		out.append({"id": "crate", "rect": CRATE, "verb": "A cob from the crate (%d)" % n if n > 0 else "The crate is empty: order corn in the books"})
+		out.append({"id": "crate", "rect": CRATE, "on": [_crate], "verb": "A cob from the crate (%d)" % n if n > 0 else "The crate is empty: order corn in the books"})
 	else:
 		var verb := "Into the bowl"
 		if int(_cob["leaves"]) > 0:
@@ -215,7 +280,7 @@ func _spots() -> Array:
 			verb = "Pick the silk off (%d)" % int(_cob["silk"])
 		out.append({"id": "cob", "node": _cob_spr, "verb": verb})
 		if int(_cob["leaves"]) == 0 and int(_cob["silk"]) == 0:
-			out.append({"id": "bowl", "rect": BOWL, "verb": "Into the bowl (%d in it)" % int(stand.bowl(building_key))})
+			out.append({"id": "bowl", "rect": BOWL, "on": [bowl_model], "verb": "Into the bowl (%d in it)" % int(stand.bowl(building_key))})
 	return out
 
 
@@ -278,7 +343,8 @@ func _drag(at: Vector2) -> void:
 		_cob["leaves"] = int(_cob["leaves"]) - 1
 		_pull_from = Vector2(-1, -1)
 		var last := _peel_spr[PEEL - 1] as Sprite3D
-		var l := lying("husk_leaf", COB_M * 0.95, last.rotation.z - PI * 0.5 if last.visible else 0.4)
+		var l := lying("husk_leaf", COB_M * 0.95)
+		l.rotation = last.rotation if last.visible else Vector3(0.0, 0.0, PI * 0.5 + 0.4)
 		_throw(l, held_at(0.05))
 		sfx("leaf_tear", -10.0, _rng.randf_range(0.9, 1.1))
 		_burst_at("leaf", _cob_spr.position + Vector3(-COB_M * 0.4, 0.01, 0.01), way.normalized() * 0.35)

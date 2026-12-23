@@ -593,7 +593,7 @@ func _work(slug: String, p: Dictionary, act: Dictionary, now: float, on: bool) -
 			if now >= float(act.get("t1", now)) and str(act.get("room", "")) == "fix:breaker":
 				var nj = _night_jobs()
 				if nj != null and bool(nj.breaker_tripped):
-					nj.on_breaker_fixed(nj.breaker_fault())
+					_by_hands(func(): nj.on_breaker_fixed(nj.breaker_fault()))
 					_log(tr("%s: the main switched back on.") % name)
 			elif now >= float(act.get("t1", now)) and fc.x >= 0 and _wants_mending(fc):
 				if _service(fc, _mend_cost(fc)):
@@ -632,7 +632,7 @@ func _work(slug: String, p: Dictionary, act: Dictionary, now: float, on: bool) -
 			var left: Array = INSTANCE.guests(self).get_room_state(key).get("remaining", [])
 			if left.is_empty():
 				break
-			INSTANCE.guests(self).complete_room_task(key, str(left[0].get("id", "")))
+			_by_hands(func(): INSTANCE.guests(self).complete_room_task(key, str(left[0].get("id", ""))))
 			done += 1
 		act["done"] = done
 		if not acc_ok or _room_left(key) <= 0 or not on:
@@ -708,7 +708,8 @@ func _desk_check_in(name: String) -> void:
 			best = g
 	if best.is_empty():
 		return
-	var res: Dictionary = INSTANCE.guests(self).request_check_in(int(best.get("id", -1)))
+	var res := {}
+	_by_hands(func(): res.merge(INSTANCE.guests(self).request_check_in(int(best.get("id", -1)))))
 	if bool(res.get("ok", false)):
 		var rooms: Array = []
 		for r in res.get("rooms", []):
@@ -770,9 +771,21 @@ func _desk_bills(name: String) -> void:
 ## Done by a hand: no sound of it at your ear and no line (the log has it).
 func _service(c: Vector2i, cost: int) -> bool:
 	INSTANCE.core(self).actions.quiet_service = true
-	var ok: bool = INSTANCE.core(self).actions.service_building(c, cost)
+	var ok := [false]
+	_by_hands(func(): ok[0] = INSTANCE.core(self).actions.service_building(c, cost))
 	INSTANCE.core(self).actions.quiet_service = false
-	return ok
+	return ok[0]
+
+
+## A hand's work, not a warden's: every warden hears of it (scripts/camp/work_news.gd).
+func _by_hands(work: Callable) -> void:
+	var main := _main()
+	var news = main.get("work_news") if main != null else null
+	if news != null:
+		news.by_hands = true
+	work.call()
+	if news != null:
+		news.by_hands = false
 
 
 ## A lodging somebody is coming for: key -> minutes till they are here (0: at the desk).

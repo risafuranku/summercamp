@@ -66,7 +66,7 @@ func tick(delta: float) -> void:
 		if head.x < 0 or head.y < 0 or head.x >= _grid.x or head.y >= _grid.y or _body.slice(0, _body.size() - 1).has(head):
 			_state = "over"
 			best = maxi(best, _score)
-			os.play("buzz_short")
+			os.play("buzz")
 			return
 		_body.push_front(head)
 		if head == _apple:

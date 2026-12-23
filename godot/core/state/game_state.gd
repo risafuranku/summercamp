@@ -32,9 +32,6 @@ extends Resource
 @export var next_guest_id: int = 1
 # The businesses (core/systems/business_rules.gd): {sites, orders, licences}
 @export var biz: Dictionary = {}
-## Buildings going up (core/systems/construction_rules.gd): origin "x:y" -> {type, rot, fp: [w, h],
-## total, left (hours of work)}; their cells are a "site" till then.
-@export var sites: Dictionary = {}
 ## A sandbox camp's land (core/systems/plot_rules.gd): {"rect": [x0, y0, x1, y1] ([] the whole
 ## camp), "bought": strips bought so far}; {} the whole camp.
 @export var plot: Dictionary = {}

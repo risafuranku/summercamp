@@ -252,7 +252,7 @@ var _glint = HOVER_GLINT.new()
 func _update_hover() -> void:
 	var vp := get_viewport()
 	var size := vp.get_visible_rect().size
-	if size.x <= 0.0 or _prep.is_busy():
+	if size.x <= 0.0 or _prep.is_busy() or HandCursor.taken(self):
 		_glint.clear()
 		return
 	var norm := vp.get_mouse_position() / size
@@ -1260,7 +1260,7 @@ func _inview_wardens() -> void:
 ## Whether the pointer (normalised) is on the door: the ray through it onto the front
 ## gable's plane, the gable and a margin round it.
 func _door_under(norm: Vector2) -> bool:
-	if _viewport == null or _interior_camera == null or _tent_root == null:
+	if _viewport == null or _interior_camera == null or _tent_root == null or HandCursor.taken(self):
 		return false
 	var at := norm * Vector2(_viewport.size)
 	var o: Vector3 = _tent_root.to_local(_interior_camera.project_ray_origin(at))

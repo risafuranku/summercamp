@@ -353,14 +353,13 @@ func _complete_current() -> void:
 	_advance()
 
 
-## A step ticked: the banner, the line and the sound (on every warden's machine).
+## A step ticked: the banner and the sound (on every warden's machine).
 func _announce_complete(step: Dictionary) -> void:
 	var reward := int(step.get("reward", 0))
 	var hud := _hud()
 	if hud != null:
 		var sub := "+$%d" % reward if reward > 0 else ""
 		hud.show_banner("TASK COMPLETE", sub, Color(0.46, 0.86, 0.36), 2.6)
-		hud.push_status("Checklist: %s" % str(step["text"]).split(".")[0], 1)
 	_play_complete_sound()
 
 

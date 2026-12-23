@@ -1603,15 +1603,7 @@ func quiet_pager(seconds: float) -> void:
 
 ## The PDA links to the desk. Read the actual mail there.
 func _page_new_mail() -> void:
-	page()
 	push_pager("Pager: new mail at the office", STATUS_INFO, "mail", "desk")
-
-
-## The PDA buzzing in your pocket (mail, night jobs): once for a message and its page.
-func page() -> void:
-	var pda = _pda()
-	if pda != null:
-		pda.buzz()
 
 
 func _get_unread_count() -> int:

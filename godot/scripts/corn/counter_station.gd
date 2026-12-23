@@ -1,11 +1,11 @@
 extends "res://scripts/corn/corn_station.gd"
 
 ## The counter of the corn stand (DESIGN.md §7b "The corn stand"), worked on the stand's
-## counter out in the camp: the pot of boiling water at the left, the board, the butter and
-## its brush, the salt, the napkins, the cash box. Things are sprites at the room's pixel
-## (25. 11.: the counter's own things too, on the bare top corn/st_counter_bare.png, Grok's
-## corn/prop_*.png): the pot and the board lie (the cobs go into them), the butter, the
-## salt, the napkins and the cash box stand (corn_station.standing).
+## counter out in the camp: the pot of boiling water on its gas ring at the left, the board,
+## the butter and its brush, the salt, the napkins, the cash box. All of it models since
+## 23. 12. (tools/blender/props_stand.py; before that pictures laid on the bare top): what
+## stands there is put once (station3d.model), the cobs are handled as sprites with a body
+## (station_bodies.gd).
 ##   the bowl    (at the husking's end, beside the pot) carry a husked cob into the pot, or
 ##               a click on the bowl or the pot; it boils pale, then bright yellow (done),
 ##               then grey and soft
@@ -31,23 +31,28 @@ extends "res://scripts/corn/corn_station.gd"
 
 ## On the counter (design px, stand_layout.SURFACES: 2 mm a px).
 const POT := Rect2(25, 108, 140, 128)
-## One behind the other in the water (the bigger pot: two rows).
-const POT_SLOTS := [Vector2(95, 142), Vector2(95, 170), Vector2(95, 198), Vector2(72, 156), Vector2(118, 184), Vector2(72, 212)]
+## The water in it, this far over the counter (the pot model's rim is 0.22 up).
+const WATER := 0.186
+## The bigger pot (gear) is this much wider.
+const POT_BIG := 1.15
+## The cobs in the water: [where, how far under it, turned (radians)]. Three one behind the
+## other, half out of it; in the bigger pot three more under them, across.
+const POT_SLOTS := [[Vector2(95, 145), 0.008, 0.05], [Vector2(95, 173), 0.004, -0.06], [Vector2(95, 201), 0.009, 0.03],
+	[Vector2(69, 172), 0.05, 1.5], [Vector2(96, 172), 0.052, 1.62], [Vector2(123, 172), 0.05, 1.55]]
 const BOARD := Rect2(205, 130, 170, 105)
 const BOARD_AT := Vector2(290, 182)
+## What lies on it: its top and half a cob.
+const ON_BOARD := 0.052
 const BUTTER := Rect2(388, 142, 60, 86)
 const SALT := Rect2(456, 124, 34, 56)
 const NAPKINS := Rect2(448, 178, 72, 72)
 const CASH := Rect2(522, 118, 96, 124)
 const HAND := Rect2(170, 0, 300, 96)
-## The things standing on the counter: [picture, metres (its long side), where its foot is].
-const PROPS := [["prop_butter", 0.14, Vector2(418, 196)], ["prop_salt", 0.09, Vector2(473, 166)],
-	["prop_napkins", 0.13, Vector2(484, 238)], ["prop_cash", 0.2, Vector2(570, 232)]]
-## The cobs aside: on the counter's far edge over the board, then on the tray over the
-## butter and the salt.
-const SIDE_AT := [Vector2(244, 104), Vector2(348, 104), Vector2(472, 85), Vector2(472, 100), Vector2(472, 115)]
+## The cobs aside [where, how high]: on the counter's far edge over the board, then on the
+## tray at its side, two and one on them.
+const SIDE_AT := [[Vector2(236, 100), 0.03], [Vector2(342, 100), 0.03], [Vector2(472, 80), 0.036], [Vector2(472, 108), 0.036], [Vector2(472, 94), 0.082]]
 const SIDE_BASE := 2
-const TRAY_AT := Vector2(472, 100)
+const TRAY_AT := Vector2(472, 94)
 const COB_M := 0.2
 const DRAG_FAR := 6.0
 ## The bowl the husking fills, as this surface counts (its picture goes on left of this one's).
@@ -66,14 +71,19 @@ var _napkin_spr: Sprite3D
 var _salt_spr: Array = []
 var _side: Array = []               # [{cook}], the oldest first
 var _side_spr: Array = []
-var _tray_spr: Sprite3D
 var _brushing := false
-## The water rolling in the pot (corn/boil_0..2: Grok frames, in steps).
+## What stands on the counter: the pot and its water, the butter in its dish, and what the hand
+## takes from there (away while it is in it: the brush, the shaker), the tray (gear).
+var _pot: Node3D
+var _water: Node3D
+var _dish: Node3D
+var _butter: Node3D
+var _brush: Node3D
+var _shaker: Node3D
+var _napkins: Node3D
+var _tray: Node3D
+## The bubbles on the water (corn/boil_0..2: Grok frames, in steps).
 var _boil: Sprite3D
-## The water over what lies in it (corn/pot_water.png: the pot picture's own), and the
-## shaker standing on the counter (away while it is in the hand).
-var _water: Sprite3D
-var _shaker: Sprite3D
 var _drip_t := 0.0
 var _hand_t := 0.0
 var _last := Vector2(-1, -1)
@@ -84,7 +94,6 @@ var _shake_y := 0.0
 var _shake_dir := 0
 var _shake_ms := 0
 var _shook := 0
-var _napkin_tex: Texture2D
 var _rng := RandomNumberGenerator.new()
 var _bob := 0.0
 ## Opens the books (set by the stand's view).
@@ -94,22 +103,20 @@ var open_books: Callable
 func _build() -> void:
 	super._build()
 	_rng.randomize()
-	# The counter's things on its bare top (laid ones 6 mm over it: at 2 mm the top hid them).
-	for f in [["prop_pot.png", 0.31, POT.get_center()], ["prop_board.png", 0.35, BOARD.get_center()]]:
-		put(sprite(CORN_TEX + str(f[0]), float(f[1]), true), f[2], 0.006)
-	for t in PROPS:
-		var prop := standing(str(t[0]), float(t[1]))
-		put(prop, t[2], 0.0)
-		if str(t[0]) == "prop_salt":
-			_shaker = prop
-	_boil = sprite(CORN_TEX + "boil_0.png", 0.27, true)
-	put(_boil, POT.get_center(), 0.046)
-	# Half see-through, over the cobs' lower half.
-	_water = sprite(CORN_TEX + "pot_water.png", 0.31, true)
-	_water.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	_water.transparent = true
-	_water.modulate = Color(1, 1, 1, 0.62)
-	put(_water, POT.get_center(), 0.036)
+	_pot = model("stand_pot", POT.get_center())
+	_water = KIT.prop(self, "stand_water", local_at(POT.get_center(), WATER), 0.0, 1.0, false)
+	_boil = sprite(CORN_TEX + "boil_0.png", 0.25, true)
+	put(_boil, POT.get_center(), WATER + 0.002)
+	model("stand_board", BOARD_AT)
+	_dish = model("stand_dish", BUTTER.get_center())
+	_butter = KIT.prop(_dish, "stand_butter", Vector3(0, 0.009, 0), 0.0, 1.0, false)
+	_brush = KIT.prop(_dish, "stand_brush", Vector3(0.028, 0.04, 0.012), 6.0, 1.0, false)
+	_brush.rotation_degrees.x = 5.0
+	_shaker = model("stand_salt", SALT.get_center())
+	_napkins = model("stand_napkins", NAPKINS.get_center())
+	model("stand_cash", CASH.get_center(), -4.0)
+	_tray = model("stand_tray", TRAY_AT)
+	_tray.visible = false
 	_board_spr = lying("cob_boiled", COB_M)
 	_board_spr.visible = false
 	_butter_spr = lying("cob_buttered", COB_M)
@@ -119,15 +126,13 @@ func _build() -> void:
 	_napkin_spr.visible = false
 	_hand_spr = lying("cob_raw", COB_M)
 	_hand_spr.visible = false
-	_tray_spr = csprite("tray", 0.34)
-	_tray_spr.visible = false
 	for i in SIDE_AT.size():
 		var c := lying("cob_boiled", COB_M, 0.05 * float(i % 2 * 2 - 1))
 		c.visible = false
 		_side_spr.append(c)
 	var salt := "res://assets/textury/closeup/parts/salt.png"
 	for i in 6:
-		var s := sprite(salt, 0.014, false)
+		var s := sprite(salt, 0.014, true)
 		s.visible = false
 		_salt_spr.append(s)
 
@@ -139,28 +144,35 @@ func _show() -> void:
 		return
 	var pot: Array = stand.pot(building_key)
 	# The water rolls, a picture after another, twelve a second in pairs.
-	if _boil != null and _boil.texture != null:
-		retex(_boil, CORN_TEX + "boil_%d.png" % (int(_t * 6.0) % 3), 0.27)
+	var wide := POT_BIG if BUSINESS.has_gear(building_key, "pot") else 1.0
+	_pot.scale = Vector3(wide, 1.0, wide)
+	_water.scale = Vector3(wide, 1.0, wide)
+	if _boil.texture != null:
+		retex(_boil, CORN_TEX + "boil_%d.png" % (int(_t * 6.0) % 3), 0.25 * wide)
 	var live := {}
 	for c in pot:
 		var id := str(c["id"])
 		live[id] = true
 		var s: Sprite3D = _cobs.get(id, null)
+		var slot := clampi(int(c["slot"]), 0, POT_SLOTS.size() - 1)
+		var place: Array = POT_SLOTS[slot]
 		if s == null or not is_instance_valid(s):
-			s = lying("cob_raw", COB_M, 0.08 * float(int(c["slot"]) % 3 - 1))
+			s = lying("cob_raw", COB_M, float(place[2]))
 			_cobs[id] = s
 			# Down into the water, a splash as it goes under.
 			hop(s, "splash" if _open else "")
 		var stage := CORN.stage(float(c["t"]))
 		cretex(s, ["cob_raw", "cob_boiled", "cob_mushy"][stage] if CORN.cook_of(float(c["t"])) >= 0.4 or stage > 0 else "cob_raw", COB_M)
-		# Rolling a little in the boil, in steps.
-		var slot := clampi(int(c["slot"]), 0, POT_SLOTS.size() - 1)
 		# Bobbing in the boil, in steps.
-		var bob := floorf(fmod(_t * 2.0 + float(slot) * 0.7, 2.0)) * 0.008
-		put(s, POT_SLOTS[slot], 0.03 + bob)
+		var bob := floorf(fmod(_t * 2.0 + float(slot) * 0.7, 2.0)) * 0.006
+		put(s, place[0], WATER - float(place[1]) + bob)
 		s.visible = _hand != "cob:" + id
-	if _shaker != null:
-		_shaker.visible = not (_open and _held == "salt")
+	_shaker.visible = not (_open and _held == "salt")
+	_brush.visible = not (_open and hand_tool() == "brush")
+	# (The butter goes down as it is used.)
+	var butter := BUSINESS.stock_of(building_key, "butter")
+	_butter.visible = butter != 0
+	_butter.scale.y = 1.0 if butter < 0 else clampf(float(butter) / 16.0, 0.4, 1.0)
 	for id in _cobs.keys():
 		if not live.has(id):
 			if is_instance_valid(_cobs[id]):
@@ -168,24 +180,22 @@ func _show() -> void:
 			_cobs.erase(id)
 	if _board.is_empty() and not _side.is_empty():
 		_board_from_side()
-	_tray_spr.visible = _tray_spr.texture != null and BUSINESS.has_gear(building_key, "tray")
-	if _tray_spr.visible:
-		put(_tray_spr, TRAY_AT, 0.012)
+	_tray.visible = BUSINESS.has_gear(building_key, "tray")
 	for i in _side_spr.size():
 		var sp: Sprite3D = _side_spr[i]
 		sp.visible = i < _side.size()
 		if sp.visible:
 			var ck := float(_side[i]["cook"])
 			cretex(sp, _cook_tex(ck), COB_M)
-			put(sp, SIDE_AT[i], 0.03 + 0.004 * float(i))
+			put(sp, SIDE_AT[i][0], float(SIDE_AT[i][1]))
 	var on := not _board.is_empty()
 	_board_spr.visible = on and not bool(_board.get("napkin", false))
 	_napkin_spr.visible = on and bool(_board.get("napkin", false)) and _hand != "wrapped"
 	_butter_spr.visible = _board_spr.visible and _butter_share() > 0.0
 	if on:
 		cretex(_board_spr, _cook_tex(float(_board["cook"])), COB_M)
-		put(_board_spr, BOARD_AT, 0.035)
-		put(_napkin_spr, BOARD_AT, 0.038)
+		put(_board_spr, BOARD_AT, ON_BOARD)
+		put(_napkin_spr, BOARD_AT, ON_BOARD + 0.006)
 		# The butter shines over the stretch the brush has passed (the cob's length is the
 		# picture's height: it lies across).
 		var tex := _butter_spr.texture
@@ -195,17 +205,19 @@ func _show() -> void:
 			var y0 := floorf(span.x * H)
 			var y1 := ceilf(span.y * H)
 			_butter_spr.region_rect = Rect2(0, y0, tex.get_width(), maxf(1.0, y1 - y0))
-			# The region's middle over its place along the cob.
+			# (The region's middle over its place along the cob.)
 			_butter_spr.offset = Vector2(0, -((y0 + y1) * 0.5 - H * 0.5))
-			put(_butter_spr, BOARD_AT, 0.035)
-			_butter_spr.position.z += 0.003
+			BODIES.follow(_butter_spr)
+			put(_butter_spr, BOARD_AT, ON_BOARD)
 		var shakes := mini(int(_board.get("salt", 0)) * 2, _salt_spr.size())
 		for i in _salt_spr.size():
 			var sp: Sprite3D = _salt_spr[i]
 			sp.visible = i < shakes and not bool(_board.get("napkin", false))
 			if sp.visible:
-				put(sp, BOARD_AT + Vector2(-34 + fmod(float(i) * 23.7, 68.0), 0), 0.042 + fmod(float(i) * 0.007, 0.02))
-				sp.position.z += 0.006
+				# On the cob's round top.
+				var off := (float((i * 7) % 5) - 1.0) * 0.005
+				put(sp, BOARD_AT + Vector2(-34 + fmod(float(i) * 23.7, 68.0), 0), ON_BOARD + sqrt(0.031 * 0.031 - off * off))
+				sp.position.z += off
 	else:
 		for sp in _salt_spr:
 			(sp as Sprite3D).visible = false
@@ -218,13 +230,6 @@ func _coop_vars() -> Array:
 
 func _coop_sprites() -> Array:
 	return ["_hand_spr"]
-
-
-func _coop_retex(s: Sprite3D, key: String) -> void:
-	if key == "#napkin":
-		_set_napkin_picture()
-		return
-	super._coop_retex(s, key)
 
 
 ## A cob's picture by how done it came out.
@@ -329,7 +334,9 @@ func next_hint() -> Dictionary:
 				return {"node": s, "gesture": "drag", "tap": true, "verb": "Lift", "to": BOARD_AT}
 	if wanted > pot.size():
 		if int(stand.bowl(building_key)) > 0 and stand.free_slot(building_key) >= 0:
-			return {"rect": BOWL_HERE, "gesture": "drag", "tap": true, "verb": "Into the pot", "to": POT.get_center()}
+			var from := {"gesture": "drag", "tap": true, "verb": "Into the pot", "to": POT.get_center()}
+			from["node" if _bowl() != null else "rect"] = _bowl() if _bowl() != null else BOWL_HERE
+			return from
 		if int(stand.bowl(building_key)) <= 0:
 			return {"tab": "husk"}
 	if wanted == 0 and not drink_tickets().is_empty() and drinks_on():
@@ -353,6 +360,12 @@ func alert() -> int:
 
 # ── what can be used ─────────────────────────────────────────────────────────
 
+## The bowl the husking fills, on its end of the counter (its station's own model).
+func _bowl() -> Node3D:
+	var next := get_parent().get_node_or_null("Station3D_husk") if get_parent() != null else null
+	return next.get("bowl_model") as Node3D if next != null else null
+
+
 func _spots() -> Array:
 	var out: Array = []
 	if stand == null:
@@ -362,18 +375,18 @@ func _spots() -> Array:
 		if s != null:
 			var stage := CORN.stage(float(c["t"]))
 			var verb: String = ["Pale yet: take it out anyway", "Done: onto the board", "Gone soft: out with it"][stage]
-			out.append({"id": "cob:" + str(c["id"]), "node": s, "verb": verb})
+			out.append({"id": "cob:" + str(c["id"]), "node": s, "verb": verb, "by_centre": true})
 	if stand.free_slot(building_key) >= 0:
 		var n := int(stand.bowl(building_key))
 		var verb: String = "A husked cob into the pot (%d in the bowl)" % n if n > 0 else "The bowl is empty: husk some"
-		out.append({"id": "pot", "rect": POT, "verb": verb})
-		out.append({"id": "bowl", "rect": BOWL_HERE, "free": true, "verb": verb})
+		out.append({"id": "pot", "rect": POT, "on": [_pot], "verb": verb})
+		out.append({"id": "bowl", "rect": BOWL_HERE, "on": [_bowl()], "free": true, "verb": verb})
 	if not _board.is_empty():
 		if not bool(_board["napkin"]):
 			out.append({"id": "board", "node": _board_spr, "verb": "Hold and brush it with butter" if _butter_share() < 0.85 else "Buttered"})
-			out.append({"id": "butter", "rect": BUTTER, "verb": "The brush"})
-			out.append({"id": "salt", "rect": SALT.grow(9.0), "verb": "A shake of salt (%d on it)" % int(_board["salt"])})
-			out.append({"id": "napkin", "rect": NAPKINS, "verb": "Wrap it in a napkin"})
+			out.append({"id": "butter", "rect": BUTTER, "on": [_dish], "verb": "The brush"})
+			out.append({"id": "salt", "rect": SALT.grow(9.0), "on": [_shaker], "verb": "A shake of salt (%d on it)" % int(_board["salt"])})
+			out.append({"id": "napkin", "rect": NAPKINS, "on": [_napkins], "verb": "Wrap it in a napkin"})
 		var t := current_ticket()
 		if not t.is_empty():
 			out.append({"id": "hand", "rect": HAND, "verb": "Over the counter to %s" % first_name(str(t["name"]))})
@@ -404,7 +417,7 @@ func _press(id: String) -> void:
 		for c in stand.pot(building_key):
 			if str(c["id"]) == id.substr(4):
 				cook = CORN.cook_of(float(c["t"]))
-				burst("splash", POT_SLOTS[clampi(int(c["slot"]), 0, POT_SLOTS.size() - 1)], 0.045, Vector3.ZERO, 0.6)
+				burst("splash", POT_SLOTS[clampi(int(c["slot"]), 0, POT_SLOTS.size() - 1)][0], WATER, Vector3.ZERO, 0.6)
 		_take_in_hand(id, _cook_tex(cook), BOARD)
 		return
 	match id:
@@ -434,23 +447,12 @@ func _press(id: String) -> void:
 ## Something off the counter into the hand, where it may go lit.
 func _take_in_hand(what: String, tex: String, target: Rect2) -> void:
 	_hand = what
-	if tex != "":
-		cretex(_hand_spr, tex, COB_M)
-	else:
-		_set_napkin_picture()
+	# (No picture named: a napkin off the pile.)
+	cretex(_hand_spr, tex if tex != "" else "prop_napkins", COB_M if tex != "" else 0.13)
 	_hand_t = 0.0
 	hold(_hand_spr)
 	_hand_spr.visible = true
 	mark_target(target)
-
-
-## A napkin off the pile as the counter's picture has it.
-func _set_napkin_picture() -> void:
-	if _napkin_tex == null:
-		_napkin_tex = load(CORN_TEX + "prop_napkins.png")
-	_hand_spr.texture = _napkin_tex
-	_hand_spr.pixel_size = 0.13 / float(_napkin_tex.get_width())
-	_hand_spr.set_meta("tex_key", "#napkin")
 
 
 func _salt_once() -> void:
@@ -458,7 +460,7 @@ func _salt_once() -> void:
 	sfx("salt_shake", -10.0, _rng.randf_range(0.95, 1.15))
 	# The grains out of the shaker, or down from over the cob on a click.
 	var over := held_px(0.09)
-	burst("salt", Vector2(clampf(over.x, BOARD_AT.x - 42.0, BOARD_AT.x + 42.0), BOARD_AT.y - 4.0), 0.1)
+	burst("salt", Vector2(clampf(over.x, BOARD_AT.x - 42.0, BOARD_AT.x + 42.0), BOARD_AT.y - 4.0), 0.13)
 	if _hands_ui != null and is_instance_valid(_hands_ui):
 		_hands_ui.call("jolt", Vector2(0, 7))
 	if int(_board["salt"]) == int(current_ticket().get("salt", -1)):
@@ -612,7 +614,7 @@ func portion_timers() -> Array:
 		return []
 	var stage := CORN.stage(t)
 	var limit := CORN.OVER_AT + CORN.MUSH_SPAN * 0.25
-	return [{"point": view_point(POT.get_center() + Vector2(0, 80), 0.02),
+	return [{"point": view_point(POT.get_center() + Vector2(0, 84), 0.02),
 		"stage": stage, "word": ["Boil", "Lift", "Soft"][stage], "fill": t / limit, "zone": CORN.DONE_AT / limit}]
 
 

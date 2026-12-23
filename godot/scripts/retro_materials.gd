@@ -124,6 +124,12 @@ func _on_node_added(n: Node) -> void:
 		_labels_new.append(weakref(n))
 
 
+## Where a thing of a model is by the model: a label's own place, not where it is pulled to
+## for the eye at the moment (_pull_labels; from 15 m it stands 16 cm before its board).
+static func own_place(n: Node3D) -> Vector3:
+	return n.get_meta("own_place", n.position)
+
+
 ## Lettering (Label3D: a sign's name, a lodging's number) is not this look's to redraw,
 ## so it was not pulled: the board it is painted on was, and from some metres off the
 ## board came out over its own letters (playtest 25. 10.: "the cabins' numbers drowned
@@ -182,6 +188,7 @@ func _pull_labels() -> void:
 		var eye := cam.global_position
 		lb.global_position = eye + (at - eye) * (1.0 - LABEL_PULL)
 		rec["last"] = lb.position
+		lb.set_meta("own_place", rec["base"])
 	_labels = keep
 
 

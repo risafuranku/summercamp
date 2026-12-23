@@ -218,65 +218,15 @@ func checklist(_t: Dictionary) -> Array:
 	]
 
 
-## The rail's ticket: no face on this one, the thing caught in the gears instead.
-func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
-	var paper := _paper_tex()
-	if paper != null:
-		c.draw_texture_rect(paper, Rect2(Vector2.ZERO, size), false)
-	else:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.88, 0.76))
-	var f: Font = RETRO_UI.FONT_TEXT
-	c.draw_string(f, Vector2(3, 9), "S-12", HORIZONTAL_ALIGNMENT_LEFT, size.x - 4, 8, Color(0.55, 0.1, 0.08))
-	# (The rail's tickets are 34 tall since 12. 11.: the gear, the bar; its STOP was a word.)
-	var ic: Texture2D = _icons.get(str(t.get("jam", "")), _icons.get("gear"))
-	if ic != null:
-		var sc := minf(1.0, 18.0 / maxf(ic.get_width(), ic.get_height()))
-		var isz := (ic.get_size() * sc).floor()
-		c.draw_texture_rect(ic, Rect2(Vector2(floorf((size.x - isz.x) * 0.5), 12 + floorf((18.0 - isz.y) * 0.5)), isz), false)
-	var band := int(t.get("band", 0))
-	var bar := Rect2(2, size.y - 4, size.x - 4, 3)
-	c.draw_rect(bar, Color(0.1, 0.08, 0.06))
-	if band < 2 or int(_t * 4.0) % 2 == 0:
-		c.draw_rect(Rect2(bar.position, Vector2(ceilf(bar.size.x * clampf(float(t.get("left", 1.0)), 0.0, 1.0)), bar.size.y)), [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)])
-
-
-## The big ticket: the machine's name, what is caught, the three steps, how long the lanes
-## have stood.
+## The machine's slip: no face on this one, its name, what is caught, the three steps, how
+## long the lanes have stood.
 func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
-	var paper := _paper_tex()
-	if paper != null:
-		c.draw_texture_rect(paper, r, false)
-	else:
-		c.draw_rect(r, Color(0.92, 0.88, 0.76))
-	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(r.position.x + 5, r.position.y + 13), "STAVOMAT S-12", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8, 8, Color(0.55, 0.1, 0.08))
-	var ic: Texture2D = _icons.get(str(t.get("jam", "")), null)
-	if ic != null:
-		var sc := minf(2.0, 26.0 / maxf(ic.get_width(), ic.get_height()))
-		var isz := (ic.get_size() * sc).floor()
-		c.draw_texture_rect(ic, Rect2(Vector2(r.end.x - isz.x - 5, r.position.y + 17), isz), false)
-	var band := int(t.get("band", 0))
-	var bar := Rect2(r.position.x + 5, r.position.y + 19, r.size.x - 44, 4)
-	c.draw_rect(bar.grow(1.0), Color(0.1, 0.08, 0.06, 0.9))
-	if band < 2 or int(_t * 4.0) % 2 == 0:
-		c.draw_rect(Rect2(bar.position, Vector2(ceilf(bar.size.x * clampf(float(t.get("left", 1.0)), 0.0, 1.0)), bar.size.y)), [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)])
-	var lines := checklist(t)
-	if _pictured(lines):
-		_draw_checklist_pictures(c, Rect2(r.position.x + 4, r.position.y + CHECK_TOP, r.size.x - 8, r.end.y - r.position.y - CHECK_TOP - 2), lines)
-		return
-	var ink := Color(0.16, 0.12, 0.1)
-	var ok := Color(0.1, 0.45, 0.12)
-	var y := r.position.y + 50
-	for line in lines:
-		var st := str(line.get("state", "todo"))
-		var box := Rect2(r.position.x + 6, y - 7, 7, 7)
-		var col := ok if st == "done" else ink
-		c.draw_rect(box, Color(1, 1, 1, 0.35))
-		c.draw_rect(box, col, false, 1.0)
-		if st == "done":
-			for pxy in [Vector2(1, 3), Vector2(2, 4), Vector2(3, 5), Vector2(4, 4), Vector2(5, 3), Vector2(5, 2), Vector2(6, 1)]:
-				c.draw_rect(Rect2(box.position + pxy, Vector2.ONE), ok)
-		c.draw_string(RETRO_UI.FONT_TEXT, Vector2(r.position.x + 17, y), str(line.get("text", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20, 8, col)
-		y += 13
+	SLIP.paper(c, r)
+	SLIP.picture(c, {"icon": _icons.get(str(t.get("jam", "")), _icons.get("gear"))}, Rect2(r.position + Vector2(6, 9), Vector2(18, 18)))
+	c.draw_string(RETRO_UI.FONT_LABEL, r.position + Vector2(29, 16), "S-12", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34, 8, SLIP.PRINT)
+	SLIP.patience(c, Rect2(r.position.x + 29, r.position.y + 21, r.size.x - 36, 3), clampf(float(t.get("left", 1.0)), 0.0, 1.0), int(t.get("band", 0)), _t)
+	SLIP.perforation(c, r.position + Vector2(4, 31), r.size.x - 8)
+	SLIP.checks(c, Rect2(r.position.x + 4, r.position.y + SLIP.CHECK_TOP, r.size.x - 8, r.size.y - SLIP.CHECK_TOP - 3), checklist(t))
 
 
 # ── what is shown ────────────────────────────────────────────────────────────

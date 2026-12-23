@@ -1,10 +1,34 @@
 {
+ "bag_lining": {
+  "tex": "blanket_check.png",
+  "tint": [
+   1.0,
+   0.7,
+   0.5
+  ]
+ },
  "bar_front": {
   "tex": "bar_front.png",
   "tint": [
    1,
    1,
    1
+  ]
+ },
+ "barrel": {
+  "tex": "skins/barrel_side.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "barrel_flat": {
+  "tex": "",
+  "tint": [
+   0.55,
+   0.06,
+   0.05
   ]
  },
  "black": {
@@ -23,12 +47,68 @@
    1
   ]
  },
+ "board": {
+  "tex": "veneer_dark.png",
+  "tint": [
+   1.3,
+   1.2,
+   1.0
+  ]
+ },
+ "board_edge": {
+  "tex": "skins/board_top.png",
+  "tint": [
+   0.62,
+   0.5,
+   0.42
+  ]
+ },
+ "board_top": {
+  "tex": "skins/board_top.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
  "boat_seat": {
   "tex": "planks_grey.png",
   "tint": [
    0.86,
    0.72,
    0.54
+  ]
+ },
+ "booth_dark": {
+  "tex": "planks_grey.png",
+  "tint": [
+   0.52,
+   0.41,
+   0.31
+  ]
+ },
+ "booth_front": {
+  "tex": "skins/booth_front.png",
+  "tint": [
+   1.1,
+   1.1,
+   1.1
+  ]
+ },
+ "booth_top": {
+  "tex": "planks_grey.png",
+  "tint": [
+   0.98,
+   0.72,
+   0.46
+  ]
+ },
+ "booth_wood": {
+  "tex": "planks_grey.png",
+  "tint": [
+   0.84,
+   0.64,
+   0.44
   ]
  },
  "bottle_brown": {
@@ -48,11 +128,19 @@
   ]
  },
  "brass": {
-  "tex": "galvanized.png",
+  "tex": "steel_brushed.png",
   "tint": [
-   0.85,
-   0.66,
-   0.3
+   0.86,
+   0.64,
+   0.28
+  ]
+ },
+ "brush_hair": {
+  "tex": "skins/brush_hair.png",
+  "tint": [
+   1,
+   1,
+   1
   ]
  },
  "bulb": {
@@ -61,6 +149,14 @@
    1.0,
    0.92,
    0.7
+  ]
+ },
+ "butter": {
+  "tex": "skins/butter.png",
+  "tint": [
+   1.08,
+   1.04,
+   0.9
   ]
  },
  "button_red": {
@@ -79,6 +175,22 @@
    0.42
   ]
  },
+ "canvas_cream": {
+  "tex": "skins/canvas_cream.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "canvas_red": {
+  "tex": "skins/canvas_red.png",
+  "tint": [
+   1.08,
+   1.0,
+   1.0
+  ]
+ },
  "cardboard": {
   "tex": "cardboard.png",
   "tint": [
@@ -87,12 +199,94 @@
    1
   ]
  },
- "chrome": {
-  "tex": "galvanized.png",
+ "cash": {
+  "tex": "skins/cash_steel.png",
+  "tint": [
+   1.5,
+   1.55,
+   1.65
+  ]
+ },
+ "cash_in": {
+  "tex": "skins/cash_steel.png",
   "tint": [
    0.9,
+   0.9,
+   0.95
+  ]
+ },
+ "chrome": {
+  "tex": "steel_brushed.png",
+  "tint": [
+   0.84,
+   0.87,
+   0.92
+  ]
+ },
+ "clear": {
+  "tex": "",
+  "tint": [
+   0.86,
    0.92,
    0.95
+  ],
+  "alpha": 0.32
+ },
+ "clear_edge": {
+  "tex": "",
+  "tint": [
+   0.92,
+   0.95,
+   0.96
+  ],
+  "alpha": 0.7
+ },
+ "cob_boiled": {
+  "tex": "skins/cob_boiled.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "cob_buttered": {
+  "tex": "skins/cob_buttered.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "cob_husk": {
+  "tex": "skins/cob_husk.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "cob_mushy": {
+  "tex": "skins/cob_mushy.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "cob_napkin": {
+  "tex": "skins/cob_napkin.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "cob_raw": {
+  "tex": "skins/cob_raw.png",
+  "tint": [
+   1,
+   1,
+   1
   ]
  },
  "crate": {
@@ -103,12 +297,36 @@
    1
   ]
  },
+ "crate_dark": {
+  "tex": "planks_grey.png",
+  "tint": [
+   0.6,
+   0.5,
+   0.38
+  ]
+ },
+ "crate_wood": {
+  "tex": "planks_grey.png",
+  "tint": [
+   1.12,
+   0.94,
+   0.7
+  ]
+ },
  "curtain": {
   "tex": "curtain_floral.png",
   "tint": [
    1,
    1,
    1
+  ]
+ },
+ "dial": {
+  "tex": "",
+  "tint": [
+   0.9,
+   0.8,
+   0.5
   ]
  },
  "enamel": {
@@ -127,6 +345,15 @@
    0.7
   ]
  },
+ "flame": {
+  "tex": "",
+  "tint": [
+   0.3,
+   0.55,
+   1.0
+  ],
+  "glow": 1.6
+ },
  "formica": {
   "tex": "formica.png",
   "tint": [
@@ -141,6 +368,22 @@
    1,
    1,
    1
+  ]
+ },
+ "gas_foot": {
+  "tex": "skins/gas_side.png",
+  "tint": [
+   0.82,
+   0.8,
+   0.8
+  ]
+ },
+ "gas_side": {
+  "tex": "skins/gas_side.png",
+  "tint": [
+   1.12,
+   1.12,
+   1.12
   ]
  },
  "gingham": {
@@ -167,6 +410,38 @@
    0.4
   ]
  },
+ "gold": {
+  "tex": "skins/coin_gold.png",
+  "tint": [
+   1.6,
+   1.45,
+   1.1
+  ]
+ },
+ "grille": {
+  "tex": "blanket_check.png",
+  "tint": [
+   0.6,
+   0.5,
+   0.35
+  ]
+ },
+ "handle": {
+  "tex": "knotty_pine.png",
+  "tint": [
+   0.86,
+   0.72,
+   0.6
+  ]
+ },
+ "hose": {
+  "tex": "",
+  "tint": [
+   0.52,
+   0.2,
+   0.08
+  ]
+ },
  "hull": {
   "tex": "planks_red.png",
   "tint": [
@@ -183,6 +458,22 @@
    0.75
   ]
  },
+ "iron": {
+  "tex": "skins/cash_steel.png",
+  "tint": [
+   0.9,
+   0.9,
+   0.95
+  ]
+ },
+ "keytag": {
+  "tex": "",
+  "tint": [
+   0.7,
+   0.2,
+   0.15
+  ]
+ },
  "label": {
   "tex": "",
   "tint": [
@@ -191,12 +482,44 @@
    0.6
   ]
  },
+ "lantern_glass": {
+  "tex": "",
+  "tint": [
+   0.9,
+   0.8,
+   0.55
+  ]
+ },
  "lcd": {
   "tex": "",
   "tint": [
    0.36,
    0.44,
    0.3
+  ]
+ },
+ "limo": {
+  "tex": "skins/bottle_side.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "limo_red": {
+  "tex": "",
+  "tint": [
+   0.72,
+   0.05,
+   0.05
+  ]
+ },
+ "line": {
+  "tex": "",
+  "tint": [
+   0.1,
+   0.42,
+   0.14
   ]
  },
  "mattress": {
@@ -209,6 +532,30 @@
  },
  "metal_green": {
   "tex": "metal_green.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "napkin": {
+  "tex": "skins/napkin.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "napkin_edge": {
+  "tex": "skins/napkin_edge.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "note": {
+  "tex": "skins/note.png",
   "tint": [
    1,
    1,
@@ -236,6 +583,22 @@
   "tint": [
    0.62,
    0.46,
+   0.32
+  ]
+ },
+ "oilcloth": {
+  "tex": "gingham.png",
+  "tint": [
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "pack_flap": {
+  "tex": "tarp_canvas.png",
+  "tint": [
+   0.45,
+   0.5,
    0.32
   ]
  },
@@ -287,6 +650,22 @@
    1
   ]
  },
+ "pot_in": {
+  "tex": "skins/pot_in.png",
+  "tint": [
+   1.1,
+   1.1,
+   1.12
+  ]
+ },
+ "pot_side": {
+  "tex": "skins/pot_side.png",
+  "tint": [
+   1.35,
+   1.35,
+   1.35
+  ]
+ },
  "pub_wood": {
   "tex": "pub_panel.png",
   "tint": [
@@ -311,6 +690,30 @@
    0.4
   ]
  },
+ "salt_glass": {
+  "tex": "skins/salt_glass.png",
+  "tint": [
+   1.05,
+   1.05,
+   1.05
+  ]
+ },
+ "salt_thread": {
+  "tex": "skins/salt_thread.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ "salt_top": {
+  "tex": "skins/salt_top.png",
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
  "screen": {
   "tex": "",
   "tint": [
@@ -327,12 +730,108 @@
    0.3
   ]
  },
+ "shade": {
+  "tex": "mattress.png",
+  "tint": [
+   1.0,
+   0.85,
+   0.6
+  ]
+ },
+ "silk": {
+  "tex": "",
+  "tint": [
+   0.6,
+   0.33,
+   0.14
+  ]
+ },
+ "silver": {
+  "tex": "skins/coin_silver.png",
+  "tint": [
+   1.7,
+   1.7,
+   1.7
+  ]
+ },
  "steel": {
   "tex": "steel_kitchen.png",
   "tint": [
    1,
    1,
    1
+  ]
+ },
+ "stool_seat": {
+  "tex": "",
+  "tint": [
+   0.45,
+   0.12,
+   0.1
+  ]
+ },
+ "strap": {
+  "tex": "",
+  "tint": [
+   0.25,
+   0.2,
+   0.12
+  ]
+ },
+ "straw_red": {
+  "tex": "",
+  "tint": [
+   0.78,
+   0.1,
+   0.09
+  ]
+ },
+ "tap": {
+  "tex": "",
+  "tint": [
+   0.7,
+   0.1,
+   0.08
+  ]
+ },
+ "tap.001": {
+  "tex": "",
+  "tint": [
+   0.1,
+   0.2,
+   0.7
+  ]
+ },
+ "tap_handle": {
+  "tex": "",
+  "tint": [
+   0.9,
+   0.85,
+   0.75
+  ]
+ },
+ "tape": {
+  "tex": "",
+  "tint": [
+   0.75,
+   0.6,
+   0.35
+  ]
+ },
+ "tea": {
+  "tex": "",
+  "tint": [
+   0.5,
+   0.11,
+   0.03
+  ]
+ },
+ "tin": {
+  "tex": "steel_kitchen.png",
+  "tint": [
+   1.05,
+   1.05,
+   1.05
   ]
  },
  "velvet": {
@@ -349,6 +848,39 @@
    1,
    1,
    1
+  ]
+ },
+ "water": {
+  "tex": "skins/water.png",
+  "tint": [
+   1.05,
+   1.1,
+   1.08
+  ],
+  "alpha": 0.6
+ },
+ "white_plastic": {
+  "tex": "enamel_white.png",
+  "tint": [
+   0.96,
+   0.97,
+   1.0
+  ]
+ },
+ "zinc": {
+  "tex": "steel_kitchen.png",
+  "tint": [
+   1.02,
+   1.06,
+   1.1
+  ]
+ },
+ "zinc_in": {
+  "tex": "steel_kitchen.png",
+  "tint": [
+   0.66,
+   0.69,
+   0.72
   ]
  }
 }

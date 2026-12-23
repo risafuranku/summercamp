@@ -33,7 +33,7 @@ func _ready() -> void:
 	var st = CoreRoot.get_state()
 	st.grid.init_dimensions(28, 28, 4.0)
 	st.grid.cells.clear()
-	st.sites = {}
+
 	st.money = 100000
 	CoreRoot.builder_authority._connect_event_bus()
 	EventBus.PlotBought.connect(func(side: String, cost: int) -> void: _bought.append([side, cost]))

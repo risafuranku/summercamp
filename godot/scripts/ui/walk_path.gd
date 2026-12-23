@@ -63,27 +63,46 @@ class Hand extends RefCounted:
 		phase = dist
 
 
+## The way through `keys`: the head's turns the short way round (rot), and up to each key the
+## metres walked (walked) and what it cost (cum): a leg its length, turning on the spot a
+## little too.
+static func _legs(keys: Array) -> Dictionary:
+	var pos: Array[Vector3] = []
+	var rot: Array[Vector3] = []
+	var cum: Array[float] = [0.0]
+	var walked: Array[float] = [0.0]
+	for k in keys:
+		var r: Vector3 = k["rot"]
+		if not rot.is_empty():
+			r.y = rot[-1].y + wrapf(r.y - rot[-1].y, -PI, PI)
+			var d: float = pos[-1].distance_to(k["pos"])
+			cum.append(cum[-1] + d + (absf(r.y - rot[-1].y) + absf(r.x - rot[-1].x)) * 0.3)
+			walked.append(walked[-1] + d)
+		pos.append(k["pos"])
+		rot.append(r)
+	return {"pos": pos, "rot": rot, "cum": cum, "walked": walked}
+
+
+static func cost(keys: Array) -> float:
+	return _legs(keys)["cum"][-1]
+
+
+## How far into the walk's time (0..1) key `i` is passed.
+static func reached(keys: Array, i: int, into := false) -> float:
+	var cum: Array[float] = _legs(keys)["cum"]
+	var k := clampf(cum[i] / maxf(cum[-1], 0.001), 0.0, 1.0)
+	return acos(1.0 - k) * 2.0 / PI if into else acos(1.0 - 2.0 * k) / PI
+
+
 ## `into`: the walk goes on into another one (a room's walk out, the camp's after it): it sets
 ## off easing in and ends still under way, at its pace, its steps still going; `hand` (a
 ## Hand) is told every frame how fast it goes and how far its steps are.
 static func play(host: Node, camera: Camera3D, keys: Array, duration: float, gait: Dictionary = WALK, into := false, hand: Hand = null) -> Tween:
-	var pos: Array[Vector3] = []
-	var rot: Array[Vector3] = []
-	for k in keys:
-		pos.append(k["pos"])
-		var r: Vector3 = k["rot"]
-		# The yaw the short way round from the one before.
-		if not rot.is_empty():
-			r.y = rot[-1].y + wrapf(r.y - rot[-1].y, -PI, PI)
-		rot.append(r)
-	# Each leg costs its length, and turning on the spot costs a little too.
-	var cum: Array[float] = [0.0]
-	var walked: Array[float] = [0.0]
-	for i in range(1, pos.size()):
-		var d := pos[i].distance_to(pos[i - 1])
-		var turn := absf(rot[i].y - rot[i - 1].y) + absf(rot[i].x - rot[i - 1].x)
-		cum.append(cum[-1] + d + turn * 0.3)
-		walked.append(walked[-1] + d)
+	var legs := _legs(keys)
+	var pos: Array[Vector3] = legs["pos"]
+	var rot: Array[Vector3] = legs["rot"]
+	var cum: Array[float] = legs["cum"]
+	var walked: Array[float] = legs["walked"]
 	var total: float = maxf(cum[-1], 0.001)
 	var apply := func(u: float) -> void:
 		if not is_instance_valid(camera):

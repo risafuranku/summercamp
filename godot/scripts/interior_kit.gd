@@ -152,8 +152,13 @@ static func cutout(parent: Node3D, tex: String, size: Vector2, pos: Vector3, yaw
 	return mi
 
 
-## Instance a Blender prop at `pos` in `parent`, turned `yaw_deg` about Y.
-static func prop(parent: Node3D, prop_name: String, pos: Vector3, yaw_deg: float = 0.0, scale: float = 1.0) -> Node3D:
+## What hangs, floats or is held: nothing it stands on, so no shade under it (contact()).
+const NO_SHADE := ["mirror_frame", "wall_lamp", "coat_hooks", "wall_shelf", "key_board", "curtain_heavy", "rowboat", "rowboat_oar", "slop_lid"]
+
+
+## Instance a Blender prop at `pos` in `parent`, turned `yaw_deg` about Y, with its shade on
+## what it stands on (`shade` false: it is held, or its shade is not its own).
+static func prop(parent: Node3D, prop_name: String, pos: Vector3, yaw_deg: float = 0.0, scale: float = 1.0, shade := true) -> Node3D:
 	var scn: PackedScene = _scenes.get(prop_name)
 	if scn == null:
 		var path := MODELS + prop_name + ".glb"
@@ -169,8 +174,107 @@ static func prop(parent: Node3D, prop_name: String, pos: Vector3, yaw_deg: float
 	if scale != 1.0:
 		n.scale = Vector3.ONE * scale
 	_skin(n)
+	if shade and not prop_name in NO_SHADE:
+		var foot := box_of(n)
+		if foot.size.x > 0.02 and foot.size.z > 0.02:
+			contact(n, Vector2(foot.size.x, foot.size.z), foot.get_center() * Vector3(1, 0, 1), clampf(foot.size.y * 0.35, 0.012, 0.11))
 	parent.add_child(n)
 	return n
+
+
+## The soft shade under a prop shown (it stands) or not (it is lifted, tipped).
+static func shade_of(n: Node3D, on: bool) -> void:
+	for c in n.get_children():
+		if c.has_meta("shade"):
+			(c as Node3D).visible = on
+
+
+## The box round a thing's meshes, in its own space (kept with it: they do not change).
+static func box_of(n: Node3D) -> AABB:
+	if n.has_meta("box"):
+		return n.get_meta("box")
+	var out := AABB()
+	var first := true
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.mesh == null or mi.has_meta("shade"):
+			continue
+		var at := Transform3D.IDENTITY
+		var up: Node = mi
+		while up != null and up != n:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		var b := at * mi.mesh.get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	n.set_meta("box", out)
+	return out
+
+
+static var _shades: Dictionary = {}
+static var _shade_mat: StandardMaterial3D
+
+
+## The soft shade under a thing standing on something: dark under the whole of its foot
+## (`size`), gone `soft` metres past it. Nothing in the rooms casts a shadow of its own, and
+## without it everything hung in the air.
+static func contact(parent: Node3D, size: Vector2, at: Vector3, soft := 0.05, dark := 0.62) -> MeshInstance3D:
+	var key := "%d|%d|%d|%d" % [roundi(size.x * 200.0), roundi(size.y * 200.0), roundi(soft * 500.0), roundi(dark * 50.0)]
+	if not _shades.has(key):
+		_shades[key] = _shade_mesh(size, soft, dark)
+	if _shade_mat == null:
+		_shade_mat = _base(Color(1, 1, 1))
+		_shade_mat.vertex_color_use_as_albedo = true
+		_shade_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_shade_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shade_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "Shade"
+	mi.mesh = _shades[key]
+	mi.material_override = _shade_mat
+	mi.position = at + Vector3(0, 0.003, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("shade", true)
+	# (Over a table top the retro look pulls to the eye.)
+	mi.set_meta("retro_pull", 0.011)
+	parent.add_child(mi)
+	return mi
+
+
+## A rounded rectangle lying flat, its darkness in its vertices: `dark` inside, none outside.
+static func _shade_mesh(size: Vector2, soft: float, dark: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := size * 0.5
+	var inset := minf(soft * 0.6, minf(half.x, half.y) * 0.7)
+	var ring := func(grow: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		var r := maxf(0.0, inset + grow)
+		for c in 4:
+			var corner := Vector2(half.x - inset, half.y - inset) * Vector2([1, -1, -1, 1][c], [1, 1, -1, -1][c])
+			for k in 4:
+				var a := PI * 0.5 * (float(c) + float(k) / 3.0)
+				out.append(Vector3(corner.x + cos(a) * r, 0.0, corner.y + sin(a) * r))
+		return out
+	var rings: Array = [ring.call(-inset * 0.5), ring.call(soft * 0.35), ring.call(soft)]
+	var alpha := [dark, dark * 0.42, 0.0]
+	var tri := func(a: Vector3, ca: float, b: Vector3, cb: float, c: Vector3, cc: float) -> void:
+		for v in [[a, ca], [b, cb], [c, cc]]:
+			st.set_color(Color(0, 0, 0, v[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v[0])
+	var inner: PackedVector3Array = rings[0]
+	var n := inner.size()
+	for i in n:
+		tri.call(Vector3.ZERO, dark, inner[i], dark, inner[(i + 1) % n], dark)
+	for k in 2:
+		var p: PackedVector3Array = rings[k]
+		var q: PackedVector3Array = rings[k + 1]
+		for i in n:
+			var j := (i + 1) % n
+			tri.call(p[i], alpha[k], q[i], alpha[k + 1], q[j], alpha[k + 1])
+			tri.call(p[i], alpha[k], q[j], alpha[k + 1], p[j], alpha[k])
+	return st.commit()
 
 
 ## Put the shared camp materials on a prop's surfaces (by the material names Blender gave).
@@ -199,10 +303,15 @@ static func _prop_material(mat_name: String) -> StandardMaterial3D:
 	var tex := str(entry.get("tex", ""))
 	if tex != "" and ResourceLoader.exists(TEX + tex):
 		m.albedo_texture = load(TEX + tex)
-	if mat_name in ["bulb", "glow"]:
+	# (The shade baked into its corners: propkit.bake.)
+	m.vertex_color_use_as_albedo = true
+	if entry.has("alpha"):
+		m.albedo_color.a = float(entry["alpha"])
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if mat_name in ["bulb", "glow"] or entry.has("glow"):
 		m.emission_enabled = true
 		m.emission = m.albedo_color
-		m.emission_energy_multiplier = 1.5
+		m.emission_energy_multiplier = float(entry.get("glow", 1.5))
 	_prop_mats[mat_name] = m
 	return m
 

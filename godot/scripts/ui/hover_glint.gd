@@ -13,10 +13,18 @@ const SHADER := preload("res://materials/hover_glint.gdshader")
 const GLINT_TEX := "res://assets/textury/ui/hover_glint.png"
 
 static var _mat: ShaderMaterial
+static var _soft_mat: ShaderMaterial
 ## The sprites' copies, by picture and turn.
 static var _sprite_mats: Dictionary = {}
 
 var _meshes: Array = []
+## The next step of the work breathing on its thing (station3d.show_hint): warmer, hardly
+## sparkling.
+var soft := false
+
+
+func _init(softly := false) -> void:
+	soft = softly
 
 
 ## Let the renderer prepare the shared highlight while the office loads.
@@ -44,6 +52,15 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
+static func soft_material() -> ShaderMaterial:
+	if _soft_mat == null:
+		_soft_mat = material().duplicate() as ShaderMaterial
+		_soft_mat.set_shader_parameter("tint", Color(1.0, 0.72, 0.3, 1.0))
+		_soft_mat.set_shader_parameter("wash", 0.26)
+		_soft_mat.set_shader_parameter("sparkle", 0.3)
+	return _soft_mat
+
+
 ## Puts the glint on these meshes (MeshInstance3D or nodes holding them) and takes it
 ## off whatever had it before.
 func show_on(nodes: Array) -> void:
@@ -53,10 +70,10 @@ func show_on(nodes: Array) -> void:
 	if meshes == _meshes:
 		return
 	for m in _meshes:
-		if is_instance_valid(m) and ((m as MeshInstance3D).material_overlay == _mat or _sprite_mats.values().has((m as MeshInstance3D).material_overlay)):
+		if is_instance_valid(m) and ((m as MeshInstance3D).material_overlay == (_soft_mat if soft else _mat) or _sprite_mats.values().has((m as MeshInstance3D).material_overlay)):
 			(m as MeshInstance3D).material_overlay = null
 	_meshes = meshes
-	var mat := material()
+	var mat := soft_material() if soft else material()
 	for m in _meshes:
 		(m as MeshInstance3D).material_overlay = _for_mesh(m as MeshInstance3D, mat)
 
@@ -94,7 +111,7 @@ func clear() -> void:
 static func _collect(n, out: Array) -> void:
 	if n == null or not is_instance_valid(n):
 		return
-	if n is MeshInstance3D:
+	if n is MeshInstance3D and not (n as Node).has_meta("shade"):
 		out.append(n)
 	for c in (n as Node).get_children():
 		_collect(c, out)

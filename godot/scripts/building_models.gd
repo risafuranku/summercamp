@@ -2255,64 +2255,46 @@ func _camp(file: String, tint: Color, uv := Vector3.ONE) -> StandardMaterial3D:
 ## A camp texture if it has been generated, else the PSX category (redneck set).
 # ── the corn stand: a plank booth, a striped awning, the pot steaming ─────────
 
-## Repeats of camp/awning_stripes.png per two metres (its stripes about a sixth of the stand).
-const AWNING_UV := 1.2
-## Where camp/corn_stand.png's counter front starts (under the painted counter top).
-const STAND_FRONT_V := 0.52
 const STAND_LAYOUT = preload("res://scripts/corn/stand_layout.gd")
+const KIT = preload("res://scripts/interior_kit.gd")
+## The awning's stripes (tools/blender/props_camp.py): how many, how wide they are together.
+const AWNING_STRIPES := 12
+const AWNING_WIDE := 2.66
 
 
-func _corn_stand(r: Node3D, w: float, _d: float) -> Dictionary:
-	var bw := minf(w * 0.8, 2.6)
-	var depth := 1.3
-	var h := 1.05
-	var planks := _camp_or("planks_grey.png", Color(0.95, 0.86, 0.5), "wood", Vector3(1.0, 1.0, 1.0))
-	# The counter, its painted front (Grok) to the camp.
-	_box(r, "Counter", Vector3(bw, h, depth), Vector3(0, h * 0.5, 0), planks)
-	if ResourceLoader.exists(CAMP + "corn_stand.png"):
-		# Only the picture's painted counter front (the cob on the boards, its lower half):
-		# the whole picture stood two metres tall at the front, an opaque board with a painted
-		# pot over the real one and the seller (playtest 25. 10.).
-		var fm := _face_mat("corn_stand.png")
-		fm.uv1_offset = Vector3(0.0, STAND_FRONT_V, 0.0)
-		fm.uv1_scale = Vector3(1.0, 1.0 - STAND_FRONT_V, 1.0)
-		_quad(r, "StandFront", Vector2(bw, h), Vector3(0, h * 0.5, depth * 0.5 + 0.012), 0.0, fm)
-	_box(r, "CounterTop", Vector3(bw + 0.1, 0.06, depth + 0.1), Vector3(0, h + 0.03, 0), _wood())
-	# Four posts and the awning in red and white stripes.
-	for x: float in [-bw * 0.5 + 0.05, bw * 0.5 - 0.05]:
-		for z: float in [-depth * 0.5 + 0.05, depth * 0.5 - 0.05]:
-			var post := _box(r, "Post", Vector3(0.07, 2.3, 0.07), Vector3(x, 1.15, z), _wood())
-			if z < 0.0:
-				post.layers = STAND_LAYOUT.BACK_LAYER
-	# The awning: striped canvas (Grok, camp/awning_stripes.png) and its scalloped fringe
-	# along the front, one tongue a flap (camp/awning_fringe.png: a red and a cream one).
-	var stripes := 6
-	var canvas := _camp_or("awning_stripes.png", Color(0.82, 0.12, 0.1), "fabric", Vector3(AWNING_UV, 1.0, AWNING_UV))
-	var awning := _box(r, "Awning", Vector3(bw, 0.04, depth + 0.6), Vector3(0, 2.32, 0.15), canvas)
-	awning.rotation.x = 0.2
-	var fringe_path := CAMP + "awning_fringe.png"
-	for i in stripes:
-		var mat: Material = _flat(Color(0.82, 0.12, 0.1) if i % 2 == 0 else Color(0.94, 0.92, 0.86))
-		if ResourceLoader.exists(fringe_path):
-			var fm := _cut_face(fringe_path)
-			fm.uv1_scale = Vector3(0.5, 1.0, 1.0)
-			fm.uv1_offset = Vector3(0.5 * (i % 2), 0.0, 0.0)
-			mat = fm
-		var flap := _quad(r, "AwningFlap%d" % i, Vector2(bw / float(stripes), 0.26), Vector3(-bw * 0.5 + bw / float(stripes) * (i + 0.5), 2.1, depth * 0.5 + 0.46), 0.0, mat)
-		flap.name = "AwningFlap%d" % i
-	# Behind the counter: the pot on its gas ring, a gas bottle, a crate of cobs.
-	_cyl(r, "Pot", 0.28, 0.42, Vector3(-bw * 0.22, h + 0.27, -0.25), _metal())
-	_cyl(r, "Ring", 0.2, 0.06, Vector3(-bw * 0.22, h + 0.06, -0.25), _camp_or("steel_kitchen.png", Color(0.32, 0.32, 0.34), "metal"))
-	# The gas bottle: its render on two crossed cards.
-	if ResourceLoader.exists(CAMP + "gas_bottle.png"):
-		for yaw in [0.0, PI * 0.5]:
-			_quad(r, "Gas", Vector2(0.34, 0.62), Vector3(bw * 0.5 - 0.25, 0.31, -depth * 0.5 - 0.15), yaw, _cut_face(CAMP + "gas_bottle.png"))
-	if ResourceLoader.exists("res://assets/textury/town/corn_crate.png"):
-		var crate := _quad(r, "CornCrate", Vector2(0.62, 0.48), Vector3(bw * 0.25, h + 0.25, -0.35), 0.0, _cut_face("res://assets/textury/town/corn_crate.png"))
-		crate.name = "CornCrate"
-	r.set_meta("steam_at", Vector3(-bw * 0.22, h + 0.55, -0.25))
+## The booth in models (Richard 23. 12.: „udělej z placatých předmětů 3D předměty“; its parts
+## in tools/blender/props_camp.py): the counter with its painted front, the boards of its top,
+## the timbers, the canvas, its scalloped fringe a flap a stripe. What stands on the counter
+## (the pot, the crate) is the stations' (corn_stand_life.gd, stand_layout.dress), the same
+## before the first of them is made.
+func _corn_stand(r: Node3D, _w: float, _d: float) -> Dictionary:
+	KIT.prop(r, "booth_counter", Vector3.ZERO)
+	KIT.prop(r, "booth_top", Vector3(0, STAND_LAYOUT.TOP - STAND_LAYOUT.BOARDS, 0), 0.0, 1.0, false)
+	KIT.prop(r, "booth_frame", Vector3.ZERO, 0.0, 1.0, false)
+	var back := KIT.prop(r, "booth_posts", Vector3.ZERO, 0.0, 1.0, false)
+	for c in back.find_children("*", "VisualInstance3D", true, false):
+		(c as VisualInstance3D).layers = STAND_LAYOUT.BACK_LAYER
+	KIT.prop(r, "booth_awning", Vector3.ZERO, 0.0, 1.0, false)
+	# The fringe along the front (camp/awning_fringe.png: a red tongue and a cream one),
+	# stirring in the wind (corn_stand_life.gd).
+	var wide := AWNING_WIDE / float(AWNING_STRIPES)
+	for i in AWNING_STRIPES:
+		var fm := _cut_face(CAMP + "awning_fringe.png")
+		fm.uv1_scale = Vector3(0.5, 1.0, 1.0)
+		fm.uv1_offset = Vector3(0.5 * (i % 2), 0.0, 0.0)
+		var hinge := Node3D.new()
+		hinge.name = "AwningFlap%d" % i
+		hinge.position = Vector3(-AWNING_WIDE * 0.5 + wide * (i + 0.5), 2.138, 1.082)
+		r.add_child(hinge)
+		_quad(hinge, "Flap", Vector2(wide, 0.24), Vector3(0, -0.12, 0), 0.0, fm)
+	# Under the counter, at the cook's feet.
+	KIT.prop(r, "gas_bottle", Vector3(-0.42, 0.1, -0.28), 160.0)
+	KIT.prop(r, "stand_crate", Vector3(0.72, 0.1, -0.3), 84.0)
+	KIT.prop(r, "stand_bucket", Vector3(0.46, 0.51, -0.34), 20.0)
+	STAND_LAYOUT.show_wares(r)
+	r.set_meta("steam_at", STAND_LAYOUT.POT_AT + Vector3(0, 0.24, 0))
 	_use_script(r, "res://scripts/business/corn_stand_life.gd")
-	return {"size": Vector3(bw, 2.4, depth), "target": Vector3(0, 1.0, depth * 0.5 + 0.2)}
+	return {"size": Vector3(2.7, 2.5, 1.42), "target": Vector3(0, 1.0, 0.85)}
 
 
 # ── the Jednota (agent C, 20. 10.; iso_jednota): a 1970s village self-service grocery ───

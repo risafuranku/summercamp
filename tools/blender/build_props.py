@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import propkit as K  # noqa: E402
 import props_more  # noqa: E402
 import props_room  # noqa: E402
+import props_stand  # noqa: E402
+import props_camp  # noqa: E402
 
 TAU = math.tau
 
@@ -21,6 +23,8 @@ def M():
     m = _base_materials()
     props_more.extend(m)
     props_room.extend(m)
+    props_stand.extend(m)
+    props_camp.extend(m)
     return m
 
 
@@ -32,7 +36,7 @@ def _base_materials():
         "enamel": K.mat("enamel", "enamel_white.png", texel=0.45),
         "enamel_blue": K.mat("enamel_blue", "enamel_white.png", (0.25, 0.35, 0.7), texel=0.45),
         "porcelain": K.mat("porcelain", "porcelain.png", texel=0.5),
-        "chrome": K.mat("chrome", "galvanized.png", (0.9, 0.92, 0.95), texel=0.3),
+        "chrome": K.mat("chrome", "steel_brushed.png", (0.84, 0.87, 0.92), texel=0.3),
         "galv": K.mat("galv", "galvanized.png", texel=0.6),
         "mattress": K.mat("mattress", "mattress.png", texel=0.9),
         "blanket": K.mat("blanket", "blanket_grey.png", texel=0.8),
@@ -43,7 +47,7 @@ def _base_materials():
         "metal_green": K.mat("metal_green", "metal_green.png", texel=0.8),
         "curtain": K.mat("curtain", "curtain_floral.png", texel=0.9),
         "bulb": K.mat("bulb", None, (1.0, 0.92, 0.7)),
-        "brass": K.mat("brass", "galvanized.png", (0.85, 0.66, 0.3), texel=0.3),
+        "brass": K.mat("brass", "steel_brushed.png", (0.86, 0.64, 0.28), texel=0.3),
     }
 
 
@@ -223,6 +227,10 @@ PROPS = {
 }
 PROPS.update(props_more.PROPS)
 PROPS.update(props_room.PROPS)
+PROPS.update(props_stand.PROPS)
+PROPS.update(props_camp.PROPS)
+# What is carried or hangs: no floor under it in its baked shade (propkit.bake).
+LOOSE = set(props_stand.LOOSE) | set(props_camp.LOOSE) | {"wall_lamp", "mirror_frame", "wall_shelf", "coat_hooks", "key_board", "curtain_heavy", "rowboat_oar"}
 
 
 def main():
@@ -234,6 +242,7 @@ def main():
         if only and name not in only:
             continue
         obj = K.join(name, fn(m))
+        K.bake(obj, floor=name not in LOOSE)
         K.export(obj, name + ".glb")
         obj.hide_set(True)
         done.append(name)

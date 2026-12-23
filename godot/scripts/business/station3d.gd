@@ -17,7 +17,7 @@ extends Node3D
 ## your gloved hand stays Duke 3D, frame by frame). The pointer is cast through the
 ## camera onto the surface; what can be used glints under it and the gloved finger points;
 ## a press, a hold, a drag and a release go to the station. Over it hangs the order rail
-## (ticket_rail.gd, in the room's pixel, in front of the camera), and under the room the
+## (ticket_rail.gd, drawn by the frame), and under the room the
 ## frame (station_hud.gd): the sentence of what a click would do, the bar with BACK and the
 ## room's other stations, the ticket you picked, big.
 ##
@@ -65,6 +65,8 @@ const RETRO_UI := preload("res://scripts/ui/retro_ui.gd")
 const RULES_BIZ := preload("res://core/systems/business_rules.gd")
 const HOVER_GLINT := preload("res://scripts/ui/hover_glint.gd")
 const SPRITE_GLINT := preload("res://scripts/business/sprite_glint.gdshader")
+const BODIES := preload("res://scripts/business/station_bodies.gd")
+const KIT := preload("res://scripts/interior_kit.gd")
 const GRIP := preload("res://scripts/business/station_grip.gd")
 const BITS := preload("res://scripts/business/station_bits.gd")
 const GLINT_TEX := "res://assets/textury/ui/hover_glint.png"
@@ -74,7 +76,6 @@ const DESIGN := Vector2(640.0, 360.0)
 const STEP := 1.0 / 12.0
 ## The camera's way to the station and back (smooth, eased).
 const CAM_SEC := 0.34
-const FACES := preload("res://scripts/business/guest_face.gd")
 const LOOK := preload("res://scripts/interior_look.gd")
 ## Looking about from the station (the user, 21. 10.: "look round with the mouse as in the
 ## rooms, not a locked camera: from the corn stand round the camp, say"): the pointer past a
@@ -84,6 +85,9 @@ const LOOK := preload("res://scripts/interior_look.gd")
 ## you put it (Richard 24. 11., the corn stand: „něco mi pak tahá pohled dolu. nech pohled
 ## volný!“: its peek, up while W was held and back down to the work after, went).
 const LOOK_YAW := 170.0
+## W goes this far over the horizon from any station, S to this far under it (degrees).
+const LOOK_OVER := 14.0
+const LOOK_FEET := 78.0
 ## The stick's dead middle at a station: the work fills the picture.
 const LOOK_DEAD := 0.5
 ## How much of the screen's height the frame's bar takes (station_hud BAR_H of its H).
@@ -160,7 +164,7 @@ const HAND_PICK := "res://assets/sfx/inventory/pick.mp3"
 const HAND_TAP := "res://assets/sfx/bistro/tick.mp3"
 static var _silent_seen: Dictionary = {}
 var _pops: Array = []
-var _rail: Node3D
+var _rail: Node
 ## The tickets on the rail last time (a new one clips on with a ding).
 var _rail_seen: Dictionary = {}
 ## Your gloved hand with the station's tool in it (station_hands.gd), while you are at it.
@@ -348,6 +352,7 @@ func _coop_dress(s: Sprite3D, d: Dictionary) -> void:
 	s.region_enabled = d.has("rg")
 	if d.has("rg"):
 		s.region_rect = d["rg"]
+	BODIES.follow(s)
 
 
 ## A sprite's picture by its key ("path|metres", sprite()'s meta); a station with pictures of
@@ -674,7 +679,28 @@ func sprite(path: String, metres: float, flat := true, parent: Node3D = null) ->
 		s.pixel_size = metres / float(maxi(tex.get_width(), tex.get_height()))
 	s.set_meta("tex_key", "%s|%s" % [path, metres])
 	(parent if parent != null else self).add_child(s)
+	BODIES.dress(s, path, metres)
 	return s
+
+
+## A sprite held by its foot instead of its middle: it stands where it is put.
+func on_foot(s: Sprite3D) -> void:
+	if s.texture != null:
+		s.offset = Vector2(0, float(s.texture.get_height()) * 0.5)
+	BODIES.follow(s)
+
+
+## A model of the Blender kit standing at a surface point (the pot, the salt: what has its
+## place there), its shade under it, its front to the cook; `yaw` degrees.
+func model(prop: String, px: Vector2, yaw := 0.0, lift := 0.0) -> Node3D:
+	var n := KIT.prop(self, prop, local_at(px, lift), yaw)
+	if n != null:
+		_models.append(n)
+	return n
+
+
+## What stands on the station as models (model()): what the glint of a place lights.
+var _models: Array = []
 
 
 ## Swaps a sprite's picture (the slice going golden), at the same size.
@@ -688,6 +714,7 @@ func retex(s: Sprite3D, path: String, metres: float) -> void:
 	s.texture = tex
 	s.pixel_size = metres / float(maxi(tex.get_width(), tex.get_height()))
 	s.set_meta("tex_key", key)
+	BODIES.dress(s, path, metres)
 
 
 ## A sprite put at a surface point (one just set down is on its way there: `hop`).
@@ -990,10 +1017,15 @@ func _find_hover() -> void:
 ## A node's box on the camera's picture (viewport pixels).
 func _screen_rect(n: Node3D) -> Rect2:
 	var box: AABB
+	var body := BODIES.of(n)
+	if body != null:
+		n = body
 	if n is VisualInstance3D:
 		box = (n as VisualInstance3D).get_aabb()
 	else:
-		box = AABB(Vector3(-0.05, -0.05, -0.05), Vector3(0.1, 0.1, 0.1))
+		box = KIT.box_of(n)
+		if not box.has_volume():
+			box = AABB(Vector3(-0.05, -0.05, -0.05), Vector3(0.1, 0.1, 0.1))
 	var r := Rect2()
 	var first := true
 	for i in 8:
@@ -1025,11 +1057,11 @@ func _set_hover(id: String, verb: String, what = null) -> void:
 	if what == null or id == "":
 		_glint_off()
 		return
-	if what is Sprite3D:
+	if what is Sprite3D and BODIES.of(what) == null:
 		_glint_sprite(what as Sprite3D)
-	elif what is MeshInstance3D:
+	elif what is Node3D:
 		# _glint_on may be a rect's key (a String): compare like with like.
-		if not (_glint_on is MeshInstance3D and _glint_on == what):
+		if not (_glint_on is Node3D and _glint_on == what):
 			_glint_off()
 			_glint.show_on([what])
 			_glint_on = what
@@ -1042,7 +1074,10 @@ func _set_hover(id: String, verb: String, what = null) -> void:
 # ── the next step, lit in its own shape (station_hud: the hint) ─────────────
 # The thing to do next breathes warm, softly, in the shape of its picture (a sprite) or
 # of its place on the surface (a rect); the pointer over it gives it the hover's glint.
-var _hint_on = null          # the Sprite3D lit, or the rect's key
+var _hint_on = null          # the thing lit (a sprite, a model), or the rect's key
+## On a thing that has a model, or on the models of a place (those it lights).
+var _hint_glint = HOVER_GLINT.new(true)
+var _hint_things: Array = []
 var _hint_hot: MeshInstance3D
 static var _hint_mats: Dictionary = {}
 
@@ -1054,6 +1089,15 @@ func show_hint(h: Dictionary) -> void:
 		_hint_off()
 		return
 	var n = h.get("node", null)
+	if n is Node3D and is_instance_valid(n) and (not n is Sprite3D or BODIES.of(n) != null):
+		if _hint_on is Node3D and _hint_on == n:
+			return
+		_hint_off()
+		_hint_on = n
+		_hint_things = [n]
+		if not (_glint_on is Node3D and _glint_on == n):
+			_hint_glint.show_on(_hint_things)
+		return
 	if n is Sprite3D and is_instance_valid(n) and (n as Sprite3D).texture != null:
 		if _hint_on is Sprite3D and _hint_on == n:
 			return
@@ -1068,6 +1112,12 @@ func show_hint(h: Dictionary) -> void:
 		if _hint_on is String and str(_hint_on) == key:
 			return
 		_hint_off()
+		_hint_things = _models_in(r)
+		if not _hint_things.is_empty():
+			_hint_on = key
+			if not (_glint_on is String and str(_glint_on) == key):
+				_hint_glint.show_on(_hint_things)
+			return
 		if _hint_hot == null:
 			_hint_hot = MeshInstance3D.new()
 			_hint_hot.name = "HintGlow"
@@ -1092,6 +1142,8 @@ func _hint_off() -> void:
 	_forget_gone()
 	if _hint_on is Sprite3D and is_instance_valid(_hint_on) and not (_glint_on is Sprite3D and _glint_on == _hint_on):
 		(_hint_on as Sprite3D).material_overlay = null
+	_hint_glint.clear()
+	_hint_things = []
 	_hint_on = null
 	if _hint_hot != null and is_instance_valid(_hint_hot):
 		_hint_hot.visible = false
@@ -1131,9 +1183,12 @@ func _glint_off() -> void:
 	_glint_place.clear()
 	if _glint_on is Sprite3D and is_instance_valid(_glint_on):
 		# The pointer gone off the next step: it goes back to breathing.
-		(_glint_on as Sprite3D).material_overlay = _hint_mat((_glint_on as Sprite3D).texture) if _hint_on is Sprite3D and _glint_on == _hint_on else null
+		(_glint_on as Sprite3D).material_overlay = _hint_mat((_glint_on as Sprite3D).texture) if _hint_on is Sprite3D and _glint_on == _hint_on and BODIES.of(_glint_on) == null else null
 	_glint_on = null
 	_glint.clear()
+	if not _hint_things.is_empty():
+		_hint_glint.clear()
+		_hint_glint.show_on(_hint_things)
 	_hot.visible = false
 
 
@@ -1177,13 +1232,30 @@ func room_glint(on: bool) -> void:
 		if is_instance_valid(s) and (s as Sprite3D).material_overlay != null and _sprite_glint_mats.values().has((s as Sprite3D).material_overlay):
 			(s as Sprite3D).material_overlay = null
 	_room_glint.clear()
+	_glint.clear()
 	if not on or _open:
 		return
+	var stands: Array = _models.filter(func(n) -> bool: return is_instance_valid(n) and (n as Node3D).is_visible_in_tree())
 	for c in find_children("*", "Sprite3D", true, false):
 		var s := c as Sprite3D
-		if s.is_visible_in_tree() and s.texture != null and s.material_overlay == null and not s.has_meta("backdrop"):
+		if s.is_visible_in_tree() and BODIES.of(s) != null:
+			stands.append(s)
+		elif s.is_visible_in_tree() and s.texture != null and s.material_overlay == null and not s.has_meta("backdrop"):
 			s.material_overlay = _sprite_glint_mat(s.texture, ROOM_GLINT_WASH)
 			_room_glint.append(s)
+	_glint.show_on(stands)
+
+
+## The models standing on (or lying in) a place of the surface.
+func _models_in(r: Rect2) -> Array:
+	var out: Array = []
+	for n in _models:
+		if is_instance_valid(n) and (n as Node3D).is_visible_in_tree() and r.grow(4.0).has_point(design_of((n as Node3D).position)):
+			out.append(n)
+	for c in find_children("*", "Sprite3D", true, false):
+		if (c as Node3D).is_visible_in_tree() and BODIES.of(c) != null and r.grow(4.0).has_point(design_of(to_local((c as Node3D).global_position))):
+			out.append(c)
+	return out
 
 
 ## A place of the surface itself (a bowl, the sack): what stands there glints in its own
@@ -1198,13 +1270,18 @@ func _glint_rect(r: Rect2) -> void:
 	var inside: Array = []
 	for c in find_children("*", "Sprite3D", true, false):
 		var sp := c as Sprite3D
-		if sp.is_visible_in_tree() and sp.texture != null and sp.material_overlay == null and not sp.has_meta("backdrop") and r.grow(4.0).has_point(design_of(to_local(sp.global_position))):
+		if sp.is_visible_in_tree() and sp.texture != null and BODIES.of(sp) == null and sp.material_overlay == null and not sp.has_meta("backdrop") and r.grow(4.0).has_point(design_of(to_local(sp.global_position))):
 			inside.append(sp)
+	var stands := _models_in(r)
+	if not stands.is_empty():
+		_glint.show_on(stands)
+		_glint_on = key
 	if not inside.is_empty():
 		for sp2 in inside:
 			(sp2 as Sprite3D).material_overlay = _sprite_glint_mat((sp2 as Sprite3D).texture, 0.2)
 		_glint_place = inside
 		_glint_on = key
+	if _glint_on is String:
 		return
 	var q := PlaneMesh.new() if surf_flat else QuadMesh.new()
 	var size := Vector2(metres_x(r.size.x), r.size.y / DESIGN.y * surf_size.y)
@@ -1315,9 +1392,10 @@ func open_station(cam: Camera3D, keep: Array = [], settle := CAM_SEC) -> void:
 	_open = true
 	_coop_mine = true
 	_look.reset()
+	_look_range()
 	if keep.size() >= 2:
 		_look.yaw_deg = float(keep[0])
-		_look.pitch_deg = float(keep[1])
+		_look.pitch_deg = clampf(float(keep[1]), -_look.pitch_down_deg, _look.pitch_up_deg)
 	_settle = settle
 	_open_t = 0.0
 	if building_key != "":
@@ -1364,15 +1442,20 @@ func _tick_look(delta: float) -> void:
 
 
 ## The camera over the work turned by the look now (step_to goes there, the look keeps it).
+## A and D only turn you: how far up or down you look is W's and S's alone (Richard 23. 12.:
+## „A a D mi zvedá kameru nahoru a dolu. to se NIKDE nesmí dít“; the eyes used to come up to
+## the horizon by themselves as you turned away from the counter).
 func eye() -> Transform3D:
 	var base := cam_pose()
-	# Turned away from the work the eyes come up off the counter to the horizon (a little
-	# under it), so the camp is what you see, not the grass at your feet.
-	var down := asin(clampf(-base.basis.z.normalized().y, -1.0, 1.0))
-	var away := smoothstep(15.0, 70.0, absf(_look.yaw_deg))
-	var pitch := deg_to_rad(_look.pitch_deg) - (down + deg_to_rad(6.0)) * away
-	var b := base.basis.rotated(base.basis.x.normalized(), pitch).rotated(Vector3.UP, deg_to_rad(_look.yaw_deg))
+	var b := base.basis.rotated(base.basis.x.normalized(), deg_to_rad(_look.pitch_deg)).rotated(Vector3.UP, deg_to_rad(_look.yaw_deg))
 	return Transform3D(b, base.origin)
+
+
+## How far W and S tip the head here: from the work up over the horizon, and down to your feet.
+func _look_range() -> void:
+	var down := rad_to_deg(asin(clampf(-cam_pose().basis.z.normalized().y, -1.0, 1.0)))
+	_look.pitch_up_deg = down + LOOK_OVER
+	_look.pitch_down_deg = clampf(LOOK_FEET - down, 4.0, 30.0)
 
 
 ## Where the look is turned ([yaw, pitch] degrees): the next station takes it (step_to).
@@ -1415,14 +1498,19 @@ func _make_rail() -> void:
 	_rail.set("picked_of", func() -> String:
 		var order := big_ticket()
 		return str(order.id) if order.has("id") else picked_ticket())
-	camera.add_child(_rail)
+	add_child(_rail)
 
 
-## The ticket on the rail under the pointer ("" none).
+## The order rail over this station (ticket_rail.gd; the frame draws it), null none.
+func rail() -> Node:
+	return _rail if _rail != null and is_instance_valid(_rail) else null
+
+
+## The ticket on the rail under the pointer, a point of the room's picture ("" none).
 func rail_ticket_at(vp_mouse: Vector2) -> String:
-	if _rail == null or not is_instance_valid(_rail):
+	if rail() == null or hud == null or not is_instance_valid(hud):
 		return ""
-	return str(_rail.call("ticket_at", vp_mouse))
+	return str(_rail.call("ticket_at", hud.call("ui_of_view", vp_mouse)))
 
 
 # ── saying things ────────────────────────────────────────────────────────────
@@ -1694,228 +1782,25 @@ func rail_clicked(_id: String) -> void:
 
 
 const TICKET_RAIL := preload("res://scripts/business/ticket_rail.gd")
-const SLIP_INK := Color8(123, 38, 21)
-const SLIP_TAB := Color8(117, 48, 16)
-const SLIP_GOLD := Color8(255, 213, 106)
+const SLIP := preload("res://scripts/business/order_slip.gd")
 
 
-static func _face_of(t: Dictionary) -> String:
-	var member := int(t.get("member", 0))
-	var who := str(t.get("name", ""))
-	return who if member == 0 else who + "#%d" % member
-
-
-func _mark_ticket(c: Control, t: Dictionary, pos: Vector2, big := false) -> void:
-	var code := TICKET_RAIL.mark(t)
-	if code.is_empty():
-		if not big:
-			c.draw_string(RETRO_UI.FONT_TEXT, pos + Vector2(0, 8), first_word(str(t.get("name", ""))).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 18, 8, SLIP_INK)
-		return
-	var selected := big or bool(t.get("picked", false))
-	var hot := bool(t.get("hot", false))
-	var rect := Rect2(pos, Vector2(18, 10))
-	if selected or hot:
-		c.draw_rect(rect, SLIP_TAB if selected else SLIP_GOLD)
-	c.draw_string(RETRO_UI.FONT_TEXT, pos + Vector2(0, 8), code, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, SLIP_GOLD if selected else SLIP_INK)
-
-
-func _edge_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
-	if bool(t.get("picked", false)) or bool(t.get("hot", false)):
-		var col := SLIP_GOLD if bool(t.get("hot", false)) else SLIP_TAB
-		c.draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), col, false, 1)
-
-
-## Draws ticket `t` onto `c` (the ticket's own little picture on the rail, `size` px),
-## the same in every place: the guest's face as their patience goes (FACES), their mark,
-## what they want (its picture and its word: `ticket_items`), the patience bar going from
-## green to red.
+## Draws ticket `t` onto `c` (the slip's own little picture on the rail, `size` px), the
+## same in every place: order_slip.gd, with what they want on it (`ticket_items`).
 func draw_ticket(c: Control, t: Dictionary, size: Vector2) -> void:
-	if t.is_empty():
-		return
-	var paper := _paper_tex()
-	if paper != null:
-		c.draw_texture_rect(paper, Rect2(Vector2.ZERO, size), false)
-	else:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.92, 0.88, 0.76))
-	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
-	if left < 0.2:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.1, 0.05, 0.18))
-	FACES.draw(c, Vector2(2, 2), 1, left, _face_of(t), _t)
-	var f: Font = RETRO_UI.FONT_TEXT
-	_mark_ticket(c, t, Vector2(13, 1))
-	var items := ticket_items(t)
-	if items.size() == 1:
-		_ticket_pic(c, items[0], Rect2(Vector2(floorf((size.x - TICKET_PIC) * 0.5), 12.0), Vector2(TICKET_PIC, TICKET_PIC)))
-	else:
-		for i in mini(items.size(), 2):
-			_ticket_pic(c, items[i], Rect2(Vector2(1.0 + i * 15.0, 14.0), Vector2(14, 14)))
-		if items.size() > 2:
-			c.draw_string(f, Vector2(size.x - 6, 29), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.2, 0.18, 0.2))
-	var band := int(t.get("band", 0))
-	var col: Color = [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)]
-	var bar := Rect2(3, size.y - 4, size.x - 6, 3)
-	RETRO_UI.draw_segments(c, bar, left if band < 2 or int(_t * 4.0) % 2 == 0 else 0.0, 6, col)
-	_edge_ticket(c, t, size)
+	SLIP.small(c, t, size, TICKET_RAIL.mark(t), ticket_items(t), _t)
 
 
-## A rail ticket's picture of an item in `box`: its icon (`tint`), struck through in red for
-## a thing not wanted (`neg`), its variant as a number in the corner (`n`: the salt, the
-## dumplings, the lane, the shoe sizes): the order's word used to be a row of its own.
-const TICKET_PIC := 18.0
-
-
-func _ticket_pic(c: Control, item: Dictionary, box: Rect2) -> void:
-	var ic: Texture2D = item.get("icon", null)
-	if ic != null:
-		var sc := minf(1.0, box.size.y / maxf(ic.get_width(), ic.get_height()))
-		var isz := (ic.get_size() * sc).floor()
-		c.draw_texture_rect(ic, Rect2(box.position + ((box.size - isz) * 0.5).floor(), isz), false, item.get("tint", Color.WHITE))
-	if bool(item.get("neg", false)):
-		for k in int(box.size.x) - 2:
-			c.draw_rect(Rect2(box.position + Vector2(1 + k, box.size.y - 2 - k * box.size.y / box.size.x), Vector2(1, 1)), Color(0.75, 0.08, 0.05))
-	var n := str(item.get("n", ""))
-	if n != "":
-		var f: Font = RETRO_UI.FONT_TEXT
-		var w := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		var nb := Rect2(Vector2(minf(box.end.x - w + 3.0, 31.0 - w - 1.0), box.end.y - 7.0), Vector2(w + 2.0, 8.0))
-		c.draw_rect(nb, Color(0.16, 0.12, 0.1, 0.85))
-		c.draw_string(f, Vector2(nb.position.x + 1.0, nb.end.y - 1.0), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.98, 0.94, 0.8))
-
-
-## The big ticket in the frame's corner: a checklist of the order (Papa's): the guest's
-## face and name, their patience, each thing wanted with a tick when it is done, a box
-## while it is not, a cross in red when it is wrong (`checklist`).
+## The slip of the order being made, big at the rail's end: a checklist of it (Papa's), each
+## thing wanted with a tick when it is done, a cross in red when it is wrong (`checklist`).
 func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
-	var paper := _paper_tex()
-	if paper != null:
-		c.draw_texture_rect(paper, r, false)
-	else:
-		c.draw_rect(r, Color(0.92, 0.88, 0.76))
-	var left := clampf(float(t.get("left", 1.0)), 0.0, 1.0)
-	FACES.draw(c, r.position + Vector2(5, 6), 2, left, _face_of(t), _t)
-	var nm := first_word(str(t.get("name", ""))).to_upper()
-	var name_width := r.size.x - (30 if TICKET_RAIL.mark(t).is_empty() else 51)
-	var fnt: Font = RETRO_UI.FONT_LABEL
-	if fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > name_width:
-		fnt = RETRO_UI.FONT_TEXT
-	c.draw_string(fnt, r.position + Vector2(27, 15), nm, HORIZONTAL_ALIGNMENT_LEFT, name_width, 8, SLIP_INK)
-	_mark_ticket(c, t, Vector2(r.end.x - 22, r.position.y + 6), true)
-	var items := ticket_items(t)
-	if not items.is_empty():
-		var ic: Texture2D = items[0].get("icon", null)
-		if ic != null:
-			var sc := minf(2.0, 22.0 / maxf(ic.get_width(), ic.get_height()))
-			var isz := (ic.get_size() * sc).floor()
-			c.draw_texture_rect(ic, Rect2(Vector2(r.end.x - isz.x - 4, r.position.y + 18), isz), false)
-	var band := int(t.get("band", 0))
-	var bar := Rect2(r.position.x + 27, r.position.y + 19, r.size.x - 58, 4)
-	RETRO_UI.draw_segments(c, bar, left if band < 2 or int(_t * 4.0) % 2 == 0 else 0.0, 8, [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][clampi(band, 0, 2)])
-	var lines := checklist(t)
-	if _pictured(lines):
-		# A compact stamp in the unused strip of paper. The order and
-		# picture stay readable when more than one item has the same icon.
-		var complete := 0
-		var fix := false
-		for row in lines:
-			complete += int(row.get("state") == "done")
-			fix = fix or row.get("state") == "bad"
-		var stamp_ink := Color8(148, 38, 19) if fix else (Color8(25, 100, 38) if complete == lines.size() else Color8(89, 61, 43))
-		var stamp := Rect2(r.position + Vector2(6, 28), Vector2(25, 11))
-		c.draw_rect(stamp, stamp_ink, false, 1)
-		c.draw_string(RETRO_UI.FONT_TEXT, stamp.position + Vector2(0, 9), "%d/%d" % [complete, lines.size()], HORIZONTAL_ALIGNMENT_CENTER, stamp.size.x, 8, stamp_ink)
-		for j in 7:
-			c.draw_rect(Rect2(stamp.end.x + 3 + j * 4, stamp.position.y + 5, 2, 1), stamp_ink)
-		_draw_checklist_pictures(c, Rect2(r.position.x + 4, r.position.y + CHECK_TOP, r.size.x - 8, r.end.y - r.position.y - CHECK_TOP - 2), lines)
-		return
-	var ink := Color(0.16, 0.12, 0.1)
-	var ok := Color(0.1, 0.45, 0.12)
-	var bad := Color(0.62, 0.08, 0.05)
-	var y := r.position.y + 44
-	var f: Font = RETRO_UI.FONT_TEXT
-	for line in lines:
-		if y > r.end.y - 6:
-			break
-		var st := str(line.get("state", "todo"))
-		var box := Rect2(r.position.x + 6, y - 7, 7, 7)
-		var col := ok if st == "done" else (bad if st == "bad" else ink)
-		c.draw_rect(box, Color(1, 1, 1, 0.35))
-		c.draw_rect(box, col, false, 1.0)
-		if st == "done":
-			# The tick, in pixels.
-			for pxy in [Vector2(1, 3), Vector2(2, 4), Vector2(3, 5), Vector2(4, 4), Vector2(5, 3), Vector2(5, 2), Vector2(6, 1)]:
-				c.draw_rect(Rect2(box.position + pxy, Vector2.ONE), ok)
-		elif st == "bad":
-			for i in 5:
-				c.draw_rect(Rect2(box.position + Vector2(1 + i, 1 + i), Vector2.ONE), bad)
-				c.draw_rect(Rect2(box.position + Vector2(5 - i, 1 + i), Vector2.ONE), bad)
-		c.draw_string(f, Vector2(r.position.x + 17, y), tr(str(line.get("text", ""))).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20, 8, col)
-		y += 12
+	SLIP.big(c, r, t, TICKET_RAIL.mark(t), checklist(t), _t)
 
 
-## The order's checklist as pictures (12. 11.: "A CLEAN MUG / BEER TO THE LINE / UP TO
-## THE RIM" was a set of instructions on the paper; the room's card went to pictures the same
-## day): a picture a thing wanted, four a row; done, it greys and gets the tick; wrong, a red
-## cross over it; a count in its corner (n); a thing that must not be (neg: nothing spilt)
-## struck through in red, its cell red when it happened.
-const CHECK_CELL := 19.0
-const CHECK_GAP := 2.0
-## Under the face, the patience and the order's own picture at the top right.
-const CHECK_TOP := 44.0
-
-
-static func _pictured(lines: Array) -> bool:
-	return not lines.is_empty() and lines.all(func(l) -> bool: return l.get("icon", null) is Texture2D)
-
-
-## How tall the big ticket wants to be (`width` wide, `full` its height with lines of
+## How tall the big slip wants to be (`width` wide, `full` its height with lines of
 ## words): pictured, as tall as its rows (the paper hung half empty over the view).
 func big_ticket_height(t: Dictionary, width: float, full: float) -> float:
-	var lines := checklist(t) if not t.is_empty() else []
-	if not _pictured(lines):
-		return full
-	var per_row := maxi(1, int((width - 8.0 + CHECK_GAP) / (CHECK_CELL + CHECK_GAP)))
-	var rows := int(ceil(float(lines.size()) / float(per_row)))
-	return minf(full, CHECK_TOP + rows * (CHECK_CELL + CHECK_GAP) + 2.0)
-const TICK_PX := [Vector2(0, 3), Vector2(1, 4), Vector2(2, 5), Vector2(3, 4), Vector2(4, 3), Vector2(5, 2), Vector2(6, 1), Vector2(7, 0)]
-
-
-func _draw_checklist_pictures(c: Control, area: Rect2, lines: Array) -> void:
-	var ok := Color(0.1, 0.5, 0.12)
-	var bad := Color(0.7, 0.08, 0.05)
-	var per_row := maxi(1, int((area.size.x + CHECK_GAP) / (CHECK_CELL + CHECK_GAP)))
-	var row_w := per_row * CHECK_CELL + (per_row - 1) * CHECK_GAP
-	for i in lines.size():
-		var line: Dictionary = lines[i]
-		var at := area.position + Vector2(floorf((area.size.x - row_w) * 0.5) + (i % per_row) * (CHECK_CELL + CHECK_GAP), (i / per_row) * (CHECK_CELL + CHECK_GAP))
-		if at.y + CHECK_CELL > area.end.y:
-			break
-		var cell := Rect2(at, Vector2(CHECK_CELL, CHECK_CELL))
-		var st := str(line.get("state", "todo"))
-		c.draw_rect(cell, Color(0.7, 0.1, 0.05, 0.25) if st == "bad" else Color(0, 0, 0, 0.07))
-		var ic: Texture2D = line["icon"]
-		var sc := minf(1.0, (CHECK_CELL - 2.0) / maxf(ic.get_width(), ic.get_height()))
-		var isz := (ic.get_size() * sc).floor()
-		var tint: Color = line.get("tint", Color.WHITE)
-		c.draw_texture_rect(ic, Rect2(at + ((cell.size - isz) * 0.5).floor(), isz), false, tint * (Color(0.45, 0.45, 0.45) if st == "done" else Color.WHITE))
-		if bool(line.get("neg", false)):
-			for k in int(CHECK_CELL) - 4:
-				c.draw_rect(Rect2(at + Vector2(2 + k, CHECK_CELL - 3 - k), Vector2(2, 1)), bad)
-		var n := str(line.get("n", ""))
-		if n != "":
-			var f: Font = RETRO_UI.FONT_TEXT
-			var w := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			var nb := Rect2(cell.end - Vector2(w + 2, 8), Vector2(w + 2, 8))
-			c.draw_rect(nb, Color(0.94, 0.9, 0.78, 0.9))
-			c.draw_string(f, Vector2(nb.position.x + 1, nb.end.y - 1), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, bad if st == "bad" else Color(0.16, 0.12, 0.1))
-		if st == "done":
-			# (Over the number in the corner it hid it: then at the top.)
-			var tick_at := Vector2(CHECK_CELL - 10, 1) if n != "" else Vector2(CHECK_CELL - 10, CHECK_CELL - 8)
-			for p in TICK_PX:
-				c.draw_rect(Rect2(at + tick_at + p, Vector2(2, 2)), ok)
-		elif st == "bad" and not bool(line.get("neg", false)):
-			for k in int(CHECK_CELL) - 6:
-				c.draw_rect(Rect2(at + Vector2(3 + k, 3 + k), Vector2(2, 2)), bad)
-				c.draw_rect(Rect2(at + Vector2(CHECK_CELL - 5 - k, 3 + k), Vector2(2, 2)), bad)
+	return SLIP.height(checklist(t) if not t.is_empty() else [], width, full)
 
 
 ## A picture for a checklist (or anything a station draws on the paper), read once.
@@ -1926,13 +1811,6 @@ static func pic(path: String) -> Texture2D:
 	if not _pics.has(path):
 		_pics[path] = load(path) if ResourceLoader.exists(path) else null
 	return _pics[path]
-
-
-func _paper_tex() -> Texture2D:
-	if not _room_tex.has("#paper"):
-		var p := "res://assets/textury/bistro/ticket.png"
-		_room_tex["#paper"] = load(p) if ResourceLoader.exists(p) else null
-	return _room_tex["#paper"]
 
 
 static func first_word(full: String) -> String:

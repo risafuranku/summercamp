@@ -65,7 +65,7 @@ var _sounds: Callable = Callable()
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
 	if ResourceLoader.exists(ICONS):
@@ -434,7 +434,19 @@ func metres_to(there: Vector3) -> int:
 
 # ── the stylus ───────────────────────────────────────────────────────────────
 
-func _gui_input(event: InputEvent) -> void:
+## The stylus down on the glass.
+func is_pressed() -> bool:
+	return _down != ""
+
+
+func pointer_left() -> void:
+	if _hover != "":
+		_hover = ""
+		queue_redraw()
+
+
+## The mouse over the glass, in the glass's own pixels (pda.gd).
+func stylus(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	var mm := event as InputEventMouseMotion
 	if mm != null:
@@ -444,11 +456,9 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 		if app != "" and _apps[app].has_method("drag") and _down != "":
 			_apps[app].drag(mm.position)
-		accept_event()
 		return
 	if mb == null:
 		return
-	accept_event()
 	if mb.pressed and app != "" and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if _apps[app].has_method("wheel"):
 			_apps[app].wheel(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1, mb.position)

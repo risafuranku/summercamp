@@ -1,9 +1,8 @@
 extends Node3D
 
-## The corn stand standing in the camp (building_models._corn_stand): its two stations on
-## the counter (scripts/corn/stand_layout.gd, the husking and the counter: their Build
-## pictures, the cobs in the pot and on the board, the bowl, seen by everyone going by,
-## worked from scripts/corn/stand_view.gd), steam off the pot (station_steam.gd, in
+## The corn stand standing in the camp (building_models._corn_stand): its stations on the
+## counter (scripts/corn/stand_layout.gd: the cobs in the pot and on the board, the bowl,
+## seen by everyone going by, worked from scripts/corn/stand_view.gd), steam off the pot (station_steam.gd, in
 ## steps, twelve a second), the awning's flaps stirring in the wind.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
@@ -261,10 +260,6 @@ func make_stations(key: String) -> Dictionary:
 		r.add_child(v)
 		stations[id] = v
 	_start_crew(r, key)
-	# The steam off the painted pot (the counter's).
-	var c: Node3D = stations.get("counter", null)
-	if c != null:
-		_steam_at = c.transform * (c.call("local_at", Vector2(95, 172), 0.08) as Vector3)
 	return stations
 
 

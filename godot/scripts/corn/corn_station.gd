@@ -26,6 +26,7 @@ var _icons: Dictionary = {}
 
 func _build() -> void:
 	fine = 2.0
+	BODIES.prewarm()
 	stand = state if state != null else CORNSTAND.of(get_tree())
 	for n in ["ticket", "ticket_old"]:
 		_icons[n] = load(PAPER + n + ".png") if ResourceLoader.exists(PAPER + n + ".png") else null
@@ -50,41 +51,15 @@ func sfx(n: String, db := -8.0, pitch := 1.0) -> void:
 			return
 
 
-## A corn picture on the counter, its longer side `metres` long (lying flat, or standing
-## on its foot).
-func csprite(name: String, metres: float, flat := true) -> Sprite3D:
-	var s := sprite(CORN_TEX + name + ".png", metres, flat)
-	if not flat and s.texture != null:
-		s.offset = Vector2(0, float(s.texture.get_height()) * 0.5)
-	if not flat:
-		# Standing things turn to your eye round their upright as you look about (playtest
-		# 25. 10.); what lies on the board (lying) stays as it lies.
-		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	return s
-
-
 func cretex(s: Sprite3D, name: String, metres: float) -> void:
 	retex(s, CORN_TEX + name + ".png", metres)
 
 
-## A thing standing on the counter (Richard 25. 11.: „všechny předměty na pultu… převést
-## z 2D textury na 3D sprites co tam stojí“): its foot at the point it is put, leant back to
-## face the eye over the counter as a lying cob is, so its picture (drawn from above at three
-## quarters) reads as it was drawn and moves with the eye as you look about.
-func standing(name: String, metres: float) -> Sprite3D:
+## A cob (or a leaf of its husk) lying on its side across the counter, its middle at the point
+## it is put, its tip at the left (`turned`: at the right); `yaw` turns it as it lies.
+func lying(name: String, metres: float, yaw := 0.0, turned := false) -> Sprite3D:
 	var s := sprite(CORN_TEX + name + ".png", metres, false)
-	if s.texture != null:
-		s.offset = Vector2(0, float(s.texture.get_height()) * 0.5)
-	s.rotation = Vector3(-atan2(cam_up, cam_back) if cam_back > 0.0 else 0.0, 0.0, 0.0)
-	return s
-
-
-## A cob (or a leaf of its husk) lying on its side, turned to you: a standing sprite laid
-## over, its middle at the point it is put, leant back to face the eye over the counter
-## (S25: upright, it was seen from above as a thin sliver); `tilt` fans it a little.
-func lying(name: String, metres: float, tilt := 0.0) -> Sprite3D:
-	var s := sprite(CORN_TEX + name + ".png", metres, false)
-	s.rotation = Vector3(-atan2(cam_up, cam_back) if cam_back > 0.0 else 0.0, 0.0, PI * 0.5 + tilt)
+	s.rotation = Vector3(0.0, yaw, PI * (1.5 if turned else 0.5))
 	return s
 
 
@@ -233,7 +208,8 @@ func bar_counts() -> Array:
 ## (playtest 25. 10.: at the counter and the drinks they were gone, and the cobs went soft).
 func mirror() -> Array:
 	var out: Array = []
-	if stand == null or building_key == "":
+	# At the counter the pot itself stands before you, its gauges over it.
+	if stand == null or building_key == "" or station == "counter":
 		return out
 	for c in stand.pot(building_key):
 		var cook := CORN.cook_of(float(c["t"]))

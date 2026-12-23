@@ -19,6 +19,7 @@ extends RefCounted
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const PROMPT = preload("res://scripts/input/prompt.gd")
 const WALK_PATH = preload("res://scripts/ui/walk_path.gd")
+const WAYS = preload("res://scripts/reception/office_ways.gd")
 const INVENTORY_BAG = preload("res://scripts/ui/inventory.gd")
 const STORE_ROOM = preload("res://scripts/reception/store_room.gd")
 const SFX_STEPS := "res://assets/sfx/rooms/steps_wood.mp3"
@@ -43,18 +44,17 @@ const RL = preload("res://scripts/reception/reception_layout.gd")
 ## The doorway in the office's left wall (x = -2.55), z 0.79..1.77, 2.1 high.
 const DOOR_HINGE := Vector3(-2.43, 0.0, 1.77)
 const DOOR_OPEN_DEG := 96.0
-const THRESHOLD := Vector3(-2.15, 1.47, 1.28)
-const BACK_THRESHOLD := Vector3(-2.95, 1.47, 1.28)
 ## The middle of the doorway between the office and the back room.
 const BACK_DOORWAY := Vector3(-2.55, 1.3, 1.28)
 ## The store's door in the office's back wall: hinged at its left (seen from the store),
 ## it opens out into the office.
 const STORE_HINGE := Vector3(-0.48, 0.0, 2.46)
 const STORE_DOOR_OPEN_DEG := 100.0
-## The way out by the front door (go_out_front): how long, where the walk would end
-## (out on the porch), the line in the doorway where the camp takes it over (before
-## the doorway's view, building_interior DOOR_VIEW_CENTER, would be behind the eye).
-const FRONT_WALK_SEC := 2.3
+## The way out by the front door (go_out_front): brisker than a walk about the rooms (it goes
+## on outside, no slowing down at its end), where it would end (out on the porch), the line in
+## the doorway where the camp takes it over (before the doorway's view, building_interior
+## DOOR_VIEW_CENTER, would be behind the eye).
+const OUT_PACE_K := 0.8
 ## In the dark of a power cut the way out is slower, felt for (playtest 25. 10.).
 const DARK_WALK_K := 1.35
 ## In by it (come_in_front): from the doorway, where the camp's walk up hands over, round
@@ -108,22 +108,11 @@ var look_store = INTERIOR_LOOK.new(180.0, 28.0, 40.0)
 var look_bench = INTERIOR_LOOK.new(180.0, 26.0, 38.0)
 const BENCH_STAND := Vector3(-1.05, 1.5, -1.45)
 var bench_base_rot := Vector3(deg_to_rad(-4.0), 0.0, 0.0)
-## Round the counter's right end: the left one butts onto the low desk with the PC, one wall
-## from x -2.3 to 1.66, and the way there went through it (the user 4. 11.). Then along
-## the guests' side to the bench, and back the same way.
-const BENCH_WAY := [
-	{"pos": Vector3(1.0, 1.5, 0.98), "to": -PI * 0.45, "back": PI * 0.6},
-	{"pos": Vector3(1.95, 1.49, 0.62), "to": -PI * 0.2, "back": PI * 0.92},
-	{"pos": Vector3(1.86, 1.48, -0.75), "to": PI * 0.15, "back": -PI * 0.8},
-	{"pos": Vector3(0.4, 1.5, -1.15), "to": PI * 0.42, "back": -PI * 0.5},
-]
-const BENCH_WALK_SEC := 3.2
 ## At the side window by the stove (the user 9. 11.: "I cannot go and stand at the side window
 ## by the stove"): a place on your side of the counter like the bench on the guests', a click
 ## on the floor before it, the window ahead.
 const SIDE_STAND := Vector3(1.8, 1.5, 1.34)
 const SIDE_ROT := Vector3(deg_to_rad(-3.0), -PI * 0.5, 0.0)
-const SIDE_WALK_SEC := 1.5
 var look_side = INTERIOR_LOOK.new(180.0, 26.0, 38.0)
 ## Toward the bed and its window at the front end, the room's length beside it.
 const BACK_ROT := Vector3(deg_to_rad(-11.0), deg_to_rad(52.0), 0.0)
@@ -133,7 +122,6 @@ var back_base_rot := BACK_ROT
 ## there. Floor spots glint under the pointer like any thing (_floor_spot).
 const BACK_WINDOW_STAND := Vector3(-3.9, 1.48, -1.4)
 const BACK_WINDOW_ROT := Vector3(deg_to_rad(-3.0), PI * 0.5, 0.0)
-const BACK_SPOT_SEC := 1.9
 var at_back_window := false
 
 var _door_pivot: Node3D
@@ -176,6 +164,11 @@ func build(host_node, root: Node3D, cam: Camera3D) -> void:
 			bench_meshes.append(m)
 	if not bench_meshes.is_empty():
 		_hot_body("bench", root, Vector3(-1.05, 0.4, -2.18), Vector3(1.4, 0.8, 0.5), bench_meshes)
+	# The PC, from wherever in the office you are not at it (its own screen is, at the counter).
+	var pc = host.get("_crt_body")
+	if pc != null:
+		(pc as Node).set_meta("extra_hot", "pc")
+		hot["pc"] = {"body": pc, "meshes": (pc as Node).find_children("*", "MeshInstance3D", true, false)}
 	# Where you stand at the window: the floor before the bench, it takes the click too.
 	_floor_spot("bench_floor", root, Vector3(-1.05, 0.07, -1.5), Vector2(1.3, 0.8))
 	_floor_spot("side_floor", root, Vector3(SIDE_STAND.x, 0.07, SIDE_STAND.z), Vector2(0.9, 0.9))
@@ -568,7 +561,12 @@ func in_back_room() -> bool:
 	return where == "back"
 
 
-## In one of the rooms behind the office (the back room, the store).
+## In the office itself, behind its counter or before it (not the back room or the store).
+func in_office() -> bool:
+	return where in ["office", "bench", "side"]
+
+
+## Not at your own place behind the counter.
 func away() -> bool:
 	return where != "office"
 
@@ -592,7 +590,7 @@ func coop_walk() -> Dictionary:
 
 
 func _note_walk(to: String, seconds: float) -> void:
-	_walk_info = {"f": where, "to": to, "t0": Time.get_ticks_msec() / 1000.0, "d": seconds}
+	_walk_info = {"f": place(), "to": "pc" if to == "chair" else to, "t0": Time.get_ticks_msec() / 1000.0, "d": seconds}
 
 
 ## Returns true when this owns the camera this frame (walking, sleeping, the back room).
@@ -616,9 +614,10 @@ func process(delta: float, hour: float) -> bool:
 		glint.clear()
 		_hover = ""
 		return true
-	_hover = _hover_under_mouse()
+	_hover = _hover_at(host.get_viewport().get_mouse_position())
 	if _hover != "":
-		var walks := _hover in ["door", "doorway", "front_door", "store_door", "store_doorway", "bench", "bench_floor", "side_floor", "back_window_spot", "back_stand_spot"] and not (_hover == "door" and where == "back")
+		var walks := (_hover in ["door", "doorway", "front_door", "store_door", "store_doorway", "bench", "bench_floor", "side_floor", "back_window_spot", "back_stand_spot"] and not (_hover == "door" and where == "back")) \
+			or _window_from_window(_hover) != ""
 		# A diploma is looked at: the eye.
 		HandCursor.want(HandCursor.WALK if walks else (HandCursor.LOOK if _hover.begins_with("diploma") else HandCursor.POINT), room_root)
 		glint.show_on(hot[_hover]["meshes"])
@@ -626,9 +625,8 @@ func process(delta: float, hour: float) -> bool:
 		glint.clear()
 	if where != "office":
 		var vp: Viewport = host.get_viewport()
-		var look = look_back if where == "back" else (look_bench if where == "bench" else (look_side if where == "side" else look_store))
-		var offset: Vector3 = look.update(delta, INTERIOR_LOOK.cursor_of(vp), INTERIOR_LOOK.turn_axis(host), host)
-		var base: Vector3 = back_base_rot if where == "back" else (bench_base_rot if where == "bench" else (SIDE_ROT if where == "side" else STORE_ROOM.STAND_ROT))
+		var offset: Vector3 = _look().update(delta, INTERIOR_LOOK.cursor_of(vp), INTERIOR_LOOK.turn_axis(host), host)
+		var base: Vector3 = back_base_rot if where == "back" else _stand(where)[1]
 		var want: Vector3 = base + offset
 		# The yaw wraps round: follow it the short way.
 		want.y = camera.rotation.y + wrapf(want.y - camera.rotation.y, -PI, PI)
@@ -683,8 +681,7 @@ func hovered() -> String:
 	return _hover
 
 
-func _hover_under_mouse() -> String:
-	var mouse: Vector2 = host.get_viewport().get_mouse_position()
+func _hover_at(mouse: Vector2) -> String:
 	if where != "office" and INTERIOR_LOOK.in_exit_zone(host.get_viewport()):
 		return ""
 	var hit: Dictionary = host._raycast_room(mouse)
@@ -692,49 +689,68 @@ func _hover_under_mouse() -> String:
 	while n != null:
 		if n.has_meta("extra_hot"):
 			var id := str(n.get_meta("extra_hot"))
-			# Only what is in the room you are in.
-			if id == "doorway":
-				if where != "back":
-					return ""
-				# Shut, the doorway is the door (its box stands in front of the leaf).
-				return id if _door_pivot.rotation_degrees.y > DOOR_OPEN_DEG * 0.5 else "door"
-			if id == "store_doorway":
-				return id if where == "store" else ""
-			if id == "bench_floor" or id == "side_floor":
-				return id if where == "office" else ""
-			if id == "back_window_spot":
-				return id if where == "back" and not at_back_window else ""
-			if id == "back_stand_spot":
-				return id if where == "back" and at_back_window else ""
-			# (From the bench too: the door is beside you, and the store and the back room
-			# are round the counter, the user 4. 11.)
-			if id in ["front_door", "store_door"]:
-				return id if where in ["office", "bench", "side"] else ""
-			if id == "door":
-				return id if where != "store" else ""
-			# The first-aid cabinet only while it has something in it and you need it.
-			if id == "store_aid" and (store.aid.used() or not bool(INSTANCE.main_of(host).call("player_hurt"))):
+			if not _usable(id):
 				return ""
-			var room := "back" if back.hot.has(id) else ("store" if store.hot.has(id) else "office")
-			# (The bench is under the office's window: from it the office's things are there
-			# to use, its curtains first; nothing glinted from it, the user 4. 11.)
-			if where in ["bench", "side"] and room == "office":
-				return id if id != "bench" or where == "side" else ""
-			return id if room == where else ""
+			# Shut, the doorway is the door (its box stands in front of the leaf).
+			return "door" if id == "doorway" and not _room_door_open() else id
 		n = n.get_parent()
 	return ""
 
 
-func click() -> bool:
+## Whether `id` is there to use from where you are: what is in the room you are in, and any
+## of its places but the one you stand at (from every one of them you can go to every other).
+func _usable(id: String) -> bool:
+	match id:
+		"doorway":
+			return where == "back"
+		"store_doorway":
+			return where == "store"
+		"door":
+			return where != "store"
+		"back_window_spot":
+			return where == "back" and not at_back_window
+		"back_stand_spot":
+			return where == "back" and at_back_window
+		"bench", "bench_floor":
+			return in_office() and where != "bench"
+		"side_floor":
+			return in_office() and where != "side"
+		"pc":
+			return where in ["bench", "side"]
+		"store_aid":
+			# The first-aid cabinet only while it has something in it and you need it.
+			return where == "store" and not store.aid.used() and bool(INSTANCE.main_of(host).call("player_hurt"))
+	if back.hot.has(id):
+		return where == "back"
+	return where == "store" if store.hot.has(id) else in_office()
+
+
+## The other of the office's two windows, clicked standing at one of them: you go over to it
+## ("" otherwise: a click draws its curtain, from the counter too).
+func _window_from_window(id: String) -> String:
+	var to: String = {"curtain": "bench", "side_curtain": "side"}.get(id, "")
+	return to if where in ["bench", "side"] and to != where else ""
+
+
+## A click at `at` (the mouse, where it is not given): what is there now, not what was a frame
+## ago.
+func click(at := Vector2.INF) -> bool:
 	if is_modal():
 		return true
+	if at.is_finite():
+		_hover = _hover_at(at)
 	if INSTANCE.coop(host).is_client() and _hover in COOP_HOSTS_ONLY:
 		coop_refuse(_hover)
 		return true
 	match _hover:
 		"phone":
 			glint.clear()
-			phone_view.open_view()
+			if where == "bench":
+				go("office", phone_view.open_view)
+			else:
+				phone_view.open_view()
+		"pc":
+			host.go_to_pc()
 		"guest", "bell", "stamps", "drawer":
 			glint.clear()
 			host.open_checkin_desk()
@@ -744,7 +760,7 @@ func click() -> bool:
 		"door":
 			# From the back room the door itself opens and shuts; the doorway leads out.
 			if where == "back":
-				_swing_back_door(_door_pivot.rotation_degrees.y < DOOR_OPEN_DEG * 0.5)
+				_swing_back_door(not _room_door_open())
 			else:
 				go_back_room()
 		"doorway", "store_doorway":
@@ -774,10 +790,11 @@ func click() -> bool:
 			_try_sleep()
 		"tv":
 			back.toggle_tv()
-		"curtain":
-			office_curtain.toggle()
-		"side_curtain":
-			side_curtain.toggle()
+		"curtain", "side_curtain":
+			if _window_from_window(_hover) != "":
+				go(_window_from_window(_hover))
+			else:
+				(office_curtain if _hover == "curtain" else side_curtain).toggle()
 		"back_curtain":
 			back.curtain.toggle()
 		"desklamp":
@@ -862,72 +879,119 @@ func _refresh_megaphone() -> void:
 	back.show_megaphone(not taken)
 
 
-## The way back round the counter from the bench (no keys from the office).
-func _from_bench() -> Array:
-	var keys: Array = []
-	if where == "bench":
-		for i in range(BENCH_WAY.size() - 1, -1, -1):
-			keys.append({"pos": BENCH_WAY[i]["pos"], "rot": Vector3(-0.05, float(BENCH_WAY[i]["back"]), 0.0)})
-	return keys
+## Where you are on the map of ways (office_ways.gd).
+func place() -> String:
+	return "back_window" if where == "back" and at_back_window else where
+
+
+## Where you stand at a place and which way you look there: [position, rotation].
+func _stand(at: String) -> Array:
+	match at:
+		"back":
+			return [BACK_ROOM.STAND, BACK_ROT]
+		"back_window":
+			return [BACK_WINDOW_STAND, BACK_WINDOW_ROT]
+		"store":
+			return [STORE_ROOM.STAND, STORE_ROOM.STAND_ROT]
+		"bench":
+			return [BENCH_STAND, bench_base_rot]
+		"side":
+			return [SIDE_STAND, SIDE_ROT]
+		"chair":
+			# On the way down into the chair at the PC, its screen ahead.
+			var at_pc := Vector3(WAYS.EYE["chair"].x, 1.45, WAYS.EYE["chair"].y)
+			return [at_pc, Transform3D(Basis(), at_pc).looking_at(host.PC_OFFSET + host.CRT_PIVOT, Vector3.UP).basis.get_euler()]
+	return [host._initial_cam_pos, host._initial_cam_rot]
+
+
+## Looking round where you are.
+func _look() -> RefCounted:
+	return {"back": look_back, "store": look_store, "bench": look_bench, "side": look_side}.get(where, host._look)
+
+
+## On foot to `to` from wherever you are, round the counter and through the doors
+## (office_ways.gd); there, `then`.
+func go(to: String, then := Callable()) -> void:
+	if _walking() or place() == to:
+		return
+	glint.clear()
+	_play_steps()
+	if to == "back":
+		_refresh_megaphone()
+	if where == "store":
+		store.set_bulb(false)
+	var stand := _stand(to)
+	var names: Array = WAYS.way(place(), to)
+	var keys: Array = WAYS.keys(camera, names, stand[0], stand[1])
+	var dur: float = WAYS.seconds(keys)
+	_note_walk(to, dur)
+	# (Into the chair the walk goes on into sitting down.)
+	var on := to == "chair"
+	_walk = WALK_PATH.play(host, camera, keys, dur * (OUT_PACE_K if on else 1.0), WALK_PATH.WALK, on)
+	for i in names.size():
+		if DOORS.has(names[i]):
+			_through_door(DOORS[names[i]], WALK_PATH.reached(keys, i) * dur, dur, where in ["back", "store"])
+	_walk.tween_callback(_arrived.bind(to, then))
+
+
+func _arrived(to: String, then: Callable) -> void:
+	where = {"back_window": "back", "chair": "office"}.get(to, to)
+	at_back_window = to == "back_window"
+	if where == "back":
+		back_base_rot = _stand(to)[1]
+	elif where == "store":
+		# The cord is right there: the warden pulls it as he comes in.
+		store.set_bulb(true)
+	_look().reset()
+	if then.is_valid():
+		then.call()
+
+
+## The inner doors, by the corner of the way each stands at.
+const DOORS := {
+	"room_sill": {"pivot": "_door_pivot", "open": DOOR_OPEN_DEG, "sound": SFX_DOOR},
+	"store_sill": {"pivot": "_store_pivot", "open": STORE_DOOR_OPEN_DEG, "sound": SFX_STORE_DOOR},
+}
+## It swings this long, and is open when you come to it.
+const DOOR_SWING_SEC := 0.6
+
+
+## A door on the way, passed `at` seconds into a walk of `dur`: it opens before you unless it
+## stands open, and shuts behind you on the way `out` of its room.
+func _through_door(door: Dictionary, at: float, dur: float, out: bool) -> void:
+	var pivot: Node3D = get(door["pivot"])
+	if pivot.rotation_degrees.y < float(door["open"]) * 0.5:
+		var from := maxf(at - DOOR_SWING_SEC - 0.25, 0.0)
+		_walk.parallel().tween_callback(_play.bind(door["sound"], -9.0)).set_delay(from)
+		_walk.parallel().tween_property(pivot, "rotation_degrees:y", door["open"], DOOR_SWING_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(from)
+	if out:
+		var past := minf(at + 0.4, dur - DOOR_SWING_SEC)
+		_walk.parallel().tween_property(pivot, "rotation_degrees:y", 0.0, DOOR_SWING_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(past)
+		_walk.parallel().tween_callback(_play.bind(SFX_LATCH, -14.0)).set_delay(past + DOOR_SWING_SEC - 0.05)
+
+
+func go_office() -> void:
+	go("office")
 
 
 func go_back_room() -> void:
-	if _walking() or where not in ["office", "bench", "side"]:
-		return
-	_refresh_megaphone()
-	glint.clear()
-	var lead := BENCH_WALK_SEC if where == "bench" else 0.0
-	if lead <= 0.0:
-		_play(SFX_DOOR, -9.0)
-	_play_steps()
-	var dur := 2.1 + lead
-	_note_walk("back", dur)
-	var side := Vector3(0.0, PI * 0.5, 0.0)
-	var keys: Array = [{"pos": camera.position, "rot": camera.rotation}]
-	keys.append_array(_from_bench())
-	keys.append_array([
-		{"pos": Vector3(-1.05, 1.47, 1.26), "rot": side},
-		{"pos": THRESHOLD, "rot": side},
-		{"pos": BACK_ROOM.STAND, "rot": back_base_rot},
-	])
-	_walk = WALK_PATH.play(host, camera, keys, dur)
-	if lead > 0.0:
-		_walk.parallel().tween_callback(_play.bind(SFX_DOOR, -9.0)).set_delay(lead)
-	_walk.parallel().tween_property(_door_pivot, "rotation_degrees:y", DOOR_OPEN_DEG, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(lead)
-	_walk.tween_callback(func():
-		where = "back"
-		look_back.reset()
-	)
+	go("back")
 
 
 func go_store() -> void:
-	if _walking() or where not in ["office", "bench", "side"]:
-		return
-	glint.clear()
-	var lead := BENCH_WALK_SEC if where == "bench" else 0.0
-	if lead <= 0.0:
-		_play(SFX_STORE_DOOR, -9.0)
-	_play_steps()
-	var dur := 1.9 + lead
-	_note_walk("store", dur)
-	var ahead := Vector3(-0.05, PI, 0.0)
-	var keys: Array = [{"pos": camera.position, "rot": camera.rotation}]
-	keys.append_array(_from_bench())
-	keys.append_array([
-		{"pos": Vector3(0.12, 1.48, 1.85), "rot": ahead},
-		{"pos": Vector3(0.0, 1.49, 2.55), "rot": ahead},
-		{"pos": STORE_ROOM.STAND, "rot": STORE_ROOM.STAND_ROT},
-	])
-	_walk = WALK_PATH.play(host, camera, keys, dur)
-	if lead > 0.0:
-		_walk.parallel().tween_callback(_play.bind(SFX_STORE_DOOR, -9.0)).set_delay(lead)
-	_walk.parallel().tween_property(_store_pivot, "rotation_degrees:y", STORE_DOOR_OPEN_DEG, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_delay(lead)
-	_walk.tween_callback(func():
-		where = "store"
-		look_store.reset()
-		# The cord is right there: the warden pulls it as he comes in.
-		store.set_bulb(true)
-	)
+	go("store")
+
+
+func go_bench() -> void:
+	go("bench")
+
+
+func go_side() -> void:
+	go("side")
+
+
+func go_back_window(to_window: bool) -> void:
+	go("back_window" if to_window else "back")
 
 
 ## Out by the front door: round the end of the counter, the door swings in, and the
@@ -938,39 +1002,19 @@ var out_hand = null
 
 
 func go_out_front() -> void:
-	if _walking() or where not in ["office", "bench", "side"]:
+	if _walking() or not in_office():
 		return
 	glint.clear()
 	_play_steps()
 	var desk = host.get("_desk_room")
 	var door: Node3D = desk.front_door() if desk != null else null
-	var dur := FRONT_WALK_SEC * (1.0 if bool(host.get("_grid_power_available")) else DARK_WALK_K)
 	# Down to the camp's eye height on the way (it is lower than the office's): the
 	# camp goes on from the same height.
 	var eye: float = host.walk_out_eye_y(FRONT_STEP_OUT, FRONT_STEP_OUT.y) if host.has_method("walk_out_eye_y") else FRONT_STEP_OUT.y
-	var keys: Array = [{"pos": camera.position, "rot": camera.rotation}]
-	if where == "bench":
-		# The door is on this side of the counter: along the wall to it.
-		dur *= 0.7
-		keys.append({"pos": Vector3(0.3, 1.49, -1.5), "rot": Vector3(-0.03, -PI * 0.42, 0.0)})
-		keys.append({"pos": Vector3(1.25, 1.48, -1.6), "rot": Vector3(-0.02, -PI * 0.2, 0.0)})
-	elif where == "side":
-		# From here the counter's end is just across the floor.
-		dur *= 0.8
-		keys.append_array([
-			{"pos": Vector3(1.95, 1.49, 0.62), "rot": Vector3(-0.05, -PI * 0.2, 0.0)},
-			{"pos": Vector3(1.86, 1.47, -0.85), "rot": Vector3(-0.02, 0.04, 0.0)},
-		])
-	else:
-		keys.append_array([
-			{"pos": Vector3(1.0, 1.5, 0.98), "rot": Vector3(-0.06, -PI * 0.45, 0.0)},
-			{"pos": Vector3(1.95, 1.49, 0.62), "rot": Vector3(-0.05, -PI * 0.2, 0.0)},
-			{"pos": Vector3(1.86, 1.47, -0.85), "rot": Vector3(-0.02, 0.04, 0.0)},
-		])
-	keys.append_array([
-		{"pos": Vector3(1.72, lerpf(1.47, eye, 0.6), -1.9), "rot": Vector3.ZERO},
-		{"pos": Vector3(FRONT_STEP_OUT.x, eye, FRONT_STEP_OUT.z), "rot": Vector3.ZERO},
-	])
+	var at_door: Vector2 = WAYS.EYE["way_out"]
+	var keys: Array = WAYS.keys(camera, WAYS.way(where, "way_out"), Vector3(at_door.x, lerpf(1.47, eye, 0.6), at_door.y), Vector3.ZERO)
+	keys.append({"pos": Vector3(FRONT_STEP_OUT.x, eye, FRONT_STEP_OUT.z), "rot": Vector3.ZERO})
+	var dur: float = WAYS.seconds(keys) * OUT_PACE_K * (1.0 if bool(host.get("_grid_power_available")) else DARK_WALK_K)
 	# Still going through the doorway: the camp's walk goes on at its pace (walk_path Hand).
 	out_hand = WALK_PATH.Hand.new()
 	_walk = WALK_PATH.play(host, camera, keys, dur, WALK_PATH.WALK, true, out_hand)
@@ -1029,113 +1073,16 @@ func _leave_by_front() -> void:
 	host.call_deferred("close_interior")
 
 
-## In the back room to the spot by the wardrobe, at its window, or back to where you came in.
-func go_back_window(to_window: bool) -> void:
-	if _walking() or where != "back" or at_back_window == to_window:
-		return
-	glint.clear()
-	_play_steps()
-	_note_walk("back", BACK_SPOT_SEC)
-	var to_pos: Vector3 = BACK_WINDOW_STAND if to_window else BACK_ROOM.STAND
-	var to_rot: Vector3 = BACK_WINDOW_ROT if to_window else BACK_ROT
-	_walk = WALK_PATH.play(host, camera, [{"pos": camera.position, "rot": camera.rotation}, {"pos": to_pos, "rot": to_rot}], BACK_SPOT_SEC)
-	_walk.tween_callback(func():
-		at_back_window = to_window
-		back_base_rot = to_rot
-		look_back.reset()
-	)
-
-
-## To the side window by the stove, along your side of the counter.
-func go_side() -> void:
-	if _walking() or where != "office":
-		return
-	glint.clear()
-	_play_steps()
-	_note_walk("side", SIDE_WALK_SEC)
-	_walk = WALK_PATH.play(host, camera, [{"pos": camera.position, "rot": camera.rotation}, {"pos": SIDE_STAND, "rot": SIDE_ROT}], SIDE_WALK_SEC)
-	_walk.tween_callback(func():
-		where = "side"
-		look_side.reset()
-	)
-
-
-## To the bench under the window: round the counter's end, standing in front of it.
-func go_bench() -> void:
-	if _walking() or where != "office":
-		return
-	glint.clear()
-	_play_steps()
-	_note_walk("bench", BENCH_WALK_SEC)
-	var keys: Array = [{"pos": camera.position, "rot": camera.rotation}]
-	for w in BENCH_WAY:
-		keys.append({"pos": w["pos"], "rot": Vector3(-0.05, float(w["to"]), 0.0)})
-	keys.append({"pos": BENCH_STAND, "rot": bench_base_rot})
-	_walk = WALK_PATH.play(host, camera, keys, BENCH_WALK_SEC)
-	_walk.tween_callback(func():
-		where = "bench"
-		look_bench.reset()
-	)
-
-
-func go_office() -> void:
-	if _walking() or where == "office":
-		return
-	glint.clear()
-	_play_steps()
-	var to_pos: Vector3 = host._initial_cam_pos
-	var to_rot: Vector3 = host._initial_cam_rot
-	var keys: Array = [{"pos": camera.position, "rot": camera.rotation}]
-	var pivot: Node3D = null
-	var opens_first := false
-	if where == "bench":
-		# Back round the counter the way you came.
-		keys.append_array(_from_bench())
-	elif where == "side":
-		pass
-	elif where == "back":
-		at_back_window = false
-		back_base_rot = BACK_ROT
-		var face := Vector3(0.0, -PI * 0.5, 0.0)
-		keys.append({"pos": BACK_THRESHOLD, "rot": face})
-		keys.append({"pos": Vector3(-1.45, 1.44, 1.3), "rot": face})
-		pivot = _door_pivot
-		# Shut behind you (after waking, or by hand): it opens as you reach it.
-		opens_first = _door_pivot.rotation_degrees.y < DOOR_OPEN_DEG * 0.5
-		if opens_first:
-			_play(SFX_DOOR, -9.0)
-	else:
-		var face := Vector3(-0.04, 0.0, 0.0)
-		keys.append({"pos": Vector3(0.0, 1.49, 2.62), "rot": face})
-		keys.append({"pos": Vector3(0.1, 1.48, 1.8), "rot": face})
-		pivot = _store_pivot
-		store.set_bulb(false)
-	keys.append({"pos": to_pos, "rot": to_rot})
-	# From the back room: round to the door, through it, across the office at a walk (1.9 s
-	# was "crazy fast and flustered", playtest 13. 11.; 3.4 „trvá moc dlouho“, 24. 11.: about
-	# the way in, 2.1 s, and the door's swing).
-	var dur := BENCH_WALK_SEC if where == "bench" else (SIDE_WALK_SEC if where == "side" else (BACK_RETURN_SEC if where == "back" else 1.9))
-	_note_walk("office", dur)
-	_walk = WALK_PATH.play(host, camera, keys, dur)
-	if opens_first:
-		_walk.parallel().tween_property(pivot, "rotation_degrees:y", DOOR_OPEN_DEG, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	if pivot != null:
-		_walk.parallel().tween_property(pivot, "rotation_degrees:y", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(dur * 0.62)
-	_walk.tween_callback(func():
-		where = "office"
-		if pivot != null:
-			_play(SFX_LATCH, -14.0)
-		if host.get("_look") != null:
-			host._look.reset()
-	)
-
-
 var _door_swing: Tween
-const BACK_RETURN_SEC := 2.4
 
 
 func back_door_open() -> bool:
 	return _door_pivot != null and _door_pivot.rotation_degrees.y > 2.0
+
+
+## Open wide enough to go through (back_door_open: by a crack).
+func _room_door_open() -> bool:
+	return _door_pivot.rotation_degrees.y > DOOR_OPEN_DEG * 0.5
 
 
 ## The back room's door by hand, standing in the back room: open or shut.

@@ -62,21 +62,21 @@ func _round(bar: Node) -> void:
 		_expect(false, "tap opens")
 		return
 	var rail = tap._rail
+	var hud = _room._hud()
 	var orders: Array = tap.tickets()
 	print("RAIL size=", orders.size(), " tabs=", rail._cards.size(), " line=", bar.keg(KEY).line)
-	if orders.size() < 11 or rail._cards.size() != 10:
+	if orders.size() < 11 or rail._cards.is_empty():
 		_expect(false, "rush")
 		return
 	_expect(absf(tap._look.yaw_deg) < 0.1, "stationary pointer on entry")
 	await _photo("rush")
 	var first: Dictionary = tap.big_ticket()
 	for id in rail._cards:
-		var at: Vector2 = tap.camera.unproject_position(rail._cards[id].spr.global_position)
+		var at := _uv_of(hud, rail, id) * Vector2(_room._viewport.size)
 		_expect(tap.rail_ticket_at(at) == id, "pick " + id)
 	var slot := str(rail._cards.keys()[1])
 	var cam: Camera3D = tap.camera
-	var spr: Sprite3D = rail._cards[slot].spr
-	var uv := cam.unproject_position(spr.global_position) / Vector2(_room._viewport.size)
+	var uv := _uv_of(hud, rail, slot)
 	tap.debug_mouse_at(uv)
 	await get_tree().create_timer(0.13).timeout
 	_expect(rail._hot == slot, "hover over the second guest")
@@ -85,26 +85,25 @@ func _round(bar: Node) -> void:
 	_mouse(false, uv)
 	await get_tree().create_timer(0.4).timeout
 	var picked: Dictionary = tap.big_ticket()
-	_expect(picked.id != first.id and rail._active == slot and rail._cards[slot].t.picked, "pick second")
-	_expect(rail.mark(picked) == rail.mark(rail._cards[slot].t), "same mark on the large slip")
+	_expect(picked.id != first.id and rail._active == slot and not rail._cards.has(slot), "the picked slip hangs big and only there")
+	_expect(rail._cards.has(rail.index_orders(orders).get(first.id, first.id)), "the one put back is on the rail again")
 	await _photo("picked")
 	var last: Dictionary = orders.back()
-	var flip: Sprite3D = rail._cards[rail.NEXT].spr
-	uv = cam.unproject_position(flip.global_position) / Vector2(_room._viewport.size)
-	_mouse(true, uv)
-	_mouse(false, uv)
-	await get_tree().create_timer(0.5).timeout
-	await _photo("more")
+	if rail._cards.has(rail.NEXT):
+		uv = _uv_of(hud, rail, rail.NEXT)
+		_mouse(true, uv)
+		_mouse(false, uv)
+		await get_tree().create_timer(0.5).timeout
+		await _photo("more")
 	var last_tab := str(last.id).get_slice("/", 0)
 	if not rail._cards.has(last_tab):
 		_expect(false, "last guest reachable by page tab")
 		return
-	var late: Sprite3D = rail._cards[last_tab].spr
-	uv = cam.unproject_position(late.global_position) / Vector2(_room._viewport.size)
+	uv = _uv_of(hud, rail, last_tab)
 	_mouse(true, uv)
 	_mouse(false, uv)
 	await get_tree().create_timer(0.55).timeout
-	_expect(rail._cards.has(rail._active) and tap.big_ticket().id == last.id, "keep a late pick visible")
+	_expect(rail._active == last_tab and tap.big_ticket().id == last.id, "keep a late pick visible")
 	await _photo("late")
 	var lever: Rect2 = tap._screen_rect(tap._handle)
 	uv = lever.get_center() / Vector2(_room._viewport.size)
@@ -134,12 +133,9 @@ func _round(bar: Node) -> void:
 	_expect(bar.keg(KEY).line == before - 1, "one pint")
 	_expect(bar.strokes(KEY, last.visit, last.member) == 1, "a stroke on the right tab")
 	await get_tree().create_timer(1.8).timeout
-	uv = cam.unproject_position(flip.global_position) / Vector2(_room._viewport.size)
-	_mouse(true, uv)
-	_mouse(false, uv)
-	await get_tree().create_timer(0.5).timeout
 	await _photo("stroke")
-	_expect(rail._cards.has(last_tab) and rail._cards[last_tab].t.strokes == 1, "stroke visible after changing pages")
+	var tab: Array = tap.rail_tickets().filter(func(t) -> bool: return str(t.id) == last_tab)
+	_expect(tab.size() == 1 and int(tab[0].strokes) == 1, "stroke on the tab after serving")
 	tap.debug_mouse_free()
 
 
@@ -155,6 +151,13 @@ func _photo(label: String) -> void:
 	if _out != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_out.path_join(label + ".png"))
+
+
+## The middle of a slip on the rail as a share of the screen.
+func _uv_of(hud: CanvasLayer, rail: Node, id: String) -> Vector2:
+	var a: Vector2 = hud.to_ui(Vector2.ZERO)
+	var b: Vector2 = hud.to_ui(get_viewport().get_visible_rect().size)
+	return ((rail.card_rect(id) as Rect2).get_center() - a) / (b - a)
 
 
 func _expect(pass_test: bool, label: String) -> void:

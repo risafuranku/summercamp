@@ -136,12 +136,19 @@ Two to four wardens, the host's authority, and the split screen's instances.
   anything that rebuilds on a pulse must keep what is still open (the raccoons' bin loop
   restarted every second).
 
-- **A building going up is the host's** (25. 11., docs/pc.md "stavba trvá"): an order from
-  either Builder 98 (`RequestOrder`; the other's goes to the host as request "build" with a
-  fourth `true`) comes back as fact "build" [type, at, rot, site] and every machine puts up
-  the same site; the work is counted on every machine's clock for its picture, only the host
-  stands what is done and sends fact "site_done" [origin] (actions.finish_site there too). A
-  joining machine gets `GameState.sites` with the camp. Test: `python godot/tools/site_coop.py`.
+- **An order in Builder 98 is the host's** (at once since 23. 12., docs/pc.md): the other's goes
+  to the host as request "build" with a fourth `true` (they pay as at their own PC), the building
+  comes back as fact "build" [type, at, rot] and stands on every machine in the same moment.
+
+- **Whoever did the work is not told it is done** (Richard 23. 12.: „nedávej upozornění tomu kdo
+  uklidil ubikaci, že je ubikace uklizena“): one place knows who did it
+  (`scripts/camp/work_news.gd`, `main.work_news`). `tell(what, data, who)` for anything finished
+  by hand (a room cleaned, guests moved in, a thing mended, a bill, a job of the night): the doer
+  hears nothing, the other wardens get the line in their PDA ("work_done" fact from the host).
+  `doer()` is whoever's request the host is carrying out right now (`Coop.sender`), else this
+  machine; work nobody did (the staff, the clock) is `NOBODY` and everyone hears it. The PDA's
+  group carries which one ("room:17:4"), so two rooms are two lines. Test:
+  `python godot/tools/news_coop.py`.
 
 - **A station another warden works is drawn as they have it** (Richard 25. 11.: „nevidím jak
   COOP hráči připravují kukuřici… jak se jím tam hýbe pod rukama“, for every business;

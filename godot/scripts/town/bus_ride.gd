@@ -836,7 +836,7 @@ func _hot_allowed(id: String) -> bool:
 
 
 func _raycast(mouse_pos: Vector2) -> Dictionary:
-	if _cam == null or _vp == null:
+	if _cam == null or _vp == null or HandCursor.taken(self):
 		return {}
 	var world := _vp.find_world_3d()
 	var screen := get_viewport().get_visible_rect().size

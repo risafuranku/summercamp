@@ -1,26 +1,33 @@
-extends Node3D
+extends Node
 
-## The order rail over a station (Papa's), in the room itself: a steel rail hung in front
-## of the room's camera across the top of the view while you are at a station
-## (scripts/business/station3d.gd makes it), the tickets clipped on it, oldest at the
-## left. In the room's own pixel: one pixel of a ticket is one line of the room's
-## picture. Each ticket is a little picture of its own (a SubViewport the station draws:
-## station3d.draw_ticket), redrawn when it changes. A new ticket swings on with its clip,
-## the picked one hangs lower, one that has gone red shakes on the rail. It moves smoothly
-## (the brief of 21. 10.); each ticket carries the guest's face and their patience
-## (station3d.draw_ticket), redrawn as it changes.
+## The order rail over a station (Papa's): a steel strip along the top of the view while you
+## are at a station (scripts/business/station3d.gd makes it, the frame draws it and asks it
+## what is under the pointer: station_hud.gd), the slips clipped on it, oldest at the left,
+## a pixel of a slip a pixel of the frame. The order being made hangs big at the right end
+## and only there: every order is on the rail once (Richard 23. 12.: „lístky u vydávání
+## kukuřice jsou nějak zdvojené?“).
+## Each slip is a little picture of its own (a SubViewport the station draws:
+## station3d.draw_ticket), redrawn when it changes. A new one drops onto its clip, one that
+## has gone red shakes. (It hung in the room, in front of the camera, till then: in the
+## room's coarse pixel it hid the guests, and steam and clouds went over it.)
 
-const DIST := 0.9
-const TW := 32
-const TH := 34
-const TALL_H := 44
-const GAP := 3
-const SLOTS := 10
-const NEXT := "#next_page"
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
+const SLIP := preload("res://scripts/business/order_slip.gd")
+const STEEL := preload("res://assets/textury/ui/rail.png")
+const CLIP := preload("res://assets/textury/ui/rail_clip.png")
+
+## A slip's size, a tall one's (a pub tab, a weight off the deli), the gap between two.
+const TW := 32
+const TH := 38
+const TALL_H := 46
+const GAP := 2
+## Where the first hangs, and how far under the top of the view.
+const LEFT := 6.0
+const TOP := 3.0
+const SLOTS := 12
+const NEXT := "#next_page"
 const STEP := 1.0 / 12.0
-const SWING_SEC := 0.34
-const RAIL_TEX := "res://assets/textury/camp/steel_brushed.png"
+const DROP_SEC := 0.3
 
 ## -> [{id, band (0 green, 1 amber, 2 red), sig (what makes it look different), ...}]
 var tickets_of: Callable
@@ -50,77 +57,24 @@ static func mark(t: Dictionary) -> String:
 
 
 var _cards: Dictionary = {}
+## The slip of the order being made: off the rail while it hangs big.
 var _active := ""
 var _hot := ""
 var _page := 0
 var _pages := 1
 var _browsing := false
 var _last_hit := -2
-var _pitch := 0.0
-var _frame_size := Vector2.ZERO
-var _lens := 0.0
-var _bar: MeshInstance3D
 var _acc := 0.0
 var _t := 0.0
-var _texel := 0.004
-var _top := 0.0
-var _left := 0.0
 
 
 func _ready() -> void:
-	set_meta("retro_skip", true)
-	_bar = MeshInstance3D.new()
-	_bar.set_meta("retro_skip", true)
-	var b := BoxMesh.new()
-	_bar.mesh = b
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.no_depth_test = true
-	m.render_priority = 18
-	m.albedo_color = Color(0.62, 0.62, 0.64)
-	if ResourceLoader.exists(RAIL_TEX):
-		m.albedo_texture = load(RAIL_TEX)
-		m.uv1_scale = Vector3(6.0, 0.05, 1.0)
-	_bar.material_override = m
-	add_child(_bar)
-	_layout()
 	_refresh()
 	_place(0.0)
 
 
-## One pixel of a ticket to one line of the room's picture, the rail near the top.
-func _layout() -> void:
-	var cam := get_parent() as Camera3D
-	if cam == null:
-		return
-	var vp := cam.get_viewport()
-	var dims := vp.get_visible_rect().size
-	if _frame_size == dims and is_equal_approx(_lens, cam.fov):
-		return
-	_frame_size = dims
-	_lens = cam.fov
-	var h := DIST * tan(deg_to_rad(_lens * 0.5))
-	var width := 2.0 * h * dims.x / maxf(dims.y, 1.0)
-	_texel = 2.0 * h / clampf(dims.y, 120.0, 240.0)
-	_top = h - _texel * 6.0
-	_left = -width * 0.5 + _texel * 6.0
-	# Leave the paper at the right and a gap. On a narrow view fit all
-	# ten on the rail instead of losing the last order behind it.
-	_pitch = clampf((width * 0.84 - 6.0 * _texel) / (SLOTS * (TW + GAP)), _texel * 0.25, _texel)
-	if _bar != null:
-		_bar.position = Vector3(0, _top + _texel * 1.5, -DIST)
-		(_bar.mesh as BoxMesh).size = Vector3(width, _texel * 3, _texel * 2)
-	for card in _cards.values():
-		var spr: Sprite3D = card.spr
-		spr.pixel_size = _pitch
-		spr.position.y = -float(card.vp.size.y) * 0.5 * _pitch
-		card.erase("at")
-
-
 func _process(delta: float) -> void:
 	_t += delta
-	_layout()
 	if _hot != "" and Engine.get_process_frames() > _last_hit + 1:
 		_hot = ""
 	_acc += delta
@@ -155,23 +109,17 @@ func press(id: String) -> bool:
 
 
 func _refresh() -> void:
-	var tix: Array = tickets_of.call() if tickets_of.is_valid() else []
+	var all: Array = tickets_of.call() if tickets_of.is_valid() else []
 	var picked := str(picked_of.call()) if picked_of.is_valid() else ""
-	var previous := _active
-	_active = index_orders(tix).get(picked, "")
+	_active = index_orders(all).get(picked, "")
+	var tix: Array = all.filter(func(t) -> bool: return str(t.id) != _active)
 	var live := {}
-	# One clip for the page tab only in a rush. The big slip automatically
-	# opens its page, but don't fight the player reading a different page.
+	# One clip for the page tab only in a rush.
 	var per := SLOTS - 1 if tix.size() > SLOTS else SLOTS
 	_pages = maxi(1, ceili(float(tix.size()) / per))
 	_page = mini(_page, _pages - 1)
-	if _pages == 1 or _active != previous:
+	if _pages == 1:
 		_browsing = false
-	if _pages > 1 and not _browsing and _active != "":
-		for i in tix.size():
-			if tix[i].id == _active:
-				_page = i / per
-				break
 	var urgent := false
 	for i in tix.size():
 		var ticket: Dictionary = tix[i]
@@ -187,7 +135,7 @@ func _refresh() -> void:
 	for id in _cards.keys():
 		if not live.has(id):
 			if id == NEXT:
-				(_cards[id].pivot as Node).queue_free()
+				(_cards[id].vp as Node).queue_free()
 			else:
 				spare.append(_cards[id])
 			_cards.erase(id)
@@ -196,14 +144,16 @@ func _refresh() -> void:
 		var t: Dictionary = live[id]
 		var card: Dictionary = _cards.get(id, {})
 		if card.is_empty():
-			if id != NEXT and not spare.is_empty():
-				card = spare.pop_front()
-				card.erase("at")
-				card.sig = ""
-				card.born = _t - SWING_SEC
-			else:
-				card = _make_card(TALL_H if t.get("kind") in ["tab", "deli"] else TH)
-				card.born = _t
+			var tall := TALL_H if t.get("kind") in ["tab", "deli"] else TH
+			var used := -1
+			for i in spare.size():
+				if id != NEXT and (spare[i].vp as SubViewport).size.y == tall:
+					used = i
+					break
+			card = spare.pop_at(used) if used >= 0 else _make_card(tall)
+			card.erase("x")
+			card.sig = ""
+			card.born = _t
 			_cards[id] = card
 		card.slot = SLOTS - 1 if id == NEXT else slot
 		slot += 1
@@ -214,10 +164,10 @@ func _refresh() -> void:
 			card.t = t.duplicate()
 			card.ink = -1
 	for unused in spare:
-		(unused.pivot as Node).queue_free()
+		(unused.vp as Node).queue_free()
 
 
-## Only the card movement needs the display rate. Reuse its little picture
+## Only the slips' movement needs the display rate. Reuse the little picture
 ## until the order, the pencil, its highlight or its patience changes.
 func _place(delta: float) -> void:
 	var slide := 1.0 - exp(-14.0 * delta)
@@ -225,102 +175,85 @@ func _place(delta: float) -> void:
 		var card: Dictionary = _cards[id]
 		var t: Dictionary = card.t
 		var red := int(t.get("band", 0)) == 2
-		var ink := int(id == _active) + 2 * int(id == _hot)
+		var ink := int(id == _hot)
 		if red or t.has("bill") or float(t.get("left", 1.0)) < 0.4:
-			ink += 4 * (int(_t * 4.0) % 4)
+			ink += 2 * (int(_t * 4.0) % 4)
 		if ink != card.get("ink", -1):
 			card.ink = ink
-			t.picked = id == _active
 			t.hot = id == _hot
 			(card.ctl as Control).queue_redraw()
 			(card.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
-		var pivot: Node3D = card.pivot
-		var x := _left + (TW * 0.5 + float(card.slot) * (TW + GAP)) * _pitch
-		var y := _top - (_texel * 5.0 if id == _active else 0.0)
-		if red:
-			x += _pitch * sin(_t * 40.0) * 0.8
-		var want := Vector3(x, y, -DIST)
-		var now: Vector3 = card.get("at", want)
-		now = now.lerp(want, slide)
-		card.at = now
-		pivot.position = now
-		var k := clampf((_t - float(card.born)) / SWING_SEC, 0.0, 1.0)
-		pivot.rotation.x = -(1.0 - k) * (1.0 - k) * 1.1 + sin(k * PI * 2.0) * 0.12 * (1.0 - k)
+		var want := LEFT + float(card.slot) * (TW + GAP)
+		card.x = lerpf(float(card.get("x", want)), want, slide)
+		var size := Vector2((card.vp as SubViewport).size)
+		var k := clampf((_t - float(card.born)) / DROP_SEC, 0.0, 1.0)
+		var y := TOP - size.y * (1.0 - drop(k)) + (2.0 if id == _hot else 0.0)
+		var shake := roundf(sin(_t * 40.0)) if red else 0.0
+		card.rect = Rect2(Vector2(roundf(float(card.x)) + shake, roundf(y)), size)
+
+
+## A slip coming down onto its clip (0..1): past it a little and back up.
+static func drop(k: float) -> float:
+	var u := k - 1.0
+	return 1.0 + 2.2 * u * u * u + 1.2 * u * u
 
 
 func _make_card(height: int) -> Dictionary:
-	var pivot := Node3D.new()
-	pivot.set_meta("retro_skip", true)
-	add_child(pivot)
 	var vp := SubViewport.new()
 	vp.size = Vector2i(TW, height)
 	vp.transparent_bg = true
 	vp.disable_3d = true
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	pivot.add_child(vp)
+	add_child(vp)
 	var ctl := Control.new()
 	ctl.size = Vector2(TW, height)
 	ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vp.add_child(ctl)
-	var card := {"pivot": pivot, "vp": vp, "ctl": ctl, "sig": "", "t": {}}
+	var card := {"vp": vp, "ctl": ctl, "sig": "", "t": {}, "rect": Rect2()}
 	ctl.draw.connect(func() -> void:
 		if card.t.get("id") == NEXT:
 			_draw_page(ctl, card.t)
 		elif draw_ticket.is_valid():
 			draw_ticket.call(ctl, card["t"], Vector2(TW, height)))
-	var spr := Sprite3D.new()
-	spr.set_meta("retro_skip", true)
-	spr.texture = vp.get_texture()
-	spr.pixel_size = _pitch
-	spr.shaded = false
-	spr.double_sided = true
-	spr.no_depth_test = true
-	spr.render_priority = 20
-	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	spr.position = Vector3(0, -float(height) * 0.5 * _pitch, 0)
-	pivot.add_child(spr)
-	card["spr"] = spr
 	return card
+
+
+## The rail with its slips onto the frame `c` (its own pixels), the steel from `x0` on.
+func draw(c: Control, x0: float, width: float) -> void:
+	c.draw_rect(Rect2(x0, 5, width, 2), Color(0.03, 0.02, 0.02, 0.35))
+	c.draw_texture_rect(STEEL, Rect2(x0, 0, width, 5), true)
+	for id in _cards:
+		var card: Dictionary = _cards[id]
+		c.draw_texture_rect((card.vp as SubViewport).get_texture(), card.rect, false)
+		hang(c, card.rect)
+
+
+## The clip over the top of a slip hung at `r`.
+static func hang(c: Control, r: Rect2) -> void:
+	c.draw_texture(CLIP, Vector2(floorf(r.get_center().x - CLIP.get_width() * 0.5), 0.0))
 
 
 ## A single brass tab stays put on the right, even on a short last page.
 func _draw_page(c: Control, t: Dictionary) -> void:
-	var ink := Color8(53, 33, 22)
-	var paper := Color8(255, 218, 112) if t.hot else Color8(208, 155, 74)
-	var inner := Color8(119, 41, 22) if t.urgent else Color8(58, 45, 37)
-	c.draw_rect(Rect2(0, 0, TW, TH), paper)
-	c.draw_rect(Rect2(1, 1, TW - 2, 16), inner)
-	c.draw_rect(Rect2(0, TH - 2, TW, 2), ink)
-	var number := "%d/%d" % [t.page, t.pages]
-	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(0, 12), number, HORIZONTAL_ALIGNMENT_CENTER, TW, 8, Color8(255, 241, 179))
-	var word := tr("Back").to_upper() if t.page == t.pages else tr("NEXT")
-	c.draw_string(RETRO_UI.FONT_TEXT, Vector2(0, 28), word, HORIZONTAL_ALIGNMENT_CENTER, TW, 8, ink)
+	SLIP.paper(c, Rect2(0, 0, TW - 1, TH), Color8(255, 206, 112) if t.hot else Color8(214, 168, 96))
+	var ink: Color = SLIP.RED if t.urgent else SLIP.INK
+	c.draw_string(RETRO_UI.FONT_LABEL, Vector2(0, 18), "%d/%d" % [t.page, t.pages], HORIZONTAL_ALIGNMENT_CENTER, TW - 1, 8, ink)
+	for i in 5:
+		c.draw_rect(Rect2(12 + i, 22 + i, 2, 9 - i * 2), ink)
 
 
-## The ticket under a point of the room's picture ("" none).
-func ticket_at(vp_mouse: Vector2) -> String:
+## Where the slip `id` hangs on the frame (Rect2() when it is not on the rail).
+func card_rect(id: String) -> Rect2:
+	return _cards[id].rect if _cards.has(id) else Rect2()
+
+
+## The slip under a point of the frame ("" none).
+func ticket_at(ui: Vector2) -> String:
 	_last_hit = Engine.get_process_frames()
 	_hot = ""
-	if vp_mouse.y > _frame_size.y * 0.32:
-		return ""
-	var cam := get_parent() as Camera3D
-	if cam == null:
-		return ""
 	for id in _cards:
-		var spr: Sprite3D = _cards[id]["spr"]
-		var box := spr.get_aabb()
-		var r := Rect2()
-		var first := true
-		for i in 8:
-			var p := cam.unproject_position(spr.global_transform * box.get_endpoint(i))
-			if first:
-				r = Rect2(p, Vector2.ZERO)
-				first = false
-			else:
-				r = r.expand(p)
-		if r.has_point(vp_mouse):
+		if (_cards[id].rect as Rect2).has_point(ui):
 			_hot = str(id)
 			return _hot
 	return ""

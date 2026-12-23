@@ -2,7 +2,6 @@ extends Node
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const BALANCE_CONFIG = preload("res://core/balance/balance_config.gd")
-const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
 const PLOT = preload("res://core/systems/plot_rules.gd")
 
 ## The bulldozer is paid by the tile it clears (a tree, corn, a building's footprint),
@@ -75,9 +74,6 @@ func _connect_event_bus() -> void:
 	var build_cb := Callable(self, "_on_request_build")
 	if not EventBus.RequestBuild.is_connected(build_cb):
 		EventBus.RequestBuild.connect(build_cb)
-	var order_cb := Callable(self, "_on_request_order")
-	if INSTANCE.bus(self).has_signal("RequestOrder") and not EventBus.RequestOrder.is_connected(order_cb):
-		EventBus.RequestOrder.connect(order_cb)
 	var plot_cb := Callable(self, "_on_request_plot")
 	if INSTANCE.bus(self).has_signal("RequestPlot") and not EventBus.RequestPlot.is_connected(plot_cb):
 		EventBus.RequestPlot.connect(plot_cb)
@@ -87,16 +83,6 @@ func _connect_event_bus() -> void:
 	var rotate_cb := Callable(self, "_on_request_rotate")
 	if INSTANCE.bus(self).has_signal("RequestRotate") and not EventBus.RequestRotate.is_connected(rotate_cb):
 		EventBus.RequestRotate.connect(rotate_cb)
-
-
-func _on_request_build(building_type: String, pos: Vector2i, rot: int) -> void:
-	_build(building_type, pos, rot, false)
-
-
-## Ordered in Builder 98: what takes the workers hours goes up as a site first
-## (construction_rules.gd: chatka a podniky 2 až 4 herní hodiny, stan a lavička hned).
-func _on_request_order(building_type: String, pos: Vector2i, rot: int) -> void:
-	_build(building_type, pos, rot, true)
 
 
 ## The land tool (a sandbox's plot, plot_rules.gd): the strip along `side` bought.
@@ -115,7 +101,9 @@ func _on_request_plot(side: String) -> void:
 	EventBus.PlotBought.emit(side, cost)
 
 
-func _build(building_type: String, pos: Vector2i, rot: int, ordered: bool) -> void:
+## What is built stands at once (Richard 23. 12.: „odstraň delay stavění věcí, dřív to bylo
+## instant“; from 25. 11. a building took the workers hours).
+func _on_request_build(building_type: String, pos: Vector2i, rot: int) -> void:
 	var normalized_type = building_type.strip_edges()
 	var normalized_rot = wrapi(rot, 0, 4)
 	if _state == null or _actions == null or _state.grid == null:
@@ -179,8 +167,7 @@ func _build(building_type: String, pos: Vector2i, rot: int, ordered: bool) -> vo
 		EventBus.BuildRejected.emit(normalized_type, pos, normalized_rot, "insufficient_funds")
 		return
 
-	var hours := CONSTRUCTION.hours(normalized_type) if ordered else 0.0
-	var success = _actions.place_site(normalized_type, pos, footprint, normalized_rot, hours) if hours > 0.0 else _actions.place_building(normalized_type, pos, footprint, normalized_rot)
+	var success = _actions.place_building(normalized_type, pos, footprint, normalized_rot)
 	if success:
 		EventBus.BuildConfirmed.emit(normalized_type, pos, normalized_rot)
 	else:

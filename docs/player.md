@@ -132,6 +132,25 @@ game takes the camera. The loader itself stops processing when hidden.
   (`camera.get_viewport().get_visible_rect()`), not the window's. Until 17. 10. they were in
   window pixels and only the structures fallback ever found anything.
 
+- **What is in your hands has the mouse first** (Richard 23. 12.: „uvnitř interiérů nemohu klikat
+  na PDA“; the rooms take their clicks in `_input`, so a click on the glass never reached it). The
+  PDA goes last in the screen when it comes up, so its `_input` is asked first: the glass, then the
+  snake's keys, then the bag (`inventory.hands_input`); every mouse event ends there. While they
+  are up `HandCursor.hands_up(node, true)` stands and `HandCursor.taken(node)` is true: a room's
+  ray, hover and look ask it (not `menu_over` alone), so the room behind neither turns nor lights
+  up. A new room that reads the mouse in `_process` or casts a ray asks `taken` too. It is kept for
+  each game apart (split screen). Test `tools/hands_check.gd`.
+
+- **On foot about the reception** (23. 12.): `scripts/reception/office_ways.gd` is the one plan of
+  the office, the back room and the store: the places, which lead to which, and where the eye and
+  the other warden's figure go between them. `reception_extras.go(place, then)` walks from
+  wherever you are; do not write a walk of its own for a new spot, add the place and its links.
+  Test `tools/reception_check.gd` clicks every way there is.
+
+- **Up and down is the mouse's and W's / S's alone** (Richard 23. 12.: A and D at the corn stand
+  tipped the view, „to se NIKDE nesmí dít“). `station3d.eye()` no longer lifts the look as the head
+  turns; how far you may look down to the feet of the counter is `LOOK_FEET`, on W / S.
+
 - **Hands are claimed** (`scripts/ui/hands.gd`): anything drawn in the player's hand claims
   "right" or "left" while it is up and releases it when it is down (work > bottle >
   lighter > torch/cigarette). The torch changes hands by itself (the right busy: the left,
@@ -254,8 +273,10 @@ hrozně velký“): PDA (`scripts/pda/`). Drží se s batohem (TAB držet = naho
 ## Hlášení a navigace od 16. 12. 2026
 
 V kapse PDA zavrní a vlevo dole nad lištou ukáže barevný obrázek toho, oč jde (`pocket_mark.gd`),
-s počtem nepřečtených. Pár vteřin bliká, pak klidně svítí, dokud se nepodíváš. Naplno vrní jen to,
-co po tobě něco chce, zprávy na vědomí krátce a tiše (`pda.buzz(pressing)`).
+s počtem nepřečtených. Pár vteřin bliká, pak klidně svítí, dokud se nepodíváš. Zavrní jen to, co po
+tobě něco chce, jednou, tlumeně v kabátu a nejvýš jednou za 20 s (`BUZZ_GAP_MS`); zpráva na vědomí
+je bez zvuku a vytažení PDA taky (Richard 23. 12.: „zvuk vibrace PDA je otravný“, „zvuk vytáhnutí PDA
+je otravný“).
 
 Úkoly (`tasks_app`) jsou živá nástěnka ve třech skupinách: K vyřízení, Na cestě (hosté, pošta,
 závoz) a Už se řeší. Co má od začátku na starosti zaměstnanec, je na nástěnce a nezvoní. Zazvoní

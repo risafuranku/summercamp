@@ -67,7 +67,6 @@ func build(slot_name: String, kind: String) -> Dictionary:
 			"guest_transactions": main.SAVE_CODEC.duplicate_dict_array(state.guest_transactions),
 			"next_guest_id": max(1, int(state.next_guest_id)),
 			"biz": (state.biz as Dictionary).duplicate(true),
-			"sites": (state.sites as Dictionary).duplicate(true),
 			"plot": (state.plot as Dictionary).duplicate(true),
 			"goals": (state.goals as Dictionary).duplicate(true),
 			"offers": (state.offers as Dictionary).duplicate(true),
@@ -240,7 +239,7 @@ func apply(snapshot: Dictionary, preview_only: bool) -> bool:
 	var buildings_any = grid_data.get("buildings", [])
 	var buildings: Array = []
 	if buildings_any is Array:
-		buildings = (buildings_any as Array).duplicate()
+		buildings = _stood_up(buildings_any as Array, snapshot.get("state", {}))
 	buildings.sort_custom(func(a: Variant, b: Variant) -> bool:
 		var aa := a as Dictionary
 		var bb := b as Dictionary
@@ -258,11 +257,6 @@ func apply(snapshot: Dictionary, preview_only: bool) -> bool:
 		return aid < bid
 	)
 
-	# The sites going up (construction_rules) before their structures: each one's picture
-	# reads what it will be.
-	var state_any = snapshot.get("state", {})
-	var sites_any = (state_any as Dictionary).get("sites", {}) if state_any is Dictionary else {}
-	state.sites = (sites_any as Dictionary).duplicate(true) if sites_any is Dictionary else {}
 	for entry_any in buildings:
 		if not (entry_any is Dictionary):
 			continue
@@ -274,11 +268,6 @@ func apply(snapshot: Dictionary, preview_only: bool) -> bool:
 		var origin_dict := origin_dict_any as Dictionary if origin_dict_any is Dictionary else {}
 		var origin := Vector2i(int(origin_dict.get("x", 0)), int(origin_dict.get("y", 0)))
 		var rotation := int(entry.get("rotation", 0))
-		if building_id == main.building_manager.CONSTRUCTION.TYPE:
-			var fp_any = entry.get("footprint", {})
-			var fp_d := fp_any as Dictionary if fp_any is Dictionary else {}
-			main.building_manager.place_site_at(origin, Vector2i(int(fp_d.get("x", 1)), int(fp_d.get("y", 1))), rotation)
-			continue
 		main.building_manager.place_building_at_visual_only(origin, building_id, rotation)
 		var root: Node3D = main._structures.root_at(origin)
 		if root == null:
@@ -348,7 +337,6 @@ func apply(snapshot: Dictionary, preview_only: bool) -> bool:
 			"lost_guests": main.SAVE_CODEC.duplicate_dict_array(state_data.get("lost_guests", [])),
 			"next_guest_id": max(1, int(state_data.get("next_guest_id", 1))),
 			"biz": (state_data.get("biz", {}) as Dictionary).duplicate(true) if state_data.get("biz", {}) is Dictionary else {},
-			"sites": (state_data.get("sites", {}) as Dictionary).duplicate(true) if state_data.get("sites", {}) is Dictionary else {},
 			"plot": (state_data.get("plot", {}) as Dictionary).duplicate(true) if state_data.get("plot", {}) is Dictionary else {},
 			"goals": (state_data.get("goals", {}) as Dictionary).duplicate(true) if state_data.get("goals", {}) is Dictionary else {},
 			"offers": (state_data.get("offers", {}) as Dictionary).duplicate(true) if state_data.get("offers", {}) is Dictionary else {}
@@ -460,6 +448,28 @@ func apply(snapshot: Dictionary, preview_only: bool) -> bool:
 	return true
 
 
+## A camp saved while buildings took the workers hours (25. 11. to 23. 12. 2026): what was
+## going up then ("site", what it was to be in the state's "sites") stands now.
+static func _stood_up(saved: Array, state_any: Variant) -> Array:
+	var sites_any = (state_any as Dictionary).get("sites", {}) if state_any is Dictionary else {}
+	var sites: Dictionary = sites_any if sites_any is Dictionary else {}
+	var out: Array = []
+	for b in saved:
+		if not (b is Dictionary) or str((b as Dictionary).get("building_id", "")) != "site":
+			out.append(b)
+			continue
+		var entry := (b as Dictionary).duplicate(true)
+		var at: Dictionary = entry.get("origin", {})
+		var will: Dictionary = sites.get("%d:%d" % [int(at.get("x", 0)), int(at.get("y", 0))], {})
+		if str(will.get("type", "")) == "":
+			continue
+		entry["building_id"] = str(will["type"])
+		entry["rotation"] = int(will.get("rot", entry.get("rotation", 0)))
+		entry["condition"] = 1.0
+		out.append(entry)
+	return out
+
+
 func reset_for_new_game() -> void:
 	main._sandbox = false
 	main._camp_rules = main.CAMP_RULES.duplicate()
@@ -532,7 +542,6 @@ func reset_for_new_game() -> void:
 	# The businesses' books too (the menu's preview of the last save left them in: its
 	# places, stock, orders and licences); actions._biz starts them anew with a new stamp.
 	state.biz = {}
-	state.sites = {}
 	state.plot = {}
 	state.goals = {}
 	state.offers = {}

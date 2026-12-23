@@ -87,6 +87,11 @@ Buses, 3D sound, the mixer and the sounds' own rules.
   a running loop by `_room_loop()`; both `unit_size` 2, so at two metres as loud as the worker's
   own (docs/coop.md, the stations).
 
+- **What you hear fifty times a day is nearly silent** (Richard 23. 12. of the PDA). The PDA: one
+  muffled hum in the coat (`sfx/pda/buzz.mp3`, 330 Hz low-pass, -8 dB, at most every 20 s), the
+  stylus -12, the calendar's beep -14, nothing on taking it out. The bag: a short brush of cloth
+  (-4 opening, -13 closing). Prompts `tools/audiogen/prompts_pda.tsv`.
+
 - **Paper sounds:** `rooms/task_litter.mp3` is a bag of empty bottles, for clearing a room. A sheet is `desk/paper_pick`, `desk/paper_slide`, a key `desk/keys`, `desk/key_hang`.
 
 ## Rozhodnutí 24. 11. 2026: amplióny s rádiem

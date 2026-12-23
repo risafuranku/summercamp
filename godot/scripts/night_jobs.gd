@@ -67,6 +67,8 @@ var _main: Node
 func setup(main_node: Node) -> void:
 	_main = main_node
 	_rng.randomize()
+	if not INSTANCE.bus(self).building_serviced.is_connected(_on_mended):
+		INSTANCE.bus(self).building_serviced.connect(_on_mended)
 
 
 func reset() -> void:
@@ -90,7 +92,11 @@ func tick(abs_minute: int, is_night: bool, night_index: int) -> void:
 			"open":
 				if _is_resolved(job):
 					job["state"] = "done"
-					_report("%s: sorted." % tr(str(job["title"])), 1)
+					# (A thing mended is told as that, maintenance_controller.gd, but for one of the
+					# hands' doing; somebody led out of the corn: main says who is back.)
+					var news = _news()
+					if news != null and (str(job["kind"]) == "breaker" or job.has("boy") or int(job.get("by", news.HOST)) == news.NOBODY):
+						news.tell("job", [str(job["title"])], int(job.get("by", news.HOST)))
 					changed.emit()
 
 
@@ -204,9 +210,26 @@ func breaker_fault() -> int:
 
 ## The board says the main holds again.
 func on_breaker_fixed(fault_index: int) -> void:
+	_done_by(func(job): return str(job["kind"]) == "breaker")
 	breaker_tripped = false
 	dead_circuit = fault_index
 	changed.emit()
+
+
+## Whose doing it is that an open job is about to be sorted (work_news.gd tells the others).
+func _done_by(which: Callable) -> void:
+	var news = _news()
+	for job in _jobs:
+		if news != null and str(job["state"]) == "open" and which.call(job):
+			job["by"] = news.doer()
+
+
+func _news() -> RefCounted:
+	return _main.get("work_news") if _main != null else null
+
+
+func _on_mended(coord: Vector2i, _type: String, _was_broken: bool, _cost: int) -> void:
+	_done_by(func(job): return job.get("coord") is Array and int(job["coord"][0]) == coord.x and int(job["coord"][1]) == coord.y)
 
 
 ## Lamps that are dark for the night's reasons (on top of lamp breakdowns): the dead
@@ -236,7 +259,7 @@ static func _job_id(job: Dictionary) -> String:
 
 
 ## The other machine: the host's jobs here (the TONIGHT list, the waypoint); a job
-## that opens pages this warden too, one sorted out (by either) says so.
+## that opens pages this warden too (one sorted out: work_news.gd).
 func coop_take(jobs: Array) -> void:
 	var was := {}
 	for j in _jobs:
@@ -249,10 +272,8 @@ func coop_take(jobs: Array) -> void:
 		var st := str(j["state"])
 		if st == "open" and was.get(id, "") != "open":
 			_pager_line(tr("Pager: %s. %s.") % [tr(str(j["title"])), tr(str(j["where"]))], j)
-			_page()
 			any = true
 		elif st == "done" and was.get(id, "") == "open":
-			_report("%s: sorted." % str(j["title"]), 1)
 			any = true
 	if any or jobs.size() != _jobs.size():
 		changed.emit()
@@ -496,7 +517,6 @@ func _start(job: Dictionary) -> void:
 			state.failures[key]["night"] = true
 	job["state"] = "open"
 	_pager_line(tr("Pager: %s. %s.") % [tr(str(job["title"])), tr(str(job["where"]))], job)
-	_page()
 	changed.emit()
 
 
@@ -560,9 +580,3 @@ func _pager_line(text: String, job: Dictionary) -> void:
 	var hud = _main.get("_hud_manager") if _main != null else null
 	if hud != null and hud.has_method("push_pager"):
 		hud.push_pager(text, 2, "night_jobs", "n%s@%d" % [str(job.kind), int(job.get("at", 0))])
-
-
-func _page() -> void:
-	var hud = _main.get("_hud_manager") if _main != null else null
-	if hud != null and hud.has_method("page"):
-		hud.page()

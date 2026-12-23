@@ -18,7 +18,6 @@ extends "res://scripts/business/station3d.gd"
 const BOWLING := preload("res://scripts/bowling/bowling.gd")
 const LAYOUT := preload("res://scripts/bowling/bowling_layout.gd")
 const ORDERS := preload("res://scripts/food/orders.gd")
-const KIT := preload("res://scripts/interior_kit.gd")
 const BTEX := "res://assets/textury/bowling/"
 ## The things on the counter and where (design px).
 const TRAY_AT := Vector2(300, 104)

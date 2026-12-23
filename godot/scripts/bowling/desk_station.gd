@@ -22,7 +22,6 @@ const RULES := preload("res://core/systems/bowling_rules.gd")
 const BOWLING := preload("res://scripts/bowling/bowling.gd")
 const BUSINESS := preload("res://scripts/business/business_runtime.gd")
 const ORDERS := preload("res://scripts/food/orders.gd")
-const KIT := preload("res://scripts/interior_kit.gd")
 const LAYOUT := preload("res://scripts/bowling/bowling_layout.gd")
 const BTEX := "res://assets/textury/bowling/"
 const SIZES := BOWLING.SIZES

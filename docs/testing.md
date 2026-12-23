@@ -70,7 +70,9 @@ godot --headless --path godot res://tools/goal_check.tscn       # a camp's goals
 godot --headless --path godot res://tools/mess_check.tscn       # every kind of mess worked away (22. 12.): pixels go at every step, those by the tool first, none left at the end, the same picture from the same steps on another machine
 godot --headless --path godot res://tools/plot_check.tscn       # a sandbox's land (25. 11.): the plots, the strips, their price, a strip bought, nothing built or bulldozed off it
 godot --headless --path godot res://tools/box_check.tscn        # the van's boxes (25. 11.): unloaded onto the pallet, taken (nobody else's), set down, back on the pallet, carried in (on the shelves)
-godot --headless --path godot res://tools/site_check.tscn       # building takes time (25. 11.): the hours, the workers' day, an order as a site, RequestBuild at once, the work, done, a site taken down, the clock
+godot --headless --path godot res://tools/build_check.tscn      # building (23. 12.): an order stands at once, paid once, taken down again, an old save's half-built house is finished on loading
+godot --headless --path godot res://tools/reception_check.tscn  # on foot about the reception (23. 12.): from the counter and both windows to each other, to the PC, the desk and the rooms behind, by a click on the thing itself, none through the counter
+godot --headless --path godot res://tools/hands_check.tscn      # what you hold has the mouse first (23. 12.): in the camp and every kind of room a click on the PDA opens its program, one in the bag picks a thing up, the room behind neither turns nor points
 godot --headless --path godot res://tools/podniky_check.tscn    # the businesses' polish: thirst, the Jednota's bag, the rush, corn drinks, the grill, the bufet, the deli, the Z mark
 python godot/tools/podniky_coop.py [OUT_DIR] # the four places for two: a drink, a bill, the slot, the grill, the bufet, the deli done on one machine and seen on the other
 python godot/tools/pub_coop.py [OUT_DIR] [--headless]    # the pub for two: the host's beer served on both, the tap refused to the other, their mug washed and the keg's head off at the host's, their mug in the sink's water seen in the host's sink
@@ -94,7 +96,7 @@ python godot/tools/lamps_coop.py [OUT_DIR] [--headless]  # the camp's lamps for 
 python godot/tools/plot_coop.py [OUT_DIR]   # a sandbox's land for two: the other has the host's plot, buys a strip (the host pays, grown on both), a cabin off it is turned down
 python godot/tools/box_coop.py [OUT_DIR]    # the van's boxes for two: the other takes the host's pub's box (the host cannot then), carries it in: on the host's shelves, gone on both
 python godot/tools/books_coop.py [OUT_DIR]  # read the inspection in English and Czech, resume, race two orders for one shelf and pay one fee
-python godot/tools/site_coop.py [OUT_DIR] [--headless]   # building takes time for two: the host's ordered cabin and the other's ordered pub stand as sites on both, and as the cabin and the pub on both once the host's clock did the work
+python godot/tools/news_coop.py [OUT_DIR]   # who is told of finished work, for two: a room cleaned, guests moved in, a thing mended on one machine is news on the other only
 python godot/tools/clean_coop.py [OUT_DIR] [--headless]  # cleaning a room for two: half mopped by the host it is mopped in the same places on the other machine, to the pixel; finished by the other it is done on both
 python godot/tools/bowling_coop.py [OUT_DIR] # the bowling for two: the host at each station, the other in the hall sees it: the bufet's tray, the beer under the tap and onto the tray, the pit's pin in the hand (where it is held) and in the pit, the counter's lane, the cellar's crank
 python godot/tools/office_figs_coop.py [OUT_DIR] # the other warden in the office as the host sees them: standing, at the desk (on their feet), to the PC behind your back (a picture every 0.15 s), the shoulder at the taken PC

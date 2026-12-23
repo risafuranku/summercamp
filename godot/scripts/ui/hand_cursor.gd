@@ -36,6 +36,22 @@ static var _cache: Dictionary = {}   # kind -> Image at the current scale
 ## asks, and nothing under it is aimed at (playtest 1. 11.: in a co-op camp, where Esc
 ## pauses nothing, the room under the menu went on taking its clicks).
 static var menu_over := false
+## By game: the bag up in the right hand, the PDA in the left (scripts/ui/inventory.gd). The
+## pointer is theirs then: no room behind them turns by it, aims with it or gets its clicks
+## (Richard 23. 12.: "uvnitř interiérů nemohu klikat na PDA").
+static var _hands_up := {}
+
+
+static func hands_up(who: Node, on: bool) -> void:
+	if on:
+		_hands_up[_key(who)] = true
+	else:
+		_hands_up.erase(_key(who))
+
+
+## The pointer is somebody else's than the room's `who` is in: a menu's, the bag's, the PDA's.
+static func taken(who: Node) -> bool:
+	return menu_over or _hands_up.has(_key(who))
 
 
 ## The strongest shape asked for this frame wins (RUB > GRAB > WALK > POINT > LOOK > ARROW),

@@ -108,7 +108,6 @@ func _ready() -> void:
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_canvas.draw.connect(_draw_bag)
-	_canvas.gui_input.connect(_on_gui)
 	_canvas.visible = false
 	add_child(_canvas)
 	_audio = AudioStreamPlayer.new()
@@ -394,10 +393,10 @@ func _open_bag() -> void:
 	_sticky = false
 	_mouse_before = INSTANCE.input(self).get_mouse_mode()
 	INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.visible = true
+	HandCursor.hands_up(self, true)
 	_set_forced(true)
-	_play("open.mp3")
+	_play("open.mp3", -4.0)
 
 
 ## Shut: what is on the cursor goes back in (or on the ground if there is no room).
@@ -408,11 +407,11 @@ func close(recapture := true) -> void:
 		_stow_held()
 	_open = false
 	_sticky = false
-	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	HandCursor.hands_up(self, false)
 	_set_forced(false)
 	if recapture and _mouse_before == Input.MOUSE_MODE_CAPTURED:
 		INSTANCE.input(self).set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	_play("close.mp3", -9.0)
+	_play("close.mp3", -13.0)
 
 
 func _set_forced(on: bool) -> void:
@@ -503,17 +502,29 @@ func _input(event: InputEvent) -> void:
 			else:
 				close()
 		return
-	if not _open or key == null or not key.pressed:
-		return
+
+
+## The bag up: the PDA in the other hand hands it what is not its own (scripts/pda/pda.gd,
+## first in the line for the mouse and the keys). Whether the bag took it.
+func hands_input(event: InputEvent) -> bool:
+	if not _open:
+		return false
+	if event is InputEventMouse:
+		_on_gui(event)
+		return true
+	var key := event as InputEventKey
+	if key == null or not key.pressed:
+		return false
 	if key.physical_keycode == KEY_ESCAPE:
 		close()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact"):
+		return true
+	if event.is_action_pressed("interact"):
 		# E uses the thing under the cursor (a click only moves it); nothing in the world.
-		get_viewport().set_input_as_handled()
 		var hov := _hovered()
 		if not hov.is_empty():
 			use(hov)
+		return true
+	return false
 
 
 ## Picking a thing up off the ground: interact on it, the bag shut.

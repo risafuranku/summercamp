@@ -166,26 +166,24 @@ static func sum_of(pieces: Array) -> int:
 ## what they paid, the change due.
 func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 	var f: Font = RETRO_UI.FONT_TEXT
-	c.draw_rect(r, Color(0.92, 0.9, 0.82))
-	c.draw_rect(Rect2(r.position, Vector2(r.size.x, 13)), Color(0.72, 0.16, 0.12))
-	var age0 := int(t.get("age", 0))
-	FACES.draw(c, r.position + Vector2(2, 2), 1, 1.0 - clampf(float(age0) / float(RULES.PATIENCE_GONE), 0.0, 1.0), str(t.get("name", "")), _t)
-	c.draw_string(RETRO_UI.FONT_LABEL, r.position + Vector2(14, 10), first_name(str(t["name"])).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 37, 8, Color(0.98, 0.92, 0.8))
-	_mark_ticket(c, t, Vector2(r.end.x - 20, r.position.y + 2), true)
+	var age := int(t.get("age", 0))
+	var d := t.duplicate()
+	d["left"] = 1.0 - clampf(float(age) / float(RULES.PATIENCE_GONE), 0.0, 1.0)
+	d["band"] = RULES.patience_band(age)
+	SLIP.head(c, r, d, TICKET_RAIL.mark(t), _t)
 	var items: Array = t["items"]
 	var rung: Array = t.get("rung", [])
-	var y := r.position.y + 23.0
-	var ink := Color(0.16, 0.12, 0.1)
-	var pale := Color(0.6, 0.57, 0.5)
+	var y := r.position.y + 42.0
+	var ink: Color = SLIP.INK
+	var pale: Color = SLIP.PALE
 	for i in items.size():
-		if y > r.end.y - 40.0:
+		if y > r.end.y - 36.0:
 			c.draw_string(f, Vector2(r.position.x + 4, y), "...", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 			break
 		var g := str(items[i])
 		var col := ink if rung.has(i) else pale
 		if rung.has(i):
-			for pxy in [Vector2(1, 3), Vector2(2, 4), Vector2(3, 5), Vector2(4, 4), Vector2(5, 3), Vector2(6, 2)]:
-				c.draw_rect(Rect2(Vector2(r.end.x - 26, y - 7) + pxy, Vector2.ONE), Color(0.1, 0.45, 0.12))
+			SLIP.tick(c, Vector2(r.end.x - 28, y - 1))
 		var ic: Texture2D = _icons.get("parcel" if RULES.is_parcel(g) else g)
 		if ic != null:
 			var sc := minf(8.0 / ic.get_width(), 8.0 / ic.get_height())
@@ -208,7 +206,7 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 		if rung.has(-1):
 			var left := int(t["due"]) - sum_of(t.get("mat", []))
 			lines.append(["STILL DUE", printed(left), left])
-	var yy := r.end.y - 16.0 - 9.0 * maxi(2, lines.size() - 1)
+	var yy := r.end.y - 9.0 - 9.0 * maxi(2, lines.size() - 1)
 	c.draw_rect(Rect2(r.position.x + 3, yy - 9, r.size.x - 6, 1), ink)
 	for l in lines:
 		var col := ink
@@ -221,11 +219,6 @@ func draw_big_ticket(c: Control, r: Rect2, t: Dictionary) -> void:
 		c.draw_string(f, Vector2(r.position.x + 4, yy + 1), tr(str(l[0])), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - vw - 10, 8, col)
 		c.draw_string(f, Vector2(r.end.x - 4 - vw, yy + 1), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
 		yy += 9.0
-	var age := int(t.get("age", 0))
-	var band := RULES.patience_band(age)
-	var bar := Rect2(r.position.x + 6, r.end.y - 5, r.size.x - 12, 3)
-	c.draw_rect(bar, Color(0.1, 0.08, 0.06, 0.8))
-	c.draw_rect(Rect2(bar.position, Vector2(floorf(bar.size.x * (1.0 - clampf(float(age) / float(RULES.PATIENCE_GONE), 0.0, 1.0))), bar.size.y)), [RETRO_UI.C_GREEN, RETRO_UI.C_AMBER, RETRO_UI.C_RED][band])
 
 
 ## The timers' plate: how long the first has stood at the till, how full the rack is.

@@ -229,9 +229,10 @@ static func _advance(value: float, step: float, lo: float, hi: float) -> float:
 	return clampf(value + step, lo, hi)
 
 
-## Normalised (0..1) screen cursor for an interior drawn full-window.
+## Normalised (0..1) screen cursor for an interior drawn full-window ((-1, -1): off it, or
+## the bag's and the PDA's now).
 static func cursor_of(viewport: Viewport) -> Vector2:
-	if viewport == null:
+	if viewport == null or HandCursor.taken(viewport):
 		return Vector2(-1.0, -1.0)
 	var screen := viewport.get_visible_rect().size
 	if screen.x <= 0.0 or screen.y <= 0.0:

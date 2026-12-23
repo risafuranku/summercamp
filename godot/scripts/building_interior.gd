@@ -751,7 +751,7 @@ func _process(delta: float) -> void:
 		_apply_crt_mouse_orbit(delta)
 		return
 	if _desk_room != null:
-		_desk_room.process(delta, _extras == null or not _extras.away())
+		_desk_room.process(delta, _extras == null or _extras.in_office())
 	if _shoulder:
 		# They got up: back where you stood (the PC is yours, a click sits you down).
 		if not _pc_taken():
@@ -761,10 +761,12 @@ func _process(delta: float) -> void:
 		return
 	if _desk_room != null and (_desk_room.is_open() or _desk_room.gliding()):
 		return
-	if _extras != null and _extras.process(delta, _hour_now()):
-		return
-	_update_office_hover()
-	_apply_idle_mouse_look(delta)
+	var looks: bool = _extras != null and _extras.process(delta, _hour_now())
+	# (By the windows too, behind the counter and before it.)
+	if _extras == null or (_extras.in_office() and not _extras.is_modal()):
+		_update_office_hover()
+	if not looks:
+		_apply_idle_mouse_look(delta)
 
 
 func _hour_now() -> float:
@@ -776,6 +778,9 @@ func _hour_now() -> float:
 ## finger and the glint, like the extras'. The way out behind you: the flat hand.
 func _update_office_hover() -> void:
 	if _extras == null or _extras.hovered() != "":
+		return
+	if HandCursor.taken(self):
+		_extras.glint.show_on([])
 		return
 	var vp := get_viewport()
 	if INTERIOR_LOOK.in_exit_zone(vp):
@@ -1019,9 +1024,13 @@ func crt_under(at: Vector2) -> int:
 	return 0 if _map_mouse_to_screen(at, _crt_screen, false) != Vector2.INF else -1
 
 
-## Sat down at the PC, turned to screen `look`. Co-op: one at it at a time; taken, a click
-## takes you over their shoulder (_look_over_shoulder).
+## Sat down at the PC, turned to screen `look`: from the windows you walk over to it first
+## (reception_extras.go). Co-op: one at it at a time; taken, a click takes you over their
+## shoulder (_look_over_shoulder).
 func go_to_pc(look := 0) -> void:
+	if _extras != null and _extras.where != "office":
+		_extras.go("office" if _pc_taken() else "chair", go_to_pc.bind(look))
+		return
 	if _pc_taken():
 		_look_over_shoulder()
 		return
@@ -1831,10 +1840,10 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var mouse_event = event as InputEventMouseButton
-		if _extras != null and _extras.click():
+		if _extras != null and _extras.click(mouse_event.position):
 			get_viewport().set_input_as_handled()
 			return
-		if _extras != null and _extras.away():
+		if _extras != null and not _extras.in_office():
 			get_viewport().set_input_as_handled()
 			return
 		if _try_click_room(mouse_event):
@@ -4601,6 +4610,10 @@ func _try_click_room(event: InputEventMouseButton) -> bool:
 
 ## The desk close-up: the register, the keys, whoever is at the counter.
 func open_checkin_desk() -> void:
+	# From the guests' side round the counter to it.
+	if _extras != null and _extras.where == "bench":
+		_extras.go("office", open_checkin_desk)
+		return
 	if _extras != null and _extras._partner_at_desk():
 		_extras.coop_refuse("desk_busy")
 		return
@@ -4627,7 +4640,7 @@ func _node_has_click_type(node: Node, click_type: String) -> bool:
 
 
 func _raycast_room(mouse_pos: Vector2) -> Dictionary:
-	if _interior_camera == null or _viewport == null:
+	if _interior_camera == null or _viewport == null or HandCursor.taken(self):
 		return {}
 	var world = _viewport.find_world_3d()
 	if world == null:

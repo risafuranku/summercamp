@@ -1549,7 +1549,7 @@ func _near(st, key: String) -> String:
 	for c in st.grid.cells:
 		var cell: Dictionary = st.grid.cells[c]
 		var ty := str(cell.get("type", ""))
-		if cell.get("root_coord", c) != c or ty in ["path", "billboard", "tree_spruce", "tree_birch", "flower_bed", "lamp_post", "site"] or ty == "":
+		if cell.get("root_coord", c) != c or ty in ["path", "billboard", "tree_spruce", "tree_birch", "flower_bed", "lamp_post"] or ty == "":
 			continue
 		var dd := Vector2(c).distance_to(at)
 		if dd < best_d:

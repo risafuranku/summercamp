@@ -264,12 +264,8 @@ func _box_down() -> void:
 	var p := _player()
 	if act != null and pal != null and p != null:
 		if pal.by_its_place(id, p.global_position):
-			var place: String = pal.place_name(id)
 			act.biz_box_in(id)
 			pal.play_box(p.global_position, "down")
-			var hud = _main().get("_hud_manager") if _main() != null else null
-			if hud != null:
-				hud.push_status(LANG.f("The box is on the shelves of the %s.", [place]), 1)
 		else:
 			var at := _floor_ahead(1.0)
 			act.biz_box_down(id, at, pal.by_pallet(at))

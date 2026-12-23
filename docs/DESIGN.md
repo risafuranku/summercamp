@@ -2318,6 +2318,17 @@ Richard: „Pojď z toho udělat AAA vypadajcí a feelujcí hru heavy stylized i
 - Where is the new feel to be felt most? -> **all four**: movement, camera and hands; work and rewards; the night and the fear; the computer and the tycoon.
 - What first? -> **„Jeden večer v kempu“**: from the golden afternoon through the red dusk into the night with the torch, outdoors round the reception, the cabins and the fire. When Richard likes it, the same look goes over the rest of the game.
 
+### Decisions 23. 12. 2026 (Richard's list from playing)
+
+- **A building stands the moment it is ordered.** („odstraň delay stavění věcí, dřív to bylo instant, zachováme to tak“)
+- **A and D turn you or take you sideways; they never tip the view.** („A a D mi v interiéru kukuřičného stánku zvedá kameru nahoru a dolu. to se NIKDE nesmí dít“) Up and down is the mouse's and W's / S's alone, in every room, at every station.
+- **Work you did is not reported to you.** The others are told (docs/coop.md).
+- **The PDA is quiet.** One muffled buzz in the coat for what wants something of you, at most every 20 s; nothing on taking it out.
+- **What is in your hands has the mouse first**, in every room and outdoors (docs/player.md).
+- **The HUD carries only what the PDA does not.**
+- **From any place in the reception to any other** in one click.
+- **What stands on a counter is a thing with depth**, as the tea barrel is, not a flat picture.
+
 ## 10b. People as in Doom (2026-10-21)
 
 The user: "the sprite changes with where you look from, like in Doom... a few walking

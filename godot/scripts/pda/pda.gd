@@ -4,9 +4,11 @@ extends CanvasLayer
 ## site plan and the belt pager): held up in the left hand while TAB is (with the bag: it
 ## comes and goes with it, scripts/ui/inventory.gd sets `force_open`), its stylus the mouse,
 ## you walk slower, the camp goes on. Its system and apps are scripts/pda/pda_os.gd and
-## scripts/pda/apps/. A message (hud_manager.push_pager -> `notify`) with the PDA away makes
-## it buzz in your pocket and what it is about stand in the corner until you look
-## (pocket_mark.gd). At night its backlight is on.
+## scripts/pda/apps/. A message (hud_manager.push_pager -> `notify`) with the PDA away stands
+## in the corner until you look (pocket_mark.gd); one that wants something of you also hums
+## once in your pocket. Taking it out has no sound of its own, the bag it comes with brushes
+## (Richard 23. 12.: the rattling buzz and the snap of its cover were annoying). At night its
+## backlight is on.
 ##
 ## The hand is a picture (tools/artgen/pda_art.py; since 22. 12. the short device, Richard:
 ## "zvedly pda hrozne velky"), drawn at the HUD's whole pixel scale; the screen in it is SCREEN.
@@ -45,14 +47,14 @@ const MIN_SCALE := 3
 const SLIDE_SEC := 0.18
 ## How fast you walk with it up.
 const WALK_K := 0.6
-## (ElevenLabs, tools/audiogen/prompts_pda.tsv, normalized to -23 LUFS.)
+## (ElevenLabs, tools/audiogen/prompts_pda.tsv; docs/audio.md has how loud each may be.)
 const SOUNDS := {
-	"buzz": ["res://assets/sfx/pda/buzz.mp3", 2.0],
-	"buzz_short": ["res://assets/sfx/pda/buzz_short.mp3", -4.0],
-	"tap": ["res://assets/sfx/pda/tap.mp3", -6.0],
-	"beep": ["res://assets/sfx/pda/beep.mp3", -8.0],
-	"up": ["res://assets/sfx/pda/up.mp3", -3.0],
+	"buzz": ["res://assets/sfx/pda/buzz.mp3", -8.0],
+	"tap": ["res://assets/sfx/pda/tap.mp3", -12.0],
+	"beep": ["res://assets/sfx/pda/beep.mp3", -14.0],
 }
+## Never two hums closer than this: the corner shows the rest.
+const BUZZ_GAP_MS := 20000
 
 var main: Node
 ## Held up: the bag's TAB (inventory._set_forced), tools.
@@ -70,8 +72,7 @@ var _in_dark := false
 var _streams := {}
 var _player_sfx: AudioStreamPlayer
 var _was_up := false
-var _last_buzz_ms := -100000
-var _last_beep_ms := -100000
+var _last_buzz_ms := -BUZZ_GAP_MS
 ## What is unread, counted four times a second while the PDA is in the pocket.
 var _news := 0
 var _news_left := 0.0
@@ -116,8 +117,8 @@ func _ready() -> void:
 	_root.visible = false
 
 
-## A message for the warden (hud_manager.push_pager): among the messages; with the PDA away it
-## buzzes and what it is about stands in the corner. What only tells of something buzzes softly.
+## A message for the warden (hud_manager.push_pager): among the messages; with the PDA away
+## what it is about stands in the corner. Only what wants something of you is heard.
 func notify(text: String, kind: int, group := "", link := "") -> void:
 	var inbox = _os.app_node("inbox")
 	if inbox == null:
@@ -125,7 +126,8 @@ func notify(text: String, kind: int, group := "", link := "") -> void:
 	if group == "mail" and link.is_empty():
 		link = "desk"
 	var about: Dictionary = _os.guide.live_entry(link)
-	var icon := str(about.get("icon", group if group != "" else "inbox"))
+	# (A group may say which one of its kind: "room:17:4".)
+	var icon := str(about.get("icon", group.get_slice(":", 0) if group != "" else "inbox"))
 	inbox.add(text, kind, group, _os.clock_text(), link, icon)
 	_signal_notice(icon, kind >= WARN or not about.is_empty())
 
@@ -149,24 +151,13 @@ func sync_notices(rows: Array, arrivals: Array, post: Dictionary, van: Dictionar
 func _signal_notice(icon: String, pressing: bool) -> void:
 	if _root.visible and _k > 0.5:
 		_os.queue_redraw()
-		# A pager line and the half-second refresh can describe the same call.
-		var now := Time.get_ticks_msec()
-		if now - _last_beep_ms >= 800:
-			_last_beep_ms = now
-			play("beep")
-		return
-	_news_left = 0.0
-	buzz(pressing)
-	_mark.ring(icon)
-
-
-## The buzz in your pocket: once for a message and its page (hud_manager.page) together.
-func buzz(pressing := true) -> void:
+	else:
+		_news_left = 0.0
+		_mark.ring(icon, pressing)
 	var now := Time.get_ticks_msec()
-	if now - _last_buzz_ms < 800:
-		return
-	_last_buzz_ms = now
-	play("buzz" if pressing else "buzz_short")
+	if pressing and now - _last_buzz_ms >= BUZZ_GAP_MS:
+		_last_buzz_ms = now
+		play("buzz")
 
 
 func play(sound: String) -> void:
@@ -191,7 +182,8 @@ func _process(delta: float) -> void:
 	_k = move_toward(_k, 1.0 if want else 0.0, delta / SLIDE_SEC)
 	_root.visible = _k > 0.0
 	if want and not _was_up:
-		play("up")
+		# Last in the screen: the first asked about the mouse and the keys (_input).
+		get_parent().move_child(self, -1)
 		_os.raised()
 	elif _was_up and not want:
 		_os.lowered()
@@ -317,10 +309,33 @@ func _light_up() -> void:
 	_os.modulate = day.lerp(Color.WHITE, float(_os.lit))
 
 
-## The arrows for the snake while it is up (W A S D keep walking you).
+## What is in your hands has the mouse before anything behind it, in the camp and in a room
+## alike (the rooms take their clicks in _input, a click on the glass never got here): on the
+## glass the stylus, elsewhere the bag's. The keys likewise: the snake's arrows, the bag's Esc
+## and E (W A S D keep walking you).
 func _input(event: InputEvent) -> void:
-	if not _root.visible or _k < 1.0:
+	if not _root.visible or not force_open:
 		return
-	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and _os.key(key):
+	if _stylus(event as InputEventMouse) or _app_key(event as InputEventKey) or _bag_has(event) or event is InputEventMouse:
 		get_viewport().set_input_as_handled()
+
+
+func _stylus(event: InputEventMouse) -> bool:
+	if event == null:
+		return false
+	var to_glass := _os.get_global_transform_with_canvas().affine_inverse()
+	if not _os.is_pressed() and not Rect2(Vector2.ZERO, Vector2(_os.lcd)).has_point(to_glass * event.position):
+		_os.pointer_left()
+		return false
+	_os.stylus(event.xformed_by(to_glass))
+	return true
+
+
+func _app_key(event: InputEventKey) -> bool:
+	return event != null and _k >= 1.0 and event.pressed and not event.echo and _os.key(event)
+
+
+func _bag_has(event: InputEvent) -> bool:
+	var im = main.get("_interior_manager") if main != null else null
+	var trip = im.town_trip() if im != null and im.has_method("town_trip") else null
+	return trip != null and trip.inventory != null and trip.inventory.hands_input(event)

@@ -1,7 +1,6 @@
 extends Control
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
-const CONSTRUCTION = preload("res://core/systems/construction_rules.gd")
 const PLOT = preload("res://core/systems/plot_rules.gd")
 ## Off the camp's land (a sandbox's plot): the tiles in shade; the strip the land tool would buy.
 const OFF_PLOT := Color(0.0, 0.0, 0.0, 0.34)
@@ -74,7 +73,6 @@ const VIEW_NAMES: Array[String] = ["south-east", "south-west", "north-west", "no
 
 
 const ICON_PATHS := {
-	"site_scaffold": "res://assets/textury/builder/site_scaffold.png",
 	"rubble": "res://assets/textury/builder/rubble.png",
 	"main_building": "res://assets/textury/builder/base.png",
 	"tent_1": "res://assets/textury/builder/stan1.png",
@@ -191,17 +189,13 @@ var _swaying := false
 ## Flags waving: the flagpole's frames from its 3D flag in the wind (iso_views frames,
 ## <s>_f<k>), drawn on the dynamic layer, four a second (faster in a wind).
 var _flags: Array = []        # [static centre, turn]
-## The building site in its stages (Grok bld_stages: the foundation, the walls going up,
-## the roof) and the little yellow bulldozer of a demolition (bld_dozer, Transport
-## Tycoon's), with its dust (bld_dust); the old scaffold and plain dust without them.
-const STAGE_TEX := "res://assets/textury/builder/site/stage_%d.png"
+## The little yellow bulldozer of a demolition (Grok bld_dozer, Transport Tycoon's), with
+## its dust (bld_dust); plain dust without them.
 const DOZER_TEX := "res://assets/textury/builder/site/dozer_%d.png"
 const DOZER_DUST := "res://assets/textury/builder/site/dust_%d.png"
-var _stage_tex: Array = []
 var _dozer_tex: Array = []
 var _dozer_dust: Array = []
 var _dozers: Array = []           # {a, b: cells, t, life}
-var _site_stage: Dictionary = {}  # origin -> stage last heard
 
 
 func _load_views() -> void:
@@ -420,31 +414,17 @@ var _lake_lines := PackedVector2Array()
 var _lake_units: Array = []     # [unit centre, hash]
 ## The puff a building lands with (Grok, tools/artgen/os_art.py); circles without it.
 const DUST_TEX := "res://assets/textury/builder/dust.png"
-## A build is a building site on the map for a moment before the building stands (the
-## sim has it at once: this is only the picture): the scaffold, the workers hammering in
-## steps, then the building with a thump. A demolition leaves a heap of rubble a while.
-const WORKER_TEX := [
-	"res://assets/textury/builder/site_worker_a.png",
-	"res://assets/textury/builder/site_worker_a2.png",
-	"res://assets/textury/builder/site_worker_b.png",
-]
-## Small things go up in a moment; a building takes longer the bigger it is.
-## The camp's sites' stages as last drawn (_tick_sites).
-var _sites_seen := 0
-const SITE_QUICK := ["bench", "lamp_post", "flower_bed", "gnome", "flagpole", "picnic_table", "hammock", "tree_spruce", "tree_birch"]
-const HAMMER_EVERY := 0.36
+## A building stands on the map at once and lands in its place with a bounce and dust
+## (Richard 23. 12.: „odstraň delay stavění věcí, dřív to bylo instant“; a scaffold with
+## workers used to stand there a few seconds first). A demolition leaves rubble a while.
+const LAND_SEC := 0.3
 const RUBBLE_LIFE := 4.0
-var _site_len: Dictionary = {}    # origin -> seconds the site stands
-var _site_fp: Dictionary = {}     # origin -> footprint
-var _site_done: Dictionary = {}   # origin -> true once the building stood up
 var _rubble: Array = []           # {o, f, t}
 ## What the static layer last drew, by origin: [type, footprint] (rubble needs to know
 ## what went: the removal says only where).
 var _known: Dictionary = {}
-var _hammer_cd := 0.0
 var _rubble_cd := 0.0
-var _worker_tex: Array = WORKER_TEX.map(func(p): return load(p) if ResourceLoader.exists(p) else null)
-var _worker_minis: Dictionary = {}
+var _dozer_minis: Dictionary = {}
 ## The camp's weather and hour on the map, read each frame from the camp's own (main's
 ## state, weather_visuals' wind and storm flash; never worked out here).
 const WX_RAIN_DROPS := {3: 70, 4: 140, 5: 220}
@@ -539,9 +519,6 @@ func _ready() -> void:
 	_preload_icons()
 	_load_views()
 	_load_peeps()
-	for i in 3:
-		if ResourceLoader.exists(STAGE_TEX % i):
-			_stage_tex.append(load(STAGE_TEX % i))
 	for i in 8:
 		if ResourceLoader.exists(DOZER_TEX % i):
 			_dozer_tex.append(load(DOZER_TEX % i))
@@ -557,25 +534,17 @@ func _on_world_placed(id: String, o: Vector2i, f: Vector2i, _r: int) -> void:
 	_demolish_hatch_key = ""
 	if id == "path" and _path_batch.has(o):
 		return
-	# A site's work done (construction_rules): it stands up out of its site (still what the
-	# map knows there: no redraw between the site going and this), the thump.
-	if id != CONSTRUCTION.TYPE and _known.has(o) and str(_known[o][0]) == CONSTRUCTION.TYPE:
-		if is_visible_in_tree():
-			_bfx.built(_footprint_cells(o, f))
-			_play("site_done", -8.0)
-		return
 	if id != "tree" and id != "corn" and is_visible_in_tree():
 		_bfx.built(_footprint_cells(o, f))
 		if id != "path":
-			_start_site(id, o, f)
+			_land(o, f)
 
 
 func _on_world_removed(o: Vector2i) -> void:
 	_static_dirty = true
 	_demolish_sum = {}
 	_demolish_hatch_key = ""
-	# (A site leaves no rubble: done, the building stands up there; taken down, nothing was.)
-	if is_visible_in_tree() and _known.has(o) and str(_known[o][0]) != CONSTRUCTION.TYPE:
+	if is_visible_in_tree() and _known.has(o):
 		_leave_rubble(o, _known[o])
 	if _pending_demolish_wait:
 		_demolish_removed.append(o)
@@ -584,18 +553,15 @@ func _on_world_removed(o: Vector2i) -> void:
 		_bfx.built([o], true)
 
 
-func _start_site(id: String, o: Vector2i, f: Vector2i) -> void:
-	var area := maxi(1, f.x * f.y)
-	_site_len[o] = 1.1 if SITE_QUICK.has(id) else clampf(1.8 + 0.45 * float(area), 2.2, 4.0)
-	_site_fp[o] = f
-	_site_done.erase(o)
+## Down in its place: the bounce (_draw_structure) and dust round its foot.
+func _land(o: Vector2i, f: Vector2i) -> void:
 	_dropped[o] = _time
-	# An upgrade takes the old one down first: no rubble under the new site.
+	# An upgrade takes the old one down first: no rubble under the new one.
 	_rubble = _rubble.filter(func(r): return r["o"] != o)
 	_static_dirty = true
-	if _hammer_cd <= 0.0:
-		_play("hammer", -9.0)
-		_hammer_cd = 1.25
+	var mid := Vector2(o) + Vector2(f - Vector2i.ONE) * 0.5
+	for k in 1 + f.x * f.y:
+		_add_fx("dust", mid + Vector2(randf_range(-0.5, 0.5) * f.x, randf_range(-0.5, 0.5) * f.y), 0.6)
 
 
 func _leave_rubble(o: Vector2i, known: Array) -> void:
@@ -608,90 +574,15 @@ func _leave_rubble(o: Vector2i, known: Array) -> void:
 		_rubble_cd = 0.8
 
 
-## The sites going up (a blow now and then, dust; done: the thump) and the rubble going.
-func _tick_sites(delta: float, quiet := false) -> void:
-	_hammer_cd -= delta
+## What has landed stands with the rest (the static layer), and the rubble goes.
+func _tick_landed(delta: float) -> void:
 	_rubble_cd -= delta
-	# The camp's own sites (construction_rules): the map again when one of them moved a stage.
-	var cst = INSTANCE.core(self).get_state()
-	if cst != null and not cst.sites.is_empty():
-		var sh := 0
-		for k in cst.sites:
-			sh = hash([sh, k, int(CONSTRUCTION.progress(cst.sites[k]) * 3.0)])
-		if sh != _sites_seen:
-			_sites_seen = sh
-			_static_dirty = true
-	var busy := false
 	for o in _dropped.keys():
-		var age := _time - float(_dropped[o])
-		var site := float(_site_len.get(o, 0.0))
-		var f: Vector2i = _site_fp.get(o, Vector2i.ONE)
-		var mid := Vector2(o) + Vector2(f - Vector2i.ONE) * 0.5
-		if age < site:
-			busy = true
-			if int(age / HAMMER_EVERY) != int(maxf(0.0, age - delta) / HAMMER_EVERY) and randf() < 0.4:
-				_add_fx("dust", mid + Vector2(0.3, 0.3), 0.45)
-			# Each stage of the site has its sound: the concrete, the planks, the roof.
-			var stage := clampi(int(age / maxf(site, 0.01) * 3.0), 0, 2)
-			if site > 1.5 and not quiet and int(_site_stage.get(o, -1)) != stage:
-				_site_stage[o] = stage
-				_play(["site_found", "site_walls", "site_roof"][stage], -13.0)
-		elif site > 0.0 and not _site_done.has(o):
-			_site_done[o] = true
-			if not quiet:
-				for k in 5:
-					_add_fx("dust", mid + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4)), 0.7)
-				_play("site_done", -8.0)
-		if age > site + 0.5:
+		if _time - float(_dropped[o]) > LAND_SEC + 0.1:
 			_dropped.erase(o)
-			_site_stage.erase(o)
-			_site_len.erase(o)
-			_site_fp.erase(o)
-			_site_done.erase(o)
-	if busy and _hammer_cd <= 0.0 and not quiet:
-		_play("hammer", -10.0)
-		_hammer_cd = 1.25
 	for i in range(_rubble.size() - 1, -1, -1):
 		if _time - float(_rubble[i]["t"]) > RUBBLE_LIFE:
 			_rubble.remove_at(i)
-
-
-## The scaffold as wide as the building will be, the workers by its front corner: one
-## hammering (the blow every HAMMER_EVERY), the other bobbing on his own beat.
-func _draw_site(center: Vector2, fp: Vector2i, age: float, tile_w: float, tile_h: float, site := 3.0) -> void:
-	if _stage_tex.size() == 3 and site > 1.5:
-		# The foundation, the walls going up, the roof: a third of the time each.
-		var tex: Texture2D = _stage_tex[clampi(int(age / maxf(site, 0.01) * 3.0), 0, 2)]
-		var used := _drawn_rect(tex)
-		var span := float(fp.x + fp.y) * 0.48
-		var k := span * tile_w / maxf(1.0, used.size.x)
-		var foot := center.y + span * tile_h * 0.5
-		var mid_x := (used.position.x + used.size.x * 0.5) * k
-		_cv.draw_texture_rect(tex, Rect2(Vector2(center.x - mid_x, foot - used.end.y * k).floor(), tex.get_size() * k), false)
-	else:
-		_draw_building_icon(center, fp, "site_scaffold", 0, Color.WHITE, tile_w, tile_h)
-	var mini_h := clampi(int(round(tile_h * 1.1 / 4.0)) * 4, 12, 56)
-	var wh := maxi(8, int(round(mini_h * 0.85)))
-	var down := float(fp.x + fp.y) * tile_h * 0.18
-	var blow := fmod(age, HAMMER_EVERY) < 0.12
-	var a: Texture2D = _worker_mini(1 if blow else 0, wh)
-	if a != null:
-		var at := center + Vector2(-tile_w * 0.28 * float(fp.y), down)
-		_cv.draw_texture(a, (at - Vector2(a.get_width() * 0.5, a.get_height())).floor())
-	if fp.x + fp.y > 2:
-		var b: Texture2D = _worker_mini(2, maxi(8, int(round(wh * 0.85))))
-		if b != null:
-			var bob := -1.0 if fmod(age + 0.17, HAMMER_EVERY) < 0.12 else 0.0
-			var bt := center + Vector2(tile_w * 0.28 * float(fp.x), down)
-			_cv.draw_texture(b, (bt - Vector2(b.get_width() * 0.5, b.get_height() - bob)).floor())
-
-
-func _worker_mini(i: int, h: int) -> Texture2D:
-	var key := "%d|%d" % [i, h]
-	if not _worker_minis.has(key):
-		var src: Texture2D = _worker_tex[i] if i < _worker_tex.size() else null
-		_worker_minis[key] = _mini_of(src, h) if src != null else null
-	return _worker_minis[key]
 
 
 func _footprint_cells(o: Vector2i, f: Vector2i) -> Array:
@@ -752,14 +643,11 @@ func apply_zoom_step(direction: int) -> void:
 
 func _process(delta: float) -> void:
 	_update_keyboard_pan(delta)
-	if not is_visible_in_tree():
-		# On another tab the sites still go up (the build was paused till you came back).
-		_time += delta
-		_tick_sites(delta, true)
-		return
 	_time += delta
+	_tick_landed(delta)
+	if not is_visible_in_tree():
+		return
 	_bfx.tick(delta)
-	_tick_sites(delta)
 	_life.tick(delta, self)
 	for i in range(_dozers.size() - 1, -1, -1):
 		_dozers[i]["t"] = float(_dozers[i]["t"]) + delta
@@ -1054,9 +942,8 @@ func _end_row() -> void:
 	for i in n:
 		_row_batch[todo[i]] = selected_building
 	_row_sending = true
-	# Ordered: what takes the workers hours goes up as a site (construction_rules).
 	for i in n:
-		EventBus.RequestOrder.emit(selected_building, todo[i], _rotation_steps)
+		EventBus.RequestBuild.emit(selected_building, todo[i], _rotation_steps)
 	_row_sending = false
 	if _row_batch.is_empty():
 		_flush_row()
@@ -1257,7 +1144,7 @@ func _send_build_request(building_type: String, coord: Vector2i, rot: int) -> vo
 	_pending_build_type = building_type
 	_pending_build_coord = coord
 	_pending_build_rot = wrapi(rot, 0, 4)
-	EventBus.RequestOrder.emit(building_type, coord, _pending_build_rot)
+	EventBus.RequestBuild.emit(building_type, coord, _pending_build_rot)
 
 
 func _send_demolish_request(rect: Rect2i) -> void:
@@ -1501,9 +1388,9 @@ func _draw_dozers(origin: Vector2, tile_w: float, tile_h: float, mini_h: int) ->
 		var tex: Texture2D = _dozer_tex[mini(f, _dozer_tex.size() - 1)]
 		var h := maxi(8, int(mini_h * 0.8))
 		var key := "dozer|%d|%d" % [f, h]
-		if not _worker_minis.has(key):
-			_worker_minis[key] = _mini_of(tex, h)
-		var mt: Texture2D = _worker_minis[key]
+		if not _dozer_minis.has(key):
+			_dozer_minis[key] = _mini_of(tex, h)
+		var mt: Texture2D = _dozer_minis[key]
 		var foot := _cell_to_iso_f(cell, origin, tile_w, tile_h)
 		var dd := _display_cell_f(b) - _display_cell_f(a)
 		var right := dd.x - dd.y > 0.0
@@ -1570,7 +1457,7 @@ func _draw_static() -> void:
 		var er = entry.get("root")
 		if ty != "" and er != null and not er.is_in_group("trees") and not er.is_in_group("corn"):
 			_known[entry.get("origin", Vector2i.ZERO)] = [ty, entry.get("footprint", Vector2i.ONE)]
-		# Still a building site: the dynamic layer draws it until it stands.
+		# Still landing: the dynamic layer draws it until it stands.
 		if _dropped.has(entry.get("origin", Vector2i.ZERO)):
 			_anim_entries.append(entry)
 			continue
@@ -2863,27 +2750,13 @@ func _draw_structure(entry: Dictionary, tile_w: float, tile_h: float) -> void:
 				_draw_icon(lc, Vector2(tile_w * 0.6, tile_h * 1.5), _icon_key_for_type("lamp_post"), 0, Color.WHITE)
 		return
 
-	# A building going up (construction_rules): its site as far as the work is.
-	if building_type == CONSTRUCTION.TYPE:
-		var so: Vector2i = entry.get("origin", Vector2i.ZERO)
-		var sst = INSTANCE.core(self).get_state()
-		var site_now: Dictionary = sst.sites.get(CONSTRUCTION.key(so), {}) if sst != null else {}
-		_draw_site(center, footprint, CONSTRUCTION.progress(site_now) * 2.99, tile_w, tile_h, 3.0)
-		return
-
 	var icon_key = _icon_key_for_type(building_type)
 	if icon_key != "":
 		var squash := 1.0
-		# Freshly built: a building site for a moment, then it stands up with a bounce.
+		# Freshly built: it lands with a bounce.
 		var origin_c: Vector2i = entry.get("origin", Vector2i.ZERO)
 		if _dropped.has(origin_c):
-			var age := _time - float(_dropped[origin_c])
-			var site := float(_site_len.get(origin_c, 0.0))
-			if age < site:
-				_draw_site(center, footprint, age, tile_w, tile_h, site)
-				return
-			age -= site
-			var k := clampf(age / 0.3, 0.0, 1.0)
+			var k := clampf((_time - float(_dropped[origin_c])) / LAND_SEC, 0.0, 1.0)
 			squash = (0.82 + 0.18 * k + 0.1 * sin(k * PI)) if k < 1.0 else 1.0
 		if _draw_building_icon(center, footprint, icon_key, rotation_steps, Color(1.0, 1.0, 1.0, 0.98), tile_w, tile_h, squash):
 			return
@@ -3437,7 +3310,7 @@ func _blocked_reason(coord: Vector2i, footprint: Vector2i) -> String:
 
 
 func _nice_name(t: String) -> String:
-	var names := {"path": "path", "site": "building site", "main_building": "reception", "lamp_post": "lamp", "toilet_block": "toilets", "shower_block": "showers"}
+	var names := {"path": "path", "main_building": "reception", "lamp_post": "lamp", "toilet_block": "toilets", "shower_block": "showers"}
 	return str(names.get(t, t.replace("_", " ").trim_suffix(" 1").trim_suffix(" 2").trim_suffix(" 3")))
 
 
@@ -4177,11 +4050,6 @@ func _describe(coord: Vector2i) -> String:
 			elif root != null:
 				what = _display_name(str(root.get_meta("building_type", "")))
 				var o = root.get_meta("grid_origin", null)
-				# A building going up (construction_rules): what it will be, the work left.
-				if str(root.get_meta("building_type", "")) == CONSTRUCTION.TYPE and o is Vector2i:
-					var site: Dictionary = INSTANCE.core(self).get_state().sites.get(CONSTRUCTION.key(o), {})
-					var left_min := int(ceil(float(site.get("left", 0.0)) * 60.0))
-					return LANG.f("%d:%d  %s  -  going up, %d:%02d of work left", [coord.x, coord.y, tr(_display_name(str(site.get("type", "")))), left_min / 60, left_min % 60])
 				if o is Vector2i and GuestManager != null and INSTANCE.guests(self).room_number("%d:%d" % [o.x, o.y]) > 0:
 					# The room and how it stands: ready, dirty, taken.
 					var key := "%d:%d" % [o.x, o.y]

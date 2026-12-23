@@ -1,9 +1,10 @@
 extends Control
 
-## The PDA in your pocket, in the corner of the view: what it buzzed about as the camp's own
-## little picture (a broken pipe, a bell at the desk, a letter), how many wait unread beside it.
-## It shakes with the buzz, blinks a few times, then stands still until you look (22. 12.;
-## before it was the same bell for everything and gone after 14 seconds).
+## The PDA in your pocket, in the corner of the view: what its last message is about as the
+## camp's own little picture (a broken pipe, a bell at the desk, a letter), how many wait unread
+## beside it. What wants something of you shakes it and blinks a few times; then, and for
+## everything else, it stands still until you look (22. 12.; before it was the same bell for
+## everything and gone after 14 seconds).
 
 const RETRO_UI = preload("res://scripts/ui/retro_ui.gd")
 const GLYPHS := preload("res://scripts/pda/glyphs.gd")
@@ -25,12 +26,12 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Buzzed: `kind` a job's or a message's (glyphs.gd).
-func ring(kind: String) -> void:
+## A message came: `kind` a job's or a message's (glyphs.gd), `pressing` when it wants you.
+func ring(kind: String, pressing: bool) -> void:
 	_picture = GLYPHS.picture(kind)
-	_age = 0.0
+	_age = 0.0 if pressing else BLINK_SEC
 	_step = -1
-	set_process(true)
+	set_process(pressing)
 	queue_redraw()
 
 

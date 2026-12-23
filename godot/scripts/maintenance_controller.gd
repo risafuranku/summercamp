@@ -516,10 +516,9 @@ func _on_building_serviced(coord: Vector2i, building_type: String, was_broken: b
 				at_work.done("lamp", (row["structure"] as Node3D).global_position + Vector3(0.0, 2.6, 0.0))
 	elif was_broken:
 		_play(SFX_DONE, 1.0)
-	if was_broken:
-		_hud.push_status("%s repaired. -$%d" % [_label_for(building_type), cost], 1)
-	else:
-		_hud.push_status("%s serviced. -$%d" % [_label_for(building_type), cost], 1)
+	var main := INSTANCE.main_of(self)
+	if main != null:
+		main.work_news.tell("mended", [building_type, was_broken, cost])
 
 
 func _label_for(type: String) -> String:

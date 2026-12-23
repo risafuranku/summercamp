@@ -50,6 +50,8 @@ var guest_name := ""
 ## Co-op: who leads them out (another warden's stand-in when they took the arm; null: the
 ## host's own warden).
 var leader: Node3D
+## Their co-op id (scripts/camp/work_news.gd): the others are told who is back.
+var led_by := 1
 ## The insects fall silent when the scarecrow is near (main reads this, like the omens).
 var hush := 0.0
 
@@ -224,6 +226,8 @@ func coop_take(by: Node3D) -> void:
 
 func _take(by: Node3D) -> void:
 	leader = by
+	var news = _main.get("work_news")
+	led_by = news.doer() if news != null else 1
 	_following = true
 	_hint_shown = ""
 	_guest.taken()

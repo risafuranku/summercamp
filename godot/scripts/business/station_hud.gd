@@ -4,10 +4,11 @@ extends CanvasLayer
 ## same in all four places (the brief of 21. 10.: "the minigames consistent and the same
 ## across the places"; Papa's games), at the game's 2D pixel (640 x 360 to the screen, a
 ## whole number of times):
-##   the rail       the order tickets across the top (ticket_rail.gd, in the room): each
-##                  with the guest's face, what they want and their patience;
-##   the ticket     the one picked, big, in the top right corner: a checklist of the order
-##                  (ticked when done, red when wrong); under it SERVE (Space, Enter), lit
+##   the rail       the order tickets clipped along the top (ticket_rail.gd, drawn here):
+##                  each with the guest's face, what they want and their patience;
+##   the ticket     the one picked, big, at the rail's right end and only there (it leaves
+##                  its place on the rail): a checklist of the order (ticked when done,
+##                  crossed in red when wrong); under it SERVE (Space, Enter), lit
 ##                  when something is made and ready to hand over; under that the counts;
 ##   the bar        at the bottom: BACK (S, the right button), the place's stations as tabs
 ##                  (their picture, their key 1-9, their name; one where something waits
@@ -41,6 +42,8 @@ const RULES := preload("res://core/systems/business_rules.gd")
 const PROFILES := preload("res://scripts/profiles.gd")
 const LANG := preload("res://scripts/lang.gd")
 const PAD := preload("res://scripts/input/pad.gd")
+const RAIL := preload("res://scripts/business/ticket_rail.gd")
+const SLIP := preload("res://scripts/business/order_slip.gd")
 ## The pad at a station (scripts/input/pad.gd; key_action below): the cross's sides the
 ## station beside this one (Q, E), its foot the books (B). A serves by a click, View is the
 ## next station, B (Esc) back, LB/RB look about (A, D).
@@ -52,14 +55,14 @@ const BIG := Vector2(92, 118)
 const CARD_SEC := 2.4
 const CARD := Vector2(144, 92)
 ## Where the score slip stops, under the rail at the left.
-const CARD_AT := Vector2(8, 92)
+const CARD_AT := Vector2(8, 58)
 const POP_SEC := 1.7
-## How far a pop rises, and the bottom of the order rail over the view (the rail is the
-## room's own: 52 of its 240 lines, ticket_rail.gd): a pop over a guest near the top rose
-## into the tickets and was read through them (12. 11.). Its whole block, risen, stays
-## under the rail: the stars and a line (`_draw_pops`).
+## How far a pop rises, and the bottom of the order rail over the view (its tallest slip,
+## ticket_rail.gd): a pop over a guest near the top rose into the tickets and was read
+## through them (12. 11.). Its whole block, risen, stays under the rail: the stars and a
+## line (`_draw_pops`).
 const POP_RISE := 26.0
-const RAIL_CLEAR := 82.0
+const RAIL_CLEAR := RAIL.TOP + RAIL.TALL_H + 3.0
 const POP_BLOCK := 12.0 + 14.0
 const IDLE_GHOST := 2.4
 
@@ -96,7 +99,6 @@ var _card: Dictionary = {}
 var _card_t := 99.0
 ## What flies up over the guest after a serve: [{v, at (ui px), t}].
 var _pops: Array = []
-var _paper: Texture2D
 var _star: Texture2D
 var _star_dim: Texture2D
 var _bell: Texture2D
@@ -133,7 +135,7 @@ func _ready() -> void:
 	_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_c.draw.connect(_draw)
 	add_child(_c)
-	for pair in [["_paper", "res://assets/textury/bistro/ticket.png"], ["_star", "res://assets/textury/bistro/star.png"], ["_star_dim", "res://assets/textury/bistro/star_dim.png"], ["_bell", "res://assets/textury/ui/mark_bell.png"]]:
+	for pair in [["_star", "res://assets/textury/bistro/star.png"], ["_star_dim", "res://assets/textury/bistro/star_dim.png"], ["_bell", "res://assets/textury/ui/mark_bell.png"]]:
 		if ResourceLoader.exists(str(pair[1])):
 			set(str(pair[0]), load(str(pair[1])))
 	for g in ["st_press", "st_open", "st_grab"]:
@@ -334,6 +336,11 @@ func _view_to_screen(vp: Vector2) -> Vector2:
 	return vp * s / view_size
 
 
+## The frame's own pixel over a point of the room's picture.
+func ui_of_view(vp: Vector2) -> Vector2:
+	return to_ui(_view_to_screen(vp))
+
+
 ## The frame's own pixel under a point of the screen.
 func to_ui(screen: Vector2) -> Vector2:
 	var s := _c.get_viewport_rect().size
@@ -509,6 +516,9 @@ func _btn_rect(i: int, n: int) -> Rect2:
 ## (station3d.big_ticket_height: a pictured one is its rows), SERVE and the counts under it.
 ## With no ticket picked it keeps the last height (SERVE does not jump).
 var _big_h := BIG.y
+## The order hanging there and since when: another one drops onto the clip.
+var _big_id := ""
+var _big_born := 0.0
 
 
 func _big_rect() -> Rect2:
@@ -516,11 +526,11 @@ func _big_rect() -> Rect2:
 		var t: Dictionary = station.call("big_ticket")
 		if not t.is_empty():
 			_big_h = float(station.call("big_ticket_height", t, BIG.x, BIG.y))
-	return Rect2(W - BIG.x - 6, 8, BIG.x, _big_h)
+	return Rect2(W - BIG.x - 6, RAIL.TOP, BIG.x, _big_h)
 
 
 func _serve_rect() -> Rect2:
-	return Rect2(W - BIG.x - 6, 8 + _big_h + 3, BIG.x, 20)
+	return Rect2(W - BIG.x - 6, RAIL.TOP + _big_h + 3, BIG.x, 20)
 
 
 func _icon(path: String) -> Texture2D:
@@ -553,6 +563,7 @@ func _draw() -> void:
 	# The bar runs the whole width of the screen, whatever is left over the 16:9.
 	var full_w := s.x / float(_k)
 	var x0 := -off.x / float(_k)
+	_draw_rail(x0, full_w)
 	_c.draw_rect(Rect2(x0, H - BAR_H, full_w, BAR_H), RETRO_UI.C_PLATE)
 	_c.draw_rect(Rect2(x0, H - BAR_H, full_w, 1), RETRO_UI.C_PLATE_LIGHT)
 	_c.draw_rect(Rect2(x0, H - 1, full_w, 1), RETRO_UI.C_PLATE_DARK)
@@ -815,11 +826,7 @@ func _draw_card() -> void:
 	var r := _card_rect()
 	if r.size == Vector2.ZERO:
 		return
-	_c.draw_rect(r.grow(1.0), Color(0.05, 0.04, 0.03, 0.9))
-	if _paper != null:
-		_c.draw_texture_rect(_paper, r, false)
-	else:
-		_c.draw_rect(r, Color(0.92, 0.88, 0.76))
+	SLIP.paper(_c, r)
 	var ink := Color(0.16, 0.12, 0.1)
 	var f: Font = RETRO_UI.FONT_TEXT
 	var x := r.position.x + 7
@@ -1032,13 +1039,28 @@ func _draw_sentence() -> void:
 	_c.draw_string(f, at, line, HORIZONTAL_ALIGNMENT_LEFT, w, 8, col)
 
 
+## The order rail along the top, where the station has one.
+func _draw_rail(x0: float, width: float) -> void:
+	var rail: Node = station.call("rail") if station != null and is_instance_valid(station) and station.has_method("rail") else null
+	if rail != null:
+		rail.call("draw", _c, x0, width)
+
+
 func _draw_big() -> void:
 	if station == null:
 		return
 	var t: Dictionary = station.call("big_ticket")
+	var id := str(t.get("id", ""))
+	if id != _big_id:
+		_big_id = id
+		_big_born = _t
 	if t.is_empty():
 		return
-	station.call("draw_big_ticket", _c, _big_rect(), t)
+	var r := _big_rect()
+	var k := clampf((_t - _big_born) / RAIL.DROP_SEC, 0.0, 1.0)
+	r.position.y -= roundf(r.size.y * (1.0 - RAIL.drop(k)))
+	station.call("draw_big_ticket", _c, r, t)
+	RAIL.hang(_c, r)
 
 
 ## The timers of the room: a small plate at the bottom left, a column per thing cooking.
