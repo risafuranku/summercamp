@@ -27,6 +27,9 @@ extends CanvasLayer
 ## The dread is the largest any source has set this frame, eased; a source that stops
 ## setting it lets it fall. Nothing here is drawn while all of it is at rest.
 
+const SPLIT_FANGS := preload("res://assets/textury/npc/girl_split_fangs.png")
+const SPLIT_GUM := preload("res://assets/textury/npc/girl_split_gum.png")
+const SPLIT_FANG_N := 6
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const SHADER := preload("res://materials/nightmare_screen.gdshader")
 const NODE_NAME := "NightmareFX"
@@ -621,8 +624,9 @@ func split_off() -> void:
 	_gap = {}
 
 
-## The inside of the split: wet dark red going black at the middle, a row of long pale
-## teeth along each edge pointing in, strings of drool across. Whole game pixels.
+## The inside of the split: wet dark red going black at the middle, her gum down both edges
+## and her own fangs out of it, pointing in, uneven (cut from her mouth: tools/artgen/
+## girl_split.py), strings of drool across. Whole game pixels.
 func _draw_gap() -> void:
 	if _gap.is_empty():
 		return
@@ -634,34 +638,33 @@ func _draw_gap() -> void:
 	var cols := int(w / cell)
 	for c in cols:
 		var u := absf((float(c) + 0.5) / float(maxi(1, cols)) - 0.5) * 2.0
-		var col := Color(lerpf(0.05, 0.42, u * u), 0.0, lerpf(0.02, 0.05, u), 1.0)
+		var col := Color(lerpf(0.02, 0.24, u * u), 0.0, lerpf(0.01, 0.03, u), 1.0)
 		_gap_layer.draw_rect(Rect2(Vector2(cx - w * 0.5 + float(c) * cell, top), Vector2(cell, bottom - top)), col)
-	# Wet glints on the flesh.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	for _i in int(cols * (bottom - top) / cell * 0.01):
-		var p := Vector2(cx - w * 0.5 + floorf(rng.randf() * float(cols)) * cell, top + floorf(rng.randf() * (bottom - top) / cell) * cell)
-		_gap_layer.draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.75, 0.2, 0.2, 0.8))
-	# Teeth along both edges, pointing in: long, uneven, yellowed.
-	var tooth_h := cell * 10.0
-	var y := top
-	var k := 0
-	while y < bottom - tooth_h * 0.5:
-		var tlen := cell * float(6 + (k * 7) % 7) * (1.0 + 1.4 * clampf(w / 300.0, 0.0, 1.0))
-		for side in [-1.0, 1.0]:
-			var edge: float = cx + side * w * 0.5
-			var rows := int(tooth_h / cell)
-			for r in rows:
-				var t := 1.0 - absf(float(r) / float(maxi(1, rows - 1)) - 0.5) * 2.0
-				var l := floorf(tlen * t / cell) * cell
-				var x0: float = edge - l if side > 0.0 else edge
-				_gap_layer.draw_rect(Rect2(Vector2(x0, y + float(r) * cell), Vector2(maxf(cell, l), cell)), Color(0.86, 0.8, 0.62, 1.0) if r != 0 else Color(0.6, 0.52, 0.38, 1.0))
-		y += tooth_h + cell
-		k += 1
+	var px := cell * 0.5      # her face is drawn finer than the world
+	for side in [-1.0, 1.0]:
+		_gap_layer.draw_set_transform(Vector2(cx + side * w * 0.5, 0.0), 0.0, Vector2(-side, 1.0))
+		var gum := SPLIT_GUM.get_size() * px
+		var y := top
+		while y < bottom:
+			var h := minf(gum.y, bottom - y)
+			_gap_layer.draw_texture_rect_region(SPLIT_GUM, Rect2(-gum.x * 0.35, y, gum.x, h), Rect2(0, 0, SPLIT_GUM.get_width(), h / px))
+			y += h
+		# The fangs: longer the wider she opens, no two beside each other the same.
+		var one := Vector2(SPLIT_FANGS.get_width(), SPLIT_FANGS.get_height() / float(SPLIT_FANG_N))
+		var grown := floorf(lerpf(1.0, 3.5, clampf(w / 300.0, 0.0, 1.0)) * 2.0) * 0.5
+		var step := one.y * px * grown * 0.8
+		var k := 0 if side < 0.0 else 3
+		y = top - step * (0.3 if side < 0.0 else 0.7)
+		while y < bottom - step * 0.5:
+			var size: Vector2 = one * px * grown * [1.0, 0.75, 1.0, 0.5, 0.75][k % 5]
+			_gap_layer.draw_texture_rect_region(SPLIT_FANGS, Rect2(Vector2(gum.x * 0.2, y + (step - size.y) * 0.5), size), Rect2(Vector2(0, one.y * float((k * 5) % SPLIT_FANG_N)), one))
+			y += step
+			k += 1
+	_gap_layer.draw_set_transform(Vector2.ZERO)
 	# Strings of drool across the gap.
-	for i in 5:
-		var sy := top + (bottom - top) * (0.15 + 0.17 * float(i)) + sin(_time * 3.0 + float(i)) * cell * 2.0
-		var sag := cell * float(2 + i % 3)
+	for i in 4:
+		var sy: float = top + (bottom - top) * [0.12, 0.34, 0.47, 0.74][i] + sin(_time * 3.0 + float(i)) * cell * 2.0
+		var sag: float = cell * [16.0, 7.0, 22.0, 12.0][i]
 		var steps := maxi(2, int(w / cell))
 		for s in steps:
 			var u2 := float(s) / float(steps - 1)
