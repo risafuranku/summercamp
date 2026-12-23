@@ -104,9 +104,11 @@ func _show() -> void:
 			hop(pl["plate"])
 		var at: Vector2 = HATCH_SPOTS[k]
 		put(pl["plate"], at, 0.004)
+		# (What is on the plate comes down with it.)
+		var drop := (pl["plate"] as Node3D).position - local_at(at, 0.004)
 		var dish := str(w["t"]["dish"])
 		bretex(pl["food"], str(DISH_FOOD.get(dish, "food_cheese")), PLATE_K)
-		put(pl["food"], at + Vector2(-8, -2), 0.012 + _hop_of(pl["plate"]))
+		(pl["food"] as Node3D).position = local_at(at + Vector2(-8, -2), 0.012) + drop
 		var parts: Dictionary = w["rec"].get("parts", {})
 		var side := ""
 		if dish == "smazak":
@@ -118,7 +120,7 @@ func _show() -> void:
 		if side != "" and (dish != "goulash" or int(parts.get("dumpling", 0)) > 0):
 			(pl["side"] as Sprite3D).visible = true
 			bretex(pl["side"], side, PLATE_K * (1.3 if side == "dumpling_slice" else 1.0))
-			put(pl["side"], at + Vector2(22, 6), 0.014 + _hop_of(pl["plate"]))
+			(pl["side"] as Node3D).position = local_at(at + Vector2(22, 6), 0.014) + drop
 	_bottle_spr.visible = not _bottle.is_empty()
 	if _bottle_spr.visible:
 		var kind := str(_bottle["kind"])

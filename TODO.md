@@ -2,9 +2,8 @@
 
 ## TODO
 
-- [ ] Hlavní menu: absolutní polish (Richard 22. 12.; dělá na tom samostatný agent).
 - [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: kukuřice, hospoda a další podniky včetně miniher.
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: hospoda, bistro, Jednota a kuželna včetně miniher (základ ze stánku už mají).
 - [ ] Celá smyčka: zaměstnanci.
 - [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
 - [ ] Celá smyčka: autobus a vesnice.
@@ -50,6 +49,8 @@
 
 ## DONE
 
+- [x] Stánek s kukuřicí a společný základ stanic: věci v ruce mají váhu a dopadnou, list se ohýbá za pěstí a utrhne, klas je ponořený ve vodě, cákance, sůl a máslo létají (i druhému hráči), pára v pramíncích, rukávy až k okraji, v noci svítí lampa i na ruku (HASH).
+- [x] Hlavní menu: předměty v plném rozlišení, naběhnutí ze tmy (lampa, monitor, kniha), čitelný název na monitoru, stránky se posouvají po jednom pultu, větší písmo, razítko u nového kempu, ovládání celé šipkami (56a38efe).
 - [x] Uklízení a správa kempu: nepořádek mizí tam, kde jede nástroj, postel se stele po krocích, větev ubývá pod pilou a odpadky po kusech, rozdělané zůstane rozdělané, zvuk na každý tah, druhý hráč vidí a slyší totéž (418a8791).
 - [x] Builder 98: jeden panel vedle mapy (peníze, minimapa, nástroje, karty s obrázky) místo lišt a oken přes ni, cena u kurzoru, les kolem pozemku, hlášky jen výsledek, česky (552884ec).
 - [x] Rezervace: kreslený formulář s razítkem v poště, hodina v dopise platí, příjezdy na čáře dne v GuestRacku, česká jména, riziko noci už nepočítá přijatou partu dvakrát, nápis „POŠTA“ v liště se vejde, počet lamp rizika v ladicím okně (3c9b8fe1).

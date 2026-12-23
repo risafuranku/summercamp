@@ -70,6 +70,12 @@ var _tray_spr: Sprite3D
 var _brushing := false
 ## The water rolling in the pot (corn/boil_0..2: Grok frames, in steps).
 var _boil: Sprite3D
+## The water over what lies in it (corn/pot_water.png: the pot picture's own), and the
+## shaker standing on the counter (away while it is in the hand).
+var _water: Sprite3D
+var _shaker: Sprite3D
+var _drip_t := 0.0
+var _hand_t := 0.0
 var _last := Vector2(-1, -1)
 ## In the hand: "" nothing, "bowl", "cob:<id>", "napkin", "wrapped"; its picture.
 var _hand := ""
@@ -92,9 +98,18 @@ func _build() -> void:
 	for f in [["prop_pot.png", 0.31, POT.get_center()], ["prop_board.png", 0.35, BOARD.get_center()]]:
 		put(sprite(CORN_TEX + str(f[0]), float(f[1]), true), f[2], 0.006)
 	for t in PROPS:
-		put(standing(str(t[0]), float(t[1])), t[2], 0.0)
+		var prop := standing(str(t[0]), float(t[1]))
+		put(prop, t[2], 0.0)
+		if str(t[0]) == "prop_salt":
+			_shaker = prop
 	_boil = sprite(CORN_TEX + "boil_0.png", 0.27, true)
-	put(_boil, POT.get_center(), 0.012)
+	put(_boil, POT.get_center(), 0.046)
+	# Half see-through, over the cobs' lower half.
+	_water = sprite(CORN_TEX + "pot_water.png", 0.31, true)
+	_water.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_water.transparent = true
+	_water.modulate = Color(1, 1, 1, 0.62)
+	put(_water, POT.get_center(), 0.036)
 	_board_spr = lying("cob_boiled", COB_M)
 	_board_spr.visible = false
 	_butter_spr = lying("cob_buttered", COB_M)
@@ -134,6 +149,8 @@ func _show() -> void:
 		if s == null or not is_instance_valid(s):
 			s = lying("cob_raw", COB_M, 0.08 * float(int(c["slot"]) % 3 - 1))
 			_cobs[id] = s
+			# Down into the water, a splash as it goes under.
+			hop(s, "splash" if _open else "")
 		var stage := CORN.stage(float(c["t"]))
 		cretex(s, ["cob_raw", "cob_boiled", "cob_mushy"][stage] if CORN.cook_of(float(c["t"])) >= 0.4 or stage > 0 else "cob_raw", COB_M)
 		# Rolling a little in the boil, in steps.
@@ -142,6 +159,8 @@ func _show() -> void:
 		var bob := floorf(fmod(_t * 2.0 + float(slot) * 0.7, 2.0)) * 0.008
 		put(s, POT_SLOTS[slot], 0.03 + bob)
 		s.visible = _hand != "cob:" + id
+	if _shaker != null:
+		_shaker.visible = not (_open and _held == "salt")
 	for id in _cobs.keys():
 		if not live.has(id):
 			if is_instance_valid(_cobs[id]):
@@ -368,7 +387,8 @@ func _spots() -> Array:
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
 	if id.begins_with("cob:"):
-		return "tongs"
+		# (Bare: the cob in them is the pot's own, as done as it is.)
+		return "tongs_bare"
 	match id:
 		"board", "butter":
 			return "brush"
@@ -384,6 +404,7 @@ func _press(id: String) -> void:
 		for c in stand.pot(building_key):
 			if str(c["id"]) == id.substr(4):
 				cook = CORN.cook_of(float(c["t"]))
+				burst("splash", POT_SLOTS[clampi(int(c["slot"]), 0, POT_SLOTS.size() - 1)], 0.045, Vector3.ZERO, 0.6)
 		_take_in_hand(id, _cook_tex(cook), BOARD)
 		return
 	match id:
@@ -417,7 +438,8 @@ func _take_in_hand(what: String, tex: String, target: Rect2) -> void:
 		cretex(_hand_spr, tex, COB_M)
 	else:
 		_set_napkin_picture()
-	_hand_spr.position = held_at(CARRY_LIFT)
+	_hand_t = 0.0
+	hold(_hand_spr)
 	_hand_spr.visible = true
 	mark_target(target)
 
@@ -434,13 +456,18 @@ func _set_napkin_picture() -> void:
 func _salt_once() -> void:
 	_board["salt"] = int(_board["salt"]) + 1
 	sfx("salt_shake", -10.0, _rng.randf_range(0.95, 1.15))
+	# The grains out of the shaker, or down from over the cob on a click.
+	var over := held_px(0.09)
+	burst("salt", Vector2(clampf(over.x, BOARD_AT.x - 42.0, BOARD_AT.x + 42.0), BOARD_AT.y - 4.0), 0.1)
+	if _hands_ui != null and is_instance_valid(_hands_ui):
+		_hands_ui.call("jolt", Vector2(0, 7))
 	if int(_board["salt"]) == int(current_ticket().get("salt", -1)):
 		sfx("tick", -12.0, 1.5)
 
 
 func _wrap() -> void:
 	_board["napkin"] = true
-	sfx("plate_down", -14.0, 1.3)
+	sfx("res://assets/sfx/jednota/paper_wrap.mp3", -14.0, 1.25)
 	sfx("tick", -12.0, 1.5)
 	hop(_napkin_spr)
 
@@ -451,6 +478,7 @@ func _release(id: String) -> void:
 		if BUSINESS.stock_of(building_key, "butter") != 0:
 			dab(_board["butter"])
 			sfx("butter", -13.0, 1.0 + _butter_share() * 0.2)
+			burst("butter", BOARD_AT, 0.06, Vector3.ZERO, 1.6)
 		else:
 			say("", "No butter.")
 	_brushing = false
@@ -519,6 +547,8 @@ func _drag(at: Vector2) -> void:
 		mask[j] = 1
 	if _rng.randf() < d / 60.0:
 		sfx("butter", -14.0, _rng.randf_range(0.9, 1.1))
+	if _rng.randf() < d / 26.0:
+		burst("butter", Vector2(at.x, BOARD_AT.y), 0.06, Vector3(signf(at.x - from.x) * 0.22, 0, 0.05), 0.7)
 	if was < 0.85 and _butter_share() >= 0.85:
 		# The line ticked off on the big slip.
 		sfx("tick", -12.0, 1.5)
@@ -554,6 +584,7 @@ func _butter_all() -> void:
 	for j in mask.size():
 		mask[j] = 1
 	sfx("butter", -12.0, 1.0)
+	burst("butter", BOARD_AT, 0.06, Vector3.ZERO, 2.0)
 
 
 func _put_in() -> void:
@@ -643,6 +674,9 @@ func bar_buttons() -> Array:
 func bar_button(id: String) -> void:
 	match id:
 		"bin":
+			# Off the board and down behind the counter.
+			fly(CORN_TEX + ("cob_napkin.png" if bool(_board.get("napkin", false)) else _cook_tex(float(_board.get("cook", 0.0))) + ".png"), COB_M,
+				_board_spr.position, to_global(local_at(BOARD_AT + Vector2(60, 300), -0.35)), 0.4, 0.12)
 			_board = {}
 			sfx("scrape", -10.0)
 		"books":
@@ -653,7 +687,13 @@ func bar_button(id: String) -> void:
 func _tick(delta: float) -> void:
 	_bob += delta
 	if _hand != "" and _hand_spr.visible:
-		_hand_spr.position = held_at(CARRY_LIFT)
+		hold(_hand_spr)
+		_hand_t += delta
+		_drip_t -= delta
+		if _hand.begins_with("cob:") and _drip_t <= 0.0 and _hand_t < 2.2:
+			# Out of the boil it drips, less and less.
+			_drip_t = 0.05 + _hand_t * 0.12
+			_burst_at("drip", _hand_spr.position + Vector3(_rng.randf_range(-0.08, 0.08), -0.03, 0.0))
 
 
 func _closing() -> void:

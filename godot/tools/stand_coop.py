@@ -84,6 +84,9 @@ def main():
     bd = c.get("board", "")
     if not bd or bd.startswith("-1") or not bd.endswith("true"):
         failures.append("the joining warden does not see the host's cob on the board: %s" % bd)
+    # The splash of the cob the host dropped in the pot (sync "sbit", 22. 12.).
+    if int(c.get("bits", "0") or 0) < 1:
+        failures.append("the joining warden does not see what flies off the host's work: %s" % c.get("bits"))
     print("STAND COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

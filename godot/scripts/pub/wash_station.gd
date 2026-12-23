@@ -109,8 +109,8 @@ func _show() -> void:
 	_mug.visible = _in_water or in_hand
 	_mug_dirt.visible = (_in_water and _dirt > 0.0) or _hand_what == "pile"
 	if in_hand:
-		_mug.position = held_at(0.06)
-		_mug_dirt.position = held_at(0.06) + Vector3(0, 0, 0.003)
+		hold(_mug, 0.06, 1.3)
+		GRIP.along(_mug_dirt, _mug, Vector3(0, 0, 0.003))
 	else:
 		# On the brush upside down, pushed down along it in steps as you scrub.
 		var down := 0.0

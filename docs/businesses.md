@@ -176,10 +176,33 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   marks (`scripts/food/work_marks.gd`) read `business_runtime.waiting_at` and the site's
   books; a new counter game needs its job in `coop_job`, `COOP_JOB_SPOTS` and SPOTS.
 
+- **How things move at a station** (22. 12. 2026, one for every place, `business/station3d.gd`):
+  - *in the hand*: never `position = held_at(...)` for a thing you carry, but
+    `hold(sprite, lift, weight)` every frame (`station_grip.gd`): it comes up from where it lay,
+    goes after the pointer on a spring, leans back from its way and throws a shadow on the
+    counter. A second picture of the same thing (the beer in the mug) goes on it by
+    `GRIP.along(second, first, offset)`. A tool that is the hand's (the sponge, the foam knife)
+    stays on `held_at`.
+  - *set down*: `hop(sprite, bits)` as the state says it lies somewhere new; `put()` brings it
+    there from the hand that let it go and gives as it lands. What lies on another sprite
+    takes that one's `position`, not `put` (the food on a plate, `floor_station.gd`).
+  - *what flies*: `burst(kind, px, lift, dir, share)` (`station_bits.gd` KINDS: splash, silk,
+    leaf, salt, butter, beer, foam, suds, crumb, flour...); the other wardens get it as sync "sbit".
+  - *steam and smoke*: `station_steam.gd` (`make`, `target`, `smoke`, `gust()`), wisps in the
+    room's pixels; the small puff sprites read as grey balls.
+  - *an empty place under the pointer* is lit round its edge (`_frame_mat`), never filled: the
+    fill hid the cobs in the crate.
+- **The husking**: the cob lies stem left, tip right (`husk_station.across`), so the leaf bent
+  from the stem to the fist (four pieces of its picture, `_show_peel`) stays clear of a hand
+  that comes in from the right.
+
 - **A station's hand** (`scripts/business/station_hands.gd`): made by station3d while a
   station is open, under the frame (layer 95; the stand's view is 94, its books 98). The
   station's member is `_hands_ui` (the stove has its own `_hand`, a sprite). Where a tool
-  works is its picture's topmost end (`_tip_of`). Shot drivers move the pointer with
+  works is its picture's topmost end (`_tip_of`), or `ACT_TIPS` where the act picture works
+  elsewhere (the brush on its side, the shaker turned over, the fist under what it holds).
+  Its sleeve is `hands_lo/armst_<tool>.png` (docs/art.md). At the corn stand the bulb lights it
+  (`corn_stand_life`, `Hands.glow`). Shot drivers move the pointer with
   `station.debug_mouse_to(design px)` (a warped mouse does not always reach the window
   in a test run: `station3d.debug_mouse`, read through `mouse_of`).
 

@@ -158,7 +158,8 @@ Two to four wardens, the host's authority, and the split screen's instances.
   you work a station goes as sync "ssfx" [building, station, path, db, pitch] and the others'
   station plays it from itself (`coop_hear`, AudioStreamPlayer3D, as loud as the worker's at
   2 m, not while they
-  work it or are not in that place); a sound every machine makes by itself (the slot's reels
+  work it or are not in that place); what flies off the work (a splash, salt, shreds of leaf:
+  `burst`) goes as sync "sbit" [building, station, kind, at, dir, share] (22. 12.); a sound every machine makes by itself (the slot's reels
   off the shared spin) is played only while nobody works the station and is not sent. A
   running sound (the peeler's drum, the gas at the keg's valve, the fryer) the others in the
   room hear from the station by its `_room_loop()` (from the view taken or the shared state);

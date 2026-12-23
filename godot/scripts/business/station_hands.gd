@@ -5,8 +5,9 @@ extends CanvasLayer
 ## station's tool in it (the tongs, the brush, the salt, the tap's handle, the opener, the
 ## knife...), Duke 3D style: whole pictures (hands_lo/st_*), twelve a second, never turned,
 ## on the hands' pixel grid (Hands.px), lit like the other hands (Hands.material) and
-## swaying with them (Hands.motion). It goes after the pointer in steps and reaches as far
-## up the view as the arm goes; off the work it sinks. A press is phased like a weapon:
+## swaying with them (Hands.motion). It goes after the pointer in steps, its sleeve
+## (armst_<name>.png, tools/artgen/hand_arms.py) on down out of the view however far up it
+## reaches; off the work it sinks. A press is phased like a weapon:
 ## the wind-up (the rest picture raised), the act (its own picture, held while the button
 ## is), the follow-through (the act picture dropped a little), back to rest.
 ## Made by scripts/business/station3d.gd while a station is open; the station says which
@@ -21,12 +22,10 @@ const FPS := 12.0
 const TOOLS := {
 	"open": {"rest": "st_open", "act": "st_grab"},
 	"press": {"rest": "st_open", "act": "st_press"},
-	"tongs": {"rest": "st_tongs", "act": "st_tongs_cob"},
-	# (The same tongs closed on nothing: a cob in them over a sausage or a hot dog at the bistro.)
+	# (Closed on nothing: what they hold is the station's own thing, a cob as done as it is.)
 	"tongs_bare": {"rest": "st_tongs", "act": "st_tongs"},
 	"brush": {"rest": "st_brush", "act": "st_brush_stroke"},
 	"salt": {"rest": "st_salt", "act": "st_salt_shake"},
-	"husk": {"rest": "st_open", "act": "st_husk"},
 	"cup": {"rest": "st_cup", "act": "st_cup_tea"},
 	# The pub (two-frame Grok sheets: rest, act).
 	"tap": {"rest": "st_tap", "act": "st_tap_act"},
@@ -42,11 +41,22 @@ const TOOLS := {
 	"wrap": {"rest": "st_wrap", "act": "st_wrap_act"},
 }
 
+## Where the act picture works when that is not where the rest one does (shares of it): the
+## bristles on their side, the shaker turned over, the fist under what it holds (it hid it).
+const ACT_TIPS := {"st_brush_stroke": Vector2(0.2, 0.42), "st_salt_shake": Vector2(0.25, 0.54), "st_grab": Vector2(0.4, 0.0)}
+## The sleeve covers this many of the picture's last rows (hand_arms.py UP).
+const ARM_UP := 30.0
+
 var tool := "open"
 ## The pointer is over the work (else the hand sinks out of the way).
 var on_work := false
 
 var _rect: TextureRect
+var _arm: TextureRect
+## The picture shown last, and a knock in passing (a shake, a leaf coming off): screen px at
+## the hands' grid, gone in a few ticks.
+var _pic := ""
+var _jolt := Vector2.ZERO
 var _tex: Dictionary = {}
 var _tips: Dictionary = {}
 var _acc := 0.0
@@ -77,6 +87,9 @@ func _ready() -> void:
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rect.visible = false
 	add_child(_rect)
+	_arm = _rect.duplicate() as TextureRect
+	add_child(_arm)
+	_rect.visibility_changed.connect(func() -> void: _arm.visible = _rect.visible)
 	_hands = HANDS.of(self)
 
 
@@ -89,6 +102,11 @@ func _exit_tree() -> void:
 func flash(t: String, ticks: int) -> void:
 	_flash_tool = t
 	_flash_ticks = ticks
+
+
+## The hand knocked by the work (hand pixels): a leaf giving way, a shake of the shaker.
+func jolt(by: Vector2) -> void:
+	_jolt = by
 
 
 ## The button went down on the work (true) or up (false).
@@ -138,6 +156,16 @@ func _tip_of(n: String) -> Vector2:
 				tip = Vector2(xs / count / float(img.get_width()), (float(top) + 2.0) / float(img.get_height()))
 	_tips[n] = tip
 	return tip
+
+
+## Where picture `pic` of tool `d` works: the act pictures as their rest one does (the hand is
+## drawn in the same place on both), but for those that say otherwise.
+func _work_point(d: Dictionary, pic: String) -> Vector2:
+	return ACT_TIPS[pic] if ACT_TIPS.has(pic) else _tip_of(str(d["rest"]))
+
+
+func _arm_of(pic: String) -> Texture2D:
+	return _tex_of("arm" + pic) if pic.begins_with("st_") else null
 
 
 ## The camp's reach hands, while the stations' own bare glove is not there.
@@ -216,11 +244,17 @@ func _process(delta: float) -> void:
 	var k := HANDS.px(vp.y)
 	var size := t.get_size() * k
 	var mouse: Vector2 = load("res://scripts/business/station3d.gd").mouse_of(get_viewport())
-	var tip := _tip_of(str(d["rest"]))
+	var tip := _work_point(d, pic)
 	var want := mouse - tip * size
-	# The arm reaches as far up as it goes (its sleeve still at the bottom edge) and never
-	# drops below half of it; off the work it sinks out of the way.
-	want.y = clampf(want.y, vp.y - size.y, vp.y - size.y * 0.55)
+	# The picture changed (the brush laid over): what it works with stays where it was.
+	if _pic != pic and _pos.x >= 0.0 and _tex_of(_pic) != null and _swap <= 0:
+		_pos += _work_point(d, _pic) * _tex_of(_pic).get_size() * k - tip * size
+	_pic = pic
+	# As far up as the sleeve goes on, and never below half of it; off the work it sinks out
+	# of the way.
+	var sleeve := _arm_of(pic)
+	var reach := size.y + (float(sleeve.get_height()) - ARM_UP - 4.0) * k if sleeve != null else size.y
+	want.y = clampf(want.y, vp.y - reach, vp.y - size.y * 0.55)
 	if not on_work and not _held:
 		want.y = vp.y - size.y * 0.42
 	if _swap > 0:
@@ -228,6 +262,8 @@ func _process(delta: float) -> void:
 		_swap -= 1
 	want.x = clampf(want.x, -size.x * 0.25, vp.x - size.x * 0.75)
 	want.y -= lift * k
+	want += _jolt * k
+	_jolt = Vector2.ZERO
 	if _pos.x < 0.0:
 		_pos = Vector2(want.x, vp.y)
 	# After the pointer in steps, most of the way each tick.
@@ -240,5 +276,11 @@ func _process(delta: float) -> void:
 	_rect.position = ((_pos + mo * k) / k).floor() * k
 	_rect.material = _hands.material if _hands != null and is_instance_valid(_hands) else null
 	_rect.visible = true
+	_arm.texture = sleeve
+	_arm.visible = sleeve != null
+	if sleeve != null:
+		_arm.size = sleeve.get_size() * k
+		_arm.position = _rect.position + Vector2(0.0, (t.get_size().y - ARM_UP) * k)
+		_arm.material = _rect.material
 	if _hands != null and is_instance_valid(_hands):
 		_hands.claim("right", "work#station")

@@ -92,8 +92,8 @@ func _show() -> void:
 	_plate.visible = _in_water or in_hand
 	_plate_dirt.visible = (_in_water and _dirt > 0.0) or _hand_what == "pile"
 	if in_hand:
-		_plate.position = held_at(0.08)
-		_plate_dirt.position = held_at(0.083)
+		hold(_plate, 0.08, 1.3)
+		GRIP.along(_plate_dirt, _plate, Vector3(0, 0.003, 0))
 	else:
 		put(_plate, WATER_AT, 0.01)
 		put(_plate_dirt, WATER_AT, 0.013)

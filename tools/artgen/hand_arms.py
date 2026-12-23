@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The sleeve under each working hand (godot/assets/textury/hands_lo/hand3_*.png).
+"""The sleeve under each working hand (godot/assets/textury/hands_lo/hand3_*.png, and the
+hands at the stations, st_*.png).
 
     python tools/artgen/hand_arms.py
 
 A hand that reaches across the room (scripts/ui/work_hand.gd) leaves the bottom of its picture
-in the air. This makes `arm3_<name>.png` for each: what is drawn over that picture from UP rows
+in the air. This makes `arm3_<name>.png` (`armst_<name>.png` for a
+station's, scripts/business/station_hands.gd) for each: what is drawn over that picture from UP rows
 above its bottom edge down and on to the right. Only the hands' own pixels: the broom's long
 sleeve goes on fold by fold, and the others (their pictures end in a bare arm under a turned-up
 cuff) get the same sleeve out from under the cuff. Run it again when a hand's picture changes.
@@ -37,6 +39,13 @@ def run(px, row):
 	return left, right
 
 
+def lean(px):
+	"""How far right the arm in the picture itself goes a row, over its last rows."""
+	h = px.shape[0]
+	mid = [sum(run(px, h - 1 - k)) * 0.5 for k in (0, 4, 8, 18, 22, 26)]
+	return min(0.85, max(0.2, (sum(mid[:3]) - sum(mid[3:])) / 3.0 / 18.0))
+
+
 def is_grey(p):
 	return int(max(p[:3])) - int(min(p[:3])) < 26
 
@@ -56,7 +65,16 @@ def bare(px):
 	return seen
 
 
+# Drawn into a picture and the station's own now (the butter the brush leaves): the columns
+# left of the first number, down to the second, cut off it.
+CUT = {"st_brush_stroke.png": (21, 42)}
+
+
 def main():
+	for name, (across, down) in CUT.items():
+		px = load(name).copy()
+		px[:down, :across] = 0
+		Image.fromarray(px).save(os.path.join(LO, name))
 	broom = load("hand3_broom.png")
 	bh = broom.shape[0]
 
@@ -66,18 +84,20 @@ def main():
 
 	cost = {p: sum(int(abs(int(fold(bh - 1, u / 40.0)[0]) - int(fold(bh - 1 - p, u / 40.0)[0]))) for u in range(41)) for p in range(9, 26)}
 	period = min(cost, key=cost.get)
-	for path in sorted(glob.glob(os.path.join(LO, "hand3_*.png"))):
-		name = os.path.basename(path)[6:-4]
+	for path in sorted(glob.glob(os.path.join(LO, "hand3_*.png")) + glob.glob(os.path.join(LO, "st_*.png"))):
+		station = os.path.basename(path).startswith("st_")
+		name = os.path.basename(path)[3 if station else 6:-4]
 		px = load(os.path.basename(path))
 		h, w = px.shape[:2]
-		out = np.zeros((UP + LONG, w + int(LONG * (SLOPE + WIDEN)) + 4, 4), np.uint8)
+		slope = lean(px) if station else SLOPE
+		out = np.zeros((UP + LONG, w + int(LONG * (slope + WIDEN)) + 4, 4), np.uint8)
 		left, right = run(px, h - 1)
 		# The cuff's left edge, where the last row has only its lip.
 		left = max(0, min(left, min(run(px, h - 1 - k)[0] + int(k * 0.5) for k in range(0, 8))))
 		skin = bare(px) if name != "broom" else set()
 		for k in range(-UP, LONG):
-			a = left + (k + 1) * (SLOPE - WIDEN * 0.5)
-			b = right + (k + 1) * (SLOPE + WIDEN * 0.5)
+			a = left + (k + 1) * (slope - WIDEN * 0.5)
+			b = right + (k + 1) * (slope + WIDEN * 0.5)
 			for x in range(max(0, int(round(a)) - 3), max(w, int(round(b)) + 4)):
 				if k < 0 and (h + k, x) not in skin:
 					continue
@@ -86,8 +106,8 @@ def main():
 				c = fold(bh - period + k % period, min(1.0, max(0.0, (x - a) / (b - a))))
 				if c[3] > 127:
 					out[UP + k, x] = c
-		Image.fromarray(out).save(os.path.join(LO, "arm3_%s.png" % name))
-		print("%-8s %d-%d, bare arm %d px" % (name, left, right, len(skin)))
+		Image.fromarray(out).save(os.path.join(LO, ("armst_%s.png" if station else "arm3_%s.png") % name))
+		print("%-13s %d-%d, slope %.2f, bare arm %d px" % (name, left, right, slope, len(skin)))
 
 
 if __name__ == "__main__":

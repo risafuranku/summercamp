@@ -347,7 +347,7 @@ func _press(id: String) -> void:
 	match id:
 		"board":
 			_carry = "new"
-			_hand_mug.position = held_at(CARRY_LIFT)
+			hold(_hand_mug)
 			_hand_mug.visible = true
 			sfx("glass_down", -18.0, 1.3)
 			mark_target(UNDER_TAP)
@@ -458,7 +458,7 @@ func _start(pull: bool) -> void:
 
 func _tick(delta: float) -> void:
 	if _hand_mug.visible:
-		_hand_mug.position = held_at(CARRY_LIFT)
+		hold(_hand_mug)
 	# The mug goes with the hand along the bar; let go short of the guests, back under the tap.
 	if _carry == "full" and _mouse_free.x > -500.0:
 		_foot = Vector2(clampf(_mouse_free.x, 30.0, 610.0), clampf(_mouse_free.y, 24.0, 300.0))

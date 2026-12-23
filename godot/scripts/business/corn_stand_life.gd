@@ -3,14 +3,15 @@ extends Node3D
 ## The corn stand standing in the camp (building_models._corn_stand): its two stations on
 ## the counter (scripts/corn/stand_layout.gd, the husking and the counter: their Build
 ## pictures, the cobs in the pot and on the board, the bowl, seen by everyone going by,
-## worked from scripts/corn/stand_view.gd), steam off the pot in puffs (a Grok sprite, in
+## worked from scripts/corn/stand_view.gd), steam off the pot (station_steam.gd, in
 ## steps, twelve a second), the awning's flaps stirring in the wind.
 
 const INSTANCE = preload("res://scripts/instance/instance.gd")
 const BUSINESS := preload("res://scripts/business/business_runtime.gd")
 const RULES := preload("res://core/systems/business_rules.gd")
 const FPS := 12.0
-const PUFFS := 3
+const HANDS := preload("res://scripts/ui/hands.gd")
+const STEAM := preload("res://scripts/business/station_steam.gd")
 const LAYOUT := preload("res://scripts/corn/stand_layout.gd")
 const CORNSTAND := preload("res://scripts/corn/cornstand.gd")
 const POSES := preload("res://scripts/attractions/poses.gd")
@@ -40,7 +41,8 @@ var _key := ""
 
 var guests_here := 0
 
-var _puffs: Array = []            # {sprite, phase}
+var _steam: MeshInstance3D
+var _pot_n := 0
 var _flaps: Array = []
 var _acc := 0.0
 var _t := 0.0
@@ -80,21 +82,7 @@ func _setup() -> void:
 	for c in r.get_children():
 		if str(c.name).begins_with("AwningFlap"):
 			_flaps.append(c)
-	# A puff of steam (Grok, camp/steam_puff.png).
-	var path := "res://assets/textury/camp/steam_puff.png"
-	if not ResourceLoader.exists(path):
-		return
-	var tex: Texture2D = load(path)
-	for i in PUFFS:
-		var s := Sprite3D.new()
-		s.texture = tex
-		s.pixel_size = 0.1 / float(maxi(1, tex.get_height()))
-		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		s.shaded = false
-		s.transparent = true
-		r.add_child(s)
-		_puffs.append({"sprite": s, "phase": float(i) / float(PUFFS)})
+	_steam = STEAM.make(r, _steam_at, Vector2(0.36, 0.62))
 
 
 ## The closed card on the counter's front (door_sign_closed.png, as on the businesses' doors).
@@ -335,6 +323,14 @@ func _busy() -> Array:
 	return out
 
 
+## How many cobs are in the water.
+func _in_pot() -> int:
+	var c = stations.get("counter", null)
+	if c == null or not is_instance_valid(c) or c.get("stand") == null:
+		return 0
+	return (c.get("stand").call("pot", str(c.get("building_key"))) as Array).size()
+
+
 func _process(delta: float) -> void:
 	_acc += delta
 	if _acc < 1.0 / FPS:
@@ -351,13 +347,24 @@ func _process(delta: float) -> void:
 		var shut := _shut_by_menu()
 		_bulb.visible = not shut and (h >= BULB_ON or h < BULB_OFF)
 		_show_shut(shut)
-	for p in _puffs:
-		var age := fmod(_t * 0.35 + float(p["phase"]), 1.0)
-		var s: Sprite3D = p["sprite"]
-		s.visible = _shut_card == null or not _shut_card.visible
-		s.position = _steam_at + Vector3(sin(_t * 1.3 + float(p["phase"]) * 6.0) * 0.08 * age, age * 0.7, age * 0.1)
-		s.scale = Vector3.ONE * (0.6 + age * 1.0)
-		s.modulate = Color(1, 1, 1, (1.0 - age) * 0.3)
+	if _bulb != null and _bulb.visible:
+		# Your hands over the counter are in its light too.
+		for id in stations:
+			var at = stations[id]
+			if is_instance_valid(at) and at.has_method("is_open") and bool(at.call("is_open")):
+				var hands := HANDS.of(self)
+				if hands != null:
+					hands.call("glow", "stand_bulb", _bulb.light_color * 0.66)
+				break
+	if _steam != null:
+		# Off the water while it boils, thicker for a moment as a cob goes in.
+		var shut_now := _shut_card != null and _shut_card.visible
+		_steam.position = _steam_at
+		_steam.set("target", 0.0 if shut_now else 1.0)
+		var n := _in_pot()
+		if n > _pot_n:
+			_steam.call("gust")
+		_pot_n = n
 	for i in _flaps.size():
 		var f := _flaps[i] as Node3D
 		if is_instance_valid(f):

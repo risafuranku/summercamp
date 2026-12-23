@@ -280,7 +280,6 @@ func _drag(at: Vector2) -> void:
 		return
 	if _press_at.x >= 0.0 and at.distance_to(_press_at) > DRAG_FAR:
 		_far = true
-	_hand.position = held_at(0.07)
 	# Where it would go lights up: the free place in the pan, the rack.
 	if not _far:
 		mark_target(Rect2())
@@ -427,6 +426,8 @@ func _tick(delta: float) -> void:
 		_flip[k] = float(_flip[k]) + delta
 		if float(_flip[k]) > 0.4:
 			_flip.erase(k)
+	if _hand_what != "" and _hand.visible and _mouse_free.x > -500.0:
+		hold(_hand, 0.07)
 	if kitchen == null:
 		return
 	var st: Dictionary = kitchen.stove_state(building_key)

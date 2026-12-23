@@ -315,13 +315,13 @@ func _add_template(id: String, to: String) -> void:
 	var re := RegEx.create_from_string(pattern)
 	if not re.is_valid():
 		return
-	var entry := {"re": re, "lit": lit, "to": to, "specs": specs, "upper": false, "letters": letters}
+	var entry := {"re": re, "lit": lit, "to": to, "specs": specs, "upper": false, "letters": letters, "end": tail.strip_edges()}
 	_templates.append(entry)
 	var up := id.to_upper()
 	if up != id:
 		var re_up := RegEx.create_from_string(_upper_pattern(pattern))
 		if re_up.is_valid():
-			_templates.append({"re": re_up, "lit": lit.to_upper(), "to": _to_upper(to), "specs": specs, "upper": true, "letters": letters})
+			_templates.append({"re": re_up, "lit": lit.to_upper(), "to": _to_upper(to), "specs": specs, "upper": true, "letters": letters, "end": tail.strip_edges().to_upper()})
 
 
 func _upper_pattern(pattern: String) -> String:
@@ -483,7 +483,8 @@ func _find(s: String, deep: bool) -> String:
 	var m := _re_wrap.search(s)
 	if m != null and (m.get_string(1) != "" or m.get_string(3) != "") and m.get_string(2) != "":
 		# A template written with that very ending first ("%s is at reception." for "Novak
-		# family is at reception.": cut off, the line went to "%s is at %s", 12. 11.).
+		# family is at reception.": cut off, the line went to "%s is at %s", 12. 11.; "Hold and
+		# pull a leaf off (4)" without its bracket to "%s and %s").
 		if deep and m.get_string(3).strip_edges() != "":
 			var whole := _from_template(s, m.get_string(3).strip_edges())
 			if whole != "":
@@ -554,7 +555,7 @@ func _from_template(s: String, tail := "") -> String:
 		var lit: String = e["lit"]
 		if lit != "" and not s.contains(lit):
 			continue
-		if tail != "" and not lit.ends_with(tail):
+		if tail != "" and not str(e["end"]).ends_with(tail):
 			continue
 		var m: RegExMatch = (e["re"] as RegEx).search(s)
 		if m == null:

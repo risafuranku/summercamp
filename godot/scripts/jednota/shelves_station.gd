@@ -142,8 +142,9 @@ func _show() -> void:
 	if not _held_box.is_empty():
 		var hb: Sprite3D = _held_box["box"]
 		var hi: Sprite3D = _held_box["icon"]
-		hb.position = held_at(0.3) - Vector3(0, BOX_M * 0.5, 0)
-		hi.position = hb.position + Vector3(0, BOX_M * 0.45, 0.12)
+		var under := held_at(0.3) - Vector3(0, BOX_M * 0.5, 0)
+		_grip.follow(hb, under, under, 1.8)
+		GRIP.along(hi, hb, Vector3(0, BOX_M * 0.45, 0.12))
 
 
 # ── what can be done ─────────────────────────────────────────────────────────

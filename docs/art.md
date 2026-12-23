@@ -30,6 +30,11 @@ Grok, the figures, fonts and audio generation.
   `assets/textury/hands_lo/arm3_*.png` out of the broom hand's own sleeve (its pixels only,
   nothing drawn), one under each tool's hand, 110 rows long, so the hand can reach across the
   room and the arm still comes from the screen's edge. After a new `hand3_*.png` run it again.
+  The hands at the stations (`st_*.png`) get theirs as `armst_*.png` by the same run, each at
+  its own arm's slope; `CUT` in it takes off what a picture has drawn on it and the station
+  makes itself (the butter under the brush).
+- **The water in the corn stand's pot** is a cut of the pot's own picture
+  (`tools/artgen/pot_water.py` -> `corn/pot_water.png`), laid half see-through over the cobs.
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in
   with `cursor-agent login`; `gen.sh` finds it under `%LOCALAPPDATA%\cursor-agent` or takes
   `CURSOR_AGENT`; the bare `agent` command may be the Grok CLI on some PCs):

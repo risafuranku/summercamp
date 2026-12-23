@@ -64,6 +64,7 @@ func _ready() -> void:
 			["coop_signal", "client_at_stand"],
 			["coop_wait_file", "host_dressed"], ["wait", 1.0],
 			["eval", "['STAND client board', " + SV + "._stations['counter']._board.get('salt', -1), " + SV + "._stations['counter']._board.get('napkin', false), " + SV + "._stations['counter']._board_spr.visible or " + SV + "._stations['counter']._napkin_spr.visible]"],
+			["eval", "['STAND client bits', " + SV + "._stations['counter']._bits.thrown]"],
 			["shot", "sc0b_board"],
 			["eval", SV + "._stations['husk']._look.set('yaw_deg', 0.0)"],
 			["coop_signal", "client_saw_board"], ["coop_wait_file", "host_served"], ["wait", 2.0],

@@ -14,6 +14,7 @@ extends "res://scripts/bistro/bistro_station.gd"
 
 ## Where the Build picture (bistro/st_grill.png) has them: the steel box, the grate, the
 ## rack.
+const STEAM := preload("res://scripts/business/station_steam.gd")
 const TRAY := Rect2(36, 118, 92, 172)
 const SLOTS := [Vector2(250, 150), Vector2(380, 150), Vector2(250, 262), Vector2(380, 262)]
 const RACK := Rect2(476, 100, 132, 222)
@@ -39,10 +40,9 @@ func _build() -> void:
 		var s := sprite(TEX + "sausage_raw.png", SAUSAGE_M, true)
 		put(s, SLOTS[i], 0.016)
 		_sausages.append(s)
-		var puff := sprite("res://assets/textury/camp/steam_puff.png", 0.08, false)
-		puff.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		puff.modulate = Color(0.35, 0.33, 0.32, 0.8)
-		puff.visible = false
+		var puff := STEAM.make(self, local_at(SLOTS[i] + Vector2(0, -10), 0.03), Vector2(0.14, 0.3), float(i))
+		puff.set("target", 0.0)
+		puff.set("smoke", true)
 		_smoke.append(puff)
 	for i in 6:
 		var r := sprite(TEX + "sausage_done.png", SAUSAGE_M, true)
@@ -84,7 +84,7 @@ func _show() -> void:
 		var s: Sprite3D = _sausages[i]
 		var slot: Dictionary = g[i] if i < g.size() else {}
 		s.visible = not slot.is_empty()
-		(_smoke[i] as Sprite3D).visible = false
+		(_smoke[i] as Node3D).set("target", 0.0)
 		if slot.is_empty():
 			continue
 		any = true
@@ -95,11 +95,8 @@ func _show() -> void:
 		if side == 1:
 			ready_mask |= 1 << i
 		if look == "sausage_burnt":
-			# Black smoke off it, in steps.
-			var puff: Sprite3D = _smoke[i]
-			puff.visible = true
-			var k := fmod(_t * 1.5 + i * 0.3, 1.0)
-			put(puff, SLOTS[i] + Vector2(0, -10), 0.05 + floorf(k * 6.0) / 6.0 * 0.18)
+			# Black smoke off it.
+			(_smoke[i] as Node3D).set("target", 1.4)
 	if is_open() and ready_mask & ~_ready_mask:
 		sfx("tick", -13.0, 1.25)
 	_ready_mask = ready_mask

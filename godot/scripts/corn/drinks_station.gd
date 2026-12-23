@@ -53,6 +53,7 @@ var _rng := RandomNumberGenerator.new()
 ## In the hand: "" nothing, "cup" / "bag" a new one off its pile, "drink" the one on the table.
 var _carry := ""
 var _hand_spr: Sprite3D
+var _spit_t := 0.0
 ## Opens the books (set by the stand's view).
 var open_books: Callable
 
@@ -178,10 +179,10 @@ func _show() -> void:
 	if limo:
 		put(_bag_empty, BAG_AT, 0.004)
 		_fill_region(_bag_full, fill if not bool(_drink["tied"]) else 1.0, BAG_AT)
-	if _carry == "drink" and on:
-		var at := held_at(CARRY_LIFT)
-		(_cup_empty if tea else _bag_empty).position = at
-		(_cup_full if tea else _bag_full).position = at + Vector3(0.0, 0.0, 0.003)
+	if _carry == "drink" and on and _open:
+		var main: Sprite3D = _cup_empty if tea else _bag_empty
+		hold(main, CARRY_LIFT, 1.3)
+		GRIP.along(_cup_full if tea else _bag_full, main, Vector3(0.0, 0.0, 0.003))
 	# The tea or the lemonade running while the tap is held or the bottle tipped.
 	_stream.visible = _pouring and on
 	if _stream.visible:
@@ -289,7 +290,7 @@ func _pick_up(kind: String, what: String, tex: String, metres: float, zone: Rect
 	retex(_hand_spr, DRINK_TEX + tex + ".png", metres)
 	if _hand_spr.texture != null:
 		_hand_spr.offset = Vector2(0, float(_hand_spr.texture.get_height()) * 0.5)
-	_hand_spr.position = held_at(CARRY_LIFT)
+	hold(_hand_spr)
 	_hand_spr.visible = true
 	mark_target(zone)
 
@@ -333,17 +334,24 @@ func _coop_vars() -> Array:
 
 
 func _coop_sprites() -> Array:
-	return ["_hand_spr"]
+	return ["_hand_spr"] + (["_cup_empty", "_cup_full", "_bag_empty", "_bag_full"] if _carry == "drink" else [])
 
 
 func _tick(delta: float) -> void:
 	if _hand_spr.visible:
-		_hand_spr.position = held_at(CARRY_LIFT)
+		hold(_hand_spr)
 	if not _pouring or _drink.is_empty():
 		return
 	var rate := float(CORN.DRINKS[str(_drink["kind"])]["rate"])
 	var was := float(_drink["fill"])
 	_drink["fill"] = minf(1.08, was + rate * delta)
+	# It spits where the stream goes in, and runs down the side when it is over the top.
+	_spit_t -= delta
+	if _spit_t <= 0.0:
+		var over := float(_drink["fill"]) > 1.0
+		_spit_t = 0.06 if over else 0.13
+		var tea := str(_drink["kind"]) == "tea"
+		burst(str(_drink["kind"]), (GRATE_AT if tea else BAG_AT) + Vector2(0, 4), 0.03 + 0.09 * minf(1.0, was), Vector3.ZERO, 1.4 if over else 0.5)
 	if was <= 1.0 and float(_drink["fill"]) > 1.0:
 		say("", "It runs over the top.")
 

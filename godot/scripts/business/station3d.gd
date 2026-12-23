@@ -65,6 +65,8 @@ const RETRO_UI := preload("res://scripts/ui/retro_ui.gd")
 const RULES_BIZ := preload("res://core/systems/business_rules.gd")
 const HOVER_GLINT := preload("res://scripts/ui/hover_glint.gd")
 const SPRITE_GLINT := preload("res://scripts/business/sprite_glint.gdshader")
+const GRIP := preload("res://scripts/business/station_grip.gd")
+const BITS := preload("res://scripts/business/station_bits.gd")
 const GLINT_TEX := "res://assets/textury/ui/hover_glint.png"
 ## The rooms' pixel (AGENTS.md "One pixel throughout"): 128 px to a 1.4 m tile.
 const PX_PER_M := 128.0 / 1.4
@@ -144,6 +146,9 @@ var _msg_line := ""
 var _glint = HOVER_GLINT.new()
 var _glint_on = null
 var _hot: MeshInstance3D
+## How a carried thing moves and lands, and the drops, grains and shreds that fly.
+var _grip: GRIP
+var _bits: BITS
 var _audio: Array = []
 var _audio_i := 0
 ## Sounds played so far (sfx): a press that played none of its own gets the hand's own
@@ -186,14 +191,13 @@ func _ready() -> void:
 		_audio.append(a)
 	_hot = MeshInstance3D.new()
 	_hot.name = "HotSpot"
-	var hm := StandardMaterial3D.new()
-	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.albedo_color = Color(1, 1, 1, 0)
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_hot.material_override = hm
 	_hot.visible = false
 	_hot.set_meta("retro_skip", true)
 	add_child(_hot)
+	_grip = GRIP.new(self)
+	_bits = BITS.new()
+	add_child(_bits)
+	_bits.face(atan2(cam_up, cam_back) if cam_back > 0.0 else (0.9 if surf_flat else 0.0))
 	# The others' stations find it by its place and name (coop_take_view).
 	add_to_group("stations3d")
 	_build()
@@ -414,6 +418,23 @@ func _carry_of(id: String) -> Dictionary:
 	return {}
 
 
+## `s` in the hand now, `lift` over the surface (station_grip.gd: on its way up from where it
+## lay, then after the pointer). `weight`: 1 a cob, 2 a full mug.
+func hold(s: Node3D, lift := CARRY_LIFT, weight := 1.0) -> void:
+	_grip.follow(s, held_at(lift), _held_from(), weight)
+
+
+## Where the thing the button went down on lies.
+func _held_from() -> Vector3:
+	if _held != "":
+		for s in _spots():
+			if str(s.get("id", "")) == _held and s.has("node"):
+				var n = s["node"]
+				if n is Node3D and is_instance_valid(n):
+					return to_local((n as Node3D).global_position)
+	return held_at(0.01)
+
+
 func _carry_begin(c: Dictionary) -> void:
 	_carried = c
 	var from = c.get("copy", null)
@@ -438,7 +459,7 @@ func _carry_follow() -> void:
 	if _carried.is_empty():
 		return
 	if _carry_spr != null and is_instance_valid(_carry_spr):
-		_carry_spr.position = held_at(float(_carried.get("lift", CARRY_LIFT)))
+		hold(_carry_spr, float(_carried.get("lift", CARRY_LIFT)), float(_carried.get("weight", 1.0)))
 	var gone = _carried.get("hide", null)
 	if gone is Node3D and is_instance_valid(gone):
 		(gone as Node3D).visible = false
@@ -665,27 +686,44 @@ func retex(s: Sprite3D, path: String, metres: float) -> void:
 	s.set_meta("tex_key", key)
 
 
-## A sprite put at a surface point (a thing just set down hops a little: `hop`).
+## A sprite put at a surface point (one just set down is on its way there: `hop`).
 func put(s: Node3D, px: Vector2, lift := 0.0) -> void:
 	if s != null:
-		s.position = local_at(px, lift + _hop_of(s))
+		s.position = _grip.settle(s, local_at(px, lift))
 
 
-## A thing set down or picked out hops once (the brief's juice: "a jump when it is put
-## down"), smooth, a few centimetres.
-func hop(s: Node3D) -> void:
-	if s != null:
-		s.set_meta("hop_t", _t)
+## A thing just put here: it comes from the hand that let it go, or drops from just over its
+## place, and gives as it lands (station_grip.gd). `bits`: what flies as it does.
+func hop(s: Node3D, bits := "") -> void:
+	if s == null:
+		return
+	if bits == "":
+		_grip.set_down(s)
+		return
+	_grip.set_down(s, func() -> void:
+		if is_instance_valid(s):
+			_burst_at(bits, s.position, Vector3.ZERO, 1.0))
 
 
-func _hop_of(s: Node3D) -> float:
-	if not s.has_meta("hop_t"):
-		return 0.0
-	var k := (_t - float(s.get_meta("hop_t"))) / 0.22
-	if k >= 1.0 or k < 0.0:
-		s.remove_meta("hop_t")
-		return 0.0
-	return sin(k * PI) * 0.025
+## Drops, grains or shreds (station_bits.gd KINDS) off a point of the surface, thrown along
+## `dir` (metres a second); the other wardens see them too.
+func burst(kind: String, px: Vector2, lift := 0.02, dir := Vector3.ZERO, share := 1.0) -> void:
+	_burst_at(kind, local_at(px, lift), dir, share)
+
+
+func _burst_at(kind: String, at: Vector3, dir := Vector3.ZERO, share := 1.0) -> void:
+	_bits.burst(kind, at, dir, share)
+	if not _open:
+		return
+	var coop = INSTANCE.coop(self)
+	if coop.is_active() and building_key != "" and station != "":
+		coop.send_sync("sbit", [building_key, station, kind, at, dir, share])
+
+
+## The same from another warden's work here (scripts/coop/coop_camp.gd "sbit").
+func coop_bits(kind: String, at: Vector3, dir: Vector3, share: float) -> void:
+	if not _open and is_visible_in_tree():
+		_bits.burst(kind, at, dir, clampf(share, 0.0, 3.0))
 
 
 ## A meter standing over something (a pixel column: frame, a green window, the fill),
@@ -936,7 +974,7 @@ func show_hint(h: Dictionary) -> void:
 			(q as QuadMesh).size = size
 		_hint_hot.mesh = q
 		_hint_hot.position = local_at(r.get_center(), 0.005)
-		_hint_hot.material_override = _hint_mat(null)
+		_hint_hot.material_override = _frame_mat(size, true)
 		_hint_hot.visible = true
 		_hint_on = key
 		return
@@ -1068,9 +1106,33 @@ func _glint_rect(r: Rect2) -> void:
 		(q as QuadMesh).size = size
 	_hot.mesh = q
 	_hot.position = local_at(r.get_center(), 0.006)
+	_hot.material_override = _frame_mat(size, false)
 	_hot.visible = true
-	_glint.show_on([_hot])
 	_glint_on = key
+
+
+## The light round the edge of a place that has nothing standing on it (a crate or a grate in
+## the counter's own picture): a line of the room's pixels in its shape. A whole sheet of
+## light over it hid what lies there.
+static var _frame_mats: Dictionary = {}
+
+
+static func _frame_mat(metres: Vector2, hint: bool) -> ShaderMaterial:
+	var px := Vector2i(maxi(4, roundi(metres.x * PX_PER_M)), maxi(4, roundi(metres.y * PX_PER_M)))
+	var key := "%s|%s" % [px, hint]
+	var m: ShaderMaterial = _frame_mats.get(key, null)
+	if m == null:
+		var img := Image.create(px.x, px.y, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		img.fill_rect(Rect2i(Vector2i.ONE, px - Vector2i(2, 2)), Color(0, 0, 0, 0))
+		m = ShaderMaterial.new()
+		m.shader = SPRITE_GLINT
+		m.set_shader_parameter("mask", ImageTexture.create_from_image(img))
+		m.set_shader_parameter("wash", 0.6 if hint else 0.8)
+		m.set_shader_parameter("sparkle", 0.0)
+		m.set_shader_parameter("tint", Color(1.0, 0.72, 0.3) if hint else Color(1.0, 0.8, 0.42))
+		_frame_mats[key] = m
+	return m
 
 
 func hovered() -> String:
@@ -1161,6 +1223,8 @@ func open_station(cam: Camera3D, keep: Array = [], settle := CAM_SEC) -> void:
 		_hands_ui = load("res://scripts/business/station_hands.gd").new()
 		_hands_ui.name = "StationHand"
 		INSTANCE.screen_of(self).add_child(_hands_ui)
+	_grip.prewarm()
+	_bits.prewarm()
 	_opened()
 
 
@@ -1425,6 +1489,7 @@ func _process(delta: float) -> void:
 			pl.position = (p["from"] as Vector3) + Vector3(0, (1.0 - pow(1.0 - minf(pk, 1.0), 2.0)) * 0.22, 0)
 			pl.modulate.a = 1.0 - pk * pk
 	_tick_flights(delta)
+	_grip.tick()
 	# At the station: the things where the state says every frame (what you hold follows
 	# the pointer smoothly); for the others in the room twelve a second.
 	if _open and is_visible_in_tree():

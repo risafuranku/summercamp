@@ -125,8 +125,7 @@ func _show() -> void:
 		var stock := BUSINESS.stock_of(building_key, str(PUB.DRINKS[b]["good"]))
 		s.modulate = Color(1, 1, 1) if stock != 0 else Color(0.5, 0.5, 0.5)
 		if b == _carry:
-			s.rotation.z = 0.0
-			s.position = held_at(0.08)
+			hold(s, 0.08, 1.5)
 		elif b == _bottle and _slide < 0.0:
 			# Up in the hand beside the glass, tipping over it as it pours (in steps): its
 			# mouth just over the rim, the bottle turning about its foot.

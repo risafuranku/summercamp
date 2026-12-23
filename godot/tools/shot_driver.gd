@@ -3172,6 +3172,8 @@ func _run_step(step: Array) -> void:
 				var sp: Vector2 = cam2.unproject_position(_aim_point(target2)) / vp_size * screen
 				# warp_mouse takes window pixels; the canvas may be scaled to the window.
 				Input.warp_mouse(sp * Vector2(DisplayServer.window_get_size()) / screen)
+				# (On the hidden desktop the cursor does not move with the warp.)
+				tasks2.debug_pointer = sp
 				print("SHOT DRIVER aim_task %s at %s look now %.1f %.1f rot %s" % [step[2], sp, interior2.get("_look").yaw_deg, interior2.get("_look").pitch_deg, cam2.rotation_degrees])
 		"lmb":
 			var ev := InputEventMouseButton.new()

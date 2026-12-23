@@ -76,7 +76,7 @@ func _show() -> void:
 		lift = lerpf(lift, 0.0, k)
 		put(_slice_spr, at, lift)
 	elif _held == "slice":
-		_slice_spr.position = held_at(0.08)
+		hold(_slice_spr, 0.08)
 	else:
 		put(_slice_spr, at, lift)
 
