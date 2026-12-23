@@ -2,6 +2,21 @@
 
 ## TODO
 
+- [ ] PDA: zvuk vibrace a zvuk vytažení jsou otravné (Richard 23. 12.).
+- [ ] Upozornění (uklizená ubikace, ubytování hosta apod.) nedávat tomu, kdo tu práci udělal, jen ostatním správcům.
+- [ ] Stavění bez čekání: budova stojí hned po položení, jako dřív.
+- [ ] V interiérech nejde klikat na PDA.
+- [ ] Stánek s kukuřicí: A a D zvedají kameru nahoru a dolů; nesmí se to dít nikde.
+- [ ] Recepce: od okna nejde jít k počítači ani k oknu s lavičkou.
+- [ ] Písmena na dveřích záchodů se nehýbou s dveřmi.
+- [ ] Rámy oken chatek prolínají stěnou.
+- [ ] HUD: ubrat, co už ukazuje PDA, a zbytek absolutně dotáhnout.
+- [ ] Stánek s kukuřicí: lístky objednávek vypadají zdvojeně, celé UI předělat; placaté věci (hrnec, bedna s kukuřicí, máslo, sůl a další) jako 3D předměty, jako je sud s čajem.
+- [ ] Knížka podniku, dokud není koupený software na PC: předělat u všech podniků a miniher.
+- [ ] Recepce uvnitř: přemodelovat počítač, telefon, rádio, razítka a zbytek pultu.
+- [ ] Sprchy uvnitř dotáhnout.
+- [ ] Zvenčí i zevnitř dotáhnout: recepce, chatky, stany, karavany, místnost zaměstnanců, hospoda, bistro, obchod.
+- [ ] Kanály dotáhnout.
 - [ ] Oblečení správců: ke každé části (hlava, top, kalhoty, boty) 4 další varianty (Richard 22. 12.). Nejdřív dva vzorky, Kšiltovka a Vesta: `python tools/artgen/warden_new.py all head_cap top_vest`; ImageGen v Codexu ale potřebuje placený účet (23. 12. je přihlášený tarif free). Po schválení zbylých 14 (`warden_new.py all`).
 - [ ] Vlastní tělo z první osoby (`scripts/ui/body_view.gd`) v oblečení, které má správce na sobě; póza s pytlem zepředu je větší než ostatní.
 - [ ] Zvuk: po úpravě hlasitostí znovu změřit Jednotu, hospodu, noc a Holku (`python godot/tools/mix_listen.py --only rooms,night,girl`), `coop_check` po změně kroků a poslech ušima.
