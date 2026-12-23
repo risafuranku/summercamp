@@ -24,15 +24,10 @@ const STAFF_RULES = preload("res://core/systems/staff_rules.gd")
 const STAFF_DIR := "res://assets/textury/npc/staff/"
 const PERSON_M := 1.74
 const SFX := {
-	"tv_on": "res://assets/sfx/backroom/tv_on.mp3", "tv_off": "res://assets/sfx/backroom/tv_off.mp3",
-	"tv_hiss": "res://assets/sfx/backroom/tv_hiss.mp3", "fridge": "res://assets/sfx/staff/fridge_open.mp3",
-	"fridge_shut": "res://assets/sfx/staff/fridge_shut.mp3", "coffee": "res://assets/sfx/staff/coffee.mp3",
-	"locker": "res://assets/sfx/staff/locker_open.mp3", "locker_shut": "res://assets/sfx/staff/locker_shut.mp3",
 	"steps": "res://assets/sfx/rooms/steps_wood.mp3", "book": "res://assets/sfx/desk/book.mp3",
 }
-## The TV's programmes, round on each click (the last: off).
-const SHOWS := ["tvshow_testcard", "tvshow_forest", "tvshow_weather"]
-const SHOW_FALLBACK := {"tvshow_testcard": "tv_testcard", "tvshow_forest": "tv_programme", "tvshow_weather": "tv_programme"}
+## The TV, the lockers, the fridge, the coffee: the same for every warden.
+const THINGS = preload("res://scripts/staff/staffroom_things.gd")
 
 var host                       # service_interior
 var root: Node3D
@@ -43,12 +38,9 @@ var _bodies: Dictionary = {}   # hot id -> StaticBody3D
 var _hover := ""
 var _walk: Tween
 var _sfx: AudioStreamPlayer
-var _tv := -1
-var _tv_t := 0.0
-var _tv_tex: Array = []
+var things = THINGS.new()
 var _figs: Dictionary = {}     # slug -> Sprite3D
 var _figs_t := 0.0
-var _open_locker := -1
 var _laptop_mat: StandardMaterial3D
 const AID_CABINET = preload("res://scripts/aid_cabinet.gd")
 var aid = AID_CABINET.new()
@@ -71,9 +63,7 @@ func build(host_node, parent: Node3D) -> void:
 	# The doorway through to the boiler room, and back.
 	_body("to_boiler", Vector3(PLAN.L_MAX.x - 0.05, PLAN.FLOOR + 1.0, PLAN.INNER_Z), Vector3(0.3, 2.0, PLAN.INNER_W))
 	_body("to_lounge", Vector3(PLAN.B_MIN.x + 0.05, PLAN.FLOOR + 1.0, PLAN.INNER_Z), Vector3(0.3, 2.0, PLAN.INNER_W))
-	for s in SHOWS:
-		var t := str(PLAN.tex(s, str(SHOW_FALLBACK[s])))
-		_tv_tex.append(load(PLAN.CAMP + t + ".png") if ResourceLoader.exists(PLAN.CAMP + t + ".png") else null)
+	things.build(host, root, refs)
 	_laptop_mat = (refs["laptop_screen"] as MeshInstance3D).material_override as StandardMaterial3D
 	aid.build(root, "staff", AID_WALL, -90.0)
 	_body("aid", aid.centre(), aid.click_size())
@@ -224,7 +214,7 @@ func _meshes_of(id: String) -> Array:
 		"coffee":
 			return [root.find_child("CoffeeMaker", true, false)]
 		"fridge":
-			return [root.find_child("Fridge", true, false), root.find_child("FridgeFront", true, false)]
+			return [root.find_child("Fridge", true, false), refs["fridge_door"]]
 		"tv":
 			return [root.find_child("Tv", true, false)]
 		"to_boiler", "to_lounge":
@@ -258,45 +248,17 @@ func click() -> bool:
 			_play("book", -8.0)
 			host.call("_staff_open_ledger")
 		"coffee":
-			_play("coffee", -6.0)
+			things.use("cup")
 			_say(["You pour a cup. It has been on the plate since the morning.", "Black, thick, lukewarm. It does the job.", "The jug is nearly empty. Somebody had the rest."][randi() % 3])
-		"fridge":
-			_play("fridge", -6.0)
-			# A look inside, and the door swung shut again.
-			host.get_tree().create_timer(1.6).timeout.connect(func(): _play("fridge_shut", -8.0))
-			_say(_fridge_line())
-		"tv":
-			_tv_click()
+		"fridge", "tv":
+			things.use(id)
 		"aid":
 			glint.clear()
 			aid.use()
 		_:
 			if id.begins_with("locker"):
-				_locker_click(int(id.substr(6)))
+				things.use("locker", int(id.substr(6)))
 	return true
-
-
-func _fridge_line() -> String:
-	var lines := ["Three bottles of beer, a jar of pickles and somebody's lunch in a bag with a name on it.",
-		"Milk past its date. A paper bag of something soft. A note on the shelf: DO NOT TOUCH.",
-		"Cold air and the smell of salami. The light inside flickers when you shut it."]
-	return str(lines[(INSTANCE.core(host).get_day() if CoreRoot != null else 0) % lines.size()])
-
-
-func _locker_click(i: int) -> void:
-	var parts: Array = refs["lockers_open"][i]
-	var open: bool = not (parts[1] as Node3D).visible
-	_play("locker" if open else "locker_shut", -6.0)
-	if _open_locker >= 0 and _open_locker != i:
-		var prev: Array = refs["lockers_open"][_open_locker]
-		(prev[0] as Node3D).visible = true
-		(prev[1] as Node3D).visible = false
-	(parts[0] as Node3D).visible = not open
-	(parts[1] as Node3D).visible = open
-	_open_locker = i if open else -1
-	var who := _locker_name(i)
-	if open:
-		_say(tr("%s's work coat, rubber boots, a thermos.") % who if who != "" else tr("Empty. A coat hanger and the smell of somebody else's boots."))
 
 
 func _locker_name(i: int) -> String:
@@ -335,49 +297,17 @@ func apply_gear() -> void:
 		(refs["armchairs"][i] as Node3D).visible = i < na
 
 
-# ── the TV ───────────────────────────────────────────────────────────────────
-
-func _tv_click() -> void:
-	_tv += 1
-	if _tv >= SHOWS.size():
-		_tv = -1
-		_play("tv_off", -6.0)
-	else:
-		_play("tv_on" if _tv == 0 else "tv_hiss", -8.0)
-	_tv_t = 0.0
-	_apply_tv()
-
-
-func _apply_tv() -> void:
-	var m := (refs["tv_screen"] as MeshInstance3D).material_override as StandardMaterial3D
-	if _tv < 0 or _tv >= _tv_tex.size() or _tv_tex[_tv] == null:
-		m.albedo_texture = null
-		m.albedo_color = Color(0.05, 0.06, 0.06)
-		return
-	m.albedo_texture = _tv_tex[_tv]
-	# A picture tube: the brightness breathes a little, a frame of roll now and then.
-	var k := 0.9 + 0.1 * sin(_tv_t * 7.0)
-	if int(_tv_t * 8.0) % 37 == 0:
-		k = 1.25
-	m.albedo_color = Color(k, k, k)
-
-
-func tv_on() -> bool:
-	return _tv >= 0
-
-
 # ── each frame while open ────────────────────────────────────────────────────
 
 func tick(delta: float) -> void:
-	_tv_t += delta
 	aid.tick()
-	if _tv >= 0:
-		_apply_tv()
+	things.tick(delta, _power())
 	_update_laptop()
 	_figs_t -= delta
 	if _figs_t <= 0.0:
 		_figs_t = 0.5
 		apply_gear()
+		things.whose(_crew())
 		_update_figures()
 
 
@@ -469,11 +399,16 @@ func _runtime():
 func on_open() -> void:
 	set_room("lounge", host._interior_camera)
 	host._active_subroom = "lounge"
-	_open_locker = -1
-	for parts in refs["lockers_open"]:
-		(parts[0] as Node3D).visible = true
-		(parts[1] as Node3D).visible = false
+	things.snap(_crew(), _power())
 	_figs_t = 0.0
+
+
+func on_close() -> void:
+	things.leave()
+
+
+func _power() -> bool:
+	return bool(host.get("_grid_power_available"))
 
 
 func _say(text: String) -> void:

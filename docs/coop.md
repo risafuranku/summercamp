@@ -188,6 +188,14 @@ Two to four wardens, the host's authority, and the split screen's instances.
   board is the desk's picture, drawn once while nobody sits there here
   (`checkin_desk.refresh_picture`: on a machine where the desk never opened it was black).
   Test: `python godot/tools/desk_coop.py`.
+- **The same without a sync kind of its own, when the thing belongs to a place in the books**
+  (22. 12.): the staffroom's TV, lockers, fridge and coffee stand in `biz.staff.room`
+  (`actions.staff_room(thing, value)`, sent as "s_room", back round with the pulse).
+  `scripts/staff/staffroom_things.gd` moves the room to what the books say and makes the
+  sound, a click here and a click on the other machine the same way; what swings to by itself
+  (the fridge, the mug under the jug) is a count of times, not an open/shut. A click of yours
+  stands for `MINE_MSEC` against a pulse that left before it arrived, else it flicked back.
+  Test: `python godot/tools/staff_coop.py`.
 
 - **Co-op business books** (`GameState.biz`) belong to the host. The pulse carries them.
   The joining machine's `actions.biz_*` calls use `biz_remote` to send a `biz` request.

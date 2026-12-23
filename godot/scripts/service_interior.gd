@@ -511,6 +511,8 @@ func close_service() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	ONE_WORLD_ROOM.camp_view(get_tree(), true)
 	_viewport.audio_listener_enable_3d = false
+	if _staff_room != null:
+		_staff_room.on_close()
 	_unbind_one_world()
 	if _counter_game != null and _counter_game.visible:
 		_counter_game.call("_closing")

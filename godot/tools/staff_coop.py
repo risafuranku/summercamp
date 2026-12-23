@@ -2,7 +2,8 @@
 """The staffroom for two: a host and a joining copy (tools/staff_coop.tscn). PASS when
 the joining warden has the host's two hands in its books, the locker it buys reaches the
 host's books, it sits at the laptop, and the host sees it there through the front window
-and inside on the laptop's chair.
+and inside on the laptop's chair; and what one does with the room's things (the TV on, a
+locker open, the fridge) stands the same way in the other's room.
 
     python godot/tools/staff_coop.py [OUT_DIR]
 """
@@ -76,6 +77,14 @@ def main():
         failures.append("outside_figs: want 1, got %s" % h.get("outside_figs"))
     if "desk" not in (h.get("inside_figs") or []):
         failures.append("inside_figs: want a 'desk' figure, got %s" % h.get("inside_figs"))
+    # [the TV's programme (-1 off), the locker open (-1 none)]: what the client did, as the host has it.
+    cs, hs = c.get("client_things") or [-1, -1], h.get("host_things") or [-1, -1]
+    if cs[0] < 0 or cs[1] != 1:
+        failures.append("client_things: want the TV on and locker 1 open, got %s" % cs)
+    if hs != cs:
+        failures.append("host_things: want the client's %s, got %s" % (cs, hs))
+    if not c.get("client_fridge"):
+        failures.append("client_fridge: the fridge the host opened is shut on the client")
     print("STAFF COOP: %s" % ("PASS" if not failures else "FAIL"))
     for f in failures:
         print("  -", f)

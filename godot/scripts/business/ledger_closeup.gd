@@ -1,4 +1,4 @@
-extends "res://scripts/closeup/closeup_view.gd"
+extends "res://scripts/closeup/book_closeup.gd"
 
 ## The business's books on the counter, close up (playtest 18. 10.; widened 20. 10.,
 ## DESIGN.md §7b; Richard 8. 11.: "polish the books, the staff, the goods and the orders,
@@ -17,56 +17,37 @@ extends "res://scripts/closeup/closeup_view.gd"
 ##   ACCOUNTS the place's money today and yesterday (takings, goods, wages, the van, short,
 ##           profit), sold and went away; the last week's profit as a pencil chart, its
 ##           sum and the place's whole run, the last shift's mark; OPEN LATE, the Z report
-## Picture: assets/textury/closeup/ledger.png (Grok). On it, renders too (closeup/parts/):
-## the paper tabs, the pencilled boxes (nine-sliced), the pencil hatching of the bars, the
-## rubber stamp's frame; only the writing is set here.
+## The book itself, its tabs, pencil and stamp: closeup/book_closeup.gd (the staffroom's
+## is the same one).
 
 const RULES := preload("res://core/systems/business_rules.gd")
-const BUSINESS := preload("res://scripts/business/business_runtime.gd")
-const LANG := preload("res://scripts/lang.gd")
-const PIC := "res://assets/textury/closeup/ledger.png"
-const SFX_STAMP := "res://assets/sfx/desk/stamp.mp3"
-const SFX_PAGE := "res://assets/sfx/desk/paper_slide.mp3"
 const PAGES := ["goods", "menu", "staff", "gear", "books"]
 const PAGE_LABEL := {"goods": "GOODS", "menu": "MENU", "staff": "STAFF", "gear": "GEAR", "books": "ACCOUNTS"}
 ## The page last open (it opens there again).
 static var _last_page := "goods"
-## The two pages of the open book (picture px, measured on the painting): the pencil lies
-## in the gutter between them, the rubber stamp on the right page's bottom corner (it
-## sends the order too).
-const LEFT := Rect2(38, 40, 100, 140)
-const RIGHT := Rect2(160, 40, 92, 140)
+## The rubber stamp on the right page's bottom corner (picture px, measured on the
+## painting; the pencil lies in the gutter): it sends the order too.
 const STAMP := Rect2(232, 138, 58, 62)
-const INK := Color(0.16, 0.18, 0.34)
-const PENCIL := Color(0.3, 0.29, 0.28)
-const RED := Color(0.66, 0.12, 0.1)
-const GREEN := Color(0.1, 0.4, 0.14)
-const PARTS := "res://assets/textury/closeup/parts/"
-const PHOTOS := "res://assets/textury/os98/photos/"
 
 ## The Z report's receipt opens over the book (scripts/business/zreport_closeup.gd).
 signal want_zreport(key: String)
 
 var building_key := ""
 var building_type := ""
-var _page := "goods"
 var _start_page := "goods"
 ## What the strip last said for the row under the pointer.
 var _row_said := ""
 var _order: Dictionary = {}
-var _candidate := 0
 var _picked := ""          # the crew member picked on the STAFF page (slug)
 var _gear_pick := ""
-var _stamp_t := -1.0
-var _stamp_text := ""
-var _tex: Dictionary = {}
-var _boxes: Dictionary = {}           # colour -> the pencil box's nine-slice
 
 
-func _ready() -> void:
-	super._ready()
-	strip_over = true
-	picture = load(PIC) if ResourceLoader.exists(PIC) else null
+func _pages() -> Array:
+	return PAGES
+
+
+func _tab_word(id: String) -> String:
+	return str(PAGE_LABEL.get(id, ""))
 
 
 ## `page`: the one it opens on (the corn stand's leaflet opens it on "order").
@@ -113,20 +94,6 @@ func _opened() -> void:
 
 # ── hotspots ─────────────────────────────────────────────────────────────────
 
-## The tabs along the top edge, each as wide as its word.
-func _tab_rect(i: int) -> Rect2:
-	var x := 38.0
-	for j in i:
-		x += _tab_w(j) + 1.0
-	return Rect2(x, 24, _tab_w(i), 13)
-
-
-## (Close round the word: the six in Czech ran off the picture, Z REPORT cut in half.)
-func _tab_w(i: int) -> float:
-	var w := RETRO_UI.FONT_LABEL.get_string_size(tr(str(PAGE_LABEL[PAGES[i]])), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	return maxf(26.0, w + 5.0)
-
-
 ## The goods on the sheet open now. A page holds SHEET_ROWS; more than that (the shop has
 ## seventeen, packed to fit they ran into each other) go on sheets of their own.
 const SHEET_ROWS := 8
@@ -151,18 +118,12 @@ func _pitch() -> float:
 	return minf(15.0, 96.0 / float(maxi(1, _goods_keys().size())))
 
 
-## Under the page's head (the place, the day) and its title line.
-const TOP := 74.0
-
-
 func _row_y(i: int) -> float:
 	return TOP + i * _pitch()
 
 
 func _hotspots() -> Array:
-	var out: Array = []
-	for i in PAGES.size():
-		out.append({"id": "tab:" + PAGES[i], "rect": _tab_rect(i)})
+	var out := _tab_spots()
 	var site := _site()
 	if site.is_empty():
 		return out
@@ -229,7 +190,6 @@ func _plus_rect(y: float) -> Rect2:
 	return Rect2(RIGHT.position.x + 33, y - 8, 11, 10)
 
 
-## A pencilled button at the bottom of the right page (0 the lowest), clear of the stamp.
 ## FILL, beside the till's count at the head of the right page.
 func _fill_rect() -> Rect2:
 	return Rect2(RIGHT.end.x - 52, 53, 52, 12)
@@ -252,10 +212,6 @@ func _fire_rect() -> Rect2:
 
 func _asking_rect() -> Rect2:
 	return Rect2(RIGHT.end.x - 46, 41, 46, 12)
-
-
-func _rbutton(i: int) -> Rect2:
-	return Rect2(RIGHT.position.x, 160 - i * 18, 68, 14)
 
 
 ## One at the bottom of the left page.
@@ -472,17 +428,8 @@ func _open_zreport() -> void:
 	_zreport.call("open_report", building_key, z)
 
 
-func _stamp(text: String) -> void:
-	_stamp_t = 0.0
-	_stamp_text = tr(text)
-	play(SFX_STAMP, -4.0)
-
-
 func _tick(delta: float) -> void:
-	if _stamp_t >= 0.0:
-		_stamp_t += delta
-		if _stamp_t > 1.6:
-			_stamp_t = -1.0
+	super._tick(delta)
 	var over := hovered()
 	if over.begins_with("row:") or over.begins_with("minus:") or over.begins_with("plus:"):
 		var g := over.get_slice(":", 1)
@@ -514,110 +461,18 @@ func _row_line(g: String) -> String:
 
 # ── drawing ──────────────────────────────────────────────────────────────────
 
-func _font() -> Font:
-	return RETRO_UI.FONT_TEXT
-
-
-func _text(c: Control, pos: Vector2, s: String, col := INK, size := 8, font: Font = null) -> void:
-	c.draw_string(font if font != null else _font(), pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-
-
-func _right(c: Control, x: float, y: float, s: String, col := INK) -> void:
-	var w := _font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	c.draw_string(_font(), Vector2(x - w, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-
-
-func _centre(c: Control, r: Rect2, s: String, col: Color, font: Font = null) -> void:
-	var f: Font = font if font != null else _font()
-	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	c.draw_string(f, Vector2(r.get_center().x - w * 0.5, r.position.y + r.size.y * 0.5 + 3), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-
-
-## Words wrapped to `width` px, from `at` down, `pitch` apart; returns the next y.
-func _wrap_at(c: Control, at: Vector2, s: String, width: float, col := INK, pitch := 9.0) -> float:
-	var line := ""
-	var y := at.y
-	for w in s.split(" "):
-		var cand := w if line == "" else line + " " + w
-		if _font().get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > width and line != "":
-			_text(c, Vector2(at.x, y), line, col)
-			y += pitch
-			line = w
-		else:
-			line = cand
-	if line != "":
-		_text(c, Vector2(at.x, y), line, col)
-		y += pitch
-	return y
-
-
-func _part(key: String) -> Texture2D:
-	if not _tex.has(key):
-		_tex[key] = load(PARTS + key + ".png") if ResourceLoader.exists(PARTS + key + ".png") else null
-	return _tex[key]
-
-
-func _photo(slug: String) -> Texture2D:
-	var name := BUSINESS.photo_of(slug)
-	var k := "photo:" + name
-	if not _tex.has(k):
-		var p := PHOTOS + name + ".png"
-		_tex[k] = load(p) if ResourceLoader.exists(p) else null
-	return _tex[k]
-
-
-func _tick_mark(c: Control, box: Rect2, col: Color) -> void:
-	for p in [Vector2(2, 4), Vector2(3, 5), Vector2(4, 6), Vector2(5, 5), Vector2(6, 4), Vector2(7, 3), Vector2(7, 2)]:
-		c.draw_rect(Rect2(box.position + p, Vector2(1, 1)), col)
-
-
-## A box pencilled round `r`: the render of a pencilled box, nine-sliced, in `col`.
-func _pencil_box(c: Control, r: Rect2, col := PENCIL) -> void:
-	var t := _part("pencil_box")
-	if t == null:
-		c.draw_rect(r, col, false, 1.0)
-		return
-	var key := col.to_html()
-	if not _boxes.has(key):
-		var sb := StyleBoxTexture.new()
-		sb.texture = t
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			sb.set_texture_margin(side, 4.0)
-		sb.modulate_color = Color(col.r * 1.6, col.g * 1.6, col.b * 1.6)
-		_boxes[key] = sb
-	c.draw_style_box(_boxes[key], r)
-
-
-func _pencil_button(c: Control, r: Rect2, label: String, col: Color, id: String) -> void:
-	if hovered() == id:
-		c.draw_rect(r, Color(col.r, col.g, col.b, 0.22))
-	_pencil_box(c, r, col)
-	_centre(c, r, tr(label), col, RETRO_UI.FONT_LABEL)
-
-
 func _paint(c: Control) -> void:
 	var site := _site()
 	var kind := _kind()
 	var info: Dictionary = RULES.info(kind)
-	# The tabs: paper slips stuck in along the top edge.
-	for i in PAGES.size():
-		var r := _tab_rect(i)
-		var on: bool = PAGES[i] == _page
-		var rr := r if on else Rect2(r.position + Vector2(0, 2), r.size - Vector2(0, 2))
-		var tab := _part("paper_tab")
-		if tab != null:
-			c.draw_texture_rect(tab, rr, false, Color(1, 1, 1) if on else Color(0.82, 0.78, 0.7))
-		_centre(c, rr, tr(str(PAGE_LABEL[PAGES[i]])), INK if on else PENCIL, RETRO_UI.FONT_LABEL)
-		if hovered() == "tab:" + PAGES[i]:
-			c.draw_rect(rr, Color(1, 0.9, 0.5, 0.18))
+	_paint_tabs(c)
 	if site.is_empty():
 		return
 	# The left page's head: the place and the day, always.
 	var title := tr(str(info.get("name", ""))).to_upper()
 	if kind == "corn" and title.length() > 12:
 		title = tr("Corn").to_upper()
-	_text(c, LEFT.position + Vector2(0, 8), title, INK, 10, RETRO_UI.FONT_BIG)
-	_right(c, LEFT.end.x, LEFT.position.y + 8, LANG.f("Day %d", INSTANCE.core(self).get_day()), PENCIL)
+	_paint_head(c, title)
 	match _page:
 		"menu":
 			_paint_menu(c, site, kind)
@@ -629,17 +484,7 @@ func _paint(c: Control) -> void:
 			_paint_gear(c, site, kind)
 		"books":
 			_paint_books(c, site, kind)
-	if _stamp_t >= 0.0:
-		var k := clampf(_stamp_t * 6.0, 0.0, 1.0)
-		var sz := lerpf(2.0, 1.0, k)
-		var col := Color(0.72, 0.1, 0.12, 0.85 * clampf(2.0 - _stamp_t, 0.0, 1.0))
-		var font: Font = RETRO_UI.FONT_BIG
-		var w := font.get_string_size(_stamp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * sz)).x
-		var at := Vector2(RIGHT.get_center().x - w * 0.5, 120)
-		var frame := _part("stamp_frame")
-		if frame != null:
-			c.draw_texture_rect(frame, Rect2(at - Vector2(8, 15 * sz), Vector2(w + 16, 20 * sz)), false, Color(1, 1, 1, col.a))
-		c.draw_string(font, at, _stamp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * sz), col)
+	_paint_stamp(c)
 
 
 ## The menu: a pencilled box for each thing the place sells, ticked while it is on; the
@@ -652,7 +497,6 @@ func _paint_menu(c: Control, site: Dictionary, kind: String) -> void:
 		var id := str(rows[i][0])
 		var locked := bool(rows[i][2])
 		var on := RULES.menu_on(kind, site, id)
-		var box := Rect2(r.position + Vector2(0, 2), Vector2(9, 9))
 		if hovered() == "menu:" + id:
 			c.draw_rect(r, Color(1, 0.9, 0.5, 0.18))
 		# Not had yet: its price in the margin, no box to tick (24. 11.).
@@ -664,16 +508,8 @@ func _paint_menu(c: Control, site: Dictionary, kind: String) -> void:
 			var price := LANG.money("$%d" % RULES.menu_price(kind, id))
 			_right(c, r.end.x - 2, r.position.y + 9, price, RED if can else col2)
 			continue
-		_pencil_box(c, box, INK if locked else PENCIL)
-		if on:
-			var col := INK if locked else GREEN
-			for p in [Vector2(2, 4), Vector2(3, 5), Vector2(4, 6), Vector2(5, 5), Vector2(6, 4), Vector2(7, 3), Vector2(7, 2)]:
-				c.draw_rect(Rect2(box.position + p, Vector2(1, 1)), col)
+		_tick_box(c, r.position + Vector2(0, 1), on, INK if locked else PENCIL, INK if locked else GREEN)
 		_text(c, Vector2(r.position.x + 12, r.position.y + 9), tr(str(rows[i][1])), INK if on else PENCIL)
-	# (Under the stamp and the pencil down by the foot of the page it could not be read: at the
-	# head of the right page, or under the second column.)
-	var note_y := LEFT.position.y + 21.0 if rows.size() <= 7 else TOP + (rows.size() - 7) * 13.0 + 6.0
-	_wrap_at(c, Vector2(RIGHT.position.x, note_y), tr("Tick off what you have no time for: nobody will order it."), RIGHT.size.x, PENCIL)
 
 
 ## Goods on one page: a row each across the two pages: what it is, how many on the shelf, how
@@ -709,7 +545,8 @@ func _paint_goods(c: Control, site: Dictionary, kind: String) -> void:
 			var r: Rect2 = b[1]
 			if hovered() == str(b[0]) + g:
 				c.draw_rect(r, Color(1, 0.9, 0.5, 0.3))
-			_centre(c, r, str(b[2]), INK, RETRO_UI.FONT_BIG)
+			# (The big font holds its signs high: down to the numbers beside them.)
+			_centre(c, Rect2(r.position + Vector2(0, 2), r.size), str(b[2]), INK, RETRO_UI.FONT_BIG)
 		var packs := int(_order.get(g, 0))
 		_centre(c, Rect2(mr.end.x, mr.position.y, pr.position.x - mr.end.x, mr.size.y), "%d" % packs, INK if packs > 0 else PENCIL)
 		_right(c, 230, y, _cash(int(d["pack_cost"]) * maxi(1, packs)), INK if packs > 0 else PENCIL)
@@ -742,20 +579,6 @@ func _cash(v: int) -> String:
 func _paint_sheet(c: Control) -> void:
 	if _sheets() > 1:
 		_pencil_button(c, _lbutton(0), "%d/%d" % [mini(_sheet, _sheets() - 1) + 1, _sheets()], INK, "sheet")
-
-
-func _width(s: String) -> float:
-	return _font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-
-
-## `s` cut to `room` (a long Czech name ran into its price).
-func _fit(s: String, room: float) -> String:
-	if _width(s) <= room:
-		return s
-	var out := s
-	while out.length() > 3 and _width(out + ".") > room:
-		out = out.left(-1)
-	return out.strip_edges() + "."
 
 
 ## Who is here on the left; on the right the one picked (their card) or who is asking.
@@ -793,20 +616,17 @@ func _paint_staff(c: Control, site: Dictionary, kind: String) -> void:
 		return
 	# The right page: who is asking today.
 	var ap := _applicants()
-	_text(c, RIGHT.position + Vector2(0, 8), tr("Asking today"), PENCIL)
+	_text(c, Vector2(RIGHT.position.x, HEAD_Y - 2), tr("Asking today"), PENCIL)
 	if ap.is_empty():
 		_text(c, RIGHT.position + Vector2(0, 30), tr("Nobody."), PENCIL)
 		return
 	var p2: Dictionary = ap[_candidate % ap.size()]
-	var ph := _photo(str(p2["slug"]))
-	var pr := Rect2(RIGHT.position.x, 50, 32, 42)
-	if ph != null:
-		c.draw_texture_rect(ph, pr, false)
-	c.draw_rect(pr.grow(1.0), PENCIL, false, 1.0)
-	_text(c, Vector2(pr.end.x + 4, 58), hand_name(str(p2["name"])), INK)
-	_text(c, Vector2(pr.end.x + 4, 68), LANG.f("$%d a day", int(p2["wage"])), INK)
-	_text(c, Vector2(pr.end.x + 4, 78), LANG.f("%d of %d", [_candidate % ap.size() + 1, ap.size()]), PENCIL)
-	var y2 := 102.0
+	var pr := Rect2(RIGHT.position.x, 54, 32, 42)
+	_paint_photo(c, str(p2["slug"]), pr)
+	_text(c, Vector2(pr.end.x + 4, 62), hand_name(str(p2["name"])), INK)
+	_text(c, Vector2(pr.end.x + 4, 72), LANG.f("$%d a day", int(p2["wage"])), INK)
+	_text(c, Vector2(pr.end.x + 4, 82), LANG.f("%d of %d", [_candidate % ap.size() + 1, ap.size()]), PENCIL)
+	var y2 := 106.0
 	for line in p2.get("refs", []):
 		y2 = _wrap_at(c, Vector2(RIGHT.position.x, y2), tr(str(line)), RIGHT.size.x, INK, 8.0)
 	_pencil_button(c, _rbutton(1), "NEXT", PENCIL, "next")
@@ -817,11 +637,8 @@ func _paint_staff(c: Control, site: Dictionary, kind: String) -> void:
 ## on, their shift, and letting them go.
 func _paint_card(c: Control, who: Dictionary, kind: String, day: int) -> void:
 	var slug := str(who.get("slug", ""))
-	var ph := _photo(slug)
 	var pr := Rect2(RIGHT.position.x, 56, 32, 42)
-	if ph != null:
-		c.draw_texture_rect(ph, pr, false)
-	c.draw_rect(pr.grow(1.0), PENCIL, false, 1.0)
+	_paint_photo(c, slug, pr)
 	_pencil_button(c, _asking_rect(), "ASKING", PENCIL, "asking")
 	var tx := pr.end.x + 4
 	_text(c, Vector2(tx, 64), _fit(hand_name(str(who.get("name", ""))), RIGHT.end.x - tx), INK)
@@ -840,10 +657,7 @@ func _paint_card(c: Control, who: Dictionary, kind: String, day: int) -> void:
 		var on := str(roles[i][0]) == mine
 		if hovered() == "role:" + str(roles[i][0]):
 			c.draw_rect(r, Color(1, 0.9, 0.5, 0.25))
-		var box := Rect2(r.position + Vector2(0, 1), Vector2(9, 9))
-		_pencil_box(c, box, INK if on else PENCIL)
-		if on:
-			_tick_mark(c, box, GREEN)
+		_tick_box(c, r.position + Vector2(0, 1), on, INK if on else PENCIL)
 		_text(c, Vector2(r.position.x + 11, r.position.y + 9), _fit(tr(str(roles[i][1])), r.size.x - 11.0), INK if on else PENCIL)
 	var late := str(who.get("shift", "day")) == "late"
 	_pencil_button(c, _rbutton(0), "LATE SHIFT" if late else "DAY SHIFT", INK, "shift")

@@ -404,6 +404,9 @@ func _biz_change(kind: String, a: Array) -> void:
 				act.staff_set_job(str(a[0]), str(a[1]), bool(a[2]))
 		"s_gear":
 			act.staff_add_gear(str(a[0]))
+		"s_room":
+			if a.size() > 1:
+				act.staff_room(str(a[0]), int(a[1]))
 		"camp":
 			act.note_camp(str(a[0]), int(a[1]))
 

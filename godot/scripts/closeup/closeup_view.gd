@@ -136,7 +136,7 @@ func _layout() -> void:
 	if _vp.size.y != tall:
 		_vp.size = Vector2i(W, tall)
 		_canvas.size = Vector2(W, tall)
-	_k = maxi(1, int(floor(minf(vp.x * 0.94 / float(W), vp.y * (0.97 if strip_over else 0.94) / float(tall)))))
+	_k = maxi(1, int(floor(minf(vp.x * 0.94 / float(W), vp.y * (1.0 if strip_over else 0.94) / float(tall)))))
 	_view.size = Vector2(W * _k, tall * _k)
 	_view.position = ((vp - _view.size) * 0.5).floor()
 

@@ -43,9 +43,9 @@ static func kind_of(act: Dictionary, failures: Dictionary) -> String:
 	return str(MEND_KIND.get(str((f as Dictionary).get("type", "")), "")) if f is Dictionary else "lamp"
 
 
-## Over `hand` (a Sprite3D standing, centred, as staffroom._place leaves it) the picture
-## of `kind`; "" takes it away.
-static func set_over(hand: Sprite3D, kind: String) -> void:
+## Over `hand` the picture of `kind`, `head_y` metres over the hand's own node being the top
+## of their head; "" takes it away.
+static func set_over(hand: Sprite3D, kind: String, head_y: float) -> void:
 	var b := hand.get_node_or_null(NAME) as Sprite3D
 	var tex := _ringed(kind) if kind != "" else null
 	if tex == null:
@@ -62,8 +62,7 @@ static func set_over(hand: Sprite3D, kind: String) -> void:
 		hand.add_child(b)
 	b.texture = tex
 	b.pixel_size = SIZE_M / float(tex.get_height())
-	var h := float(hand.texture.get_height()) * hand.pixel_size if hand.texture != null else 1.74
-	b.position = Vector3(0.0, h * 0.5 + OVER_HEAD_M + SIZE_M * 0.5, 0.0)
+	b.position = Vector3(0.0, head_y + OVER_HEAD_M + SIZE_M * 0.5, 0.0)
 	b.visible = true
 
 

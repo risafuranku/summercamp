@@ -26,6 +26,15 @@ Grok, the figures, fonts and audio generation.
   `tools/artgen/figure_picks.json` (`mirror`, `order`, `k` per sheet). Never run two
   queues with the same ids, and never kill a `gen.sh` without its agent: a second agent
   at once swaps outputs, and a waiting copy of an id deletes the finished picture.
+- **A walk out of the standing pictures** (22. 12. 2026): the fourteen who had only `stand` and
+  `work` (the hands of the businesses and the staffroom) slid about with their feet together.
+  `tools/artgen/walk_cut.py` puts four frames a view together from their own legs and arms
+  (nothing drawn), and a stroke with the broom from the side (`sweep`) for the seven of the
+  staffroom; it writes into the sets again and again the same (`walk_cut` in the json is the
+  atlas's height without it), `--sheet out.png <names>` only shows it. A new set or person:
+  the row in `PEOPLE` (where the legs start, `skirt`), then `--import`: with the old texture
+  the regions point into nothing and the people come out torn. An animation drawn only from
+  the side is turned the nearer way by `doom_figure._side_only`.
 - **The sleeves of the work hands** (22. 12. 2026): `tools/artgen/hand_arms.py` cuts
   `assets/textury/hands_lo/arm3_*.png` out of the broom hand's own sleeve (its pixels only,
   nothing drawn), one under each tool's hand, 110 rows long, so the hand can reach across the
@@ -39,7 +48,8 @@ Grok, the figures, fonts and audio generation.
 - **Moving parts out of a station's picture** (23. 12. 2026): `tools/artgen/bistro_parts.py` cuts
   the goulash, the peeler's drum, the cutter's lever (and the bricks behind it) and the sink full
   of water out of the bistro's surfaces; the water itself is `sink_water.water(size, many)`.
-  `tools/artgen/counter_parts.py` does the Jednota's price gun (and the table under it) and the
+  `tools/artgen/book_parts.py` does the small tick box of the account books,
+  `tools/artgen/staffroom_parts.py` the bare locker, and `tools/artgen/counter_parts.py` the Jednota's price gun (and the table under it) and the
   bowling buffet's beer tap (its body and its handle).
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in
   with `cursor-agent login`; `gen.sh` finds it under `%LOCALAPPDATA%\cursor-agent` or takes

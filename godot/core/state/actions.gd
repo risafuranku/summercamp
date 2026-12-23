@@ -1288,7 +1288,7 @@ func _staff() -> Dictionary:
 	for k in ["crew", "log"]:
 		if not (st.get(k) is Array):
 			st[k] = []
-	for k in ["gear", "act"]:
+	for k in ["gear", "act", "room"]:
 		if not (st.get(k) is Dictionary):
 			st[k] = {}
 	return st
@@ -1358,6 +1358,14 @@ func staff_add_gear(id: String) -> void:
 	if STAFF_RULES.gear_price(st, id) > 0:
 		st["gear"][id] = STAFF_RULES.gear_count(st, id) + 1
 		INSTANCE.bus(owner_node).state_changed.emit({"biz": "staff_gear"})
+
+
+## A thing in the staffroom moved by whoever is in it: the TV's programme ("tv", -1 off),
+## the locker open ("locker", -1 none), how many times the fridge was opened and the coffee
+## poured ("fridge", "cup"). One room for everybody (staff/staffroom.gd draws it from here).
+func staff_room(thing: String, value: int) -> void:
+	_staff()["room"][thing] = value
+	_biz_tell("s_room", [thing, value])
 
 
 ## Where a hand is and what they are at (the running side, on the machine that runs the

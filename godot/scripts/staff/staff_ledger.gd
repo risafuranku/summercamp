@@ -1,68 +1,54 @@
-extends "res://scripts/closeup/closeup_view.gd"
+extends "res://scripts/closeup/book_closeup.gd"
 
-## The staffroom's books on its table, close up (DESIGN.md §7c): the same accounts book
-## as the businesses' (assets/textury/closeup/ledger.png and its pencilled parts), four
-## pages with tabs:
+## The staffroom's books on its table, close up (DESIGN.md §7c): the same book as the
+## businesses' (closeup/book_closeup.gd), four pages with tabs:
 ##   STAFF   who works here, where each one is now (resting, out at a job, home, in a
-##           guest's bed); the one picked: their wage and their jobs, a pencilled box
-##           ticked for each (rubbish, raccoons, deliveries, branches, lodgings), LET GO
-##   HIRE    who is asking today (their ID photo, what they ask a day, what their papers
-##           say), TAKE ON: only with a locker free
+##           guest's bed); the one picked: their photo and wage, LET GO, their jobs on the
+##           right page, a box ticked for each
+##   HIRE    the lockers, one under the other, each with whose it is or free (one locker,
+##           one hand), one more bought right there; who is asking today (their ID photo,
+##           what they ask a day, what their papers say), TAKE ON
 ##   ROOM    the cards glued in (a catalogue cut-out each): one more locker, one more
 ##           armchair for the lounge, what the next one costs, BUY
 ##   DAY     what the hands did today, their wages tonight
 ## The same is on the office PC in Boss 98 (os98/apps/boss_app.gd).
 
 const RULES := preload("res://core/systems/staff_rules.gd")
-const BRT := preload("res://core/systems/business_rules.gd")
-const BUSINESS := preload("res://scripts/business/business_runtime.gd")
-const LANG := preload("res://scripts/lang.gd")
-const PIC := "res://assets/textury/closeup/ledger.png"
-const PARTS := "res://assets/textury/closeup/parts/"
-const PHOTOS := "res://assets/textury/os98/photos/"
-const SFX_STAMP := "res://assets/sfx/desk/stamp.mp3"
-const SFX_PAGE := "res://assets/sfx/desk/paper_slide.mp3"
 const PAGES := ["staff", "hire", "room", "day"]
 const PAGE_LABEL := {"staff": "STAFF", "hire": "HIRE", "room": "LOCKERS", "day": "TODAY"}
-const LEFT := Rect2(38, 40, 100, 140)
-const RIGHT := Rect2(160, 40, 92, 140)
-const INK := Color(0.16, 0.18, 0.34)
-const PENCIL := Color(0.3, 0.29, 0.28)
-const RED := Color(0.66, 0.12, 0.1)
-const GREEN := Color(0.1, 0.4, 0.14)
-const TOP := 74.0
+const ROW_H := 13.0
+## The jobs' rows on the right page, down to its foot.
+const JOBS_Y := 57.0
+## The picked one's photo, under the names.
+const PHOTO := Rect2(38, 135, 32, 42)
 static var _last_page := "staff"
 
-var _page := "staff"
 var _picked := ""
-var _candidate := 0
 var _gear_pick := "locker"
-var _stamp_t := -1.0
-var _stamp_text := ""
-var _tex: Dictionary = {}
-var _boxes: Dictionary = {}
-
-
-func _ready() -> void:
-	strip_over = true
-	super._ready()
-	picture = load(PIC) if ResourceLoader.exists(PIC) else null
+## The one just taken on: their paper stays on the page while the stamp dries.
+var _hired: Dictionary = {}
 
 
 func close_now() -> void:
 	visible = false
 
 
+func _pages() -> Array:
+	return PAGES
+
+
+func _tab_word(id: String) -> String:
+	return str(PAGE_LABEL.get(id, ""))
+
+
+## Opens where it was left; with nobody on the books, on who is asking.
 func _opened() -> void:
 	play(SFX_PAGE, -8.0)
-	_page = _last_page
 	var crew := _crew()
-	if _picked == "" and not crew.is_empty():
-		_picked = str(crew[0].get("slug", ""))
-	if crew.is_empty():
-		say("", tr("Nobody works here yet. Somebody is asking: the HIRE page."))
-	else:
-		say("", LANG.f("%d on the books, %d lockers.", [crew.size(), RULES.gear_count(_st(), "locker")]))
+	_page = "hire" if crew.is_empty() else _last_page
+	if _who(_picked).is_empty():
+		_picked = "" if crew.is_empty() else str(crew[0].get("slug", ""))
+	say("", "")
 
 
 func _st() -> Dictionary:
@@ -114,220 +100,146 @@ static func whereabouts(p: Dictionary, act: Dictionary) -> String:
 
 # ── hotspots ─────────────────────────────────────────────────────────────────
 
-func _tab_rect(i: int) -> Rect2:
-	var x := 38.0
-	for j in i:
-		x += _tab_w(j) + 2.0
-	return Rect2(x, 24, _tab_w(i), 13)
-
-
-func _tab_w(i: int) -> float:
-	var w := RETRO_UI.FONT_LABEL.get_string_size(tr(str(PAGE_LABEL[PAGES[i]])), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	return maxf(30.0, w + 8.0)
-
-
-func _rbutton(i: int) -> Rect2:
-	return Rect2(RIGHT.position.x, 160 - i * 18, 68, 14)
+func _row_rect(i: int) -> Rect2:
+	return Rect2(LEFT.position.x - 1, TOP + i * ROW_H - 9.0, LEFT.size.x + 2, ROW_H - 1.0)
 
 
 ## A job's row on the right page: as many rows as there are jobs, down to the page's foot.
 func _job_rect(i: int) -> Rect2:
-	var step := minf(11.0, floorf((RIGHT.end.y - 60.0) / float(RULES.JOBS.size())))
-	return Rect2(RIGHT.position.x, 60 + i * step, RIGHT.size.x, step)
+	var step := minf(11.0, floorf((RIGHT.end.y - JOBS_Y) / float(RULES.JOBS.size())))
+	return Rect2(RIGHT.position.x, JOBS_Y + i * step, RIGHT.size.x, step)
 
 
-## Let go: on the left page under the names (the jobs fill the right one since 8. 11.).
+## Let go: beside their photo.
 func _fire_rect() -> Rect2:
-	return Rect2(LEFT.end.x - 66, 146, 66, 14)
+	return Rect2(PHOTO.end.x + 5, PHOTO.end.y - 14, LEFT.end.x - PHOTO.end.x - 5, 14)
+
+
+## One more locker, under those there are; its price beside it.
+func _locker_rect() -> Rect2:
+	return Rect2(LEFT.position.x, TOP + RULES.gear_count(_st(), "locker") * ROW_H - 4.0, 58, 14)
+
+
+## Whose paper lies on the HIRE page ({} nobody's).
+func _asking() -> Dictionary:
+	if not _hired.is_empty() and _stamp_t >= 0.0:
+		return _hired
+	var ap := _applicants()
+	return {} if ap.is_empty() else ap[_candidate % ap.size()]
+
+
+func _drying() -> bool:
+	return not _hired.is_empty() and _stamp_t >= 0.0
 
 
 func _card_rect(id: String) -> Rect2:
-	return Rect2(LEFT.position.x + 4, 52, 40, 60) if id == "locker" else Rect2(LEFT.position.x + 48, 66, 50, 36)
+	return Rect2(LEFT.position.x + 2, 68, 40, 60) if id == "locker" else Rect2(LEFT.position.x + 46, 84, 54, 44)
 
 
 func _hotspots() -> Array:
-	var out: Array = []
-	for i in PAGES.size():
-		out.append({"id": "tab:" + PAGES[i], "rect": _tab_rect(i)})
+	var out := _tab_spots()
 	match _page:
 		"staff":
 			var crew := _crew()
 			for i in crew.size():
-				out.append({"id": "crew:" + str(crew[i].get("slug", "")), "rect": Rect2(LEFT.position.x, TOP + i * 13 - 9, LEFT.size.x, 12)})
-			if _picked != "" and not _who(_picked).is_empty():
+				out.append({"id": "crew:" + str(crew[i].get("slug", "")), "rect": _row_rect(i)})
+			if not _who(_picked).is_empty():
 				for i in RULES.JOBS.size():
 					out.append({"id": "job:" + str(RULES.JOBS[i][0]), "rect": _job_rect(i)})
 				out.append({"id": "fire", "rect": _fire_rect()})
 		"hire":
-			if not _applicants().is_empty():
+			if RULES.gear_price(_st(), "locker") > 0:
+				out.append({"id": "buy:locker", "rect": _locker_rect()})
+			var n := 0 if _drying() else _applicants().size()
+			if n > 1:
 				out.append({"id": "next", "rect": _rbutton(1)})
+			if n > 0 and RULES.can_hire(_st()):
 				out.append({"id": "hire", "rect": _rbutton(0)})
 		"room":
 			for id in ["locker", "armchair"]:
 				out.append({"id": "card:" + id, "rect": _card_rect(id)})
 			if RULES.gear_price(_st(), _gear_pick) > 0:
-				out.append({"id": "buy", "rect": _rbutton(0)})
+				out.append({"id": "buy:" + _gear_pick, "rect": _rbutton(0)})
 	return out
 
 
 func _clicked(id: String) -> void:
-	if id.begins_with("tab:"):
-		_page = id.substr(4)
-		_last_page = _page
-		play(SFX_PAGE, -10.0)
-		say("", "")
-		return
-	if id.begins_with("crew:"):
-		_picked = id.substr(5)
-		play(SFX_PAGE, -16.0)
-		return
-	if id.begins_with("job:"):
-		var job := id.substr(4)
-		var p := _who(_picked)
-		if p.is_empty():
-			return
-		var on := not RULES.does(p, job)
-		INSTANCE.core(self).actions.staff_set_job(_picked, job, on)
-		play(SFX_PAGE, -14.0)
-		return
-	if id.begins_with("card:"):
-		_gear_pick = id.substr(5)
-		play(SFX_PAGE, -16.0)
-		say("", tr(str(RULES.GEAR[_gear_pick]["what"])))
-		return
-	match id:
-		"fire":
-			var p2 := _who(_picked)
-			if p2.is_empty():
-				return
-			INSTANCE.core(self).actions.staff_fire(_picked)
-			_stamp(tr("PAID OFF"))
-			var lines := ["Suit yourself.", "And who sweeps up now? You?", "I'll leave the key on the boiler."]
-			say(tr(str(p2.get("name", ""))), tr(str(lines[absi(hash(_picked)) % lines.size()])))
-			_picked = ""
+	var arg := id.get_slice(":", 1)
+	match id.get_slice(":", 0):
+		"tab":
+			_page = arg
+			_last_page = _page
+			play(SFX_PAGE, -10.0)
+			say("", "")
+		"crew":
+			_picked = arg
+			play(SFX_PAGE, -16.0)
+			say("", "")
+		"job":
+			var p := _who(_picked)
+			if not p.is_empty():
+				INSTANCE.core(self).actions.staff_set_job(_picked, arg, not RULES.does(p, arg))
+				play(SFX_PAGE, -14.0)
+		"card":
+			_gear_pick = arg
+			play(SFX_PAGE, -16.0)
+			say("", "")
+		"buy":
+			_buy(arg)
 		"next":
 			_candidate += 1
 			play(SFX_PAGE, -12.0)
+			say("", "")
 		"hire":
-			var ap := _applicants()
-			if ap.is_empty():
-				return
-			var who: Dictionary = ap[_candidate % ap.size()]
-			if not RULES.can_hire(_st()):
-				say("", tr("No locker free. One locker, one hand: buy one on the LOCKERS page."))
-				return
-			if INSTANCE.core(self).actions.staff_hire(who, INSTANCE.core(self).get_day() + 1):
-				_stamp(tr("HIRED"))
-				_picked = str(who["slug"])
-				var lines := ["Tomorrow at seven, then.", "Where's my locker?", "I bring my own broom.", "Cash on Fridays."]
-				if str(who.get("strange", "")) == "night":
-					lines = ["I know where the boiler room is."]
-				elif str(who.get("strange", "")) == "unseen":
-					lines = ["You will not notice me."]
-				say(tr(str(who["name"])), tr(str(lines[absi(hash(str(who["slug"]))) % lines.size()])))
-		"buy":
-			var g: Dictionary = RULES.GEAR.get(_gear_pick, {})
-			if INSTANCE.core(self).actions.staff_buy_gear(_gear_pick):
-				_stamp(tr("BOUGHT"))
-				say("", LANG.f("%s. It is in.", tr(str(g.get("label", "")))))
-			else:
-				say("", LANG.f("That is $%d. The camp has not got it.", RULES.gear_price(_st(), _gear_pick)))
+			_hire()
+		"fire":
+			_fire()
 
 
-func _stamp(text: String) -> void:
-	_stamp_t = 0.0
-	_stamp_text = text
-	play(SFX_STAMP, -4.0)
+func _buy(gear: String) -> void:
+	if INSTANCE.core(self).actions.staff_buy_gear(gear):
+		_hired = {}
+		_stamp("BOUGHT")
+		say("", "")
+	else:
+		say("", LANG.f("That is $%d. The camp has not got it.", RULES.gear_price(_st(), gear)))
 
 
-func _tick(delta: float) -> void:
-	if _stamp_t >= 0.0:
-		_stamp_t += delta
-		if _stamp_t > 1.6:
-			_stamp_t = -1.0
+func _hire() -> void:
+	var ap := _applicants()
+	if ap.is_empty():
+		return
+	var who: Dictionary = ap[_candidate % ap.size()]
+	if not INSTANCE.core(self).actions.staff_hire(who, INSTANCE.core(self).get_day() + 1):
+		return
+	_stamp("HIRED")
+	_hired = who
+	_picked = str(who["slug"])
+	var lines := ["Tomorrow at seven, then.", "Where's my locker?", "I bring my own broom.", "Cash on Fridays."]
+	if str(who.get("strange", "")) == "night":
+		lines = ["I know where the boiler room is."]
+	elif str(who.get("strange", "")) == "unseen":
+		lines = ["You will not notice me."]
+	say(tr(str(who["name"])), tr(str(lines[absi(hash(_picked)) % lines.size()])))
+
+
+func _fire() -> void:
+	var who := _who(_picked)
+	if who.is_empty():
+		return
+	INSTANCE.core(self).actions.staff_fire(_picked)
+	_stamp("PAID OFF")
+	var lines := ["Suit yourself.", "And who sweeps up now? You?", "I'll leave the key on the boiler."]
+	say(tr(str(who.get("name", ""))), tr(str(lines[absi(hash(_picked)) % lines.size()])))
+	var left := _crew()
+	_picked = "" if left.is_empty() else str(left[0].get("slug", ""))
 
 
 # ── drawing ──────────────────────────────────────────────────────────────────
 
-func _text(c: Control, pos: Vector2, s: String, col := INK, size := 8, font: Font = null) -> void:
-	c.draw_string(font if font != null else RETRO_UI.FONT_TEXT, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-
-
-func _right(c: Control, x: float, y: float, s: String, col := INK) -> void:
-	var w := RETRO_UI.FONT_TEXT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	c.draw_string(RETRO_UI.FONT_TEXT, Vector2(x - w, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-
-
-func _centre(c: Control, r: Rect2, s: String, col: Color, font: Font = null) -> void:
-	var f: Font = font if font != null else RETRO_UI.FONT_TEXT
-	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	c.draw_string(f, Vector2(r.get_center().x - w * 0.5, r.position.y + r.size.y * 0.5 + 3), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
-
-
-func _wrap_at(c: Control, at: Vector2, s: String, width: float, col := INK, pitch := 9.0) -> float:
-	var y := at.y
-	for line in _wrap(s, RETRO_UI.FONT_TEXT, 8, width):
-		_text(c, Vector2(at.x, y), str(line), col)
-		y += pitch
-	return y
-
-
-func _part(key: String) -> Texture2D:
-	if not _tex.has(key):
-		_tex[key] = load(PARTS + key + ".png") if ResourceLoader.exists(PARTS + key + ".png") else null
-	return _tex[key]
-
-
-func _photo(slug: String) -> Texture2D:
-	var name := BUSINESS.photo_of(slug)
-	var k := "photo:" + name
-	if not _tex.has(k):
-		var p := PHOTOS + name + ".png"
-		_tex[k] = load(p) if ResourceLoader.exists(p) else null
-	return _tex[k]
-
-
-func _pencil_box(c: Control, r: Rect2, col := PENCIL) -> void:
-	var t := _part("pencil_box")
-	if t == null:
-		c.draw_rect(r, col, false, 1.0)
-		return
-	var key := col.to_html()
-	if not _boxes.has(key):
-		var sb := StyleBoxTexture.new()
-		sb.texture = t
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			sb.set_texture_margin(side, 4.0)
-		sb.modulate_color = Color(col.r * 1.6, col.g * 1.6, col.b * 1.6)
-		_boxes[key] = sb
-	c.draw_style_box(_boxes[key], r)
-
-
-func _pencil_button(c: Control, r: Rect2, label: String, col: Color, id: String) -> void:
-	if hovered() == id:
-		c.draw_rect(r, Color(col.r, col.g, col.b, 0.22))
-	_pencil_box(c, r, col)
-	_centre(c, r, label, col, RETRO_UI.FONT_LABEL)
-
-
-func _tick_mark(c: Control, box: Rect2, col: Color) -> void:
-	for p in [Vector2(2, 4), Vector2(3, 5), Vector2(4, 6), Vector2(5, 5), Vector2(6, 4), Vector2(7, 3), Vector2(7, 2)]:
-		c.draw_rect(Rect2(box.position + p, Vector2(1, 1)), col)
-
-
 func _paint(c: Control) -> void:
-	for i in PAGES.size():
-		var r := _tab_rect(i)
-		var on: bool = PAGES[i] == _page
-		var rr := r if on else Rect2(r.position + Vector2(0, 2), r.size - Vector2(0, 2))
-		var tab := _part("paper_tab")
-		if tab != null:
-			c.draw_texture_rect(tab, rr, false, Color(1, 1, 1) if on else Color(0.82, 0.78, 0.7))
-		_centre(c, rr, tr(str(PAGE_LABEL[PAGES[i]])), INK if on else PENCIL, RETRO_UI.FONT_LABEL)
-		if hovered() == "tab:" + PAGES[i]:
-			c.draw_rect(rr, Color(1, 0.9, 0.5, 0.18))
-	_text(c, LEFT.position + Vector2(0, 8), tr("STAFFROOM"), INK, 10, RETRO_UI.FONT_BIG)
-	_right(c, LEFT.end.x, LEFT.position.y + 8, LANG.f("Day %d", INSTANCE.core(self).get_day()), PENCIL)
+	_paint_tabs(c)
+	_paint_head(c, tr("STAFFROOM"))
 	match _page:
 		"staff":
 			_paint_staff(c)
@@ -337,89 +249,89 @@ func _paint(c: Control) -> void:
 			_paint_room(c)
 		"day":
 			_paint_day(c)
-	if _stamp_t >= 0.0:
-		var k := clampf(_stamp_t * 6.0, 0.0, 1.0)
-		var sz := lerpf(2.0, 1.0, k)
-		var col := Color(0.72, 0.1, 0.12, 0.85 * clampf(2.0 - _stamp_t, 0.0, 1.0))
-		var font: Font = RETRO_UI.FONT_BIG
-		var w := font.get_string_size(_stamp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * sz)).x
-		var at := Vector2(RIGHT.get_center().x - w * 0.5, 120)
-		var frame := _part("stamp_frame")
-		if frame != null:
-			c.draw_texture_rect(frame, Rect2(at - Vector2(8, 15 * sz), Vector2(w + 16, 20 * sz)), false, Color(1, 1, 1, col.a))
-		c.draw_string(font, at, _stamp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * sz), col)
+	_paint_stamp(c)
 
 
 func _paint_staff(c: Control) -> void:
 	var crew := _crew()
 	var acts: Dictionary = _st().get("act", {})
+	var day: int = INSTANCE.core(self).get_day()
 	_text(c, LEFT.position + Vector2(0, 21), tr("Working here"), PENCIL)
 	if crew.is_empty():
 		_text(c, Vector2(LEFT.position.x, TOP + 4), tr("Nobody."), RED, 10, RETRO_UI.FONT_BIG)
 		_text(c, Vector2(LEFT.position.x, TOP + 14), tr("You do it all."), RED)
+		return
 	for i in crew.size():
 		var p: Dictionary = crew[i]
-		var y := TOP + i * 13.0
+		var row := _row_rect(i)
 		var slug := str(p.get("slug", ""))
-		var row := Rect2(LEFT.position.x - 1, y - 9, LEFT.size.x + 2, 12)
 		if slug == _picked:
-			c.draw_rect(row, Color(1, 0.9, 0.5, 0.35))
+			c.draw_rect(row, PICKED)
 		elif hovered() == "crew:" + slug:
-			c.draw_rect(row, Color(1, 0.9, 0.5, 0.15))
-		_text(c, Vector2(LEFT.position.x, y), hand_name(str(p.get("name", ""))), INK)
+			c.draw_rect(row, HOVERED)
 		var where := whereabouts(p, acts.get(slug, {}))
 		if int(p.get("owed", 0)) > 0:
 			where = "OWED"
-		_right(c, LEFT.end.x, y, tr(where).substr(0, 9), RED if where in ["OWED", "In a guest bed"] else PENCIL)
-	var lockers := RULES.gear_count(_st(), "locker")
-	_text(c, Vector2(LEFT.position.x, 172), LANG.f("Lockers %d / %d", [crew.size(), lockers]), PENCIL)
+		elif int(p.get("since", 0)) > day:
+			where = "TOMORROW"
+		var y := row.position.y + 9.0
+		var name := _fit(hand_name(str(p.get("name", ""))), 54.0)
+		_text(c, Vector2(LEFT.position.x, y), name, INK)
+		_right(c, LEFT.end.x, y, _fit(tr(where), LEFT.size.x - _width(name) - 6.0), RED if where in ["OWED", "In a guest bed"] else PENCIL)
 	var who := _who(_picked)
 	if who.is_empty():
-		_text(c, RIGHT.position + Vector2(0, 21), tr("Pick one."), PENCIL)
 		return
-	_text(c, RIGHT.position + Vector2(0, 8), hand_name(str(who.get("name", ""))), INK)
-	_right(c, RIGHT.end.x, RIGHT.position.y + 8, LANG.f("$%d a day", RULES.wage_of(who)), PENCIL)
-	_text(c, RIGHT.position + Vector2(0, 19), tr("Sees to:"), PENCIL)
+	_paint_photo(c, _picked, PHOTO)
+	_text(c, Vector2(PHOTO.end.x + 5, PHOTO.position.y + 7), LANG.f("$%d a day", RULES.wage_of(who)), INK)
+	_pencil_button(c, _fire_rect(), "LET GO", RED, "fire")
+	_text(c, Vector2(RIGHT.position.x, HEAD_Y), hand_name(str(who.get("name", ""))), INK, 10, RETRO_UI.FONT_BIG)
 	for i in RULES.JOBS.size():
 		var r := _job_rect(i)
 		var id := str(RULES.JOBS[i][0])
 		var on := RULES.does(who, id)
 		if hovered() == "job:" + id:
-			c.draw_rect(r, Color(1, 0.9, 0.5, 0.18))
-		var box := Rect2(r.position + Vector2(0, 2 if r.size.y >= 11.0 else 1), Vector2(9, 9))
-		_pencil_box(c, box, PENCIL)
-		if on:
-			_tick_mark(c, box, GREEN)
-		_text(c, Vector2(r.position.x + 12, r.position.y + 9), tr(str(RULES.JOBS[i][1])), INK if on else PENCIL)
-	_pencil_button(c, _fire_rect(), tr("LET GO"), RED, "fire")
+			c.draw_rect(r, HOVERED)
+		_tick_box(c, r.position + Vector2(0, 1), on)
+		_text(c, Vector2(r.position.x + 13, r.position.y + 9), tr(str(RULES.JOBS[i][1])), INK if on else PENCIL)
 
 
 func _paint_hire(c: Control) -> void:
-	var free := RULES.gear_count(_st(), "locker") - _crew().size()
-	_text(c, LEFT.position + Vector2(0, 21), tr("Lockers free"), PENCIL)
-	_text(c, Vector2(LEFT.position.x, TOP + 6), "%d" % maxi(0, free), GREEN if free > 0 else RED, 10, RETRO_UI.FONT_BIG)
-	var y := _wrap_at(c, Vector2(LEFT.position.x, TOP + 22), tr("One locker, one hand. They come at seven and go home at eight."), LEFT.size.x, PENCIL)
-	if free <= 0:
-		_wrap_at(c, Vector2(LEFT.position.x, y + 6), tr("Buy a locker first: the LOCKERS page."), LEFT.size.x, RED)
+	var crew := _crew()
+	var lockers := RULES.gear_count(_st(), "locker")
+	_text(c, LEFT.position + Vector2(0, 21), tr("Lockers"), PENCIL)
+	for i in lockers:
+		var y := _row_rect(i).position.y + 9.0
+		_text(c, Vector2(LEFT.position.x, y), "%d" % (i + 1), PENCIL)
+		if i < crew.size():
+			_text(c, Vector2(LEFT.position.x + 12, y), hand_name(str(crew[i].get("name", ""))), INK)
+		else:
+			_text(c, Vector2(LEFT.position.x + 12, y), tr("free"), GREEN)
+	var price := RULES.gear_price(_st(), "locker")
+	if price > 0:
+		var r := _locker_rect()
+		_pencil_button(c, r, "+ LOCKER", PENCIL if RULES.can_hire(_st()) else GREEN, "buy:locker")
+		_right(c, LEFT.end.x, r.position.y + 10.0, LANG.f("$%d", price), INK)
 	var ap := _applicants()
-	_text(c, RIGHT.position + Vector2(0, 8), tr("Asking today"), PENCIL)
-	if ap.is_empty():
+	_text(c, Vector2(RIGHT.position.x, HEAD_Y - 2), tr("Asking today"), PENCIL)
+	var p := _asking()
+	if p.is_empty():
 		_text(c, RIGHT.position + Vector2(0, 30), tr("Nobody."), PENCIL)
 		return
-	var p2: Dictionary = ap[_candidate % ap.size()]
-	var ph := _photo(str(p2["slug"]))
-	var pr := Rect2(RIGHT.position.x, 50, 32, 42)
-	if ph != null:
-		c.draw_texture_rect(ph, pr, false)
-	c.draw_rect(pr.grow(1.0), PENCIL, false, 1.0)
-	_text(c, Vector2(pr.end.x + 4, 58), hand_name(str(p2["name"])), INK)
-	_text(c, Vector2(pr.end.x + 4, 68), LANG.f("$%d a day", int(p2["wage"])), INK)
-	_text(c, Vector2(pr.end.x + 4, 78), LANG.f("%d of %d", [_candidate % ap.size() + 1, ap.size()]), PENCIL)
-	var y2 := 102.0
-	for line in p2.get("refs", []):
+	var pr := Rect2(RIGHT.position.x, 54, 32, 42)
+	_paint_photo(c, str(p["slug"]), pr)
+	_text(c, Vector2(pr.end.x + 4, 62), hand_name(str(p["name"])), INK)
+	_text(c, Vector2(pr.end.x + 4, 72), LANG.f("$%d a day", int(p["wage"])), INK)
+	if not _drying():
+		_text(c, Vector2(pr.end.x + 4, 82), LANG.f("%d of %d", [_candidate % ap.size() + 1, ap.size()]), PENCIL)
+	var y2 := 106.0
+	for line in p.get("refs", []):
 		y2 = _wrap_at(c, Vector2(RIGHT.position.x, y2), tr(str(line)), RIGHT.size.x, INK, 8.0)
-	_pencil_button(c, _rbutton(1), tr("NEXT"), PENCIL, "next")
-	_pencil_button(c, _rbutton(0), tr("TAKE ON"), GREEN if free > 0 else PENCIL, "hire")
+	if _drying():
+		return
+	if ap.size() > 1:
+		_pencil_button(c, _rbutton(1), "NEXT", PENCIL, "next")
+	if RULES.can_hire(_st()):
+		_pencil_button(c, _rbutton(0), "TAKE ON", GREEN, "hire")
 
 
 func _paint_room(c: Control) -> void:
@@ -429,30 +341,28 @@ func _paint_room(c: Control) -> void:
 		var r := _card_rect(id)
 		var t := _part("card_" + id)
 		if id == _gear_pick:
-			c.draw_rect(r.grow(2.0), Color(1, 0.9, 0.5, 0.35))
+			c.draw_rect(r.grow(2.0), PICKED)
 		elif hovered() == "card:" + id:
-			c.draw_rect(r.grow(2.0), Color(1, 0.9, 0.5, 0.15))
+			c.draw_rect(r.grow(2.0), HOVERED)
 		if t != null:
-			var sz := t.get_size()
-			var k := minf(r.size.x / sz.x, r.size.y / sz.y)
-			c.draw_texture_rect(t, Rect2(r.position + (r.size - sz * k) * 0.5, sz * k), false)
-		var d: Dictionary = RULES.GEAR[id]
-		_text(c, Vector2(r.position.x, r.end.y + 10), "%d / %d" % [RULES.gear_count(st, id), int(d["max"])], INK)
+			c.draw_texture(t, r.position)
+		var n := "%d / %d" % [RULES.gear_count(st, id), int(RULES.GEAR[id]["max"])]
+		_text(c, Vector2(floorf(r.get_center().x - _width(n) * 0.5), r.end.y + 12), n, INK)
 	var g: Dictionary = RULES.GEAR[_gear_pick]
-	_text(c, RIGHT.position + Vector2(0, 21), tr(str(g["label"])), INK)
-	_wrap_at(c, RIGHT.position + Vector2(0, 34), tr(str(g["what"])), RIGHT.size.x, PENCIL)
+	_text(c, Vector2(RIGHT.position.x, HEAD_Y), tr(str(g["label"])), INK, 10, RETRO_UI.FONT_BIG)
+	_wrap_at(c, RIGHT.position + Vector2(0, 24), tr(str(g["what"])), RIGHT.size.x, PENCIL)
 	var price := RULES.gear_price(st, _gear_pick)
 	if price <= 0:
-		_text(c, RIGHT.position + Vector2(0, 100), tr("No room for more."), GREEN)
+		_text(c, RIGHT.position + Vector2(0, 110), tr("No room for more."), GREEN)
 	else:
-		_text(c, RIGHT.position + Vector2(0, 100), LANG.f("$%d", price), INK, 10, RETRO_UI.FONT_BIG)
-		_pencil_button(c, _rbutton(0), tr("BUY"), GREEN, "buy")
+		_text(c, RIGHT.position + Vector2(5, 112), LANG.f("$%d", price), INK, 10, RETRO_UI.FONT_BIG)
+		_pencil_button(c, _rbutton(0), "BUY", GREEN, "buy:" + _gear_pick)
 
 
 func _paint_day(c: Control) -> void:
 	var st := _st()
 	_text(c, LEFT.position + Vector2(0, 21), tr("Done today"), PENCIL)
-	var day = INSTANCE.core(self).get_day()
+	var day: int = INSTANCE.core(self).get_day()
 	var y := TOP
 	var lines: Array = []
 	for e in st.get("log", []):
@@ -470,7 +380,7 @@ func _paint_day(c: Control) -> void:
 	var wages := 0
 	for p in _crew():
 		wages += RULES.wage_of(p)
-	_text(c, RIGHT.position + Vector2(0, 21), tr("Wages tonight"), PENCIL)
-	_text(c, RIGHT.position + Vector2(0, 36), LANG.f("$%d", wages), INK, 10, RETRO_UI.FONT_BIG)
-	_text(c, RIGHT.position + Vector2(0, 56), LANG.f("Jobs today %d", int(st.get("done_n", 0))), INK)
-	_text(c, RIGHT.position + Vector2(0, 68), LANG.f("Yesterday %d", int(st.get("done_y", 0))), PENCIL)
+	_text(c, Vector2(RIGHT.position.x, HEAD_Y - 2), tr("Wages tonight"), PENCIL)
+	_text(c, RIGHT.position + Vector2(0, 23), LANG.f("$%d", wages), INK, 10, RETRO_UI.FONT_BIG)
+	_text(c, RIGHT.position + Vector2(0, 42), LANG.f("Jobs today %d", int(st.get("done_n", 0))), INK)
+	_text(c, RIGHT.position + Vector2(0, 53), LANG.f("Yesterday %d", int(st.get("done_y", 0))), PENCIL)

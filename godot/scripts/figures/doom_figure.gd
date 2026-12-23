@@ -42,6 +42,7 @@ var _sector := 0
 var _dist := 0.0
 var _shown := ""
 var _held := true
+var _side_flip := false
 ## An animation drawn at another size than standing (anim -> factor on the pixel size):
 ## the other warden stands a little small for their eyes to be at yours, but sits at full
 ## size to fit the furniture (remote_player.FIGURE_SCALE).
@@ -194,6 +195,12 @@ func _apply() -> void:
 	var view := absi(_sector)
 	var flip := _sector < 0
 	var anims: Dictionary = data.get("anims", {})
+	if _side_only(anims.get(anim, [])):
+		# Drawn from the side alone (the broom): that picture, turned the way they face.
+		if view > 0 and view < 4:
+			_side_flip = flip
+		view = 2
+		flip = _side_flip
 	var fr = _frame_of(anims, anim, view, frame)
 	if fr == null:
 		fr = _frame_of(anims, "stand", view, 0)
@@ -214,6 +221,12 @@ func _apply() -> void:
 	# picture, so it is turned round by hand.
 	var ox := w * 0.5 - float(fr[4])
 	sprite.offset = Vector2(-ox if flip else ox, float(fr[5]) - h * 0.5)
+
+
+static func _side_only(views: Array) -> bool:
+	if views.size() < 5 or (views[2] as Array).is_empty():
+		return false
+	return (views[0] as Array).is_empty() and (views[4] as Array).is_empty()
 
 
 static func _frame_of(anims: Dictionary, a: String, view: int, n: int):

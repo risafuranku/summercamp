@@ -35589,3 +35589,11 @@ msgstr "Důchodky"
 #. manual
 msgid "Westerns"
 msgstr "Kovbojky"
+
+#. manual
+msgid "free"
+msgstr "volná"
+
+#. manual
+msgid "+ LOCKER"
+msgstr "+ SKŘÍŇKA"

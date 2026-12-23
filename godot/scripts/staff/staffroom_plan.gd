@@ -68,6 +68,9 @@ const LEDGER := Vector3(-2.05, FLOOR + TABLE_TOP, 0.3)
 const SOFA_SEATS := [Vector3(-2.98, FLOOR, -1.05), Vector3(-2.98, FLOOR, -0.25)]
 const COFFEE := Vector3(-1.15, FLOOR + 0.92, -1.74)
 const FRIDGE := Vector3(-0.02, FLOOR, -1.69)
+## The mug from the coffee machine's foot: put down beside it, under the jug.
+const MUG_REST := Vector3(0.3, 0.0, 0.05)
+const MUG_POUR := Vector3(0.17, 0.0, 0.07)
 const TV := Vector3(0.62, FLOOR + 0.62, 0.62)
 ## The warden's mattress along the boiler room's right wall: its centre on the floor, its
 ## head end (toward the back wall).
@@ -124,6 +127,19 @@ static func face(parent: Node3D, name: String, fallback: String, size: Vector2, 
 	mi.rotation.y = atan2(normal.x, normal.z)
 	parent.add_child(mi)
 	return mi
+
+
+## A door `size` big in front of the plane at `hinge` (its side, half way up), facing
+## `normal`: a board with its picture on the front, all on a node to turn about Y. The
+## hinge is the edge of it further along +x.
+static func _hung_door(parent: Node3D, hinge: Vector3, size: Vector2, normal: Vector3, pic: String, fallback: String, back: Material, node_name: String) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = node_name
+	pivot.position = hinge + normal * 0.004
+	parent.add_child(pivot)
+	K.slab(pivot, Vector3(size.x, size.y, 0.018), Vector3(-size.x * 0.5, 0, normal.z * 0.009), back, node_name + "Board")
+	face(pivot, tex(pic, fallback), fallback, size, Vector3(-size.x * 0.5, 0, normal.z * 0.019), normal, node_name + "Front")
+	return pivot
 
 
 ## A wall from `a` to `b` (x, z on the floor) whose inside face is that line, `h` tall
@@ -192,11 +208,12 @@ static func _holes(which: String) -> Array:
 ## Builds the rooms into `root` (building space). `camp`: the building in the camp (its
 ## outside walls, the roof, glass in the windows, nothing to click); else the room
 ## inside. Returns what the caller drives: {tv_screen, laptop_screen, lockers: [Node3D],
-## lockers_open: [Node3D], mattresses: [Node3D], glass: {id: MeshInstance3D}, curtains:
+## locker_doors: [the hinge], locker_insides: [[somebody's, bare]], fridge_door (its hinge),
+## fridge_inside, counter_mug, mattresses: [Node3D], glass: {id: MeshInstance3D}, curtains:
 ## {id: [shut, open_l, open_r]}, lamp_meshes: [MeshInstance3D], door: Node3D, hot: {id:
 ## [centre, size]}}.
 static func build(root: Node3D, camp: bool) -> Dictionary:
-	var out := {"lockers": [], "lockers_open": [], "armchairs": [], "glass": {}, "curtains": {}, "lamp_meshes": [], "hot": {}}
+	var out := {"lockers": [], "locker_doors": [], "locker_insides": [], "armchairs": [], "glass": {}, "curtains": {}, "lamp_meshes": [], "hot": {}}
 	# The rooms in a node of their own, the building's outside beside it: in the camp the
 	# inside is put away while the service interior's own rooms stand there (the camp's one
 	# world, W26), the walls, the roofs and the lamp over the door staying.
@@ -375,15 +392,26 @@ static func _lounge(root: Node3D, out: Dictionary, camp: bool) -> void:
 	K.cutout(root, "ashtray", Vector2(0.14, 0.05), TABLE + Vector3(0.45, TABLE_TOP, -0.18), 0.0, true, "Ashtray")
 	# The kitchen counter on the back wall, the coffee machine on it; the fridge.
 	var counter_mat := K.surface("veneer_dark", 0.6)
-	K.slab(root, Vector3(1.35, 0.86, 0.56), Vector3(-1.22, FLOOR + 0.43, L_MIN.y + 0.3), counter_mat, "Counter")
+	K.slab(root, Vector3(1.35, 0.86, 0.56), Vector3(-1.22, FLOOR + 0.43, L_MIN.y + 0.3), K.surface("enamel_white", 0.5, Color(0.62, 0.52, 0.34)), "Counter")
+	face(root, "cv_sideboard", "veneer_dark", Vector2(1.35, 0.86), Vector3(-1.22, FLOOR + 0.43, L_MIN.y + 0.582), Vector3(0, 0, 1), "CounterDoors")
 	K.slab(root, Vector3(1.4, 0.04, 0.6), Vector3(-1.22, FLOOR + 0.88, L_MIN.y + 0.3), formica, "CounterTop")
 	K.slab(root, Vector3(1.3, 0.62, 0.32), Vector3(-1.22, FLOOR + 1.85, L_MIN.y + 0.18), counter_mat, "WallCupboard")
+	face(root, "cv_cupboard", "veneer_dark", Vector2(1.3, 0.62), Vector3(-1.22, FLOOR + 1.85, L_MIN.y + 0.342), Vector3(0, 0, 1), "WallCupboardDoors")
 	K.cutout(root, tex("coffee_maker", "desk_mug"), Vector2(0.24, 0.32), COFFEE, 0.0, false, "CoffeeMaker")
 	out["hot"]["coffee"] = [COFFEE + Vector3(0, 0.16, 0), Vector3(0.32, 0.36, 0.3)]
-	K.cutout(root, "desk_mug", Vector2(0.08, 0.09), COFFEE + Vector3(0.3, 0.0, 0.05), 0.0, false, "CounterMug")
+	out["counter_mug"] = K.cutout(root, "desk_mug", Vector2(0.08, 0.09), COFFEE + MUG_REST, 0.0, false, "CounterMug")
 	var fridge_side := K.surface("enamel_white", 0.6, Color(0.92, 0.88, 0.76))
 	K.slab(root, Vector3(0.62, 1.42, 0.6), FRIDGE + Vector3(0, 0.71, 0), fridge_side, "Fridge")
-	face(root, "staff_fridge", "shop_fridge", Vector2(0.62, 1.42), FRIDGE + Vector3(0, 0.71, 0.302), Vector3(0, 0, 1), "FridgeFront")
+	# Its insides, the door in front of them on a hinge at the right (the handle's far side).
+	var cold := face(root, "cv_fridge_open", "shop_fridge", Vector2(0.58, 1.38), FRIDGE + Vector3(0, 0.71, 0.302), Vector3(0, 0, 1), "FridgeInside")
+	var cm := (cold.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	cm.emission_enabled = true
+	cm.emission_texture = cm.albedo_texture
+	cm.emission = Color(0.85, 0.92, 1.0)
+	cm.emission_energy_multiplier = 0.0
+	cold.material_override = cm
+	out["fridge_inside"] = cold
+	out["fridge_door"] = _hung_door(root, FRIDGE + Vector3(0.31, 0.71, 0.302), Vector2(0.62, 1.42), Vector3(0, 0, 1), "staff_fridge", "shop_fridge", fridge_side, "FridgeDoor")
 	out["hot"]["fridge"] = [FRIDGE + Vector3(0, 0.75, 0.15), Vector3(0.66, 1.45, 0.4)]
 	# The TV on its cabinet in the right-front corner, turned to the sofa.
 	K.slab(root, Vector3(0.5, 0.6, 0.6), Vector3(TV.x + 0.1, FLOOR + 0.3, TV.z), counter_mat, "TvCabinet")
@@ -484,13 +512,21 @@ static func _laptop(root: Node3D, at: Vector3) -> MeshInstance3D:
 
 # ── the boiler room ───────────────────────────────────────────────────────────
 
+## How far down the boiler's picture its lid is.
+const KOTEL_LID := 9.0 / 96.0
+
+
 static func _boiler(root: Node3D, out: Dictionary, _camp: bool) -> void:
 	# The boiler in the back-right corner, its doors to the room; the flue.
 	var green := K.surface("metal_green", 0.6)
 	var bx := B_MAX.x - 0.42
 	var bz := B_MIN.y + 0.42
 	K.slab(root, Vector3(0.76, 1.3, 0.76), Vector3(bx, FLOOR + 0.65, bz), green, "Boiler")
-	face(root, tex("kotel", "boiler"), "boiler", Vector2(0.76, 1.3), Vector3(bx - 0.382, FLOOR + 0.65, bz), Vector3(-1, 0, 0), "BoilerFront")
+	var front := face(root, tex("kotel", "boiler"), "boiler", Vector2(0.76, 1.3), Vector3(bx - 0.382, FLOOR + 0.65, bz), Vector3(-1, 0, 0), "BoilerFront")
+	# (Its picture has the wall behind the flue at the top: from the boiler's own lid down.)
+	var fm := front.material_override as StandardMaterial3D
+	fm.uv1_offset.y = KOTEL_LID
+	fm.uv1_scale.y = 1.0 - KOTEL_LID
 	var flue := K.surface("galvanized", 0.5, Color(0.4, 0.38, 0.36))
 	K.slab(root, Vector3(0.2, B_H - 1.3, 0.2), Vector3(bx + 0.08, FLOOR + 1.3 + (B_H - 1.3) * 0.5, bz - 0.08), flue, "Flue")
 	var glow := OmniLight3D.new()
@@ -519,15 +555,21 @@ static func _boiler(root: Node3D, out: Dictionary, _camp: bool) -> void:
 		lk.position = Vector3(x, FLOOR, LOCKER_Z)
 		root.add_child(lk)
 		K.slab(lk, Vector3(LOCKER_W - 0.02, 1.8, 0.48), Vector3(0, 0.9, 0), K.surface("metal_green", 0.5, Color(0.7, 0.76, 0.72)), "LockerBox")
-		var shut := face(lk, tex("staff_locker", "metal_green"), "metal_green", Vector2(LOCKER_W - 0.03, 1.78), Vector3(0, 0.9, -0.242), Vector3(0, 0, -1), "LockerDoor")
-		var open := face(lk, tex("staff_locker_open", "metal_green"), "metal_green", Vector2(LOCKER_W - 0.03, 1.78), Vector3(0, 0.9, -0.243), Vector3(0, 0, -1), "LockerInside")
-		open.visible = false
+		# Somebody's things in it, or bare; the door in front on a hinge at the left.
+		var full := face(lk, tex("staff_locker_open", "metal_green"), "metal_green", Vector2(LOCKER_W - 0.03, 1.78), Vector3(0, 0.9, -0.242), Vector3(0, 0, -1), "LockerInside")
+		var bare := face(lk, tex("staff_locker_bare", "metal_green"), "metal_green", Vector2(LOCKER_W - 0.03, 1.78), Vector3(0, 0.9, -0.242), Vector3(0, 0, -1), "LockerBare")
+		full.visible = false
+		var door := _hung_door(lk, Vector3((LOCKER_W - 0.02) * 0.5, 0.9, -0.242), Vector2(LOCKER_W - 0.02, 1.79), Vector3(0, 0, -1), "staff_locker", "metal_green", K.surface("metal_green", 0.5, Color(0.6, 0.66, 0.62)), "LockerDoor")
 		out["lockers"].append(lk)
-		out["lockers_open"].append([shut, open])
+		out["locker_doors"].append(door)
+		out["locker_insides"].append([full, bare])
 		out["hot"]["locker%d" % i] = [Vector3(x, FLOOR + 0.9, LOCKER_Z - 0.2), Vector3(LOCKER_W - 0.02, 1.8, 0.2)]
 	# The bare bulb.
-	var bulb := K.slab(root, Vector3(0.07, 0.1, 0.07), Vector3((B_MIN.x + B_MAX.x) * 0.5, FLOOR + B_H - 0.35, 0.0), K.surface("enamel_white", 0.3), "Bulb")
-	K.slab(root, Vector3(0.01, 0.3, 0.01), Vector3((B_MIN.x + B_MAX.x) * 0.5, FLOOR + B_H - 0.15, 0.0), K.surface("planks_dark", 0.3), "BulbCord")
+	var bulb := K.cutout(root, "bulb_cord", Vector2(0.14, 0.5), Vector3((B_MIN.x + B_MAX.x) * 0.5, FLOOR + B_H - 0.5, 0.0), 0.0, true, "Bulb")
+	# (Lit, the bulb glows, not the cord: staff_runtime puts the glow on.)
+	var bm := bulb.material_override as StandardMaterial3D
+	bm.emission_texture = bm.albedo_texture
+	bm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	out["lamp_meshes"].append(bulb)
 
 

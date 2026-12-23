@@ -842,7 +842,7 @@ func badge_view(n: int) -> String:
 	var slug = found[n % found.size()]
 	var spr: Sprite3D = figs[slug]
 	var at: Vector3 = spr.global_position
-	var feet := at.y - float(spr.texture.get_height()) * spr.pixel_size * 0.5
+	var feet := at.y
 	var from := at + Vector3(2.6, 0.0, 2.0)
 	var player = _main.get("_player")
 	_main.set("debug_camera", null)

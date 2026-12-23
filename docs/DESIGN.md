@@ -1923,7 +1923,10 @@ see the others sitting at the laptop".
   and the books, the counter with the coffee machine, the fridge, the TV on its cabinet
   with three programmes and off, the safety poster, the calendar, the coats); the boiler
   room (the coal boiler and its glow, the coal, your mattress, the lockers with their
-  hand's name, coat and boots inside); the armchairs bought for the lounge.
+  hand's name, coat and boots inside, a free one bare); the armchairs bought for the lounge.
+  The lockers and the fridge have doors on hinges, the fridge its bulb; the TV on is heard
+  and seen through the window. They stand alike for every warden
+  (`scripts/staff/staffroom_things.gd`, `biz.staff.room`; 22. 12.).
 - **The laptop** (`scripts/staff/laptop_view.gd`): you sit down at it and the close-up
   comes up (Grok, the laptop on the table, a mug, the ashtray); on its screen the office
   PC itself, the same machine (its os_shell, programs, mail, Builder), drawn sharp at the
@@ -1944,10 +1947,15 @@ see the others sitting at the laptop".
   jobs; with nowhere to sit, in a made-up lodging nobody is in ("Hanka has nowhere to sit:
   she lies down in C2"), which is unmade when they get up. Home at eight, all of them.
   The day events they take show their name on the TODAY list; you may still do it first.
-  Marta is seen only now and then.
-- **The books** (`scripts/staff/staff_ledger.gd`, on the table): STAFF (who, where now, a
-  pencilled box for each job: rubbish, raccoons, deliveries, branches, lodgings; let go),
-  HIRE (today's applicants, their photo and papers), LOCKERS (the catalogue cut-outs of a
+  Marta is seen only now and then. They walk, sweep, saw and mend in their own pictures from
+  every side (`scripts/staff/camp_hand.gd`, 22. 12.), one sound of the work at a time; into a
+  lodging or the toilets they go by the door, and are heard through its wall till they come
+  out.
+- **The books** (`scripts/staff/staff_ledger.gd`, on the table; the book itself, its tabs,
+  pencil and stamp `scripts/closeup/book_closeup.gd`, the businesses' book is the same one):
+  STAFF (who, where now; the one picked: photo, wage, let go, a pencilled box for each job),
+  HIRE (the lockers one under the other, whose or free, one more bought there; today's
+  applicants, their photo and papers), LOCKERS (the catalogue cut-outs of a
   locker and an armchair, the next one's price, buy), TODAY (what was done, the wages).
   **Personal 98** (`os98/apps/staff_app.gd`): SoftSklad's fifth program, licensed at
   softsklad.cz, the same from the PC or the laptop with 98 check boxes. Wages are paid with

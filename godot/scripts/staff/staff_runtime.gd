@@ -15,10 +15,10 @@ extends Node
 ##   work    at a bin bag (litter), at the bins (raccoons, shooed off with the broom), at
 ##           the wholesaler's van (signing), at a branch (sawing it up), in a lodging
 ##           (cleaning it, making the bed: one task after another, GuestManager)
-## The figures in the camp are Build sprites at the people's pixel (128 px to 1.74 m):
-## standing and bobbing as they walk, the broom at work, sat on the sofa or in an
-## armchair where the staffroom's windows look in (the building's own rooms,
-## building_models._staffroom). The room inside draws its own (inside()).
+## Their figures in the camp are camp_hand.gd (seen from eight sides, the broom, the doors
+## they go in by); sat on the sofa or in an armchair where the staffroom's windows look in
+## (the building's own rooms, building_models._staffroom). The room inside draws its own
+## (inside()).
 ## The other wardens in the staffroom are drawn in its rooms here too when you are
 ## outside (at the laptop, at the books), and its lamps and curtains are as they are in.
 
@@ -28,13 +28,13 @@ const MAINT_RULES = preload("res://core/systems/maintenance_rules.gd")
 const DOOR_ANIM_S = preload("res://scripts/attractions/door_anim.gd")
 const PLAN = preload("res://scripts/staff/staffroom_plan.gd")
 const ROOM = preload("res://scripts/staff/staffroom.gd")
+const THINGS = preload("res://scripts/staff/staffroom_things.gd")
 const ROOM_RULES = preload("res://core/systems/room_rules.gd")
 const COOP_FIGURE = preload("res://scripts/coop/remote_player.gd")
 const JOB_BADGE = preload("res://scripts/staff/job_badge.gd")
+const CAMP_HAND = preload("res://scripts/staff/camp_hand.gd")
 const LANG = preload("res://scripts/lang.gd")
-const PERSON_M := 1.74
 const STEP := 0.5
-const WALK_BOB_HZ := 2.4
 
 var _poll := 0.0
 var _figs: Dictionary = {}       # slug -> Sprite3D (in the camp)
@@ -281,7 +281,7 @@ func _process(delta: float) -> void:
 			for slug in _acts().keys():
 				INSTANCE.core(self).actions.staff_act(str(slug), {})
 		_update_camp_side()
-	_draw()
+	_draw(delta)
 
 
 func _run() -> void:
@@ -882,6 +882,15 @@ func _mend_label(c: Vector2i) -> String:
 	return "Lamp"
 
 
+## The building a hand's job is in (a lodging "x:y", a block "block:x:y"), or null.
+func _structure_of(act: Dictionary) -> Node3D:
+	var room := str(act.get("room", ""))
+	var c := _block_coord(room)
+	if c.x < 0 and str(act.get("what", "")) == "rooms" and room.count(":") == 1:
+		c = Vector2i(int(room.get_slice(":", 0)), int(room.get_slice(":", 1)))
+	return DOOR_ANIM_S.structure_at(c) if c.x >= 0 else null
+
+
 ## The toilet and shower blocks wanting a clean, not broken: [{what, room, pos}].
 func _blocks_dirty() -> Array:
 	var out: Array = []
@@ -1082,7 +1091,7 @@ func inside() -> Array:
 	return out
 
 
-func _draw() -> void:
+func _draw(delta: float) -> void:
 	var m := _main()
 	var world: Node3D = m.get("_world_3d") if m != null else null
 	if world == null:
@@ -1097,68 +1106,40 @@ func _draw() -> void:
 		var slug := str(p.get("slug", ""))
 		var act: Dictionary = acts.get(slug, {})
 		var doing := str(act.get("do", "home"))
-		var pose := "stand"
-		var at := Vector3.INF
-		var head := Vector3.ZERO
-		var dir := Vector3.ZERO
-		var walking := false
-		match doing:
-			"walk":
-				var r: Array = _walk_at(act, now)
-				at = r[0]
-				dir = r[1]
-				walking = true
-			"work":
-				at = _v(act.get("at", [0, 0, 0]))
-				pose = "stand" if str(act.get("what", "")) in ["delivery", "lost_kid", "noise", "repairs"] else "sweep"
-				if str(act.get("what", "")) == "rooms":
-					# In the lodging, sweeping its step now and then.
-					pose = "sweep" if int(now / 6.0) % 2 == 0 else ""
-				elif str(act.get("what", "")) == "desk":
-					# Inside, behind the reception's counter.
-					pose = ""
-				elif str(act.get("what", "")) == "blocks":
-					# In the block with the mop, out at its door now and then.
-					pose = "sweep" if int(now / 8.0) % 3 == 0 else ""
-			"rest", "coffee":
-				var spot := str(act.get("spot", ""))
-				if room != null and (spot.begins_with("chair:") or spot.begins_with("sofa:") or spot == "stand"):
-					for f in inside():
-						if str(f["slug"]) == slug:
-							pose = str(f["pose"])
-							at = room.global_transform * (f["at"] as Vector3)
-							head = room.global_transform * (f["head"] as Vector3)
-		if at == Vector3.INF or pose == "":
+		var out := doing in ["walk", "work"]
+		var what := str(act.get("what", ""))
+		var inside_f := {}
+		if doing == "work" and what == "desk":
+			# Inside, behind the reception's counter.
 			continue
+		if not out:
+			if room == null or not (doing in ["rest", "coffee"]):
+				continue
+			for f in inside():
+				if str(f["slug"]) == slug:
+					inside_f = f
+			if inside_f.is_empty():
+				continue
 		if str(p.get("strange", "")) == "unseen" and doing != "rest":
 			continue
 		seen[slug] = true
-		_out_in_camp[slug] = {"walking": walking, "out": doing in ["walk", "work"]}
-		var spr: Sprite3D = _figs.get(slug)
+		_out_in_camp[slug] = {"walking": doing == "walk", "out": out}
+		var spr: CAMP_HAND = _figs.get(slug)
 		if spr == null or not is_instance_valid(spr):
-			spr = Sprite3D.new()
-			spr.name = "StaffHand_" + slug
-			spr.add_to_group("gate_users")
-			spr.pixel_size = PERSON_M / 128.0
-			spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-			spr.shaded = true
+			spr = CAMP_HAND.new()
+			spr.setup(slug)
 			world.add_child(spr)
 			_figs[slug] = spr
-		ROOM._place(spr, slug, pose, at, head)
-		if pose == "lie" and room != null:
-			spr.position = at + Vector3(0, PLAN.MATTRESS_SIZE.y + 0.02, 0)
-		if walking:
-			# The step bob, twelve times a second; facing the way they go.
-			var ph := floorf((_t + float(hash(slug) % 100) * 0.01) * 12.0) / 12.0
-			spr.position.y += absf(sin(ph * TAU * WALK_BOB_HZ * 0.5)) * 0.04
-			var cam := get_viewport().get_camera_3d()
-			if cam != null and dir.length() > 0.01:
-				spr.flip_h = dir.dot(cam.global_basis.x) < 0.0
-		elif pose == "sweep":
-			spr.flip_h = int(_t * 2.0) % 2 == 0
+		match doing:
+			"walk":
+				var r: Array = _walk_at(act, now)
+				spr.walk(r[0], r[1], delta)
+			"work":
+				spr.work(_v(act.get("at", [0, 0, 0])), what, _structure_of(act), now - float(act.get("t0", now)), delta)
+			_:
+				spr.rest(str(inside_f["pose"]), room.global_transform * (inside_f["at"] as Vector3), room.global_transform * (inside_f["head"] as Vector3))
 		# What they are out to see to, over their head (scripts/staff/job_badge.gd).
-		JOB_BADGE.set_over(spr, JOB_BADGE.kind_of(act, failures) if pose in ["stand", "sweep"] else "")
+		JOB_BADGE.set_over(spr, JOB_BADGE.kind_of(act, failures) if out and spr.visible else "", spr.head_m())
 	for slug in _figs.keys():
 		if not seen.has(slug):
 			(_figs[slug] as Node).queue_free()
@@ -1255,6 +1236,14 @@ func _update_camp_side() -> void:
 		if mat != null:
 			mat.albedo_texture = (vp as SubViewport).get_texture() if vp is SubViewport and power else null
 			mat.albedo_color = Color(0.6, 0.65, 0.68) if power else Color(0.05, 0.06, 0.07)
+	# The TV's picture through the window, as somebody left it on.
+	var tube := refs.get("tv_screen") as MeshInstance3D
+	if tube != null:
+		var show := THINGS.show_picture(int((_st().get("room", {}) as Dictionary).get("tv", -1))) if power else null
+		var tm := tube.material_override as StandardMaterial3D
+		if tm.albedo_texture != show:
+			tm.albedo_texture = show
+			tm.albedo_color = Color(0.95, 0.95, 0.95) if show != null else Color(0.05, 0.06, 0.06)
 	# Armchairs and lockers as bought.
 	var na := RULES.gear_count(_st(), "armchair")
 	var chairs: Array = refs.get("armchairs", [])

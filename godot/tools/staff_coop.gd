@@ -24,6 +24,9 @@ func _ready() -> void:
 			["front"], ["wait", 2.0], ["tag", "outside_figs", "_wardens_seen()"], ["shot", "sc_host_outside"],
 			["open"], ["wait", 3.0], ["tag", "inside_figs", "_room_figs()"], ["shot", "sc_host_inside"],
 			["tag", "host_lockers", "_lockers()"],
+			# The TV the other warden put on, the locker they opened; the fridge is ours to open.
+			["tag", "host_things", "_things()"], ["use", "fridge"], ["wait", 1.0], ["shot", "sc_host_things"],
+			["coop_signal", "fridge_open"],
 			["coop_signal", "host_done"], ["wait", 2.0], ["eval", "get_tree().quit()"],
 		]
 	else:
@@ -34,9 +37,10 @@ func _ready() -> void:
 			["eval", "_interior_manager._building_interior.close_interior()"], ["wait", 4.0],
 			["tag", "client_crew", "_crew_n()"],
 			["buy_locker"], ["wait", 3.0],
-			["open"], ["wait", 3.0], ["laptop"], ["wait", 3.0],
+			["open"], ["wait", 3.0], ["use", "tv"], ["use", "locker", 1], ["wait", 1.5], ["tag", "client_things", "_things()"],
+			["laptop"], ["wait", 3.0],
 			["tag", "client_job", "_job()"], ["shot", "sc_client_laptop"],
-			["coop_signal", "client_in"], ["coop_wait_file", "host_done"], ["wait", 1.0], ["eval", "get_tree().quit()"],
+			["coop_signal", "client_in"], ["coop_wait_file", "fridge_open"], ["wait", 1.0], ["tag", "client_fridge", "_fridge()"], ["coop_wait_file", "host_done"], ["wait", 1.0], ["eval", "get_tree().quit()"],
 		]
 
 
@@ -71,6 +75,8 @@ func _run_step(step: Array) -> void:
 				CoreRoot.actions.staff_hire(p, CoreRoot.get_day())
 		"laptop":
 			_main._interior_manager._service_interior._staff_open_laptop()
+		"use":
+			_room().things.use(str(step[1]), int(step[2]) if step.size() > 2 else -1)
 		"buy_locker":
 			print("STAFF client buy ", CoreRoot.actions.staff_buy_gear("locker"))
 		"open":
@@ -96,6 +102,25 @@ func _run_step(step: Array) -> void:
 			print("STAFF_TAG [\"STAFF %s %s\", %s]" % [_role, str(step[1]), JSON.stringify(v)])
 		_:
 			super._run_step(step)
+
+
+func _room():
+	return _main._interior_manager._service_interior._staff_room
+
+
+## [the TV's programme, the locker open as it is drawn (-1 none)]
+func _things() -> Array:
+	var t = _room().things
+	var open := -1
+	for i in t._lockers.size():
+		if t._lockers[i].a > 1.0:
+			open = i
+	return [int(t._was["tv"]) if t.refs["tv_screen"].material_override.albedo_texture != null else -1, open]
+
+
+## Whether the fridge's door stands open in this machine's room.
+func _fridge() -> bool:
+	return _room().things._fridge.a > 0.5
 
 
 func _wardens_seen() -> int:
