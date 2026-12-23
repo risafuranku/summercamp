@@ -3,7 +3,7 @@
 ## TODO
 
 - [ ] Postavy strážců: hlava, top, kalhoty a boty nezávisle na sobě, ke každé části 4 další varianty (Richard 22. 12.; dělá na tom samostatný agent, vzorky nových částí ke schválení).
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: bistro, Jednota a kuželna včetně miniher (základ ze stánku už mají).
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: Jednota a kuželna včetně miniher (základ ze stánku už mají).
 - [ ] Celá smyčka: zaměstnanci.
 - [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
 - [ ] Celá smyčka: autobus a vesnice.
@@ -49,6 +49,7 @@
 
 ## DONE
 
+- [x] Bistro: řízky a klobásy se obracejí obloukem, koš se noří a odkapává, guláš se točí za vařečkou, dřez s vodou a pěnou, škrabka se třese s bramborami uvnitř, páka krouhače jde dolů s rukou, obalování se noří do misek, jídlo dopadá na talíř, druhý hráč vidí totéž (dcc3f73c).
 - [x] Hospoda: půllitr s pivem a pěnou v ruce, proud a přelití, nůž na pěnu, půllitr sjede po pultu k hostovi, lahve se naklánějí, mytí ve vodě s pěnou, sudy s váhou a syčením, ruka drží to, co drží, druhý hráč vidí totéž (0e26d896).
 - [x] Stánek s kukuřicí a společný základ stanic: věci v ruce mají váhu a dopadnou, list se ohýbá za pěstí a utrhne, klas je ponořený ve vodě, cákance, sůl a máslo létají (i druhému hráči), pára v pramíncích, rukávy až k okraji, v noci svítí lampa i na ruku (5018cfc5).
 - [x] Hlavní menu: předměty v plném rozlišení, naběhnutí ze tmy (lampa, monitor, kniha), čitelný název na monitoru, stránky se posouvají po jednom pultu, větší písmo, razítko u nového kempu, ovládání celé šipkami (56a38efe).
