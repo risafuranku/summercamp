@@ -207,6 +207,9 @@ static func _prop_material(mat_name: String) -> StandardMaterial3D:
 	return m
 
 
+const SIGN_FONT: FontFile = preload("res://assets/fonts/jersey10.fnt")
+
+
 # ── shared by the rooms and their buildings in the camp (one plan) ─────────────
 
 ## An enamel plate with its words on a wall at `pos` (its face toward +Z): "enamel", the
@@ -216,12 +219,14 @@ static func wall_sign(parent: Node3D, text: String, pos: Vector3, font_size: int
 	root.name = "Sign"
 	root.position = pos
 	parent.add_child(root)
-	var lines := text.split("\n")
-	var longest := 0
+	# Lettered in the game's own pixels (Label3D's default is a smooth modern face).
+	var font: Font = SIGN_FONT
+	var px := float(font_size) * 0.005 / 11.0
+	var lines := str(TranslationServer.translate(text)).split("\n")
+	var wide := 0.0
 	for line in lines:
-		longest = maxi(longest, line.length())
-	var char_h := float(font_size) * 0.005
-	var size := Vector2(longest * char_h * 0.62 + 0.16, lines.size() * char_h * 1.15 + 0.1)
+		wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+	var size := Vector2(wide * px + 0.14, lines.size() * font.get_height(10) * px + 0.08)
 	var plate := Color(0.92, 0.9, 0.82)
 	var ink := Color(0.12, 0.12, 0.16)
 	var rim := Color(0.16, 0.2, 0.36)
@@ -237,7 +242,10 @@ static func wall_sign(parent: Node3D, text: String, pos: Vector3, font_size: int
 	slab(root, Vector3(size.x, size.y, 0.02), Vector3(0, 0, -0.004), _flat(plate), "SignPlate")
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = font_size
+	label.font = font
+	label.font_size = 10
+	label.pixel_size = px
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	label.outline_size = 0
 	label.modulate = ink
 	label.position = Vector3(0, 0, 0.008)

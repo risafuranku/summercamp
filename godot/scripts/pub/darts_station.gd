@@ -16,6 +16,7 @@ const BOARD_AT := Vector2(320, 180)
 const DOUBLE_R := 139.0
 const BOARD := Rect2(140, 0, 360, 360)
 const DART_M := 0.09
+const FLY_SEC := 0.2
 ## How far the hand wanders (design px) as you hold: at once, and at most.
 const SWAY_MIN := 5.0
 const SWAY_MAX := 46.0
@@ -23,6 +24,8 @@ const SWAY_MAX := 46.0
 var _mine: Array = []          # where your darts went (shares of DOUBLE_R from the middle)
 var _scores: Array = []
 var _stuck: Array = []         # Sprite3D, yours then the guest's
+## When each dart went in: it quivers.
+var _stuck_t: Array = []
 var _fly: Sprite3D
 var _fly_t := -1.0
 var _fly_to := Vector2.ZERO
@@ -41,6 +44,7 @@ func _build() -> void:
 		var s := sprite(PUB_TEX + "dart_stuck.png", DART_M, false)
 		s.visible = false
 		_stuck.append(s)
+		_stuck_t.append(-9.0)
 	_fly = sprite(PUB_TEX + "dart_fly.png", 0.05, false)
 	_fly.visible = false
 
@@ -58,17 +62,21 @@ func _show() -> void:
 	var all: Array = _mine + theirs
 	for i in _stuck.size():
 		var s: Sprite3D = _stuck[i]
+		if i < _mine.size() and not s.visible:
+			_stuck_t[i] = _t
 		s.visible = i < all.size()
+		var since := _t - float(_stuck_t[i])
+		s.rotation.z = 0.32 * exp(-9.0 * since) * sin(since * 62.0) if since < 0.6 else 0.0
 		if s.visible:
 			var a = all[i]
 			var at: Vector2 = a if a is Vector2 else Vector2(float(a[0]), float(a[1]))
 			put(s, _px_of(at), 0.03 + 0.002 * i)
 	_fly.visible = _fly_t >= 0.0
 	if _fly.visible:
-		# Away from you into the board, in steps: smaller as it goes.
-		var k := floorf(clampf(_fly_t / 0.18, 0.0, 1.0) * 3.0) / 3.0
-		_fly.scale = Vector3.ONE * (1.6 - k * 0.8)
-		put(_fly, _px_of(_fly_to) + Vector2(0, 40.0 * (1.0 - k)), 0.25 * (1.0 - k) + 0.04)
+		# Away from you into the board, over a low arc: smaller as it goes.
+		var k := clampf(_fly_t / FLY_SEC, 0.0, 1.0)
+		_fly.scale = Vector3.ONE * (1.7 - k * 0.9)
+		put(_fly, _px_of(_fly_to) + Vector2(0, 46.0 * (1.0 - k) - 26.0 * sin(k * PI)), 0.3 * (1.0 - k) + 0.04)
 
 
 func _tick(delta: float) -> void:
@@ -76,7 +84,7 @@ func _tick(delta: float) -> void:
 		_aim_t += delta
 	if _fly_t >= 0.0:
 		_fly_t += delta
-		if _fly_t >= 0.18:
+		if _fly_t >= FLY_SEC:
 			_fly_t = -1.0
 			_land()
 
@@ -122,6 +130,7 @@ func _release(id: String) -> void:
 
 func _land() -> void:
 	_mine.append(_fly_to)
+	sfx("dart_hit", -8.0, _rng.randf_range(0.94, 1.06))
 	var pts := FUN.dart_score(_fly_to)
 	_scores.append(pts)
 	pop("%d" % pts if pts > 0 else "MISS", _px_of(_fly_to) + Vector2(0, -20), RETRO_UI.C_AMBER_LIGHT if pts >= 40 else RETRO_UI.C_BONE)

@@ -173,11 +173,8 @@ def bar_stool(m):
 
 
 def pub_table(m):
-    """A dark pub table with a beer mat and an ashtray."""
-    parts = _table(m, m["pub_wood"])
-    parts.append(K.box((0.1, 0.1, 0.004), (0.15, 0.1, 0.742), K.mat("beer_mat", None, (0.85, 0.82, 0.7))))
-    parts.append(K.cyl(0.06, 0.03, (-0.15, -0.1, 0.755), m["glass"], 8))
-    return parts
+    """A dark pub table (what stands on it is the room's own)."""
+    return _table(m, m["pub_wood"])
 
 
 def bottle_shelf(m):

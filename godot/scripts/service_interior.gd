@@ -4312,7 +4312,7 @@ func _start_life() -> void:
 		settings = kept_settings
 	_life = SERVICE_LIFE.new()
 	_life.name = "ServiceLife"
-	_life.set("open_of", func() -> String: return _station_open())
+	_life.set("worked", func() -> Array: return [_station_open()] + _bistro_taken().keys())
 	if _current_profile == "vecerka":
 		JEDNOTA.of(get_tree())
 		_life.set("queue_spots", JEDNOTA_LAYOUT.QUEUE)

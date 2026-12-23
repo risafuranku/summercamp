@@ -860,7 +860,8 @@ func _draw_card() -> void:
 	# go on a guest's tab and only become income when that bill is paid.
 	var amount := int(_card.get("amount", 0))
 	var paid := LANG.f("On tab $%d", amount) if bool(_card.get("tab", false)) else LANG.money("+$%d" % amount)
-	_c.draw_string(f, Vector2(x + 45, r.end.y - 20), paid, HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 63, 8, Color(0.1, 0.4, 0.12))
+	if amount > 0:
+		_c.draw_string(f, Vector2(x + 45, r.end.y - 20), paid, HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 63, 8, Color(0.1, 0.4, 0.12))
 	var tip := int(_card.get("tip", 0)) + int(_card.get("bonus", 0))
 	if tip > 0:
 		_c.draw_string(f, Vector2(x + 55, r.end.y - 6), LANG.f("TIP $%d", tip), HORIZONTAL_ALIGNMENT_RIGHT, CARD.x - 73, 8, ink)

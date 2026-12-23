@@ -884,9 +884,17 @@ func coop_take_pins(a: Array) -> void:
 
 func _stand_now(k: int, s: int) -> void:
 	_anims = _anims.filter(func(a) -> bool: return a["node"] != _pins[k])
+	var pin: Node3D = _pins[k] if k < _pins.size() else null
+	var by_hand := str(_pin_state[k]["where"]) == "hand" and pin != null
+	var held := pin.position if by_hand else Vector3.ZERO
 	_pin_state[k]["where"] = "up"
 	_pin_state[k]["spot"] = s
 	_place_pin(k)
+	if by_hand:
+		# Set down out of the hand, and it rocks a little before it stands.
+		_anims.append({"node": pin, "from": held, "to": pin.position, "t": 0.0, "dur": 0.1})
+		_anims.append({"node": pin, "wobble": true, "t": -0.1, "dur": 0.4, "base": pin.rotation})
+		pin.position = held
 
 
 func _to_pit_now(k: int, slot: int) -> void:

@@ -43,6 +43,8 @@ var _display: Label3D
 var _display_box: MeshInstance3D
 ## Things flying off the counter into the bag: [{s, from, mid, to, t, dur}].
 var _fly: Array = []
+## When the last thing came down into the bag.
+var _bag_t := -9.0
 var _hold_t := 0.0
 var _last_first := ""
 ## The packs of cigarettes taken off the wall for the one at the till (visit -> count).
@@ -235,12 +237,17 @@ func _show() -> void:
 		if i < items.size():
 			var g := item_tex(str(items[i]))
 			retex(s, JTEX + "goods_" + g + ".png", float(GOOD_M.get(g, 0.18)))
-	_bag.visible = not t.is_empty() and rung_items(t) > 0
+	_bag.visible = not t.is_empty() and rung_items(t) - _fly.size() > 0
+	if _bag.visible:
+		_bag.scale = gives(_t - _bag_t)
 	# The money on the mat: theirs till it is taken, then the change counted out.
 	var show_paid := all_rung(t) and not money_taken(t)
 	var pp: Array = paid_pieces(t) if show_paid else []
 	for i in _paid.size():
 		var s: Sprite3D = _paid[i]
+		if i < pp.size() and not s.visible:
+			# Put down in front of you from their side.
+			hop_from(s, local_at(MAT_AT + Vector2(-10 + i * 14, -120), 0.14))
 		s.visible = i < pp.size()
 		if s.visible:
 			var v := int(pp[i])
@@ -252,7 +259,10 @@ func _show() -> void:
 	var coins := 0
 	for i in _change.size():
 		var c: Sprite3D = _change[i]
-		c.visible = money_taken(t) and i < mat.size()
+		var lies := money_taken(t) and i < mat.size()
+		if lies and not c.visible:
+			hop(c)
+		c.visible = lies
 		if c.visible:
 			var v := int(mat[i])
 			retex(c, JTEX + str(PIECE_TEX.get(v, "coin1")) + ".png", float(PIECE_M.get(v, 0.04)))
@@ -291,15 +301,23 @@ func _step_fly() -> void:
 	for f in _fly:
 		var s: Sprite3D = f["s"]
 		var k := clampf((_t - float(f["t"])) / float(f["dur"]), 0.0, 1.0)
-		# Twelve steps a second: over the scale (the cabbage) or straight into the bag.
-		var stepped := floorf(k * float(f["dur"]) * 12.0) / maxf(1.0, float(f["dur"]) * 12.0)
-		var a: Vector2 = f["from"]
-		var m: Vector2 = f["mid"]
-		var b: Vector2 = f["to"]
-		var p := a.lerp(m, stepped * 2.0) if stepped < 0.5 else m.lerp(b, (stepped - 0.5) * 2.0)
-		put(s, p, 0.01 + 0.06 * sin(stepped * PI))
+		var from: Vector3 = f["at"]
+		var bag := local_at(f["to"], 0.05)
+		if f["over"] != null:
+			# The cabbage: onto the scale, a moment there, then on.
+			var on := local_at(f["over"], 0.03)
+			if k < 0.4:
+				s.position = arc(from, on, k / 0.4, 0.07)
+			elif k < 0.6:
+				s.position = on
+				s.scale = gives((k - 0.4) * float(f["dur"]))
+			else:
+				s.position = arc(on, bag, (k - 0.6) / 0.4, 0.1)
+		else:
+			s.position = arc(from, bag, k, 0.1)
 		if k >= 1.0:
 			s.queue_free()
+			_bag_t = _t
 			continue
 		keep.append(f)
 	_fly = keep
@@ -361,9 +379,8 @@ func _press(id: String) -> void:
 		# The thing itself off the counter into the bag (the cabbage over the scale).
 		var s := jsprite("goods_" + g, float(GOOD_M.get(g, 0.18)), true)
 		s.rotation_degrees.y = float(ITEM_TURN[i % ITEM_TURN.size()])
-		var from: Vector2 = ITEM_SPOTS[i]
-		var mid := SCALE_AT if g == "veg" else from.lerp(BAG_AT, 0.5)
-		_fly.append({"s": s, "i": i, "from": from, "mid": mid, "to": BAG_AT, "t": _t, "dur": 0.5 if g == "veg" else 0.3})
+		# (Out of the hand that let it go over the bag, else off the counter.)
+		_fly.append({"s": s, "i": i, "at": _grip.last_from(local_at(ITEM_SPOTS[i], 0.012)), "over": SCALE_AT if g == "veg" else null, "to": BAG_AT, "t": _t, "dur": 0.75 if g == "veg" else 0.28})
 		sfx("beep", -10.0, 1.0 + 0.04 * float(i % 3))
 		if all_rung(first()):
 			sfx("till", -8.0)
@@ -419,6 +436,14 @@ func _give(t: Dictionary) -> void:
 	elif int(v.get("stars", 0)) >= 3:
 		line = LINES["great"]
 	say(who, line)
+	# Their bag and the change over the counter to them.
+	var them := guest_point(t)
+	if them != Vector3.INF:
+		them -= Vector3(0, 0.75, 0)
+		fly(JTEX + "bag.png", 0.24, local_at(BAG_AT, 0.02), them, 0.45, 0.16)
+		for i in mini((t["mat"] as Array).size(), _change.size()):
+			var m := int(t["mat"][i])
+			fly(JTEX + str(PIECE_TEX.get(m, "coin1")) + ".png", float(PIECE_M.get(m, 0.04)), (_change[i] as Sprite3D).position, them, 0.36 + 0.03 * i, 0.12)
 	pop("+$%d" % int(v.get("amount", 0)), MAT_AT + Vector2(0, -40), RETRO_UI.C_GREEN if int(v.get("stars", 0)) >= 2 else RETRO_UI.C_AMBER)
 	sfx("bag", -10.0)
 	v["build"] = float(v.get("accuracy", 1.0))
@@ -475,6 +500,10 @@ func next_hint() -> Dictionary:
 				if int(dd[0]) == d:
 					return {"rect": _slot(dd), "gesture": "click"}
 	return {"ui": "serve"}
+
+
+func guest_point(_t: Dictionary) -> Vector3:
+	return _stands_at(preload("res://scripts/jednota/jednota_layout.gd").QUEUE[0][0])
 
 
 ## Somebody in the queue: amber; the first in the red: red.
@@ -622,11 +651,11 @@ func _ticket_of(visit: String) -> Dictionary:
 	return {}
 
 
-## The money in the hand for the drawer and the mat, the bare glove for the rest.
+## A coin in the hand for the coins, the bare glove for the notes and the rest.
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
-	if id.begins_with("c:") or id.begins_with("back:") or id == "paid":
-		return "coin"
+	if id.begins_with("c:"):
+		return "coin" if int(id.substr(2)) < 5 else "open"
 	if id.begins_with("item:"):
 		return "press"
 	return "open"

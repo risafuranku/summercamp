@@ -10,10 +10,12 @@ extends "res://scripts/pub/pub_station.gd"
 ## their two dollars (the pub's takings); lose and they have yours, and like you better.
 
 const FUN := preload("res://core/systems/pub_fun.gd")
-const PACK_AT := Vector2(120, 180)
-const PACK := Rect2(60, 110, 120, 140)
-const MINE_AT := Vector2(250, 270)
-const THEIRS_AT := Vector2(250, 92)
+## The pack on the right, so the hand on it is clear of the cards that lie there.
+const PACK_AT := Vector2(490, 190)
+const PACK := Rect2(430, 120, 120, 140)
+const PACK_CARDS := 7
+const MINE_AT := Vector2(150, 270)
+const THEIRS_AT := Vector2(170, 92)
 const CARD_STEP := 62.0
 const CARD_M := 0.09
 
@@ -22,6 +24,16 @@ const CARD_M := 0.09
 var _game: Dictionary = {}
 var _mine_spr: Array = []
 var _theirs_spr: Array = []
+## How many of each hand's cards lie there by now, when the next may go off the pack, when
+## each of theirs came (it is turned over once it lies), what is said once they all do.
+var _dealt := {"mine": 0, "theirs": 0}
+var _next_t := 0.0
+var _came: Array = []
+var _verdict := Callable()
+## Whom the game has called over to the table.
+var _called := -1
+const DEAL_SEC := 0.2
+const FACE_DOWN_SEC := 0.3
 var _rng := RandomNumberGenerator.new()
 
 
@@ -32,8 +44,9 @@ func has_rail() -> bool:
 func _build() -> void:
 	super._build()
 	_rng.randomize()
-	put(sprite(PUB_TEX + "card_back.png", CARD_M, true), PACK_AT, 0.006)
-	put(sprite(PUB_TEX + "card_back.png", CARD_M, true), PACK_AT + Vector2(3, -3), 0.009)
+	for i in PACK_CARDS:
+		# (Not quite squared up.)
+		put(sprite(PUB_TEX + "card_back.png", CARD_M, true), PACK_AT + Vector2([0, 3, -2, 2, 0, -3, 1][i], -1.5 * i), 0.006 + 0.004 * i)
 	for i in 6:
 		var a := sprite(PUB_TEX + "card_back.png", CARD_M, true)
 		a.visible = false
@@ -47,25 +60,81 @@ func _show() -> void:
 	var mine: Array = _game.get("mine", [])
 	var theirs: Array = _game.get("theirs", [])
 	var done := int(_game.get("over", -2)) != -2
-	for i in _mine_spr.size():
+	if int(_game.get("guest_id", -1)) != _called:
+		_called = int(_game.get("guest_id", -1))
+		var life := _life()
+		if life != null and _called >= 0:
+			life.call_to_cards(_called)
+	_deal_out("mine", mine.size(), _mine_spr)
+	_deal_out("theirs", theirs.size(), _theirs_spr)
+	for i in mini(int(_dealt["mine"]), _mine_spr.size()):
 		var s: Sprite3D = _mine_spr[i]
-		s.visible = i < mine.size()
-		if s.visible:
-			retex(s, PUB_TEX + "card_%s.png" % str(mine[i]), CARD_M)
-			put(s, MINE_AT + Vector2(CARD_STEP * i, 0), 0.006 + 0.001 * i)
-	for i in _theirs_spr.size():
+		retex(s, PUB_TEX + "card_%s.png" % str(mine[i]), CARD_M)
+		put(s, MINE_AT + Vector2(CARD_STEP * i, 0), 0.006 + 0.001 * i)
+	for i in mini(int(_dealt["theirs"]), _theirs_spr.size()):
 		var s2: Sprite3D = _theirs_spr[i]
-		s2.visible = i < theirs.size()
-		if s2.visible:
-			# Theirs face down till you stand.
-			retex(s2, PUB_TEX + ("card_%s.png" % str(theirs[i]) if done or i == 0 else "card_back.png"), CARD_M)
-			put(s2, THEIRS_AT + Vector2(CARD_STEP * i, 0), 0.006 + 0.001 * i)
+		# The first on its face at once, the rest turned over as you see how they did.
+		var up: bool = i == 0 or (done and _t - float(_came[i]) > FACE_DOWN_SEC)
+		var k := turning("their%d" % i, 1 if up else 0)
+		put(s2, THEIRS_AT + Vector2(CARD_STEP * i, 0), 0.006 + 0.001 * i)
+		roll(s2, k, 0.03)
+		retex(s2, PUB_TEX + ("card_%s.png" % str(theirs[i]) if up and k >= 0.5 or i == 0 else "card_back.png"), CARD_M)
 
 
-## Who you play: the first in the pub ({} nobody).
+## The cards of a hand off the pack one after another.
+func _deal_out(whose: String, n: int, sprites: Array) -> void:
+	var there := int(_dealt[whose])
+	if n < there:
+		there = 0
+		for i in sprites.size():
+			turning("their%d" % i, -1)
+	if there < mini(n, sprites.size()) and _t >= _next_t:
+		_next_t = _t + DEAL_SEC
+		hop_from(sprites[there], local_at(PACK_AT, 0.03))
+		_came.resize(sprites.size())
+		if whose == "theirs":
+			_came[there] = _t
+			if there > 0:
+				sfx("card_deal", -10.0, _rng.randf_range(0.95, 1.05))
+		there += 1
+	_dealt[whose] = there
+	for i in sprites.size():
+		(sprites[i] as Sprite3D).visible = i < there
+
+
+func _tick(_delta: float) -> void:
+	if not _verdict.is_valid():
+		return
+	var last := int(_dealt["theirs"]) - 1
+	if int(_dealt["theirs"]) >= mini((_game.get("theirs", []) as Array).size(), _theirs_spr.size()) and int(_dealt["mine"]) >= mini((_game.get("mine", []) as Array).size(), _mine_spr.size()) \
+			and _t >= _next_t and (last <= 0 or _t - float(_came[last]) > FACE_DOWN_SEC + TURN_SEC):
+		var tell := _verdict
+		_verdict = Callable()
+		tell.call()
+
+
+func _closing() -> void:
+	_verdict = Callable()
+
+
+## Who you play: who sits across the table, else the first in the pub, who comes over ({}
+## nobody).
 func _opponent() -> Dictionary:
 	var vis: Array = ORDERS_visitors()
+	var life := _life()
+	var there: int = life.cards_guest() if life != null else -1
+	for v in vis:
+		if int(v["id"]) == there:
+			return v
 	return vis[0] if not vis.is_empty() else {}
+
+
+## The guests of the room this table is in (scripts/food/service_life.gd).
+func _life() -> Node:
+	for n in get_tree().get_nodes_in_group("service_life"):
+		if n.get_parent() == get_parent():
+			return n
+	return null
 
 
 func ORDERS_visitors() -> Array:
@@ -133,8 +202,13 @@ func _stand() -> void:
 func _end() -> void:
 	var r := FUN.result(_game["mine"], _game["theirs"])
 	_game["over"] = r
-	var who := ORDERS_first(str(_game["who"]))
 	taproom.cards_done(building_key, int(_game["guest_id"]), r)
+	# Said when the cards are on the table.
+	_verdict = _tell.bind(r)
+
+
+func _tell(r: int) -> void:
+	var who := ORDERS_first(str(_game["who"]))
 	match r:
 		1:
 			pop("+$%d" % FUN.STAKE, PACK_AT + Vector2(0, -40), RETRO_UI.C_AMBER_LIGHT)

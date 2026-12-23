@@ -50,14 +50,18 @@ var setting: Dictionary = {}
 ## Where you stand (room, on the floor): they come in and go out just beside it.
 var entry := Vector3.INF
 ## The Jednota: the queue's places along the till ([position, facing], the first at the
-## till); the station open on this machine (who stands where it is worked steps aside).
+## till); the stations worked now, by this warden or another (who stands where one is worked steps
+## aside).
 var queue_spots: Array = []
 var deli_spots: Array = []
 var queue2_spots: Array = []
-var open_of: Callable
+var worked: Callable
 var _shop
 ## The Jednota's visits that have paid or given up and gone out: not let back in.
 var _out_visits: Dictionary = {}
+
+## The pub's chair across the cards from the warden's (its place in seats_of's list).
+const CARDS_SEAT := 2
 
 ## "id:member" -> {node, sprite, seat, base, prop, food, t0, next, pose, state (in, seat,
 ## out), visit, served, member, from, to, walk_t0, walk_dur}
@@ -88,6 +92,7 @@ func setup(p: String, building_key: String, seat_list: Array, settings: Dictiona
 	setting = settings
 	entry = door
 	_rng.randomize()
+	add_to_group("service_life")
 	_room_sound = AudioStreamPlayer.new()
 	_room_sound.volume_db = -60.0
 	add_child(_room_sound)
@@ -141,6 +146,8 @@ static func seats_of(p: String, root: Node3D) -> Dictionary:
 					settings[seats.size()] = t + Vector3(side * 0.2, top, 0)
 					seats.append({"pos": t + Vector3(side * 0.45, 0, 0), "table": ti})
 				ti += 1
+			# The warden's chair at the cards (pub_layout SURFACES "cards").
+			(seats[CARDS_SEAT + 1] as Dictionary).merge({"clear_of": ["cards"], "aside": Vector3(-2.35, 0.05, 1.72)})
 			# The counter top of the model (bar_counter.glb: 1.05 m; the tap tower stands on it).
 			var bar_top := 0.05 + 1.05
 			for x: float in [0.6, 1.3, 2.0]:
@@ -255,7 +262,7 @@ func _refresh(first := false) -> void:
 			seen[k] = true
 			if _people.has(k):
 				continue
-			var seat := _free_seat(POSES.member_path(str(g.get("archetype", "")), str(g.get("sprite_path", "")), i).contains("kid"))
+			var seat := _free_seat("%s:%d" % [visit, i], POSES.member_path(str(g.get("archetype", "")), str(g.get("sprite_path", "")), i).contains("kid"))
 			if seat < 0:
 				continue
 			_people[k] = _spawn(g, seat, visit, i, first or entry == Vector3.INF)
@@ -268,15 +275,54 @@ func _refresh(first := false) -> void:
 			_out_visits.erase(v)
 
 
-func _free_seat(child := false) -> int:
+## A seat nobody has, by who it is and which visit: the same one on every warden's machine.
+func _free_seat(who: String, child := false) -> int:
 	var taken := {}
 	for p in _people.values():
 		taken[int(p["seat"])] = true
-	var order: Array = range(seats.size())
-	order.shuffle()
-	for i in order:
-		if not taken.has(i) and not (child and bool((seats[i] as Dictionary).get("adult", false))):
-			return i
+	var pick := RandomNumberGenerator.new()
+	pick.seed = hash(who)
+	var free: Array = range(seats.size()).filter(func(i: int) -> bool:
+		return not taken.has(i) and not (child and bool((seats[i] as Dictionary).get("adult", false))))
+	return free[pick.randi() % free.size()] if not free.is_empty() else -1
+
+
+## The pub: guest `id` comes over to the chair across the cards from the warden (they are
+## there already: nothing; somebody else in it changes places with them).
+func call_to_cards(id: int) -> void:
+	var k := "%d:0" % id
+	if profile != "pub" or not _people.has(k):
+		return
+	var p: Dictionary = _people[k]
+	var from := int(p["seat"])
+	if from == CARDS_SEAT or from < 0:
+		return
+	for other in _people.keys():
+		if int(_people[other]["seat"]) == CARDS_SEAT:
+			_change_seat(_people[other], from)
+	_change_seat(p, CARDS_SEAT)
+
+
+## To another seat on foot, what they had in front of them with them.
+func _change_seat(p: Dictionary, seat: int) -> void:
+	var s: Dictionary = seats[seat]
+	p["seat"] = seat
+	p["aside"] = false
+	p["stand"] = bool(s.get("stand", false))
+	var prop: Node3D = p.get("prop", null)
+	if prop != null:
+		if setting.has(seat):
+			prop.position = setting[seat]
+		prop.visible = setting.has(seat) and bool(p["served"])
+	POSES.set_pose(p["sprite"], str(p["base"]), "")
+	_walk(p, (p["node"] as Node3D).position, s["pos"], "in")
+
+
+## Who sits across the cards from the warden (-1 nobody).
+func cards_guest() -> int:
+	for k in _people:
+		if int(_people[k]["seat"]) == CARDS_SEAT and int(_people[k]["member"]) == 0:
+			return int(str(k).get_slice(":", 0))
 	return -1
 
 
@@ -439,6 +485,7 @@ func _show_figures() -> void:
 func _animate() -> void:
 	_show_figures.call_deferred()
 	var tables_drinking := {}
+	var busy: Array = worked.call() if worked.is_valid() else []
 	if _shop != null and is_instance_valid(_shop):
 		_queue_tick()
 	for k in _people.keys():
@@ -479,7 +526,16 @@ func _animate() -> void:
 				p["next"] = _t + _rng.randf_range(2.5, 6.0)
 				sprite.flip_h = _rng.randf() < 0.25
 			continue
-		if bool(p["stand"]) and open_of.is_valid() and (s.get("clear_of", []) as Array).has(str(open_of.call())):
+		var aside: bool = (s.get("clear_of", []) as Array).any(func(st) -> bool: return busy.has(st))
+		if aside != bool(p.get("aside", false)):
+			p["aside"] = aside
+			node.position = s["pos"]
+			if not bool(p["stand"]):
+				# Up from the chair with what they have, and back.
+				POSES.set_pose(sprite, str(p["base"]), "" if aside else "sit")
+				if p.get("prop", null) != null:
+					(p["prop"] as Node3D).visible = not aside and bool(p["served"])
+		if aside:
 			# Where a station is worked: out of its way.
 			node.position = s.get("aside", s["pos"])
 			continue

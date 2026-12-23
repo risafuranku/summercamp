@@ -29,6 +29,9 @@ const KINDS := {
 	"soup": {"n": 5, "cols": ["c9922f", "e3b75c", "9a6326"], "up": 0.5, "out": 0.2, "g": 4.4, "size": 0.0065, "stay": 0.35},
 	"peel": {"n": 6, "cols": ["8a5a2c", "5e3a1c", "c79a55", "dfc68c"], "up": 0.7, "out": 0.4, "g": 3.6, "size": 0.0085, "stay": 0.6},
 	"chip": {"n": 7, "cols": ["ecd38a", "d9b45c", "f6e6b4"], "up": 0.3, "out": 0.3, "g": 4.2, "size": 0.009, "stay": 0.6},
+	"paper": {"n": 2, "cols": ["f0e8cc", "d9cda8", "fffaf0"], "up": 0.6, "out": 0.4, "g": 2.0, "size": 0.012, "stay": 0.6},
+	"kofola": {"n": 4, "cols": ["3a160c", "5e2a16", "8a4a2a"], "up": 0.45, "out": 0.2, "g": 4.2, "size": 0.0065, "stay": 0.3},
+	"rust": {"n": 7, "cols": ["6a2c14", "8f4520", "2c1a12"], "up": 0.35, "out": 0.5, "g": 4.0, "size": 0.011, "stay": 0.4},
 	"dust": {"n": 6, "cols": ["8d7a63", "b09c80"], "up": 0.22, "out": 0.34, "g": 0.9, "size": 0.0075, "stay": 0.1},
 }
 

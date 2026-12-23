@@ -54,6 +54,11 @@ var _slot_pairs: Array = []
 var _back_pairs: Array = []
 var _lamps: Array = []
 var _lamp_mats: Array = []
+## What each cubby and each place on the counter had at the last look (a pair more: it is on
+## its way there), and where the pair just shelved comes from (this node's space).
+var _cubby_n: Array = []
+var _slot_was: Array = []
+var _shelved_from := Vector3.INF
 var _spray: Sprite3D
 var _spray_t := -9.0
 var _icon_shoes: Texture2D
@@ -90,9 +95,9 @@ func _build() -> void:
 		var c := _cubby_center(j)
 		var tex := BTEX + ("shoes_red.png" if j % 2 == 0 else "shoes_blue.png")
 		var behind := sprite(tex, PAIR_M * 0.8, true)
-		put(behind, c + Vector2(3, -14), 0.02)
+		rest_at(behind, c + Vector2(3, -14), 0.02)
 		var front := sprite(tex, PAIR_M * 0.8, true)
-		put(front, c + Vector2(-2, 2), 0.012)
+		rest_at(front, c + Vector2(-2, 2), 0.012)
 		_cubby_pairs.append([front, behind])
 		var n := _flat_label(str(SIZES[j]), Color(0.95, 0.9, 0.72), 0.55)
 		n.position = local_at(Vector2(c.x, CUBBY_Y.y - 8), 0.037)
@@ -104,6 +109,7 @@ func _build() -> void:
 		var s := sprite(BTEX + ("shoes_blue.png" if k % 2 == 0 else "shoes_red.png"), PAIR_M, true)
 		s.visible = false
 		s.rotation_degrees.y = float([18, -24, 40, -8, 70, -50, 5, 30][k])
+		rest_at(s, BACK_AT + Vector2(float([0, 22, -18, 30, -10, 12, -26, 4][k]), float([0, -30, 34, 40, -44, 60, -64, -8][k])), 0.012 + 0.004 * k)
 		_back_pairs.append(s)
 	# The lanes' lamps: a little panel with four bulbs and their numbers.
 	KIT.slab(self, Vector3(metres_x(130.0), 0.02, 0.09), local_at(Vector2(581, 200), 0.01), wood, "LampPanel")
@@ -273,23 +279,24 @@ func _show() -> void:
 	if state == null or building_key == "":
 		return
 	for j in SIZES.size():
-		var n := available(int(SIZES[j]))
-		(_cubby_pairs[j][0] as Sprite3D).visible = n > 0
-		(_cubby_pairs[j][1] as Sprite3D).visible = n > 1
+		show_row("cubby%d" % j, _cubby_pairs[j], mini(2, available(int(SIZES[j]))), _shelved_from)
+	_shelved_from = Vector3.INF
 	var t := first()
 	var g: Array = given(t) if not t.is_empty() else []
+	_slot_was.resize(_slot_pairs.size())
 	for k in _slot_pairs.size():
 		var s: Sprite3D = _slot_pairs[k]
-		s.visible = k < g.size() and int(g[k]) >= 0
+		var size := int(g[k]) if k < g.size() else -1
+		s.visible = size >= 0
 		if s.visible:
-			retex(s, BTEX + ("shoes_red.png" if SIZES.find(int(g[k])) % 2 == 0 else "shoes_blue.png"), PAIR_M)
+			var j := SIZES.find(size)
+			retex(s, BTEX + ("shoes_red.png" if j % 2 == 0 else "shoes_blue.png"), PAIR_M)
+			if _slot_was[k] != size:
+				# Out of the hand, or (the other warden's) out of its cubby.
+				hop_from(s, _grip.last_from(local_at(_cubby_center(j), 0.05)))
 			put(s, SLOTS[k], 0.012)
-	var back: Array = state.returned(building_key)
-	for k in _back_pairs.size():
-		var s: Sprite3D = _back_pairs[k]
-		s.visible = k < back.size()
-		if s.visible:
-			put(s, BACK_AT + Vector2(float([0, 22, -18, 30, -10, 12, -26, 4][k]), float([0, -30, 34, 40, -44, 60, -64, -8][k])), 0.012 + 0.004 * k)
+		_slot_was[k] = size
+	show_row("back", _back_pairs, mini((state.returned(building_key) as Array).size(), _back_pairs.size()), local_at(BACK_AT + Vector2(0, -110), 0.2))
 	var li := lane_for()
 	for i in _lamps.size():
 		var taken := str(state.lane(building_key, i).get("visit", "")) != ""
@@ -356,17 +363,13 @@ func _press(id: String) -> void:
 		if k < 0 or available(size) <= 0:
 			return
 		g[k] = size
-		var j := SIZES.find(size)
-		fly(BTEX + ("shoes_red.png" if j % 2 == 0 else "shoes_blue.png"), PAIR_M, local_at(_cubby_center(j), 0.02), global_transform * local_at(SLOTS[k], 0.012), 0.25, 0.12)
 		sfx("shoes", -10.0, randf_range(0.95, 1.08))
 		return
 	if id.begins_with("slot:"):
 		var k2 := int(id.substr(5))
 		if k2 < g.size() and int(g[k2]) >= 0:
-			var j2 := SIZES.find(int(g[k2]))
 			g[k2] = -1
-			if j2 >= 0:
-				fly(BTEX + ("shoes_red.png" if j2 % 2 == 0 else "shoes_blue.png"), PAIR_M, local_at(SLOTS[k2], 0.02), global_transform * local_at(_cubby_center(j2), 0.012), 0.22, 0.1)
+			_shelved_from = local_at(SLOTS[k2], 0.03)
 			sfx("shoes", -14.0, 0.85)
 		return
 	if id.begins_with("lamp:"):
@@ -390,9 +393,8 @@ func _shelve_one() -> void:
 		_spray.visible = true
 		_spray_t = _t
 		sfx("spray", -10.0, randf_range(0.95, 1.05))
-	var j := SIZES.find(size)
-	if j >= 0:
-		fly(BTEX + ("shoes_red.png" if j % 2 == 0 else "shoes_blue.png"), PAIR_M, local_at(BACK_AT, 0.02), global_transform * local_at(_cubby_center(j), 0.012), 0.35, 0.15)
+		burst("suds", BACK_AT, 0.05, Vector3.ZERO, 0.7)
+	_shelved_from = (_back_pairs[mini(idx, _back_pairs.size() - 1)] as Sprite3D).position
 
 
 ## SERVE: they have a pair each: they pay and go to their lane.
@@ -424,6 +426,12 @@ func serve_now() -> void:
 	var sale: Dictionary = state.check_in(building_key, str(t["visit"]), true, li, g.duplicate())
 	if sale.is_empty():
 		return
+	# The pairs over the counter to them.
+	var them := guest_point(t)
+	if them != Vector3.INF:
+		for k in mini(g.size(), _slot_pairs.size()):
+			var j := SIZES.find(int(g[k]))
+			fly(BTEX + ("shoes_red.png" if j % 2 == 0 else "shoes_blue.png"), PAIR_M, (_slot_pairs[k] as Sprite3D).position, them - Vector3(0, 0.8, 0), 0.36 + 0.05 * k, 0.16)
 	_given.erase(str(t["visit"]))
 	_pick = -1
 	var age := float(t.get("age", 0.0))

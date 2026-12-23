@@ -39,6 +39,12 @@ var lanes: Array = []
 var _carry: Array = []
 ## Pressed on a pin and not yet let go (a drag drops it where the pointer lets go).
 var _pressed_at := Vector2(-1, -1)
+## The hand's own place (the grip moves it, the pin hangs in it), how the pin lay when it
+## was taken and when.
+var _hand: Node3D
+var _lay := Basis.IDENTITY
+var _took_t := -9.0
+const UPRIGHT_SEC := 0.16
 var _icon_pin: Texture2D
 var _done_once: Dictionary = {}
 
@@ -48,6 +54,9 @@ func _build() -> void:
 	if state == null:
 		state = BOWLING.of(get_tree())
 	_icon_pin = load(BTEX + "pin.png") if ResourceLoader.exists(BTEX + "pin.png") else null
+	_hand = Node3D.new()
+	_hand.name = "Hand"
+	add_child(_hand)
 
 
 func sfx_dir() -> String:
@@ -186,10 +195,13 @@ func _show() -> void:
 	var pin: Node3D = _carry[0].pin_node(int(_carry[1]))
 	if not is_instance_valid(pin):
 		return
-	# Held up under the finger, upright, a little sway.
+	# Up under the fingers by its neck: it comes upright as it is taken, its foot swings
+	# behind the hand.
 	var at := held_at(HOLD_LIFT) if _mouse_free.x >= 0.0 else local_at(Vector2(320, 300), HOLD_LIFT)
-	pin.global_position = global_transform * (at - Vector3(0, 0.19, 0))
-	pin.global_basis = Basis(Vector3(0, 0, 1), sin(_t * 5.0) * 0.06)
+	_grip.follow(_hand, at - Vector3(0, 0.19, 0), to_local(pin.global_position), 1.5)
+	var up := clampf((_t - _took_t) / UPRIGHT_SEC, 0.0, 1.0)
+	pin.global_position = to_global(_hand.position)
+	pin.global_basis = (global_basis * _hand.basis).orthonormalized() if up >= 1.0 else Basis(_lay.get_rotation_quaternion().slerp((global_basis * _hand.basis).get_rotation_quaternion(), up * up * (3.0 - 2.0 * up)))
 
 
 # ── what can be done ─────────────────────────────────────────────────────────
@@ -246,6 +258,8 @@ func _press(id: String) -> void:
 					sfx("pins_few", -16.0, randf_range(1.3, 1.5))
 					_check_done(li)
 				return
+			_lay = (v.pin_node(k) as Node3D).global_basis.orthonormalized()
+			_took_t = _t
 			if v.take_pin(k):
 				_carry = [v, k]
 				sfx("pin_set", -18.0, 1.5)

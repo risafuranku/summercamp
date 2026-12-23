@@ -35,7 +35,15 @@ var _boxes: Array = []
 var _held_box: Dictionary = {}
 ## The good of the box in the hand ("" none): plain, so the others see it off the trolley.
 var _held_good := ""
-var _step_acc := 0.0
+## When the next thing may go up onto its shelf.
+var _step_at := 0.0
+const STEP_UP_SEC := 0.09
+## The good of each box on the trolley, in the order they stand; the one in the hand.
+var _on_trolley: Array = []
+var _held_i := -1
+## The box held at its shelf while the goods go up out of it: {box, icon, good}.
+var _emptying: Dictionary = {}
+var _cap_shown := -1
 
 
 func _build() -> void:
@@ -90,54 +98,54 @@ func _show() -> void:
 		return
 	var shelf: Dictionary = shop.shelf(building_key)
 	var cap: int = shop.cap(building_key)
-	_step_acc += STEP
-	var step := _step_acc >= 0.16
+	if cap != _cap_shown:
+		_cap_shown = cap
+		for g in RULES.all_goods():
+			var r := slot_rect(g)
+			var gap := r.size.x / float(maxi(cap, 1))
+			for i in MAX_UNITS:
+				rest_at(_units[g][i], Vector2(r.position.x + gap * (float(i) + 0.5), float(r.end.y) - 12.0), 0.02 + 0.004 * float(i % 2))
+	var step := _t >= _step_at
 	if step:
-		_step_acc = 0.0
+		_step_at = _t + STEP_UP_SEC
 	for g in RULES.all_goods():
 		var want := mini(int(shelf.get(g, 0)), MAX_UNITS)
 		var shown := int(_shown[g])
 		if shown < 0 or want < shown:
 			shown = want
 		elif want > shown and step:
-			# Up onto the shelf one by one.
+			# Up onto the shelf one by one, out of the box held at it.
 			shown += 1
 			sfx("shelve", -16.0, 0.9 + 0.05 * float(shown % 4))
 		_shown[g] = shown
-		var r := slot_rect(g)
-		var gap := r.size.x / float(maxi(cap, 1))
-		var list: Array = _units[g]
-		for i in list.size():
-			var s: Sprite3D = list[i]
-			s.visible = i < shown
-			if s.visible:
-				put(s, Vector2(r.position.x + gap * (float(i) + 0.5), float(r.end.y) - 12.0), 0.02 + 0.004 * float(i % 2))
-	# The boxes on the trolley, a box a six (BOX) of a good.
-	var trolley: Dictionary = shop.trolley(building_key)
-	var held_good := _held_good
-	var i := 0
-	for g in RULES.all_goods():
-		var n := int(trolley.get(g, 0))
-		var boxes := int(ceil(float(n) / float(RULES.BOX)))
-		if g == held_good:
-			boxes -= 1
-		for k in boxes:
-			if i >= _boxes.size():
-				break
-			var e: Dictionary = _boxes[i]
-			e["good"] = g
-			var b: Sprite3D = e["box"]
-			var ic: Sprite3D = e["icon"]
-			b.visible = true
-			ic.visible = true
-			jretex(ic, "goods_" + g, 0.11)
+		var out_of := Vector3.INF
+		if str(_emptying.get("good", "")) == g:
+			out_of = (_emptying["box"] as Sprite3D).position + Vector3(0, BOX_M * 0.6, 0)
+		show_row(g, _units[g], shown, out_of)
+	if not _emptying.is_empty() and int(_shown[_emptying["good"]]) >= mini(int(shelf.get(_emptying["good"], 0)), MAX_UNITS):
+		_throw_box()
+	# The boxes on the trolley, a box a six (BOX) of a good: each stays where it stands, those
+	# over a gap come down into it.
+	var now := keep_order(_on_trolley, trolley_boxes()) if _held_good == "" else _on_trolley
+	if now.size() < _on_trolley.size():
+		var gone := 0
+		while gone < now.size() and str(now[gone]) == str(_on_trolley[gone]):
+			gone += 1
+		for i in range(gone, mini(now.size(), _boxes.size())):
+			hop_from(_boxes[i]["box"], local_at(_trolley_place(i + 1), TROLLEY_OUT + 0.04))
+	_on_trolley = now
+	for i in _boxes.size():
+		var e: Dictionary = _boxes[i]
+		var on := i < _on_trolley.size() and not (_held_good != "" and i == _held_i)
+		var b: Sprite3D = e["box"]
+		var ic: Sprite3D = e["icon"]
+		b.visible = on
+		ic.visible = on
+		e["good"] = str(_on_trolley[i]) if on else ""
+		if on:
+			jretex(ic, "goods_" + str(e["good"]), 0.11)
 			put(b, _trolley_place(i), TROLLEY_OUT + 0.04)
-			put(ic, _trolley_place(i) + Vector2(0, -14), TROLLEY_OUT + 0.07)
-			i += 1
-	for j in range(i, _boxes.size()):
-		(_boxes[j]["box"] as Sprite3D).visible = false
-		(_boxes[j]["icon"] as Sprite3D).visible = false
-		_boxes[j]["good"] = ""
+			ic.position = b.position + (local_at(_trolley_place(i) + Vector2(0, -14), TROLLEY_OUT + 0.07) - local_at(_trolley_place(i), TROLLEY_OUT + 0.04))
 	# The box in the hand, right under the pointer.
 	if not _held_box.is_empty():
 		var hb: Sprite3D = _held_box["box"]
@@ -166,6 +174,7 @@ func _press(id: String) -> void:
 		var ic := jsprite("goods_" + g, 0.11)
 		_held_box = {"good": g, "box": b, "icon": ic}
 		_held_good = g
+		_held_i = _on_trolley.rfind(g)
 		mark_target(slot_rect(g))
 		sfx("box_lift", -10.0)
 
@@ -187,24 +196,49 @@ func _release(_id: String) -> void:
 			sfx("clunk", -8.0)
 	else:
 		sfx("box_down", -10.0)
-	for k in ["box", "icon"]:
-		var n = _held_box.get(k, null)
-		if n != null and is_instance_valid(n):
-			(n as Node).queue_free()
+	if moved > 0:
+		# Held there open while the goods go up; then it is empty.
+		if not _emptying.is_empty():
+			_throw_box()
+		_emptying = _held_box
+		jretex(_emptying["box"], "box_open", BOX_M * 1.1)
+		_step_at = _t + 0.05
+	else:
+		if _held_i >= 0 and _held_i < _boxes.size():
+			hop(_boxes[_held_i]["box"])
+		_free_box(_held_box)
 	_held_box = {}
 	_held_good = ""
+	_held_i = -1
 	mark_target(Rect2())
+
+
+func _free_box(b: Dictionary) -> void:
+	for k in ["box", "icon"]:
+		var n = b.get(k, null)
+		if n != null and is_instance_valid(n):
+			(n as Node).queue_free()
+
+
+## The empty box down on the floor beside you.
+func _throw_box() -> void:
+	var at := (_emptying["box"] as Sprite3D).position
+	fly(JTEX + "box_open.png", BOX_M * 1.1, at, to_global(at + Vector3(0.25, -1.1, 0.5)), 0.4, 0.12)
+	_free_box(_emptying)
+	_emptying = {}
 
 
 func _closing() -> void:
 	if not _held_box.is_empty():
 		_release("")
+	if not _emptying.is_empty():
+		_throw_box()
 
 
 ## The others see the box leave the trolley and where it is carried (station3d coop_view:
 ## the box as what you carry).
 func _coop_vars() -> Array:
-	return ["_held_good"]
+	return ["_held_good", "_held_i", "_on_trolley"]
 
 
 func coop_view() -> Dictionary:

@@ -103,6 +103,11 @@ func set_down(s: Node3D, on_land := Callable()) -> void:
 	s.set_meta("hop", d)
 
 
+## Where the hand let the last thing go, if it was just now; else `rest`.
+func last_from(rest: Vector3) -> Vector3:
+	return _last_at if _now() - _last_t < FRESH else rest
+
+
 ## Where `s` is, its place being `to`.
 func settle(s: Node3D, to: Vector3) -> Vector3:
 	if s.has_meta("grip_turn") and not _in_hand(s):

@@ -24,6 +24,14 @@ const TROLLEY_M := 1.3
 const CARTON_M := 0.27
 const CARTONS := 6
 const TROLLEY_PLACES := 8
+## The price gun: cut out of the table's picture (tools/artgen/counter_parts.py), where it
+## lies, its handle off its middle; the bare table under it.
+const GUN_AT := Vector2(297, 231)
+const GUN_M := 0.22
+const GUN_GRIP := Vector3(0.05, 0.0, 0.07)
+const PATCH_AT := Vector2(296, 230)
+## A carton's way off the shelf, and off the table onto the trolley.
+const CARRY_SEC := 0.42
 ## Seconds of the price gun a carton (a clack for every thing in it).
 const PRICE_SEC := 0.75
 
@@ -46,6 +54,15 @@ var _pricing := false
 var _clack_t := 0.0
 ## The carton going onto the trolley: {s, icon, from, to, t}.
 var _away: Dictionary = {}
+var _landed := true
+var _opened_t := -9.0
+var _gun: Sprite3D
+var _gun_up := false
+var _jab_t := -9.0
+## The good on each place of the shelf ("" none), and of each box on the trolley: what is
+## there keeps its place while you work.
+var _places: Array = []
+var _on_trolley: Array = []
 
 
 func _build() -> void:
@@ -70,6 +87,12 @@ func _build() -> void:
 	_box_icon.visible = false
 	_meter = meter(5, 18)
 	_meter.visible = false
+	var bare := jsprite("table_patch", 0.26, true)
+	bare.set_meta("backdrop", true)
+	put(bare, PATCH_AT, 0.012)
+	_gun = jsprite("price_gun", GUN_M, true)
+	_gun.set_meta("backdrop", true)
+	put(_gun, GUN_AT, 0.016)
 
 
 ## The goods with cartons in the storeroom, what the rack will run out of first in front.
@@ -78,7 +101,7 @@ func carton_goods() -> Array:
 	if shop == null or building_key == "":
 		return out
 	for g in RULES.all_goods():
-		if shop.backroom(building_key, g) > 0 and str(_work.get("good", "")) != g:
+		if shop.backroom(building_key, g) > 0:
 			out.append(g)
 	var sh: Dictionary = shop.shelf(building_key)
 	var tr: Dictionary = shop.trolley(building_key)
@@ -102,35 +125,79 @@ func _trolley_place(i: int) -> Vector3:
 func _show() -> void:
 	if shop == null or building_key == "":
 		return
-	var goods := carton_goods()
+	_fill_places(carton_goods())
 	for i in _cartons.size():
 		var e: Dictionary = _cartons[i]
 		var b: Sprite3D = e["box"]
 		var ic: Sprite3D = e["icon"]
-		b.visible = i < goods.size()
-		ic.visible = b.visible
-		e["good"] = str(goods[i]) if b.visible else ""
-		if b.visible:
-			jretex(ic, "goods_" + str(goods[i]), 0.1)
-			b.position = _carton_place(i)
+		var good := str(_places[i])
+		var on := good != "" and good != str(_work.get("good", ""))
+		var here := _carton_place(i)
+		if on and (not b.visible or str(e["good"]) != good) and _t > 0.5:
+			# The next one pulled up from behind.
+			hop_from(b, here + Vector3(0, 0.02, -0.22))
+		b.visible = on
+		ic.visible = on
+		e["good"] = good if on else ""
+		if on:
+			jretex(ic, "goods_" + good, 0.1)
+			b.position = _grip.settle(b, here)
 			ic.position = b.position + Vector3(0, 0.08, 0.02)
-	var trolley: Dictionary = shop.trolley(building_key)
-	var k := 0
-	for g in RULES.all_goods():
-		for n in int(ceil(float(int(trolley.get(g, 0))) / float(RULES.BOX))):
-			if k >= _boxes.size():
-				break
-			var e2: Dictionary = _boxes[k]
-			(e2["box"] as Sprite3D).visible = true
-			(e2["icon"] as Sprite3D).visible = true
-			jretex(e2["icon"], "goods_" + g, 0.1)
+	_on_trolley = keep_order(_on_trolley, trolley_boxes())
+	for k in _boxes.size():
+		var e2: Dictionary = _boxes[k]
+		var on2 := k < _on_trolley.size() and not (not _away.is_empty() and k == int(_away["k"]))
+		(e2["box"] as Sprite3D).visible = on2
+		(e2["icon"] as Sprite3D).visible = on2
+		if on2:
+			jretex(e2["icon"], "goods_" + str(_on_trolley[k]), 0.1)
 			(e2["box"] as Sprite3D).position = _trolley_place(k)
+			(e2["box"] as Sprite3D).scale = gives(_t - float(e2.get("down", -9.0)))
 			(e2["icon"] as Sprite3D).position = _trolley_place(k) + Vector3(0, 0.08, 0.02)
-			k += 1
-	for j in range(k, _boxes.size()):
-		(_boxes[j]["box"] as Sprite3D).visible = false
-		(_boxes[j]["icon"] as Sprite3D).visible = false
+	_show_gun()
 	_show_work()
+
+
+## What stands on the shelf keeps its place; a free one takes the next good (a carton on the
+## table leaves its place empty till it is done).
+func _fill_places(goods: Array) -> void:
+	_places.resize(CARTONS)
+	for i in CARTONS:
+		if _places[i] == null or not goods.has(_places[i]):
+			_places[i] = ""
+	var next := goods.filter(func(g) -> bool: return not _places.has(g))
+	for i in CARTONS:
+		if str(_places[i]) == "" and not next.is_empty():
+			_places[i] = next.pop_front()
+
+
+## Whether the hand has the price gun now: the carton open under it.
+func _with_gun() -> bool:
+	return not _work.is_empty() and bool(_work["open"]) and (_pricing or (_held if _held != "" else _hover) == "box")
+
+
+## The price gun up in the hand while there is something to price, a jab at every clack.
+func _show_gun() -> void:
+	if not _open:
+		if _coop_mine or not _gun_up:
+			put(_gun, GUN_AT, 0.016)
+		return
+	var up := _with_gun()
+	# (In the hand it is over all there is on the table.)
+	_gun.no_depth_test = up
+	_gun.render_priority = 6 if up else 0
+	if up:
+		var jab := exp(-(_t - _jab_t) * 16.0) if _t >= _jab_t else 0.0
+		_grip.follow(_gun, held_at(0.2 - 0.07 * jab) - GUN_GRIP, local_at(GUN_AT, 0.02), 1.2)
+	else:
+		if _gun_up:
+			hop(_gun)
+		put(_gun, GUN_AT, 0.016)
+	_gun_up = up
+
+
+func hand_anchor() -> Vector3:
+	return _gun.position + GUN_GRIP if _gun_up else super.hand_anchor()
 
 
 func _show_work() -> void:
@@ -143,12 +210,11 @@ func _show_work() -> void:
 		var opened := bool(_work["open"])
 		jretex(_box, "box_open" if opened else "box_closed", BOX_M)
 		jretex(_box_icon, "goods_" + g, 0.12)
-		# Onto the table from the pallet, in steps.
-		var k := clampf((_t - float(_work["t"])) / 0.35, 0.0, 1.0)
-		k = floorf(k * 4.0) / 4.0
-		var to := local_at(BOX_AT)
-		var from: Vector3 = _work["from"]
-		_box.position = from.lerp(to, k) + Vector3(0, 0.12 * sin(k * PI), 0)
+		# Onto the table off the shelf; it gives as it lands, and as its flaps come up.
+		var since := _t - float(_work["t"])
+		var k := clampf(since / CARRY_SEC, 0.0, 1.0)
+		_box.position = arc(_work["from"], local_at(BOX_AT), k, 0.14)
+		_box.scale = gives(since - CARRY_SEC) * gives(_t - _opened_t)
 		_box.visible = true
 		_box_icon.visible = true
 		_box_icon.position = _box.position + (Vector3(0, BOX_M * 0.62, -0.03) if opened else Vector3(0, 0.1, 0.03))
@@ -159,14 +225,17 @@ func _show_work() -> void:
 	if not _away.is_empty():
 		var s: Sprite3D = _away["s"]
 		var ic: Sprite3D = _away["icon"]
-		var f := clampf((_t - float(_away["t"])) / 0.4, 0.0, 1.0)
-		f = floorf(f * 5.0) / 5.0
-		s.position = (_away["from"] as Vector3).lerp(_away["to"], f) + Vector3(0, 0.1 * sin(f * PI), 0)
+		var f := clampf((_t - float(_away["t"])) / CARRY_SEC, 0.0, 1.0)
+		s.position = arc(_away["from"], _away["to"], f, 0.16)
 		ic.position = s.position + Vector3(0, 0.08, 0.02)
 		if f >= 1.0:
 			s.queue_free()
 			ic.queue_free()
+			if int(_away["k"]) < _boxes.size():
+				_boxes[int(_away["k"])]["down"] = _t
 			_away = {}
+			if _open:
+				sfx("box_down", -8.0)
 
 
 # ── what can be done ─────────────────────────────────────────────────────────
@@ -178,7 +247,7 @@ func _spots() -> Array:
 			if (e["box"] as Sprite3D).visible and str(e["good"]) != "":
 				var g := str(e["good"])
 				out.append({"id": "carton:" + g, "node": e["box"], "verb": "Take a carton of %s" % str(RULES.goods().get(g, {}).get("label", g)).to_lower(), "carry": {"copy": e["box"], "hide": e["box"], "to": Rect2(BOX_AT - Vector2(120, 86), Vector2(240, 180))}})
-	elif _box.visible and clampf((_t - float(_work["t"])) / 0.35, 0.0, 1.0) >= 1.0:
+	elif _box.visible and _t - float(_work["t"]) >= CARRY_SEC:
 		out.append({"id": "box", "node": _box, "verb": "Price the goods" if bool(_work["open"]) else "Cut the tape"})
 	return out
 
@@ -191,12 +260,14 @@ func _press(id: String) -> void:
 			if str(e["good"]) == g:
 				from = (e["box"] as Sprite3D).position
 		_work = {"good": g, "open": BIZ.has_gear(building_key, "pallet"), "cut": 0.0, "priced": 0.0, "from": from, "t": _t}
+		_landed = false
 		sfx("box_lift", -8.0)
 		return
 	if id == "box" and not _work.is_empty():
 		if bool(_work["open"]):
 			_pricing = true
 			_clack_t = 0.0
+			pop("%d" % RULES.price(str(_work["good"])), BOX_AT + Vector2(0, -60), RETRO_UI.C_BONE)
 		else:
 			_cut_from = _mouse_free.x
 
@@ -210,11 +281,14 @@ func _drag(at: Vector2) -> void:
 	if crossed > float(_work["cut"]):
 		if int(crossed * 6.0) != int(float(_work["cut"]) * 6.0):
 			sfx("tape_rip", -12.0, 0.9 + 0.2 * crossed)
+			burst("paper", Vector2(at.x, BOX_AT.y), 0.2)
 		_work["cut"] = minf(crossed, 1.0)
 	if float(_work["cut"]) >= 0.85:
 		_work["open"] = true
 		_work["cut"] = 1.0
 		_cut_from = -1.0
+		_opened_t = _t
+		burst("dust", BOX_AT, 0.18, Vector3.ZERO, 1.5)
 		sfx("box_open", -8.0)
 
 
@@ -224,13 +298,18 @@ func _release(_id: String) -> void:
 
 
 func _tick(delta: float) -> void:
+	if not _landed and not _work.is_empty() and _t - float(_work["t"]) >= CARRY_SEC:
+		_landed = true
+		burst("dust", BOX_AT, 0.02, Vector3.ZERO, 1.5)
+		sfx("box_down", -10.0)
 	if not _pricing or _work.is_empty() or not bool(_work["open"]):
 		return
 	_clack_t -= delta
 	if _clack_t <= 0.0:
 		_clack_t = PRICE_SEC / float(RULES.BOX)
 		sfx("price_gun", -10.0, 0.95 + randf() * 0.1)
-		pop("%d" % RULES.price(str(_work["good"])), BOX_AT + Vector2(randf_range(-30, 30), -60), RETRO_UI.C_BONE)
+		_jab_t = _t
+		burst("paper", BOX_AT, 0.2)
 	_work["priced"] = minf(1.0, float(_work["priced"]) + delta / PRICE_SEC)
 	if float(_work["priced"]) >= 1.0:
 		_done()
@@ -245,12 +324,9 @@ func _done() -> void:
 		last_good = g
 		var s := jsprite("box_closed", CARTON_M)
 		var ic := jsprite("goods_" + g, 0.1)
-		var count := 0
-		for e in _boxes:
-			if (e["box"] as Sprite3D).visible:
-				count += 1
-		_away = {"s": s, "icon": ic, "from": _box.position, "to": _trolley_place(mini(count, TROLLEY_PLACES - 1)), "t": _t}
-		sfx("box_down", -8.0)
+		_on_trolley = keep_order(_on_trolley, trolley_boxes())
+		var at := mini(maxi(0, _on_trolley.size() - 1), TROLLEY_PLACES - 1)
+		_away = {"s": s, "icon": ic, "from": _box.position, "to": _trolley_place(at), "t": _t, "k": at}
 	_work = {}
 
 
@@ -263,7 +339,17 @@ func _closing() -> void:
 ## tape cut, the goods priced (station3d coop_view). Whoever steps up after them goes on
 ## with the same carton.
 func _coop_vars() -> Array:
-	return ["_work"]
+	return ["_work", "_places", "_on_trolley", "_gun_up"]
+
+
+func _coop_sprites() -> Array:
+	return ["_gun"] if _gun_up else []
+
+
+## Whoever steps up: what runs out first is in front again.
+func _opened() -> void:
+	super._opened()
+	_places = []
 
 
 func coop_take_view(v: Dictionary) -> void:
@@ -308,10 +394,13 @@ func bar_counts() -> Array:
 	return [{"icon": pic(JTEX + "box_closed.png"), "n": "%d" % cartons}, {"icon": pic(JTEX + "trolley.png"), "n": "%d" % boxes}]
 
 
-## The knife across a carton's tape, the bare glove for the rest.
+## The knife across a carton's tape, the price gun over an open one, the bare glove for the
+## rest.
 func hand_tool() -> String:
+	if _with_gun():
+		return "fist"
 	var id := _held if _held != "" else _hover
-	return "knife" if id == "box" else "open"
+	return "knife" if id == "box" and not _work.is_empty() else "open"
 
 # ── debug (tools/jednota_check.gd, tools/jednota_shots.gd) ───────────────────
 

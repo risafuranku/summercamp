@@ -72,6 +72,42 @@ func jretex(s: Sprite3D, n: String, metres: float) -> void:
 
 # ── the queue ────────────────────────────────────────────────────────────────
 
+## Where the one served stands (global): the first place of the counter's queue.
+func _stands_at(place: Vector3) -> Vector3:
+	var room := get_parent() as Node3D
+	return room.to_global(place + Vector3(0, 1.75, 0)) if room != null else Vector3.INF
+
+
+## Boxes in the order they were put down: `was` (a good a box) with those gone from `want`
+## (good -> boxes) taken out, the last of a good first, and the new ones at the end. What lay
+## there stays where it was.
+static func keep_order(was: Array, want: Dictionary) -> Array:
+	var out := was.duplicate()
+	var have := {}
+	for g in out:
+		have[g] = int(have.get(g, 0)) + 1
+	for i in range(out.size() - 1, -1, -1):
+		var g := str(out[i])
+		if int(have[g]) > int(want.get(g, 0)):
+			have[g] = int(have[g]) - 1
+			out.remove_at(i)
+	for g in want:
+		for k in int(want[g]) - int(have.get(g, 0)):
+			out.append(str(g))
+	return out
+
+
+## The boxes on the trolley by good, a box a six.
+func trolley_boxes() -> Dictionary:
+	var out := {}
+	var on: Dictionary = shop.trolley(building_key)
+	for g in RULES.all_goods():
+		var n := int(ceil(float(int(on.get(g, 0))) / float(RULES.BOX)))
+		if n > 0:
+			out[g] = n
+	return out
+
+
 func tickets() -> Array:
 	return shop.tickets(building_key) if shop != null and building_key != "" else []
 

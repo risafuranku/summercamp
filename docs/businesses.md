@@ -200,7 +200,26 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   (`KNIFE_TURN`), clear of the head it cuts. The sink's water is one picture
   (`pub/sink_water.png`, `tools/artgen/sink_water.py`) over the rim's top: under 0.016 it is
   inside the rim and is not seen.
-- **The bistro's stations** (23. 12. 2026, `bistro/bistro_station.gd` helpers):
+- **The Jednota, the bowling alley, the pub's games** (23. 12. 2026):
+  - *the hand on a moving part*: `hand_anchor()` (this station's space) while the part is held or
+    under the pointer: the crank and the lever in the cellar, the buffet's tap, the LUCKY 7's
+    knob, the end of the salami. With the pointer the hand lets go of a lever halfway down.
+  - *the arm in the way of what you watch* (the scale by the cutting board): `hand_left()`, the
+    picture turned over and the arm up from the left.
+  - *the price gun, a held box*: a thing the station draws all the while goes with the tool
+    "fist"; in the hand it is drawn over the table (`no_depth_test`).
+  - *a heavy thing* goes by `arc(a, b, k, height)` (slow off, slow down) and `gives(t)` as it
+    lands; `hop_from(sprite, from, bits)` when it comes from somewhere else than the hand (the
+    pack of cards, the open box).
+  - *boxes keep their places* on the trolley and the packing table (`jednota_station.keep_order`):
+    taking one does not shuffle the rest.
+  - *the look*: the head does not start to turn while the pointer is over something to work
+    with (`station3d._tick_look`): the pit fills the picture from side to side.
+  - *the cards*: you sit at the second table's right-hand chair, who you play across from you
+    (`service_life.CARDS_SEAT`; `call_to_cards(id)` brings them over); whoever has your chair
+    stands by (`clear_of`, for a station another warden works too: `worked`). A guest's seat is
+    picked by who they are and which visit, so it is the same on every machine.
+- **The bistro's stations** (23. 12. 2026, the helpers are station3d's now):
   - *things that lie in a row* (the rack, the clean plates, the peeled potatoes, the tray):
     `rest_at(sprite, px, lift)` once in `_build`, then `show_row(id, row, n)`; the new ones land.
   - *a thing turned over*: `turning(thing, side)` (0..1) into `roll(sprite, k, height)`; the

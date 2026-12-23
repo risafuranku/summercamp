@@ -30,8 +30,8 @@ const REEL_H := 22
 const CELL := 14
 ## Rows the drum turns a step while it spins (twelve steps a second; not a multiple of
 ## CELL, or the symbols seem to stand still).
-const SPIN_PX := 9
-const STEPS := 12.0
+const SPIN_PX := 4
+const STEPS := 27.0
 ## The picture widened on its right for the lever (camp/pub_slot.png ends at the cabinet).
 const FACE_W := 82
 const LEVER_X := 75
@@ -129,7 +129,7 @@ func _rgba(path: String) -> Image:
 	return img
 
 
-## The reels as the spin has them (stepping twelve a second; the last game's symbols when
+## The reels as the spin has them (rolling row by row; the last game's symbols when
 ## nothing spins) and the lever down while pulled, drawn into the machine.
 func _show() -> void:
 	if taproom == null or building_key == "":
@@ -156,14 +156,14 @@ func _show() -> void:
 			# Rolling down onto where it stops: so many steps still to go, SPIN_PX a step.
 			var left := ceili((stop_at - _spin_t) * STEPS)
 			top += left * SPIN_PX
-			fast = left > 2
+			fast = left > 5
 		elif _spin_t < stop_at + 1.0 / STEPS:
 			# A row or two past it, and back (the drum's catch).
 			top -= 2
 		rows.append(posmod(top, drum))
 		blur.append(fast)
-	# The lever down while pulled, in three steps (moved down its slot; never turned).
-	var down := roundi(floorf(clampf(_pull, 0.0, 1.0) * 3.0) / 3.0 * float(LEVER_DROP))
+	# The lever down while pulled, a pixel at a time (moved down its slot; never turned).
+	var down := roundi(clampf(_pull, 0.0, 1.0) * float(LEVER_DROP))
 	_paint_face(rows, blur, down)
 
 
@@ -235,6 +235,15 @@ func _spots() -> Array:
 	if spinning:
 		return [{"id": "lever", "rect": LEVER, "verb": "The reels are going"}]
 	return [{"id": "lever", "rect": LEVER, "verb": "Hold the lever and pull it down: a coin's game"}]
+
+
+## The hand on the lever's knob (the cabinet stands 74 px wide round x 0, its foot 0.815 m
+## under this surface, a pixel a centimetre: pub_layout "SlotMachine").
+func hand_anchor() -> Vector3:
+	if _lever_img == null or not (_held == "lever" or _hover == "lever"):
+		return super.hand_anchor()
+	var row := LEVER_FOOT - _lever_img.get_height() + roundi(clampf(_pull, 0.0, 1.0) * LEVER_DROP) + 4
+	return Vector3((float(LEVER_X) + _lever_img.get_width() * 0.5) * 0.01 - 0.37, 1.41 - row * 0.01 - surf_at.y, 0.02)
 
 
 func hand_tool() -> String:

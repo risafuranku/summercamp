@@ -29,8 +29,20 @@ const JAR_AT := Vector2(176, 232)
 const CRISPS_AT := Vector2(258, 290)
 const WAFER_AT := Vector2(352, 300)
 const TAPS := {"kofola": Vector2(440, 116), "beer": Vector2(510, 116)}
-## Under a tap, where the glass stands while it fills.
-const UNDER_TAP := Vector2(0, 74)
+const TAP_M := {"kofola": 0.36, "beer": 0.46}
+## The taps in their pictures' own pixels (x from the middle, y up from the foot): where the
+## glass stands under the spout, the spout's mouth, what the hand is on; the beer's handle is
+## a picture of its own (tools/artgen/counter_parts.py) turning on its foot.
+const TAP_H := {"kofola": 84.0, "beer": 90.0}
+const GLASS_FOOT := {"kofola": Vector2(-7, 5), "beer": Vector2(-3, 9)}
+const SPOUT := {"kofola": Vector2(-7, 41), "beer": Vector2(-3, 51)}
+const LEVER_ON := {"kofola": Vector2(0, 58), "beer": Vector2(4, 82)}
+const HANDLE_PX := 40.0
+const HANDLE_FOOT := Vector2(-1.5, 71)
+const HANDLE_DOWN := 0.5
+## The drink's picture from its foot up, rows: all of it, the drink alone, its head.
+const DRINK_ROWS := {"beer": Vector3(40, 27, 13), "kofola": Vector3(36, 31, 0)}
+const GLASS_ROWS := 38.0
 ## The thing's sprite on the tray and on the bench, its size (metres).
 const ITEM_TEX := {"beer": "beer", "kofola": "kofola", "hotdog": "hotdog", "pickled": "pickled", "crisps": "crisps", "tatranka": "wafer"}
 const ITEM_M := {"beer": 0.17, "kofola": 0.15, "hotdog": 0.2, "pickled": 0.16, "crisps": 0.16, "tatranka": 0.15}
@@ -47,6 +59,14 @@ var _tray: Array = []           # [{item, q, s: Sprite3D}]
 var _pick := ""
 var _pour: Dictionary = {}      # {item, fill, s: Sprite3D (the glass)} while a tap is held
 var _meter: Sprite3D
+var _handle: Sprite3D
+var _stream: Sprite3D
+var _drink: Sprite3D
+var _head: Sprite3D
+## The tap pulled: how far (0..1), and when it was last looked at.
+var _lever := 0.0
+var _lever_at := 0.0
+var _spill_t := 0.0
 var _icons: Dictionary = {}
 var _stock_sprites: Array = []
 
@@ -76,8 +96,18 @@ func _build() -> void:
 		_stand("crisps", CRISPS_AT + Vector2(-34 + k * 34, -8 + k * 10), 0.17, false)
 		var w := _stand("wafer", WAFER_AT + Vector2(0, -14 + k * 14), 0.15, true)
 		w.position.y += 0.006 * k
-	_stand("tap_kofola", TAPS["kofola"], 0.34, false)
-	_stand("tap_beer", TAPS["beer"], 0.4, false)
+	_stand("tap_kofola", TAPS["kofola"], TAP_M["kofola"], false)
+	_stand("tap_beer_body", TAPS["beer"], TAP_M["beer"], false)
+	_handle = sprite(BTEX + "tap_beer_handle.png", HANDLE_PX * _tap_px("beer"), false)
+	_handle.position = _on_tap("beer", HANDLE_FOOT, 0.004)
+	_stream = sprite("res://assets/textury/pub/stream_beer.png", 50.0 * _tap_px("beer"), false)
+	_stream.region_enabled = true
+	_drink = sprite(BTEX + "beer.png", ITEM_M["beer"], false)
+	_drink.region_enabled = true
+	_head = sprite(BTEX + "beer.png", ITEM_M["beer"], false)
+	_head.region_enabled = true
+	for s: Sprite3D in [_stream, _drink, _head]:
+		s.visible = false
 	_meter = meter(5, 18)
 	_meter.visible = false
 
@@ -185,8 +215,19 @@ func _tray_thing(item: String) -> Sprite3D:
 	return s
 
 
+## A pixel of a tap's picture (metres), and a place on it (its own pixels), `out` toward you.
+func _tap_px(item: String) -> float:
+	return float(TAP_M[item]) / float(TAP_H[item])
+
+
+func _on_tap(item: String, at: Vector2, out: float) -> Vector3:
+	var px := _tap_px(item)
+	return local_at(TAPS[item], 0.002) + Vector3(at.x * px, at.y * px, out)
+
+
+## The empty glass, as big as the drink's picture.
 func _glass(item: String) -> Sprite3D:
-	var g := sprite(BTEX + ("glass_beer.png" if item == "beer" else "glass_tall.png"), 0.16 if item == "beer" else 0.14, false)
+	var g := sprite(BTEX + "glass_tall.png", GLASS_ROWS * float(ITEM_M[item]) / float((DRINK_ROWS[item] as Vector3).x), false)
 	if g.texture != null:
 		g.offset = Vector2(0, float(g.texture.get_height()) * 0.5)
 	return g
@@ -211,7 +252,9 @@ func coop_take_view(v: Dictionary) -> void:
 	while _tray.size() > same:
 		((_tray.pop_back() as Dictionary)["s"] as Node).queue_free()
 	for i in range(_tray.size(), want.size()):
-		_tray.append({"item": str(want[i][0]), "q": float(want[i][1]), "s": _tray_thing(str(want[i][0]))})
+		var it := str(want[i][0])
+		_tray.append({"item": it, "q": float(want[i][1]), "s": _tray_thing(it)})
+		hop_from(_tray[i]["s"], _on_tap(it, GLASS_FOOT[it], 0.02) if TAPS.has(it) else local_at(_src_of(it), 0.08))
 	var p: Array = v.get("pour", [])
 	if p.is_empty() and not _pour.is_empty():
 		(_pour["s"] as Node).queue_free()
@@ -229,15 +272,58 @@ func _show() -> void:
 	for i in _tray.size():
 		var e: Dictionary = _tray[i]
 		put(e["s"], TRAY_SLOTS[i % TRAY_SLOTS.size()], 0.03)
-	if not _pour.is_empty():
-		var tap: Vector2 = TAPS[str(_pour["item"])]
-		put(_pour["s"], tap + UNDER_TAP, 0.004)
-		_meter.visible = true
-		_meter.position = local_at(tap + UNDER_TAP + Vector2(26, 0), 0.06)
-		var f := float(_pour["fill"])
-		set_meter(_meter, minf(f, 1.0), Vector2(POUR_LINE - 0.06, POUR_LINE + 0.06), RETRO_UI.C_RED if f > 1.0 else RETRO_UI.C_AMBER)
-	else:
-		_meter.visible = false
+	_show_pour()
+
+
+## A part of the drink's picture: `rows` of it from row `from` down (of `all`), standing on
+## `at`.
+func _part(s: Sprite3D, item: String, from: float, rows: float, all: float, at: Vector3) -> void:
+	s.visible = rows >= 1.0 and s.texture != null
+	if not s.visible:
+		return
+	retex(s, BTEX + str(ITEM_TEX[item]) + ".png", ITEM_M[item])
+	var k := float(s.texture.get_height()) / all
+	s.region_rect = Rect2(0, roundf(from * k), s.texture.get_width(), roundf(rows * k))
+	s.offset = Vector2(0, roundf(rows * k) * 0.5)
+	s.position = at
+
+
+## The glass under the spout, the drink coming up in it and its head on top, the stream down
+## to it; the handle over while it runs.
+func _show_pour() -> void:
+	var on := not _pour.is_empty()
+	var it := str(_pour.get("item", "beer"))
+	_lever = move_toward(_lever, 1.0 if on else 0.0, (_t - _lever_at) / 0.1)
+	_lever_at = _t
+	_handle.rotation.x = HANDLE_DOWN * (_lever if it == "beer" else 0.0)
+	_meter.visible = on
+	_stream.visible = on
+	if not on:
+		_drink.visible = false
+		_head.visible = false
+		return
+	var foot := _on_tap(it, GLASS_FOOT[it], 0.02)
+	(_pour["s"] as Sprite3D).position = foot
+	_meter.position = foot + Vector3(-0.08, 0.09, 0.0)
+	var f := float(_pour["fill"])
+	set_meter(_meter, minf(f, 1.0), Vector2(POUR_LINE - 0.06, POUR_LINE + 0.06), RETRO_UI.C_RED if f > 1.0 else RETRO_UI.C_AMBER)
+	var rows: Vector3 = DRINK_ROWS[it]
+	var px := float(ITEM_M[it]) / rows.x
+	var k := minf(1.0, f / (POUR_LINE + 0.04))
+	var up := roundf(rows.y * k)
+	_part(_drink, it, rows.x - up, up, rows.x, foot + Vector3(0, 0, 0.004))
+	_part(_head, it, 0.0, roundf(rows.z * minf(1.0, k * 1.5)), rows.x, foot + Vector3(0, up * px, 0.008))
+	# The stream from the spout's mouth to the drink.
+	var mouth := _on_tap(it, SPOUT[it], 0.018)
+	var long := maxf(0.0, mouth.y - foot.y - up * px)
+	_stream.visible = long > _stream.pixel_size
+	if _stream.visible:
+		_stream.modulate = Color.WHITE if it == "beer" else Color(0.34, 0.17, 0.12)
+		var high := float(_stream.texture.get_height())
+		var n := clampf(roundf(long / _stream.pixel_size), 1.0, high)
+		_stream.region_rect = Rect2(0, high - n - floorf(fposmod(_t * 60.0, maxf(1.0, high - n + 1.0))), _stream.texture.get_width(), n)
+		_stream.offset = Vector2(0, n * 0.5)
+		_stream.position = Vector3(mouth.x, mouth.y - long, mouth.z)
 
 
 func _tick(delta: float) -> void:
@@ -245,6 +331,11 @@ func _tick(delta: float) -> void:
 		return
 	_pour["fill"] = float(_pour["fill"]) + delta / float(POUR_SEC.get(str(_pour["item"]), 1.5))
 	# Past the brim the foam runs down; let go of it at last.
+	if float(_pour["fill"]) > 1.0 and _t - _spill_t > 0.09:
+		_spill_t = _t
+		var it := str(_pour["item"])
+		var brim := _on_tap(it, GLASS_FOOT[it], 0.03) + Vector3(0, float(ITEM_M[it]), 0)
+		burst("foam" if it == "beer" else "kofola", design_of(brim), brim.y, Vector3.ZERO, 0.7)
 	if float(_pour["fill"]) > 1.25:
 		_finish_pour()
 
@@ -281,7 +372,7 @@ func _item_carry(item: String) -> Dictionary:
 
 func _press(id: String) -> void:
 	if id.begins_with("add:"):
-		_add(id.substr(4), 1.0, _src_of(id.substr(4)))
+		_add(id.substr(4), 1.0)
 		return
 	if id.begins_with("tap:"):
 		var it := id.substr(4)
@@ -293,6 +384,12 @@ func _press(id: String) -> void:
 		var i := int(id.substr(4))
 		if i < _tray.size():
 			var e: Dictionary = _tray[i]
+			# Back where it came from (a poured one is tipped out).
+			var it2 := str(e["item"])
+			if not TAPS.has(it2):
+				fly(BTEX + str(ITEM_TEX.get(it2, it2)) + ".png", float(ITEM_M.get(it2, 0.16)), (e["s"] as Sprite3D).position, to_global(local_at(_src_of(it2), 0.05)), 0.28, 0.1)
+			else:
+				burst("beer" if it2 == "beer" else "kofola", TRAY_SLOTS[i % TRAY_SLOTS.size()], 0.1, Vector3(0, 0, 0.4))
 			(e["s"] as Node).queue_free()
 			_tray.remove_at(i)
 			sfx("glass_down", -14.0, 0.8)
@@ -313,7 +410,7 @@ func _finish_pour() -> void:
 	if f < 0.2:
 		return
 	var q := clampf(1.0 - absf(f - POUR_LINE) * 3.5, 0.0, 1.0)
-	_add(it, q, TAPS[it] + UNDER_TAP)
+	_add(it, q, _on_tap(it, GLASS_FOOT[it], 0.02))
 
 
 func _src_of(item: String) -> Vector2:
@@ -329,13 +426,14 @@ func _src_of(item: String) -> Vector2:
 	return TRAY_AT
 
 
-## A thing onto the tray (`q`: how well it was poured; `_from`: where it came from).
-func _add(item: String, q: float, _from: Vector2) -> void:
+## A thing onto the tray (`q`: how well it was poured; `from`: out of there, this node's
+## space; Vector3.INF: out of the hand).
+func _add(item: String, q: float, from := Vector3.INF) -> void:
 	if _tray.size() >= TRAY_MAX:
 		return
 	var s := _tray_thing(item)
 	_tray.append({"item": item, "q": q, "s": s})
-	hop(s)
+	hop_from(s, from)
 	put(s, TRAY_SLOTS[(_tray.size() - 1) % TRAY_SLOTS.size()], 0.03)
 	match item:
 		"crisps":
@@ -454,10 +552,23 @@ func _key(e: InputEventKey) -> void:
 		serve_now()
 
 
+## The finger on the lever, the hand beside the tap: the glass filling stays in sight.
+func hand_anchor() -> Vector3:
+	var id := _held if _held != "" else _hover
+	if not id.begins_with("tap:"):
+		return super.hand_anchor()
+	var it := id.substr(4)
+	var on := _on_tap(it, LEVER_ON[it], 0.01)
+	if it == "beer":
+		var foot := _handle.position
+		on = foot + (on - foot).rotated(Vector3.RIGHT, _handle.rotation.x)
+	return on
+
+
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
 	if id.begins_with("tap:"):
-		return "tap"
+		return "press"
 	if id.begins_with("add:"):
 		return "tongs_bare" if id == "add:hotdog" or id == "add:pickled" else "open"
 	return "open"

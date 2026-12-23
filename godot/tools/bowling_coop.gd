@@ -96,8 +96,8 @@ func _run_step(step: Array) -> void:
 						CoreRoot.actions.biz_buy_menu(key, str(item))
 				"tray":
 					var buf = _st("bufet")
-					buf._add("crisps", 1.0, Vector2.ZERO)
-					buf._add("beer", 0.9, Vector2.ZERO)
+					buf._add("crisps", 1.0)
+					buf._add("beer", 0.9)
 				"pour":
 					_st("bufet").debug_pour("beer", 0.0)
 				"pin":

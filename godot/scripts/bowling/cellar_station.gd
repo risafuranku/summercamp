@@ -66,6 +66,9 @@ var _crank_rot := 0.0
 var _jam_kind := ""
 var _press_at := Vector2(-1, -1)
 var _lever_t := -9.0
+## Where the jammed thing is drawn (design px): it gives with a jerk, not in one step.
+var _jam_px := Vector2(-1, -1)
+var _shown_t := 0.0
 var _icons: Dictionary = {}
 ## The crank's arm, its boss to its handle, as drawn (radians, design px: y down).
 var _crank_arm := 0.0
@@ -322,15 +325,39 @@ func _show() -> void:
 		var out := _contact() + Vector2(14, -18) * (float(_tugs) / float(maxi(1, int(TUGS.get(_jam_kind, 3)))))
 		if _held == "jam" and _mouse_free.x >= 0.0 and _press_at.x >= 0.0:
 			out += (_mouse_free - _press_at).limit_length(22.0) * 0.6
-		put(_jam, out, 0.08)
+		_jam_px = out if _jam_px.x < 0.0 else _jam_px.lerp(out, 1.0 - exp(-20.0 * (_t - _shown_t)))
+		put(_jam, _jam_px, 0.08)
 		_jam.rotation.z = sin(_t * 31.0) * 0.04 if _held == "jam" else 0.0
+	else:
+		_jam_px = Vector2(-1, -1)
+	_shown_t = _t
 	# The motor hums, shakes while it strains against a jam.
 	var shake := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * (2.4 if jam != "" else (0.6 if running else 0.0))
 	put(_motor, MOTOR_AT + shake, 0.05)
 	# The lever: up, pulled down when it was just pulled.
 	var lk := clampf((_t - _lever_t) / 0.18, 0.0, 1.0)
 	var back := clampf((_t - _lever_t - 0.9) / 0.4, 0.0, 1.0)
-	_lever.rotation.z = -1.1 * lk * (1.0 - back)
+	_lever.rotation.z = -1.1 * smoothstep(0.0, 1.0, lk) * (1.0 - smoothstep(0.0, 1.0, back))
+
+
+## A place on a sprite turned about its own boss (`from`, `at`: shares of its picture).
+static func _on_part(s: Sprite3D, from: Vector2, at: Vector2) -> Vector3:
+	if s.texture == null:
+		return s.position
+	var v := (at - from) * s.texture.get_size() * s.pixel_size
+	return s.position + Vector3(v.x, -v.y, 0).rotated(Vector3(0, 0, 1), s.rotation.z)
+
+
+## The hand on the crank's handle, on the lever's knob, on the free end of what is caught.
+func hand_anchor() -> Vector3:
+	var id := _held if _held != "" else _hover
+	if id == "crank":
+		return _on_part(_crank, CRANK_PIVOT, CRANK_HANDLE)
+	if id == "lever" or _t - _lever_t < 0.6:
+		return _on_part(_lever, LEVER_FOOT, Vector2(0.5, 0.08))
+	if _held == "jam" and _jam.visible:
+		return _jam.position + Vector3(0.1, -0.05, 0.0)
+	return super.hand_anchor()
 
 
 func _process(delta: float) -> void:
@@ -391,6 +418,7 @@ func _drag(at: Vector2) -> void:
 	_crank.rotation.z = -(a - _crank_arm)
 	_crank_rot = _crank.rotation.z - _spin
 	if int(_turned / (PI * 0.5)) > before:
+		burst("rust", _contact(), 0.1, Vector3.ZERO, 0.4)
 		sfx("crank", -12.0, randf_range(0.9, 1.15))
 	if _turned >= TURNS * TAU:
 		_step = "lever"
@@ -405,6 +433,9 @@ func _release(id: String) -> void:
 		return
 	_tugs += 1
 	var wet := _jam_kind in WET
+	burst("rust", _contact(), 0.12)
+	if wet:
+		burst("drip", _contact(), 0.12, Vector3.ZERO, 1.5)
 	sfx("tug_wet" if wet else "tug_hard", -8.0, randf_range(0.9, 1.1))
 	if _tugs >= int(TUGS.get(_jam_kind, 3)):
 		# Out: down onto the floor in front of the machine.
@@ -460,9 +491,7 @@ func bar_counts() -> Array:
 
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
-	if id == "lever":
-		return "press"
-	return "open"
+	return "fist" if id == "lever" or _t - _lever_t < 0.6 else "open"
 
 
 ## Where the "guest" of the ticket is: the machine itself.

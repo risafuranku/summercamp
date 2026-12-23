@@ -43,7 +43,7 @@ const WINDOWS := [
 ## The guests' tables (room coordinates, on the floor): the regulars' first.
 const TABLES := [Vector3(-1.6, 0.05, -1.0), Vector3(-1.6, 0.05, 0.9)]
 ## The ashtray on the second table, where the cards (the station "cards") are played.
-const ASHTRAY_CARDS := Vector3(0.3, 0.74, -0.28)
+const ASHTRAY_CARDS := Vector3(-0.3, 0.74, 0.27)
 
 ## The stations: id -> {room, at (click box centre), size, stand (where the warden stands
 ## at it), pose (their picture there), mark (where its status hangs), label, tab_label
@@ -74,7 +74,7 @@ const STATIONS := {
 	# The fun (pub_fun.gd): clicked in the room, not on the frame's bar ("tab": false).
 	"slot": {"room": "bar", "gear": "slot", "at": Vector3(-2.35, 0.8, -1.9), "size": Vector3(0.7, 1.55, 0.5), "stand": Vector3(-2.35, 0.05, -1.2), "pose": "stand", "mark": Vector3(-2.35, 1.85, -1.85), "label": "the LUCKY 7", "tab_label": "LUCKY 7", "tab": false},
 	"darts": {"room": "bar", "gear": "darts", "at": Vector3(-2.82, 1.70, -1.0), "size": Vector3(0.15, 0.55, 0.55), "stand": Vector3(-0.6, 0.05, -1.0), "pose": "stand", "mark": Vector3(-2.75, 2.08, -1.0), "label": "the darts", "tab_label": "DARTS", "tab": false},
-	"cards": {"room": "bar", "gear": "cards", "at": Vector3(-1.6, 0.8, 0.9), "size": Vector3(0.9, 0.2, 0.7), "stand": Vector3(-1.6, 0.05, 1.6), "pose": "stand", "mark": Vector3(-1.6, 1.3, 0.9), "label": "the cards", "tab_label": "CARDS", "tab": false},
+	"cards": {"room": "bar", "gear": "cards", "at": Vector3(-1.6, 0.8, 0.9), "size": Vector3(0.9, 0.2, 0.7), "stand": Vector3(-1.15, 0.05, 0.9), "pose": "sit", "mark": Vector3(-1.6, 1.3, 0.9), "label": "the cards", "tab_label": "CARDS", "tab": false},
 }
 ## Where each station is worked (scripts/business/station3d.gd): its centre, size in
 ## metres, which way the worker faces it (yaw), flat (a top) or a wall; how far back and
@@ -92,9 +92,11 @@ const SURFACES := {
 	"keg": {"at": Vector3(-1.0, 0.15, -1.75), "size": Vector2(1.6, 0.9), "yaw": 0.0, "flat": true, "cam_back": 0.85, "cam_up": 0.68, "cam_aim": 0.25, "cam_side": 0.32},
 	# The LUCKY 7's face (a wall: the cabinet stands against the back wall), the wall round
 	# the dartboard seen from the line, the second table's top.
-	"slot": {"at": Vector3(-2.35, 0.865, -1.93), "size": Vector2(0.96, 0.54), "yaw": 0.0, "flat": false, "cam_back": 0.8},
+	"slot": {"at": Vector3(-2.35, 0.865, -1.93), "size": Vector2(0.96, 0.54), "yaw": 0.0, "flat": false, "cam_back": 0.72},
 	"darts": {"at": Vector3(-2.86, 1.70, -1.0), "size": Vector2(0.853, 0.48), "yaw": 90.0, "flat": false, "cam_back": 1.0},
-	"cards": {"at": Vector3(-1.6, 0.792, 0.9), "size": Vector2(0.8, 0.45), "yaw": 0.0, "flat": true, "cam_back": 0.55, "cam_up": 0.45, "cam_aim": 0.0},
+	# From the right-hand chair across to the left one, where who you play sits
+	# (service_life.CARDS_SEAT); whoever sat in yours stands by and watches.
+	"cards": {"at": Vector3(-1.6, 0.792, 0.9), "size": Vector2(0.8, 0.45), "yaw": 90.0, "flat": true, "cam_back": 0.6, "cam_up": 0.5, "cam_aim": 0.1},
 }
 
 

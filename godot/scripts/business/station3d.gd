@@ -709,6 +709,88 @@ func hop(s: Node3D, bits := "") -> void:
 			_burst_at(bits, s.position, Vector3.ZERO, 1.0))
 
 
+## The same out of a place of its own (the glass from under the tap; this node's space).
+func hop_from(s: Node3D, from: Vector3, bits := "") -> void:
+	hop(s, bits)
+	if s != null and from != Vector3.INF:
+		(s.get_meta("hop") as Dictionary)["from"] = from
+
+
+## A heavy thing on its way `k` of the way from `a` to `b` (a carton off the shelf): it starts
+## slowly, goes over an arc `height` high and slows down before it is set down.
+static func arc(a: Vector3, b: Vector3, k: float, height: float) -> Vector3:
+	var e := k * k * (3.0 - 2.0 * k)
+	return a.lerp(b, e) + Vector3(0, sin(e * PI) * height, 0)
+
+
+## How a thing gives, `t` seconds after it was set down (its scale).
+static func gives(t: float) -> Vector3:
+	var u := t / 0.26
+	if u < 0.0 or u >= 1.0:
+		return Vector3.ONE
+	var q := 0.12 * (1.0 - u) * (1.0 - u) * cos(u * PI * 1.6)
+	return Vector3(1.0 + q * 0.6, 1.0 - q, 1.0 + q * 0.6)
+
+
+# ── what lies in a row, what is turned over ─────────────────────────────────
+
+var _rows: Dictionary = {}    # row -> how many of it lay there at the last look
+var _turns: Dictionary = {}   # thing -> {side, t}
+## A slice or a sausage turned over: this long in the air.
+const TURN_SEC := 0.3
+
+
+## A sprite's own place in its row (show_row).
+func rest_at(s: Sprite3D, px: Vector2, lift: float) -> void:
+	s.position = local_at(px, lift)
+	s.set_meta("rest", s.position)
+
+
+## `n` of a row shown at their places; a new one comes down onto its own, from the hand that
+## let it go or from just over it (or out of `from`, this node's space).
+func show_row(row_id: String, row: Array, n: int, from := Vector3.INF) -> void:
+	var was := int(_rows.get(row_id, n))
+	_rows[row_id] = n
+	for i in row.size():
+		var s: Sprite3D = row[i]
+		s.visible = i < n
+		if i >= was and i < n:
+			hop_from(s, from)
+		if s.visible:
+			s.position = _grip.settle(s, s.get_meta("rest"))
+
+
+## How far a thing on the heat is over onto its other side (0 just turned, 1 it lies). `side`:
+## the one down now (-1: nothing there).
+func turning(thing: String, side: int) -> float:
+	var d: Dictionary = _turns.get(thing, {})
+	if side < 0:
+		_turns.erase(thing)
+		return 1.0
+	if d.is_empty():
+		_turns[thing] = {"side": side, "t": -10.0}
+		return 1.0
+	if int(d["side"]) != side:
+		d["side"] = side
+		d["t"] = _t
+	return clampf((_t - float(d["t"])) / TURN_SEC, 0.0, 1.0)
+
+
+## Is there something at `thing` that was not at the last look (ask before turning())?
+func is_new(thing: String) -> bool:
+	return not _turns.has(thing)
+
+
+## `s` as it goes over, `k` of the way (turning()), over an axis along its picture's height.
+func roll(s: Sprite3D, k: float, height: float) -> void:
+	if k >= 1.0:
+		s.rotation.z = 0.0
+		return
+	var e := k * k * (3.0 - 2.0 * k)
+	s.rotation.z = (1.0 - e) * PI
+	s.position.y += sin(k * PI) * height
+
+
 ## Drops, grains or shreds (station_bits.gd KINDS) off a point of the surface, thrown along
 ## `dir` (metres a second); the other wardens see them too.
 func burst(kind: String, px: Vector2, lift := 0.02, dir := Vector3.ZERO, share := 1.0) -> void:
@@ -817,12 +899,18 @@ func _point_hand() -> void:
 	if _hands_ui == null or not is_instance_valid(_hands_ui):
 		return
 	_hands_ui.set("tool", hand_tool())
+	_hands_ui.set("left", hand_left())
 	_hands_ui.set("on_work", _held != "" or _hover != "" or _mouse.x >= 0.0)
 	var on := hand_anchor()
 	var at := Vector2(-1, -1)
 	if on != Vector3.INF and camera != null and is_instance_valid(camera):
 		at = camera.unproject_position(to_global(on)) * _hands_ui.get_viewport().get_visible_rect().size / camera.get_viewport().get_visible_rect().size
 	_hands_ui.set("anchor", at)
+
+
+## Whether the left hand does it (the right one's arm would lie over what you watch).
+func hand_left() -> bool:
+	return false
 
 
 ## Where the hand is while the work has it (this node's space): on a lever it draws, round a
@@ -1266,7 +1354,8 @@ func _tick_look(delta: float) -> void:
 			if _entry_mouse == Vector2.INF:
 				_entry_mouse = _vp_mouse
 			_can_turn = _vp_mouse.distance_squared_to(_entry_mouse) >= 1.0
-		if _can_turn and holding() == "":
+		# (Reaching for what lies at the picture's edge does not turn you away from it.)
+		if _can_turn and holding() == "" and (_hover == "" or _look.turning()):
 			cur = c
 	# W A S D and the arrows turn and tip the head.
 	_look.dead = LOOK_DEAD

@@ -23,6 +23,10 @@ const SCALE := Rect2(234, 15, 170, 320)
 const PLATE_AT := Vector2(318, 92)
 const DISPLAY_AT := Vector2(318, 251)
 const PAPER := Rect2(418, 100, 210, 196)
+## What is left of a piece when its kilo is nearly gone (a share of its length); a slice's
+## stroke of the knife.
+const PIECE_END := 0.3
+const SAW_SEC := 0.16
 const PIECE_M := {"salami": 0.36, "cheese": 0.2, "bread": 0.26}
 const SLICES_M := {"salami": 0.08, "cheese": 0.1, "bread": 0.16}
 const PIECE_TEX := {"salami": "deli_salami", "cheese": "deli_cheese", "bread": "deli_bread"}
@@ -41,6 +45,9 @@ var _rng := RandomNumberGenerator.new()
 var _next_slice := 0.0
 var _visit_check := 0.0
 var _flying_to := 0.0
+var _cut_t := -9.0
+var _left := 1.0
+var _piled := 0
 
 
 func has_rail() -> bool:
@@ -220,6 +227,7 @@ func _show() -> void:
 	if _piece.visible:
 		retex(_piece, JTEX + str(PIECE_TEX[good]) + ".png", float(PIECE_M[good]))
 		put(_piece, BOARD_AT, 0.018)
+		_show_piece_left(good)
 	var n := (_on.get("grams", []) as Array).size()
 	if _t < _flying_to:
 		n -= 1
@@ -227,9 +235,14 @@ func _show() -> void:
 	for i in _pile.size():
 		var s: Sprite3D = _pile[i]
 		s.visible = not wrapped and i < n
+		if s.visible and i >= _piled:
+			hop(s)
 		if s.visible:
 			retex(s, JTEX + str(SLICE_TEX[good]) + ".png", float(SLICES_M[good]))
 			put(s, PLATE_AT + Vector2(-8 + (i % 3) * 8, -6 + (i / 3) * 6), 0.03 + 0.003 * i)
+	_piled = 0 if wrapped else mini(n, _pile.size())
+	if wrapped and not _parcel.visible:
+		hop(_parcel)
 	_parcel.visible = wrapped
 	if wrapped:
 		put(_parcel, PLATE_AT, 0.035)
@@ -238,6 +251,34 @@ func _show() -> void:
 	_display.text = "%d g" % int(round(g))
 	var diff := RULES.deli_difference(g, int(t.get("want", 0)))
 	_display.modulate = RETRO_UI.C_GREEN if absf(diff) <= RULES.DELI_GREEN else (RETRO_UI.C_RED_LIGHT if diff > RULES.DELI_GREEN else RETRO_UI.C_AMBER_LIGHT)
+
+
+## The piece on the board as long as what is left of it: the knife eats it from its near
+## end, a new one lies there whole.
+func _show_piece_left(good: String) -> void:
+	var left := clampf(float(shop.site(building_key)["cut"].get(good, 0.0)) / 1000.0, 0.0, 1.0)
+	if left <= 0.0:
+		left = 1.0
+	_left = left
+	var size := _piece.texture.get_size() if _piece.texture != null else Vector2.ONE
+	var rows := maxf(2.0, roundf(size.y * (PIECE_END + (1.0 - PIECE_END) * left)))
+	_piece.region_enabled = true
+	_piece.region_rect = Rect2(0, 0, size.x, rows)
+	_piece.offset = Vector2(0, (size.y - rows) * 0.5)
+
+
+## The near end of the piece, where the knife goes (this node's space).
+func _cut_at() -> Vector3:
+	var size := _piece.texture.get_size() if _piece.texture != null else Vector2.ONE
+	return local_at(BOARD_AT, 0.03) + Vector3(0, 0, size.y * _piece.pixel_size * (PIECE_END + (1.0 - PIECE_END) * _left - 0.5))
+
+
+## The knife on the piece: across it, back and forth, with every slice.
+func hand_anchor() -> Vector3:
+	if _held != "cut" and _t - _cut_t > SAW_SEC:
+		return super.hand_anchor()
+	var k := clampf((_t - _cut_t) / SAW_SEC, 0.0, 1.0)
+	return _cut_at() + Vector3(sin(k * TAU) * 0.035, 0.012 * absf(cos(k * PI)), 0.0)
 
 
 # ── what can be done ─────────────────────────────────────────────────────────
@@ -258,6 +299,11 @@ func _spots() -> Array:
 		var who := first_name(str(t.get("name", ""))) if not t.is_empty() else ""
 		out.append({"id": "give", "node": _parcel, "verb": LANG.f("Over the counter to %s (%d g)", [who, int(round(grams()))]) if who != "" else "Nobody asked for it", "carry": {"copy": _parcel, "hide": _parcel, "over": 90.0, "lit": Rect2(120, 6, 400, 74)}})
 	return out
+
+
+## The knife in the left: the scale is on the right of the board.
+func hand_left() -> bool:
+	return hand_tool() == "knife"
 
 
 func hand_tool() -> String:
@@ -295,7 +341,6 @@ func _press(id: String) -> void:
 				sfx("tick", -12.0, 0.8)
 				return
 			_on["wrapped"] = true
-			hop(_parcel)
 			sfx("res://assets/sfx/jednota/paper_wrap.mp3", -8.0)
 		"give":
 			_give(t)
@@ -331,7 +376,7 @@ func _tick(delta: float) -> void:
 
 
 func _pass_slice(good: String, onto: bool) -> void:
-	var a := local_at(BOARD_AT, 0.03)
+	var a := _cut_at()
 	var b := local_at(PLATE_AT, 0.045)
 	fly(JTEX + str(SLICE_TEX[good]) + ".png", SLICES_M[good], a if onto else b, to_global(b if onto else a), 0.135, 0.06)
 
@@ -356,8 +401,9 @@ func _cut(t: Dictionary, repeat := false) -> bool:
 		picked = str(t.id)
 		_on = {"visit": picked, "good": good, "grams": [], "wrapped": false}
 	(_on["grams"] as Array).append(got)
+	_cut_t = _t
 	if _open:
-		hop(_piece)
+		burst("crumb", design_of(_cut_at()), 0.03, Vector3.ZERO, 0.6 if good != "bread" else 1.4)
 		_pass_slice(good, true)
 		_flying_to = _t + 0.12
 	sfx("res://assets/sfx/jednota/knife_slice.mp3", -8.0, _rng.randf_range(0.95, 1.08))
@@ -390,10 +436,17 @@ func _give(t: Dictionary) -> void:
 		return
 	_on = {}
 	picked = ""
+	var them := guest_point(t)
+	if them != Vector3.INF:
+		fly(JTEX + "parcel.png", 0.16, _grip.last_from(local_at(PLATE_AT, 0.04)), them - Vector3(0, 0.7, 0), 0.4, 0.14)
 	sfx("bag", -10.0)
 	score_card(v, str(RULES.DELI[str(t["good"])]["label"]))
 	var notes: Array = v.get("notes", [])
 	say(who, " ".join(notes.map(func(n): return tr(str(n)))) if not notes.is_empty() else ["Lovely. Thank you.", "Just right.", "And some for tomorrow, then."][_rng.randi() % 3])
+
+
+func guest_point(_t: Dictionary) -> Vector3:
+	return _stands_at(preload("res://scripts/jednota/jednota_layout.gd").DELI_QUEUE[0][0])
 
 
 func bar_buttons() -> Array:

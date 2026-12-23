@@ -24,6 +24,8 @@ const FOLLOW := 26.0
 const TOOLS := {
 	"open": {"rest": "st_open", "act": "st_grab"},
 	"press": {"rest": "st_open", "act": "st_press"},
+	# (Closed round a thing the station draws all the while: the price gun.)
+	"fist": {"rest": "st_grab", "act": "st_grab"},
 	# (Closed on nothing: what they hold is the station's own thing, a cob as done as it is.)
 	"tongs_bare": {"rest": "st_tongs", "act": "st_tongs"},
 	"brush": {"rest": "st_brush", "act": "st_brush_stroke"},
@@ -49,6 +51,7 @@ const TOOLS := {
 ## bristles on their side, the shaker turned over, the fist under what it holds (it hid it).
 const ACT_TIPS := {"st_brush_stroke": Vector2(0.2, 0.42), "st_salt_shake": Vector2(0.25, 0.54), "st_grab": Vector2(0.4, 0.0),
 	"st_tap": Vector2(0.33, 0.24), "st_tap_act": Vector2(0.33, 0.24),
+	"st_knife": Vector2(0.01, 0.8), "st_knife_act": Vector2(0.05, 0.93),
 	"st_ladle": Vector2(0.18, 0.7), "st_ladle_act": Vector2(0.18, 0.66)}
 ## The sleeve covers this many of the picture's last rows (hand_arms.py UP).
 const ARM_UP := 30.0
@@ -69,6 +72,9 @@ var _acc := 0.0
 ## Where the work itself has the hand (screen pixels; x < 0: at the pointer): on the tap's
 ## lever, round the bottle that pours (station3d.hand_anchor).
 var anchor := Vector2(-1, -1)
+## The left hand at this (the picture turned over): the arm comes up from the left, off what
+## there is to see on the right (station3d.hand_left).
+var left := false
 var _now_pic := ""
 var _now_tool: Dictionary = {}
 var _now_lift := 0.0
@@ -262,6 +268,11 @@ func _beat() -> void:
 	_now_lift = lift
 
 
+func _tip_at(d: Dictionary, pic: String) -> Vector2:
+	var p := _work_point(d, pic)
+	return Vector2(1.0 - p.x, p.y) if left else p
+
+
 func _go(delta: float) -> void:
 	var pic := _now_pic
 	var d := _now_tool
@@ -273,11 +284,11 @@ func _go(delta: float) -> void:
 	var k := HANDS.px(vp.y)
 	var size := t.get_size() * k
 	var mouse: Vector2 = anchor if anchor.x >= 0.0 else load("res://scripts/business/station3d.gd").mouse_of(get_viewport())
-	var tip := _work_point(d, pic)
+	var tip := _tip_at(d, pic)
 	var want := mouse - tip * size
 	# The picture changed (the brush laid over): what it works with stays where it was.
 	if _pic != pic and _pos.x >= 0.0 and _tex_of(_pic) != null and not _down:
-		_pos += _work_point(d, _pic) * _tex_of(_pic).get_size() * k - tip * size
+		_pos += _tip_at(d, _pic) * _tex_of(_pic).get_size() * k - tip * size
 	_pic = pic
 	# As far up as the sleeve goes on, and never below half of it; off the work it sinks out
 	# of the way.
@@ -303,11 +314,13 @@ func _go(delta: float) -> void:
 	_rect.position = ((_pos + mo * k) / k).floor() * k
 	_rect.material = _hands.material if _hands != null and is_instance_valid(_hands) else null
 	_rect.visible = true
+	_rect.flip_h = left
+	_arm.flip_h = left
 	_arm.texture = sleeve
 	_arm.visible = sleeve != null
 	if sleeve != null:
 		_arm.size = sleeve.get_size() * k
-		_arm.position = _rect.position + Vector2(0.0, (t.get_size().y - ARM_UP) * k)
+		_arm.position = _rect.position + Vector2(size.x - _arm.size.x if left else 0.0, (t.get_size().y - ARM_UP) * k)
 		_arm.material = _rect.material
 	if _hands != null and is_instance_valid(_hands):
 		_hands.claim("right", "work#station")

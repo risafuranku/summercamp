@@ -93,6 +93,11 @@ func reset() -> void:
 	_sway_v = Vector2.ZERO
 
 
+## Whether the head is on its way round.
+func turning() -> bool:
+	return absf(_yaw_speed) > 4.0
+
+
 ## `cursor`: the mouse position normalised to 0..1 over the screen (or a negative value
 ## when the cursor should not steer, e.g. it is outside the window).
 ## `key_axis`: -1 turn left, 1 turn right (A/D, the arrows: turn_axis). W and S tilt it here.

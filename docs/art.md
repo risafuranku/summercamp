@@ -39,6 +39,8 @@ Grok, the figures, fonts and audio generation.
 - **Moving parts out of a station's picture** (23. 12. 2026): `tools/artgen/bistro_parts.py` cuts
   the goulash, the peeler's drum, the cutter's lever (and the bricks behind it) and the sink full
   of water out of the bistro's surfaces; the water itself is `sink_water.water(size, many)`.
+  `tools/artgen/counter_parts.py` does the Jednota's price gun (and the table under it) and the
+  bowling buffet's beer tap (its body and its handle).
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in
   with `cursor-agent login`; `gen.sh` finds it under `%LOCALAPPDATA%\cursor-agent` or takes
   `CURSOR_AGENT`; the bare `agent` command may be the Grok CLI on some PCs):

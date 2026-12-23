@@ -90,7 +90,7 @@ const STATIONS := {
 ## two pin decks of a pair and the pit behind them from the walkway (looking up the lanes).
 const SURFACES := {
 	"desk": {"at": Vector3(-3.55, 1.102, 6.2), "size": Vector2(2.6, 0.72), "yaw": -90.0, "flat": true, "cam_back": 0.95, "cam_up": 1.3, "cam_aim": 0.05, "tex": ""},
-	"bufet": {"at": Vector3(3.6, 1.102, 6.9), "size": Vector2(2.4, 0.72), "yaw": 90.0, "flat": true, "cam_back": 0.9, "cam_up": 1.2, "cam_aim": 0.05, "tex": ""},
+	"bufet": {"at": Vector3(3.6, 1.102, 6.9), "size": Vector2(2.4, 0.72), "yaw": 90.0, "flat": true, "cam_back": 0.84, "cam_up": 1.0, "cam_aim": 0.05, "tex": ""},
 	"pit_a": {"at": Vector3(-1.71, 0.062, -6.3), "size": Vector2(3.4, 1.7), "yaw": 180.0, "flat": true, "cam_back": 1.45, "cam_up": 1.55, "cam_aim": 0.0, "tex": ""},
 	"pit_b": {"at": Vector3(1.71, 0.062, -6.3), "size": Vector2(3.4, 1.7), "yaw": 180.0, "flat": true, "cam_back": 1.45, "cam_up": 1.55, "cam_aim": 0.0, "tex": ""},
 	# In the cellar's own space (its floor's middle): the machine's front on its back wall.
