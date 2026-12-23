@@ -200,6 +200,17 @@ Snímky výčepu pořídí `podniky_shots --part=pour`.
   (`KNIFE_TURN`), clear of the head it cuts. The sink's water is one picture
   (`pub/sink_water.png`, `tools/artgen/sink_water.py`) over the rim's top: under 0.016 it is
   inside the rim and is not seen.
+- **The bistro's stations** (23. 12. 2026, `bistro/bistro_station.gd` helpers):
+  - *things that lie in a row* (the rack, the clean plates, the peeled potatoes, the tray):
+    `rest_at(sprite, px, lift)` once in `_build`, then `show_row(id, row, n)`; the new ones land.
+  - *a thing turned over*: `turning(thing, side)` (0..1) into `roll(sprite, k, height)`; the
+    picture changes at the half, when its edge is to you.
+  - *a moving part of the station's own picture* (the goulash, the drum, the cutter's lever, the
+    water): cut out of it by `tools/artgen/bistro_parts.py`, laid over by `backdrop()`, which
+    also keeps it out of the pointer's glow. The surface's own top is at about 0.01: lay a
+    backdrop at 0.012 or higher, or it is not seen.
+  - *a spoonful*: hand tool "ladle_full" and the carry with `"in_tool": true` (you see the
+    ladle, the other wardens see the food).
 - **The PDA's mark at a station** stands over the station's own bar: `pda.gd _bar_height()` asks
   the frame in the group `station_frame` for `bar_px()`, or it covers the BACK button.
 - **The husking**: the cob lies stem left, tip right (`husk_station.across`), so the leaf bent

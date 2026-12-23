@@ -38,6 +38,8 @@ const TOOLS := {
 	"dart": {"rest": "st_dart", "act": "st_dart_act"},
 	# The bistro, the Jednota's deli counter.
 	"ladle": {"rest": "st_ladle", "act": "st_ladle_act"},
+	# (Full, on its way: it pours when it is let go, `flash("ladle", ...)`.)
+	"ladle_full": {"rest": "st_ladle", "act": "st_ladle"},
 	"opener": {"rest": "st_opener", "act": "st_opener_act"},
 	"knife": {"rest": "st_knife", "act": "st_knife_act"},
 	"wrap": {"rest": "st_wrap", "act": "st_wrap_act"},
@@ -46,7 +48,8 @@ const TOOLS := {
 ## Where the act picture works when that is not where the rest one does (shares of it): the
 ## bristles on their side, the shaker turned over, the fist under what it holds (it hid it).
 const ACT_TIPS := {"st_brush_stroke": Vector2(0.2, 0.42), "st_salt_shake": Vector2(0.25, 0.54), "st_grab": Vector2(0.4, 0.0),
-	"st_tap": Vector2(0.33, 0.24), "st_tap_act": Vector2(0.33, 0.24)}
+	"st_tap": Vector2(0.33, 0.24), "st_tap_act": Vector2(0.33, 0.24),
+	"st_ladle": Vector2(0.18, 0.7), "st_ladle_act": Vector2(0.18, 0.66)}
 ## The sleeve covers this many of the picture's last rows (hand_arms.py UP).
 const ARM_UP := 30.0
 

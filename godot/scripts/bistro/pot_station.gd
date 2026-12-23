@@ -3,7 +3,8 @@ extends "res://scripts/bistro/bistro_station.gd"
 ## The goulash pot and the dumplings (DESIGN.md §7b): the counter's top is a Build texture
 ## (st_pot: the big pot on its ring at the left, a catering tin, the steamer at the back,
 ## the board with its cotton thread), the things on it sprites in the room.
-##   the pot       hold the button in it and go round: the spoon stirs, each turn scrapes
+##   the pot       hold the button in it and go round: the spoon stirs and the goulash turns
+##                 with it, each turn scrapes
 ##                 the bottom. Left alone it catches (the BOTTOM column; the room shows
 ##                 STIR) and the burnt layer goes in the bin. The tin tops it up from the
 ##                 cellar's goulash; then it has to come back to the boil (the HEAT column
@@ -18,11 +19,27 @@ const STEAMER := Rect2(462, 8, 160, 140)
 const BOARD := Rect2(326, 160, 230, 140)
 const LOAF_AT := Vector2(440, 232)
 const LOAF_LEN := 120.0
+## The goulash itself (tools/artgen/bistro_parts.py), turned by the spoon.
+const GOULASH_AT := Vector2(160, 154)
+const GOULASH_LIFT := 0.012
+const GOULASH_R := 74.0
+## The spoon stands in it against the rim, its handle to the cook.
+const SPOON_REST := Vector2(168, 150)
+const SPOON_YAW := -0.95
+const SPOON_TIP := 0.36
+const SLIDE_SEC := 0.42
 
 var _stirring := false
 var _last_ang := 0.0
 var _turn := 0.0
 var _spoon: Sprite3D
+var _spoon_m := 0.3
+var _spoon_at := SPOON_REST
+var _goulash: Sprite3D
+## How fast the goulash turns (radians a second, clockwise).
+var _spin := 0.0
+var _show_t := 0.0
+var _boil_t := 0.0
 var _loaf: Sprite3D
 var _slide: Array = []
 var _slide_spr: Array = []
@@ -39,8 +56,9 @@ func _build() -> void:
 		_empty = null
 	else:
 		put(_empty, POT_C, 0.01)
+	_goulash = backdrop("pot_goulash", GOULASH_AT, GOULASH_LIFT)
 	_spoon = bsprite("spoon")
-	_spoon.visible = false
+	_spoon_m = dm("spoon")
 	_loaf = bsprite("loaf", true, 1.4)
 	_loaf.region_enabled = true
 	for i in 3:
@@ -66,7 +84,9 @@ func _show() -> void:
 	set_meter(_bottom, float(pot["catch"]), Vector2(-1, -1), RETRO_UI.C_RED if float(pot["catch"]) > 0.6 else RETRO_UI.C_AMBER_DIM, float(pot["catch"]) > 0.75)
 	_heat.visible = level > 0
 	_bottom.visible = level > 0
-	_spoon.visible = _stirring
+	_goulash.visible = level > 0
+	_spoon.visible = level > 0
+	_stir_look(float(pot["heat"]))
 	# The loaf on the board, shorter by a slice each cut (its picture cut off at the end).
 	var left := int((s["loaf"] as Dictionary).get("left", 0))
 	_loaf.visible = left > 0 and _loaf.texture != null
@@ -81,9 +101,36 @@ func _show() -> void:
 		var spr: Sprite3D = _slide_spr[i]
 		spr.visible = i < _slide.size()
 		if spr.visible:
-			var k := floorf(clampf(float(_slide[i]) / 0.6, 0.0, 1.0) * 7.0) / 7.0
+			# Off the thread it tips over and goes away to the pass.
+			var k := clampf(float(_slide[i]) / SLIDE_SEC, 0.0, 1.0)
 			var from := Vector2(LOAF_AT.x - LOAF_LEN * 0.5 + LOAF_LEN * float(left) / float(RULES.LOAF_SLICES) + 8.0, LOAF_AT.y)
-			put(spr, from + Vector2(k * 110.0, k * 30.0), 0.03 + k * 0.05)
+			put(spr, from + Vector2(k * k * 230.0, k * 24.0), 0.03 + sin(k * PI) * 0.09)
+			spr.rotation.z = -k * 2.2
+
+
+## The goulash turning after the spoon, the spoon where it stirs or against the rim, a
+## bubble now and then while it is hot.
+func _stir_look(heat: float) -> void:
+	var dt := clampf(_t - _show_t, 0.0, 0.1)
+	_show_t = _t
+	_spin *= exp(-1.7 * dt)
+	if absf(_spin) < 0.02:
+		_spin = 0.0
+	_goulash.rotation.y -= _spin * dt
+	if not _stirring:
+		_spoon_at = _spoon_at.lerp(SPOON_REST, 1.0 - exp(-9.0 * dt))
+	var tilt := 0.34
+	_spoon.rotation = Vector3(0, SPOON_YAW + (_spoon_at.x - GOULASH_AT.x) * 0.004, tilt)
+	_spoon.position = local_at(_spoon_at, GOULASH_LIFT - 0.012) + _spoon.basis * Vector3(_spoon_m * SPOON_TIP, 0, 0)
+	if heat >= 0.8 and _goulash.visible and _t > _boil_t:
+		_boil_t = _t + randf_range(0.25, 0.9)
+		var a := randf() * TAU
+		_bits.burst("goulash", local_at(GOULASH_AT + Vector2(cos(a), sin(a)) * randf_range(10.0, GOULASH_R), GOULASH_LIFT), Vector3(0, -0.2, 0), 0.4)
+
+
+## The hand on the end of the spoon's handle.
+func hand_anchor() -> Vector3:
+	return _spoon.position + _spoon.basis * Vector3(_spoon_m * 0.4, 0, 0) if _stirring else Vector3.INF
 
 
 func _spots() -> Array:
@@ -103,7 +150,7 @@ func _spots() -> Array:
 	if int(loaf.get("left", 0)) <= 0:
 		var d: int = maxi(0, BUSINESS.stock_of(building_key, "dumplings"))
 		if d > 0:
-			out.append({"id": "steamer", "rect": STEAMER, "verb": "A loaf of dumplings out of the steamer", "carry": {"tex": TEX + "loaf.png", "m": dm("loaf"), "to": BOARD}})
+			out.append({"id": "steamer", "rect": STEAMER, "verb": "A loaf of dumplings out of the steamer", "carry": {"tex": TEX + "loaf.png", "m": dm("loaf") * 1.4, "to": BOARD, "weight": 1.6}})
 	else:
 		out.append({"id": "loaf", "node": _loaf, "verb": "Cut a slice with the thread (%d left)" % int(loaf["left"])})
 	return out
@@ -127,7 +174,6 @@ func _press(id: String) -> void:
 func _release(id: String) -> void:
 	if id == "pot":
 		_stirring = false
-		_spoon.visible = false
 
 
 func _drag(at: Vector2) -> void:
@@ -135,14 +181,15 @@ func _drag(at: Vector2) -> void:
 		return
 	# The spoon's bowl where the pointer is, kept inside the pot.
 	var rel := at - POT_C
-	if rel.length() > 80.0:
-		rel = rel.normalized() * 80.0
-	put(_spoon, POT_C + rel + Vector2(36, -6), 0.06)
-	_spoon.visible = true
+	if rel.length() > GOULASH_R:
+		rel = rel.normalized() * GOULASH_R
+	_spoon_at = POT_C + rel
 	var a := rel.angle()
 	var d := wrapf(a - _last_ang, -PI, PI)
 	_last_ang = a
 	_turn += absf(d)
+	# The goulash is dragged along, the more the further out the spoon goes.
+	_spin = clampf(_spin + d * 0.9 * minf(1.0, rel.length() / 40.0), -4.5, 4.5)
 	if _turn >= PI:
 		_turn -= PI
 		var pot: Dictionary = (kitchen.site(building_key)["pot"] as Dictionary).duplicate()
@@ -171,6 +218,8 @@ func _top_up() -> void:
 	pot["heat"] = clampf(float(pot["heat"]) * float(level) / float(level + n), 0.0, 1.0) * 0.6
 	pot["level"] = level + n
 	kitchen.act(building_key, "pot", [pot])
+	burst("goulash", GOULASH_AT, 0.03, Vector3.ZERO, 3.0)
+	_spin += 1.4
 	pop("+%d" % n, POT_C + Vector2(0, -60), RETRO_UI.C_GREEN_LIGHT)
 	sfx("pour", -6.0)
 
@@ -187,6 +236,7 @@ func _take_loaf() -> void:
 	if CoreRoot != null and INSTANCE.core(self).actions != null and not INSTANCE.core(self).actions.biz_take(building_key, {"dumplings": units}):
 		return
 	kitchen.act(building_key, "loaf", [{"left": RULES.LOAF_SLICES * units / RULES.LOAF_UNITS}])
+	hop(_loaf)
 	sfx("steam_lid", -8.0)
 
 
@@ -202,18 +252,18 @@ func _cut() -> void:
 	kitchen.act(building_key, "loaf", [loaf])
 	kitchen.act(building_key, "prep", ["dumpling", 1])
 	_slide.append(0.0)
+	hop(_loaf)
 	sfx("thread", -8.0, randf_range(0.95, 1.1))
 
 
 func _tick(delta: float) -> void:
 	for i in _slide.size():
 		_slide[i] = float(_slide[i]) + delta
-	_slide = _slide.filter(func(t: float) -> bool: return t < 0.6)
+	_slide = _slide.filter(func(t: float) -> bool: return t < SLIDE_SEC)
 
 
 func _closing() -> void:
 	_stirring = false
-	_spoon.visible = false
 
 
 func bar_text() -> String:
@@ -231,10 +281,9 @@ func bar_counts() -> Array:
 		{"icon": pic(TEX + "food_dumpling.png"), "n": "%d" % kitchen.prep(building_key, "dumpling")}]
 
 
-## The ladle in the goulash, the bare glove for the tins, the loaf and the steamer.
+## The bare glove: the spoon stands in the pot, the tins and the loaf are taken by hand.
 func hand_tool() -> String:
-	var id := _held if _held != "" else _hover
-	return "ladle" if id == "pot" else "open"
+	return "open"
 
 # ── debug (tools/bistro_shots.gd, tools/bistro_coop.gd) ──────────────────────
 
@@ -294,4 +343,4 @@ func _coop_vars() -> Array:
 
 
 func _coop_sprites() -> Array:
-	return ["_spoon"]
+	return ["_spoon", "_goulash"]

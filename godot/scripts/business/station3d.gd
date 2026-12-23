@@ -253,6 +253,7 @@ func coop_view() -> Dictionary:
 	v["#sp"] = sp
 	if not _carried.is_empty() and _carry_spr != null and is_instance_valid(_carry_spr):
 		v["#carry"] = _coop_look(_carry_spr)
+		v["#carry"]["v"] = true
 	return v
 
 
@@ -448,6 +449,9 @@ func _carry_begin(c: Dictionary) -> void:
 		if not flat and _carry_spr.texture != null:
 			_carry_spr.offset = Vector2(0, float(_carry_spr.texture.get_height()) * 0.5)
 			_carry_spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	# What the hand's own picture shows (a full ladle) only the others need to see.
+	if _carry_spr != null and bool(c.get("in_tool", false)):
+		_carry_spr.visible = false
 	if c.has("to"):
 		mark_target(c["to"])
 	elif c.has("lit"):
@@ -1089,14 +1093,15 @@ func room_glint(on: bool) -> void:
 		return
 	for c in find_children("*", "Sprite3D", true, false):
 		var s := c as Sprite3D
-		if s.is_visible_in_tree() and s.texture != null and s.material_overlay == null:
+		if s.is_visible_in_tree() and s.texture != null and s.material_overlay == null and not s.has_meta("backdrop"):
 			s.material_overlay = _sprite_glint_mat(s.texture, ROOM_GLINT_WASH)
 			_room_glint.append(s)
 
 
 ## A place of the surface itself (a bowl, the sack): what stands there glints in its own
 ## shape (a rectangle round it crossed the things beside it at the corn stand: "the hovers
-## clip badly", the user 4. 11.); an empty place, a quad over it.
+## clip badly", the user 4. 11.); an empty place, a quad over it. A sprite that is a part of
+## the surface's own picture (water, the goulash) has the meta "backdrop" and is not lit.
 func _glint_rect(r: Rect2) -> void:
 	var key := "%s" % r
 	if _glint_on is String and str(_glint_on) == key:
@@ -1105,7 +1110,7 @@ func _glint_rect(r: Rect2) -> void:
 	var inside: Array = []
 	for c in find_children("*", "Sprite3D", true, false):
 		var sp := c as Sprite3D
-		if sp.is_visible_in_tree() and sp.texture != null and sp.material_overlay == null and r.grow(4.0).has_point(design_of(to_local(sp.global_position))):
+		if sp.is_visible_in_tree() and sp.texture != null and sp.material_overlay == null and not sp.has_meta("backdrop") and r.grow(4.0).has_point(design_of(to_local(sp.global_position))):
 			inside.append(sp)
 	if not inside.is_empty():
 		for sp2 in inside:

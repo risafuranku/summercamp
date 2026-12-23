@@ -36,6 +36,9 @@ Grok, the figures, fonts and audio generation.
   behind the hand on the lever (`st_tap*`).
 - **The water in the corn stand's pot** is a cut of the pot's own picture
   (`tools/artgen/pot_water.py` -> `corn/pot_water.png`), laid half see-through over the cobs.
+- **Moving parts out of a station's picture** (23. 12. 2026): `tools/artgen/bistro_parts.py` cuts
+  the goulash, the peeler's drum, the cutter's lever (and the bricks behind it) and the sink full
+  of water out of the bistro's surfaces; the water itself is `sink_water.water(size, many)`.
 - **Generated art** — Grok Imagine through the Cursor agent CLI (`cursor-agent`, logged in
   with `cursor-agent login`; `gen.sh` finds it under `%LOCALAPPDATA%\cursor-agent` or takes
   `CURSOR_AGENT`; the bare `agent` command may be the Grok CLI on some PCs):

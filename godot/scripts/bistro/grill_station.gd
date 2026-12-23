@@ -46,7 +46,7 @@ func _build() -> void:
 		_smoke.append(puff)
 	for i in 6:
 		var r := sprite(TEX + "sausage_done.png", SAUSAGE_M, true)
-		put(r, RACK.position + Vector2(22 + (i % 3) * 44, 58 + (i / 3) * 104), 0.014)
+		rest_at(r, RACK.position + Vector2(22 + (i % 3) * 44, 58 + (i / 3) * 104), 0.014)
 		_rack.append(r)
 	_sizzle = AudioStreamPlayer.new()
 	var path := "res://assets/sfx/bistro/fryer.mp3"
@@ -86,10 +86,16 @@ func _show() -> void:
 		s.visible = not slot.is_empty()
 		(_smoke[i] as Node3D).set("target", 0.0)
 		if slot.is_empty():
+			turning("grill:%d" % i, -1)
 			continue
 		any = true
+		if is_new("grill:%d" % i):
+			hop(s)
+		var over := turning("grill:%d" % i, int(slot["down"]))
 		var look := look_of(slot)
 		retex(s, TEX + look + ".png", SAUSAGE_M)
+		put(s, SLOTS[i], 0.016)
+		roll(s, over, 0.05)
 		var down := float(slot["t"][int(slot["down"])])
 		var side := RULES.sausage_side(down)
 		if side == 1:
@@ -101,8 +107,7 @@ func _show() -> void:
 		sfx("tick", -13.0, 1.25)
 	_ready_mask = ready_mask
 	var ready := kitchen.prep(building_key, "sausage")
-	for i in _rack.size():
-		(_rack[i] as Sprite3D).visible = i < ready
+	show_row("rack", _rack, ready)
 	_sizzle.volume_db = move_toward(_sizzle.volume_db, -14.0 if any and is_visible_in_tree() else -60.0, 6.0)
 	if any and not _sizzle.playing and _sizzle.stream != null and is_visible_in_tree():
 		_sizzle.play()
@@ -189,6 +194,7 @@ func _lay() -> void:
 		if CoreRoot != null and INSTANCE.core(self).actions != null and not INSTANCE.core(self).actions.biz_take(building_key, {"sausage": 1}):
 			return
 		kitchen.act(building_key, "grill", [i, {"down": 0, "t": [0.0, 0.0]}])
+		burst("fat", SLOTS[i], 0.02, Vector3.ZERO, 0.8)
 		sfx("sizzle_in", -8.0, randf_range(0.95, 1.08))
 		return
 	say("", "The grill is full.")
@@ -217,6 +223,7 @@ func _use(i: int) -> void:
 			var turned := slot.duplicate(true)
 			turned["down"] = 1 - int(slot["down"])
 			kitchen.act(building_key, "grill", [i, turned])
+			burst("fat", SLOTS[i], 0.02)
 			sfx("grill_turn", -8.0, randf_range(0.95, 1.1))
 
 

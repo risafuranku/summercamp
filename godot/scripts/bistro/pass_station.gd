@@ -39,6 +39,9 @@ const ON_PLATE := {
 }
 const PLATE_LIFT := 0.016
 ## Where a plate, or anything for it, is carried.
+const DROP_SEC := 0.13
+## What flies as a thing lands on the plate.
+const LAND_BITS := {"goulash": "goulash", "fries": "crumb", "cheese": "crumb", "bread": "crumb", "onion": "leaf"}
 const PLATE_ZONE := Rect2(272, 170, 200, 170)
 ## The food on the plate a quarter bigger than drawn (to be told apart at a glance).
 const FOOD_K := 1.25
@@ -250,15 +253,21 @@ func _show() -> void:
 				key = "dumpling_slice"
 			bretex(spr, key, (1.4 if part == "dumpling" else 1.0) * FOOD_K)
 			spr.visible = true
-			var dk := clampf(float(_drop.get(i, 1.0)) / 0.12, 0.0, 1.0)
-			var lift := 0.006 + i * 0.002 + (1.0 - floorf(dk * 3.0) / 3.0) * 0.06
+			# It falls the last bit onto the plate and gives as it lands.
+			var dt := float(_drop.get(i, 1.0))
+			var dk := clampf(dt / DROP_SEC, 0.0, 1.0)
+			var lift := 0.006 + i * 0.002 + (1.0 - dk * dk) * 0.07
+			var give := maxf(0.0, 1.0 - (dt - DROP_SEC) / 0.16) if dt >= DROP_SEC else 0.0
+			spr.scale = Vector3.ONE * (1.0 + give * give * 0.16)
 			spr.position = base + local_at(PLATE_AT + off, 0.0) - local_at(PLATE_AT, 0.0) + Vector3(0, lift, 0)
 	for i in _stars.size():
 		var st: Sprite3D = _stars[i]
 		st.visible = _stars_t >= 0.0
 		if st.visible:
 			bretex(st, "star" if i < _star_n else "star_dim", 1.6)
-			put(st, PLATE_AT + Vector2(-30 + i * 30, -60), 0.16 + floorf(minf(_stars_t, 0.3) * 12.0) / 12.0 * 0.12)
+			var sk := clampf((_stars_t - i * 0.09) / 0.22, 0.0, 1.0)
+			put(st, PLATE_AT + Vector2(-30 + i * 30, -60), 0.16 + (1.0 - (1.0 - sk) * (1.0 - sk)) * 0.036)
+			st.scale = Vector3.ONE * maxf(0.01, sk * (1.0 + sin(sk * PI) * 0.35))
 
 
 # ── what can be used ─────────────────────────────────────────────────────────
@@ -300,6 +309,8 @@ func _spots() -> Array:
 func _food_carry(part: String) -> Dictionary:
 	if part == "sausage":
 		return {"tex": TEX + "sausage_done.png", "m": 0.12, "to": PLATE_ZONE}
+	if part == "goulash":
+		return {"tex": TEX + "food_goulash.png", "m": dm("food_goulash") * FOOD_K, "to": PLATE_ZONE, "in_tool": true}
 	return {"tex": TEX + "food_%s.png" % part, "m": dm("food_" + part) * FOOD_K, "to": PLATE_ZONE}
 
 
@@ -310,7 +321,7 @@ func hand_tool() -> String:
 		"sausage", "cheese":
 			return "tongs_bare"
 		"goulash":
-			return "ladle"
+			return "ladle_full"
 		"bell":
 			return "press"
 	return "open"
@@ -379,6 +390,8 @@ func _add(part: String) -> void:
 			pot["level"] = int(pot["level"]) - 1
 			kitchen.act(building_key, "pot", [pot])
 			sfx("ladle_plate", -6.0)
+			if _hands_ui != null and is_instance_valid(_hands_ui):
+				_hands_ui.call("flash", "ladle", 4)
 		"cheese", "fries", "dumpling", "sausage":
 			var got: Array = kitchen.take_q(building_key, part)
 			if got.is_empty():
@@ -467,7 +480,12 @@ func _cook_q() -> float:
 
 func _tick(delta: float) -> void:
 	for k in _drop.keys():
-		_drop[k] = float(_drop[k]) + delta
+		var was := float(_drop[k])
+		_drop[k] = was + delta
+		if was < DROP_SEC and was + delta >= DROP_SEC and int(k) < _plate.size():
+			var part := str(_plate[int(k)])
+			if LAND_BITS.has(part):
+				burst(str(LAND_BITS[part]), PLATE_AT + ON_PLATE.get(part, Vector2.ZERO) * FOOD_K, PLATE_LIFT + 0.02, Vector3.ZERO, 0.6)
 	if _stars_t >= 0.0:
 		_stars_t += delta
 		if _stars_t > 2.2:

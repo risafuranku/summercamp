@@ -69,6 +69,14 @@ func bsprite(name: String, flat := true, scale := 1.0) -> Sprite3D:
 	return sprite(TEX + name + ".png", dm(name) * scale, flat)
 
 
+## A moving part of the surface's own picture (tools/artgen/bistro_parts.py), laid over it.
+func backdrop(name: String, px: Vector2, lift: float) -> Sprite3D:
+	var s := bsprite(name)
+	s.set_meta("backdrop", true)
+	put(s, px, lift)
+	return s
+
+
 ## A thing standing up on the counter, turned to face you (a stack of plates).
 func bstand(name: String, scale := 1.0) -> Sprite3D:
 	var s := sprite(TEX + name + ".png", dm(name) * scale, false)
@@ -79,6 +87,65 @@ func bstand(name: String, scale := 1.0) -> Sprite3D:
 
 func bretex(s: Sprite3D, name: String, scale := 1.0) -> void:
 	retex(s, TEX + name + ".png", dm(name) * scale)
+
+
+# ── what lies in a row, what is turned over ─────────────────────────────────
+
+var _rows: Dictionary = {}    # row -> how many of it lay there at the last look
+var _turns: Dictionary = {}   # thing -> {side, t}
+## A slice or a sausage turned over: this long in the air.
+const TURN_SEC := 0.3
+
+
+## A sprite's own place in its row (show_row).
+func rest_at(s: Sprite3D, px: Vector2, lift: float) -> void:
+	s.position = local_at(px, lift)
+	s.set_meta("rest", s.position)
+
+
+## `n` of a row shown at their places; a new one comes down onto its own, from the hand that
+## let it go or from just over it.
+func show_row(row_id: String, row: Array, n: int) -> void:
+	var was := int(_rows.get(row_id, n))
+	_rows[row_id] = n
+	for i in row.size():
+		var s: Sprite3D = row[i]
+		s.visible = i < n
+		if i >= was and i < n:
+			hop(s)
+		if s.visible:
+			s.position = _grip.settle(s, s.get_meta("rest"))
+
+
+## How far a thing on the heat is over onto its other side (0 just turned, 1 it lies). `side`:
+## the one down now (-1: nothing there).
+func turning(thing: String, side: int) -> float:
+	var d: Dictionary = _turns.get(thing, {})
+	if side < 0:
+		_turns.erase(thing)
+		return 1.0
+	if d.is_empty():
+		_turns[thing] = {"side": side, "t": -10.0}
+		return 1.0
+	if int(d["side"]) != side:
+		d["side"] = side
+		d["t"] = _t
+	return clampf((_t - float(d["t"])) / TURN_SEC, 0.0, 1.0)
+
+
+## Is there something at `thing` that was not at the last look (ask before turning())?
+func is_new(thing: String) -> bool:
+	return not _turns.has(thing)
+
+
+## `s` as it goes over, `k` of the way (turning()), over an axis along its picture's height.
+func roll(s: Sprite3D, k: float, height: float) -> void:
+	if k >= 1.0:
+		s.rotation.z = 0.0
+		return
+	var e := k * k * (3.0 - 2.0 * k)
+	s.rotation.z = (1.0 - e) * PI
+	s.position.y += sin(k * PI) * height
 
 
 # ── tickets ──────────────────────────────────────────────────────────────────

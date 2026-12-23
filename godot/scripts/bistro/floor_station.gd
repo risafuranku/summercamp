@@ -133,6 +133,7 @@ func _show() -> void:
 		var k := clampf(float(c["t"]) / 0.45, 0.0, 1.0)
 		var at2: Vector2 = (c["from"] as Vector2).lerp(c["to"], k)
 		put(s, at2, 0.006 + sin(k * PI) * 0.22)
+		s.rotation.x = k * TAU * 2.0 if k < 1.0 else 0.0
 
 
 func _tick(delta: float) -> void:
@@ -218,6 +219,14 @@ func _release(_id: String) -> void:
 	_lift_y = -1.0
 
 
+## The opener on the cap while it is held there, up with the pull.
+func hand_anchor() -> Vector3:
+	if not (_held in ["opener", "cap"]) or _bottle.is_empty() or bool(_bottle["open"]):
+		return Vector3.INF
+	var pull := clampf((_lift_y - _vp_mouse.y) / 60.0, 0.0, 1.0) if _lift_y >= 0.0 else 0.0
+	return local_at(BOTTLE_AT, BOTTLE_M * 0.96 + pull * 0.03)
+
+
 ## The cap off: it flies and lies where it lands; the bottle open.
 func _pop() -> void:
 	_bottle["open"] = true
@@ -225,6 +234,7 @@ func _pop() -> void:
 	sfx("res://assets/sfx/bistro/bottle_pop.mp3", -6.0, _rng.randf_range(0.95, 1.1))
 	if _hands_ui != null and is_instance_valid(_hands_ui):
 		_hands_ui.call("flash", "opener", 3)
+	burst("foam", BOTTLE_AT, BOTTLE_M, Vector3.ZERO, 0.8)
 	var s := sprite(TEX + "bottle_cap.png", CAP_M, true)
 	var to := Vector2(_rng.randf_range(240, 500), _rng.randf_range(200, 350))
 	_caps.append({"sprite": s, "from": BOTTLE_AT + Vector2(0, -20), "to": to, "t": 0.0})

@@ -39,7 +39,13 @@ var _hand: Sprite3D
 var _hand_what := ""
 var _press_at := Vector2(-1, -1)
 var _far := false
-var _flip: Dictionary = {}
+var _sunk := 0.0
+var _sunk_v := 0.0
+var _swing := 0.0
+var _swing_v := 0.0
+var _basket_t := 0.0
+var _was_down := false
+var _drip_t := 0.0
 var _sizzle: AudioStreamPlayer
 
 
@@ -70,10 +76,10 @@ func _build() -> void:
 		_bubbles.append(bsprite("oil_spit"))
 	for i in 6:
 		var c := bsprite("slice_golden_small")
-		put(c, RACK.position + Vector2(28, 22 + i * 14), 0.015)
+		rest_at(c, RACK.position + Vector2(28, 22 + i * 14), 0.015)
 		_rack_cheese.append(c)
 		var f := bsprite("chips_rack")
-		put(f, RACK.position + Vector2(28, 120 + i * 14), 0.015)
+		rest_at(f, RACK.position + Vector2(28, 120 + i * 14), 0.015)
 		_rack_fries.append(f)
 	_hand = bsprite("slice_raw")
 	_hand.visible = false
@@ -121,6 +127,7 @@ func _show() -> void:
 			(_slice_meters[i] as Sprite3D).visible = false
 			for sp in _spits[i]:
 				(sp as Sprite3D).visible = false
+			turning("pan:%d" % i, -1)
 			continue
 		var slot: Dictionary = pans[i]
 		var spr: Sprite3D = _slices[i]
@@ -131,17 +138,19 @@ func _show() -> void:
 		for sp in _spits[i]:
 			(sp as Sprite3D).visible = false
 		if slot.is_empty():
+			turning("pan:%d" % i, -1)
 			continue
+		if is_new("pan:%d" % i):
+			hop(spr)
+		var over := turning("pan:%d" % i, int(slot["down"]))
 		var bad_s := bool(slot.get("bad", false))
 		var up_t := float(slot["t"][1 - int(slot["down"])])
 		var down_t := float(slot["t"][int(slot["down"])])
 		var burnt := RULES.CHEESE_BURNT_BAD if bad_s else RULES.CHEESE_BURNT
-		bretex(spr, _slice_tex(up_t, bad_s))
-		# Turned over a moment ago: up off the oil and back down, in steps.
-		var lift := 0.012
-		if _flip.has(i) and float(_flip[i]) < 0.25:
-			lift += 0.05 if float(_flip[i]) < 0.17 else 0.02
-		put(spr, SLOTS[i], lift)
+		# Going over, it is its old side that is up for the first half.
+		bretex(spr, _slice_tex(up_t if over >= 0.5 else down_t, bad_s))
+		put(spr, SLOTS[i], 0.012)
+		roll(spr, over, 0.09)
 		var down_state := RULES.cheese_side(down_t, bad_s)
 		set_meter(m, down_t / (burnt + 2.0), Vector2(RULES.CHEESE_GOLD / (burnt + 2.0), burnt / (burnt + 2.0)), [RETRO_UI.C_BONE, RETRO_UI.C_GREEN, RETRO_UI.C_RED][down_state], down_state == 2)
 		if not empty:
@@ -160,12 +169,16 @@ func _show() -> void:
 		key = "basket_gold" if bt >= RULES.FRIES_GOLD else "basket_raw"
 	bretex(_basket, key, 2.0)
 	_basket.modulate = Color(0.45, 0.35, 0.28) if bt > RULES.FRIES_BURNT else (Color(0.8, 0.7, 0.55) if down else Color(1, 1, 1))
-	put(_basket, BASKET_AT, BASKET_DOWN if down else BASKET_UP)
+	# On its spring: it drops into the oil, comes up out of it dripping and swings.
+	_sink_basket(down)
+	put(_basket, BASKET_AT, lerpf(BASKET_UP, BASKET_DOWN, _sunk))
+	_basket.rotation.z = _swing
 	_basket2.visible = KITCHEN.gear(building_key, "basket2")
 	if _basket2.visible:
 		bretex(_basket2, key, 2.0)
 		_basket2.modulate = _basket.modulate
-		put(_basket2, BASKET_AT + Vector2(-62, 0), BASKET_DOWN if down else BASKET_UP)
+		put(_basket2, BASKET_AT + Vector2(-62, 0), lerpf(BASKET_UP, BASKET_DOWN, _sunk))
+		_basket2.rotation.z = -_swing
 	for j in _bubbles.size():
 		var bub: Sprite3D = _bubbles[j]
 		bub.visible = down
@@ -178,10 +191,32 @@ func _show() -> void:
 	# The rack: what is ready for the pass.
 	var cheese := kitchen.prep(building_key, "cheese")
 	var fries := kitchen.prep(building_key, "fries")
-	for i in _rack_cheese.size():
-		(_rack_cheese[i] as Sprite3D).visible = i < cheese
-	for i in _rack_fries.size():
-		(_rack_fries[i] as Sprite3D).visible = i < fries
+	show_row("cheese", _rack_cheese, cheese)
+	show_row("fries", _rack_fries, fries)
+
+
+## The basket on its way between its hook and the oil: `_sunk` 0 up, 1 down, on a spring.
+func _sink_basket(down: bool) -> void:
+	var dt := clampf(_t - _basket_t, 0.0, 0.1)
+	_basket_t = _t
+	var want := 1.0 if down else 0.0
+	if down != _was_down:
+		_was_down = down
+		if _open_t > 0.2 or not is_open():
+			_swing_v += 1.6
+	while dt > 0.0:
+		var h := minf(dt, 1.0 / 120.0)
+		dt -= h
+		var was := _sunk
+		_sunk_v += ((want - _sunk) * 420.0 - _sunk_v * 30.0) * h
+		_sunk = clampf(_sunk + _sunk_v * h, 0.0, 1.04)
+		if was < 0.85 and _sunk >= 0.85:
+			_bits.burst("fat", local_at(BASKET_AT, 0.02), Vector3.ZERO, 2.4)
+		_swing_v += (-_swing * 160.0 - _swing_v * 5.0) * h
+		_swing += _swing_v * h
+	if not down and _sunk < 0.5 and absf(_swing) > 0.02 and _t - _drip_t > 0.09:
+		_drip_t = _t
+		_bits.burst("fat", local_at(BASKET_AT + Vector2(randf_range(-20, 20), randf_range(-20, 20)), BASKET_UP), Vector3(0, -0.6, 0), 0.2)
 
 
 ## The side you see: raw, browning, golden, going black.
@@ -343,7 +378,7 @@ func _lay_slice(slot: int) -> void:
 			return
 		bad = true
 	kitchen.act(building_key, "pan", [slot, {"bad": bad, "down": 0, "t": [0.0, 0.0]}])
-	_flip[slot] = 1.0
+	burst("fat", SLOTS[slot], 0.015, Vector3.ZERO, 1.6)
 	sfx("sizzle_in", -6.0, randf_range(0.95, 1.05))
 
 
@@ -361,7 +396,7 @@ func _slot_click(i: int) -> void:
 		return
 	slot["down"] = 1 - int(slot["down"])
 	kitchen.act(building_key, "pan", [i, slot])
-	_flip[i] = 0.0
+	burst("fat", SLOTS[i], 0.015, Vector3.ZERO, 1.2)
 	sfx("flip", -8.0, randf_range(0.9, 1.1))
 
 
@@ -422,10 +457,6 @@ func _basket_click() -> void:
 
 
 func _tick(delta: float) -> void:
-	for k in _flip.keys():
-		_flip[k] = float(_flip[k]) + delta
-		if float(_flip[k]) > 0.4:
-			_flip.erase(k)
 	if _hand_what != "" and _hand.visible and _mouse_free.x > -500.0:
 		hold(_hand, 0.07)
 	if kitchen == null:
@@ -543,7 +574,7 @@ func alert() -> int:
 ## The others see the slice or the basket in your hand and the slices you turn (station3d
 ## coop_view).
 func _coop_vars() -> Array:
-	return ["_hand_what", "_flip"]
+	return ["_hand_what"]
 
 
 func _coop_sprites() -> Array:

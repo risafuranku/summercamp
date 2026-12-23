@@ -11,6 +11,8 @@ extends "res://scripts/bistro/bistro_station.gd"
 const PILE := Rect2(30, 70, 150, 200)
 const WATER_AT := Vector2(320, 168)
 const WATER := Rect2(195, 80, 250, 180)
+## The water's own picture (tools/artgen/bistro_parts.py) lies here.
+const WATER_MID := Vector2(320, 173)
 const RACK := Rect2(470, 40, 160, 220)
 ## The dishwasher (gear) stands on the counter's right end.
 const WASHER_AT := Vector2(590, 120)
@@ -29,6 +31,9 @@ var _plate_dirt: Sprite3D
 var _sponge: Sprite3D
 var _bubble_spr: Array = []
 var _shine: Sprite3D
+## Where the sponge has pushed the plate in the water (design pixels off its place).
+var _rub := Vector2.ZERO
+var _show_t := 0.0
 var _washer: MeshInstance3D
 var _washer_meter: Sprite3D
 var _hand_what := ""
@@ -38,13 +43,15 @@ var _far := false
 
 func _build() -> void:
 	super._build()
+	backdrop("sink_full", WATER_MID, 0.012)
 	for i in 10:
 		_pile.append(bsprite("plate_dirty", true, 0.9))
 	for i in 4:
 		_clean.append(bstand("plates_stack", 1.1))
+		rest_at(_clean[i], RACK.position + Vector2(40 + (i % 2) * 70, 90 + (i / 2) * 70), 0.0)
 	_plate = bsprite("plate_top")
 	_plate_dirt = bsprite("plate_dirty")
-	_sponge = bsprite("sponge", true, 1.4)
+	_sponge = bsprite("sponge", true, 2.0)
 	_sponge.visible = false
 	for i in 8:
 		var b := bsprite("bubbles", true, 1.4)
@@ -84,10 +91,7 @@ func _show() -> void:
 		put(spr, PILE.get_center() + Vector2((i % 2) * 4 - 2, 30 - i * 5), 0.012 + i * 0.01)
 	# The clean ones in stacks of five, standing at the right.
 	var clean := int(pl["clean"])
-	for i in _clean.size():
-		var spr: Sprite3D = _clean[i]
-		spr.visible = i < ceili(clean / 5.0)
-		put(spr, RACK.position + Vector2(40 + (i % 2) * 70, 90 + (i / 2) * 70), 0.0)
+	show_row("clean", _clean, mini(_clean.size(), ceili(clean / 5.0)))
 	var in_hand := _hand_what != ""
 	_plate.visible = _in_water or in_hand
 	_plate_dirt.visible = (_in_water and _dirt > 0.0) or _hand_what == "pile"
@@ -95,10 +99,16 @@ func _show() -> void:
 		hold(_plate, 0.08, 1.3)
 		GRIP.along(_plate_dirt, _plate, Vector3(0, 0.003, 0))
 	else:
-		put(_plate, WATER_AT, 0.01)
-		put(_plate_dirt, WATER_AT, 0.013)
-	# The dirt comes off in steps (a picture of four looks, not a smooth fade).
-	_plate_dirt.modulate.a = 1.0 if _hand_what == "pile" else ceilf(_dirt * 4.0) / 4.0
+		# It floats: the sponge pushes it and turns it, let go it rocks back.
+		var dt := clampf(_t - _show_t, 0.0, 0.1)
+		var to := ((_mouse_free - WATER_AT) * 0.28).limit_length(16.0) if _scrubbing and _mouse_free.x > -500.0 else Vector2.ZERO
+		_rub = _rub.lerp(to, 1.0 - exp(-14.0 * dt))
+		put(_plate, WATER_AT + _rub, 0.018)
+		_plate.rotation.y = -_rub.x * 0.022
+		_plate.rotation.x = _rub.y * 0.006
+		GRIP.along(_plate_dirt, _plate, Vector3(0, 0.003, 0))
+	_show_t = _t
+	_plate_dirt.modulate.a = 1.0 if _hand_what == "pile" else ceilf(_dirt * 8.0) / 8.0
 	_sponge.visible = _scrubbing and _mouse_free.x > -500.0
 	if _sponge.visible:
 		_sponge.position = held_at(0.05)
@@ -107,8 +117,8 @@ func _show() -> void:
 		spr.visible = i < _bubbles.size()
 		if spr.visible:
 			var b: Dictionary = _bubbles[i]
-			var k := floorf(float(b["t"]) / 0.7 * 5.0) / 5.0
-			put(spr, b["at"], 0.03 + k * 0.08)
+			var k := float(b["t"]) / 0.7
+			put(spr, (b["at"] as Vector2) + Vector2(sin(k * 7.0 + i) * 5.0, 0), 0.03 + k * 0.1)
 	_shine.visible = _in_water and not in_hand
 	if _shine.visible:
 		set_meter(_shine, 1.0 - _dirt, Vector2(-1, -1), RETRO_UI.C_GREEN)
@@ -169,6 +179,7 @@ func _release(id: String) -> void:
 			return
 		_in_water = true
 		_dirt = 1.0
+		hop(_plate, "splash")
 		sfx("splash", -8.0)
 		return
 	if what == "clean":
@@ -181,6 +192,7 @@ func _rack() -> void:
 	# On the clean ones: one clean, one dirty fewer.
 	kitchen.act(building_key, "plates", [1, -1])
 	_in_water = false
+	burst("drip", RACK.get_center(), 0.05, Vector3.ZERO, 3.0)
 	pop("+1", RACK.get_center() + Vector2(0, -40), RETRO_UI.C_GREEN_LIGHT)
 	sfx("plate_rack", -8.0)
 
@@ -204,6 +216,7 @@ func _drag(at: Vector2) -> void:
 	if randf() < d / 40.0 and _bubbles.size() < _bubble_spr.size():
 		_bubbles.append({"at": at + Vector2(randf_range(-12, 12), randf_range(-8, 8)), "t": 0.0})
 	if randf() < d / 120.0:
+		burst("suds", at, 0.03, Vector3.ZERO, 0.6)
 		sfx("scrub", -14.0, randf_range(0.9, 1.15))
 	if _dirt <= 0.0:
 		pop("CLEAN", WATER_AT + Vector2(0, -40), RETRO_UI.C_GREEN_LIGHT)
@@ -231,10 +244,9 @@ func bar_text() -> String:
 	return "CLEAN %d  DIRTY %d" % [int(pl["clean"]), int(pl["dirty"])]
 
 
-## A plate in the hand at the brushes, the bare glove for the pile and the washer.
+## The glove, the sponge in it over the plate (`_sponge`).
 func hand_tool() -> String:
-	var id := _held if _held != "" else _hover
-	return "wash" if id == "plate" else "open"
+	return "open"
 
 # ── debug (tools/bistro_shots.gd) ────────────────────────────────────────────
 

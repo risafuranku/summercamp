@@ -108,18 +108,19 @@ func _show() -> void:
 	_sack.visible = bool(_proto["sack"]) or _lifting
 	if _lifting:
 		var k := clampf(_lift / LIFT_SEC, 0.0, 1.0)
-		k = floorf(k * 8.0) / 8.0
-		_sack.position = local_at(SACK_AT, SACK_OUT).lerp(local_at(HOPPER_MOUTH, 0.3), k)
+		# Heavy: slow off the floor, over the edge at the end.
+		_sack.position = local_at(SACK_AT, SACK_OUT).lerp(local_at(HOPPER_MOUTH, 0.3), k * k * (3.0 - 2.0 * k))
+		_sack.rotation.z = sin(k * PI * 3.0) * 0.07 * (1.0 - k)
 	elif _sack.visible:
 		put(_sack, SACK_AT, SACK_OUT)
 	_meat.visible = bool(_proto["meat"])
-	# Running: the machine shakes in its bolts, a step at a time, and is heard.
+	# Running: the machine shakes in its bolts and is heard.
 	if _surface == null and get_parent() != null:
 		_surface = get_parent().get_node_or_null("Surface_" + station) as Node3D
 		if _surface != null:
 			_surface_at = _surface.position
 	if _surface != null and _surface_at != Vector3.INF:
-		_surface.position = _surface_at + (Vector3(0.004 * float(int(_t * 12.0) % 3 - 1), 0.003 * float(int(_t * 9.0) % 2), 0) if running else Vector3.ZERO)
+		_surface.position = _surface_at + (Vector3(sin(_t * 53.0) * 0.004, absf(sin(_t * 37.0)) * 0.003, 0) if running else Vector3.ZERO)
 	if running and is_visible_in_tree():
 		if not _run.playing and _run.stream != null:
 			_run.play()

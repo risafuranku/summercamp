@@ -74,7 +74,7 @@ func _spots() -> Array:
 		out.append({"id": "stack", "rect": STACK, "verb": "A clean bowl under the ladle", "carry": {"tex": TEX + "bowl_empty.png", "m": BOWL_M, "to": BOWL_ZONE}})
 	if not _bowl.is_empty():
 		if level > 0:
-			out.append({"id": "pot", "rect": POT, "verb": "A ladle of the soup of the day (%d in)" % int(_bowl["ladles"]), "carry": {"tex": TEX + "spoon.png", "m": 0.2, "to": BOWL_ZONE}})
+			out.append({"id": "pot", "rect": POT, "verb": "A ladle of the soup of the day (%d in)" % int(_bowl["ladles"]), "carry": {"tex": TEX + "spoon.png", "m": 0.2, "to": BOWL_ZONE, "in_tool": true}})
 		if int(_bowl["ladles"]) > 0:
 			out.append({"id": "bowl", "node": _bowl_spr, "verb": _serve_verb(), "carry": {"copy": _bowl_spr, "hide": _bowl_spr, "over": OVER_Y, "lit": Rect2(230, 6, 400, 80)}})
 	if level < RULES.SOUP_CAP - RULES.SOUP_REFILL + 1:
@@ -92,7 +92,7 @@ func _serve_verb() -> String:
 
 func hand_tool() -> String:
 	var id := _held if _held != "" else _hover
-	return "ladle" if id == "pot" else "open"
+	return "ladle_full" if id == "pot" else "open"
 
 
 func _press(id: String) -> void:
@@ -120,6 +120,9 @@ func _ladle() -> void:
 	kitchen.act(building_key, "soup", [{"level": int(soup["level"]) - (1 if int(_bowl["ladles"]) == 0 else 0)}])
 	_bowl["ladles"] = int(_bowl["ladles"]) + 1
 	sfx("ladle_plate", -8.0, _rng.randf_range(0.95, 1.05))
+	burst("soup", BOWL_AT, 0.03, Vector3.ZERO, 0.8 if int(_bowl["ladles"]) <= RULES.SOUP_LADLES else 3.0)
+	if _hands_ui != null and is_instance_valid(_hands_ui):
+		_hands_ui.call("flash", "ladle", 4)
 	if int(_bowl["ladles"]) == RULES.SOUP_LADLES:
 		sfx("tick", -12.0, 1.5)
 	if int(_bowl["ladles"]) > RULES.SOUP_LADLES:
@@ -135,6 +138,7 @@ func _refill() -> void:
 	if CoreRoot != null and INSTANCE.core(self).actions != null and not INSTANCE.core(self).actions.biz_take(building_key, {"soup": n}):
 		return
 	kitchen.act(building_key, "soup", [{"level": mini(RULES.SOUP_CAP, int(soup["level"]) + n)}])
+	burst("soup", POT_AT, 0.03, Vector3.ZERO, 3.0)
 	sfx("pour", -8.0)
 
 
@@ -151,6 +155,7 @@ func _serve_soup() -> void:
 	if not bool(v.get("ok", false)):
 		say(who, "None left." if str(v.get("why", "")) == "dry" else "That's not mine.")
 		return
+	fly(TEX + "bowl_soup.png", BOWL_M, local_at(BOWL_AT, 0.05), global_transform * local_at(Vector2(BOWL_AT.x, -60.0), 0.25), 0.4, 0.1)
 	_bowl = {}
 	if picked == str(t["id"]):
 		picked = ""

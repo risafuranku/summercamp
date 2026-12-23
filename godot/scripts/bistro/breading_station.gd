@@ -14,14 +14,18 @@ const TRAY := Rect2(520, 90, 110, 175)
 ## Where the slice waits between bowls: in front of them, nearer you.
 const HAND := Vector2(330, 290)
 const DRAG_FAR := 8.0
+const DIP_SEC := 0.5
 
 var _slice := false
 var _steps: Array = []
 var _dip := -1.0
 var _dip_bowl := -1
+## Where the slice was let go over the bowl.
+var _dip_from := Vector2(-1, -1)
 var _slice_spr: Sprite3D
 var _tray: Array = []
 var _held_at := Vector2(-1, -1)
+var _dusted := false
 var _press_at := Vector2(-1, -1)
 var _far := false
 
@@ -31,7 +35,9 @@ func _build() -> void:
 	_slice_spr = bsprite("cheese_plain")
 	_slice_spr.visible = false
 	for i in 8:
-		_tray.append(bsprite("cheese_breaded", true, 0.8))
+		var t := bsprite("cheese_breaded", true, 0.8)
+		rest_at(t, TRAY.position + Vector2(30 + (i % 2) * 46, 26 + (i / 2) * 38), 0.012)
+		_tray.append(t)
 
 
 func _good() -> bool:
@@ -39,10 +45,10 @@ func _good() -> bool:
 
 
 ## The slice's look after the bowls it has had.
-func _stage() -> String:
-	if _steps.is_empty():
+func _stage(steps: Array) -> String:
+	if steps.is_empty():
 		return "cheese_plain"
-	var last := int(_steps[-1])
+	var last := int(steps[-1])
 	if last == 2:
 		return "cheese_breaded" if _good() else "cheese_patchy"
 	return "cheese_egged" if last == 1 else "cheese_floured"
@@ -53,32 +59,34 @@ func _show() -> void:
 		return
 	var good := kitchen.prep(building_key, "cheese_raw")
 	var bad := kitchen.prep(building_key, "cheese_bad")
-	for i in _tray.size():
-		var spr: Sprite3D = _tray[i]
-		spr.visible = i < good + bad
-		if spr.visible:
-			bretex(spr, "cheese_patchy" if i >= good else "cheese_breaded", 0.8)
-			put(spr, TRAY.position + Vector2(30 + (i % 2) * 46, 26 + (i / 2) * 38), 0.012)
+	show_row("tray", _tray, mini(good + bad, _tray.size()))
+	for i in mini(good + bad, _tray.size()):
+		bretex(_tray[i], "cheese_patchy" if i >= good else "cheese_breaded", 0.8)
 	_slice_spr.visible = _slice
 	if not _slice:
 		return
-	bretex(_slice_spr, _stage())
-	var at := HAND
-	var lift := 0.02
-	if _held_at.x > -500.0 and _held_at.x >= 0.0:
-		at = _held_at
-		lift = 0.08
 	if _dip >= 0.0 and _dip_bowl >= 0:
-		# Down into the bowl and back, in steps.
-		var bowl: Rect2 = BOWLS[_dip_bowl]
-		var k := sin(floorf(clampf(_dip / 0.45, 0.0, 1.0) * 6.0) / 6.0 * PI)
-		at = at.lerp(bowl.get_center(), k)
-		lift = lerpf(lift, 0.0, k)
-		put(_slice_spr, at, lift)
-	elif _held == "slice":
+		# Down into the bowl, over onto its other side in it, and up in an arc to the board.
+		var in_bowl := (BOWLS[_dip_bowl] as Rect2).get_center()
+		var k := clampf(_dip / DIP_SEC, 0.0, 1.0)
+		var half := k >= 0.42
+		bretex(_slice_spr, _stage(_steps if half else _steps.slice(0, -1)))
+		if k < 0.2:
+			var a := k / 0.2
+			put(_slice_spr, _dip_from.lerp(in_bowl, a), lerpf(0.07, 0.012, a * a))
+		elif k < 0.6:
+			put(_slice_spr, in_bowl, 0.012)
+			roll(_slice_spr, (k - 0.2) / 0.4, 0.035)
+		else:
+			var b := (k - 0.6) / 0.4
+			put(_slice_spr, in_bowl.lerp(HAND, b * b * (3.0 - 2.0 * b)), 0.012 + sin(b * PI) * 0.06)
+			_slice_spr.rotation.z = 0.0
+		return
+	bretex(_slice_spr, _stage(_steps))
+	if _held == "slice":
 		hold(_slice_spr, 0.08)
 	else:
-		put(_slice_spr, at, lift)
+		put(_slice_spr, HAND, 0.012)
 
 
 func _spots() -> Array:
@@ -113,6 +121,7 @@ func _press(id: String) -> void:
 			return
 		_slice = true
 		_steps = []
+		hop(_slice_spr)
 		sfx("knife", -8.0)
 		return
 	if id == "slice":
@@ -165,6 +174,8 @@ func _dip_in(b: int) -> void:
 	_steps.append(b)
 	_dip = 0.0
 	_dip_bowl = b
+	_dip_from = _mouse_free if _far else HAND
+	_dusted = false
 	sfx(["flour", "egg", "crumbs"][b], -8.0)
 
 
@@ -182,7 +193,10 @@ func _to_tray() -> void:
 func _tick(delta: float) -> void:
 	if _dip >= 0.0:
 		_dip += delta
-		if _dip > 0.45:
+		if not _dusted and _dip > DIP_SEC * 0.2:
+			_dusted = true
+			burst(["flour", "egg", "crumb"][_dip_bowl], (BOWLS[_dip_bowl] as Rect2).get_center(), 0.02, Vector3.ZERO, 1.6)
+		if _dip > DIP_SEC:
 			_dip = -1.0
 			_dip_bowl = -1
 
