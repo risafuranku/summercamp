@@ -15,7 +15,9 @@ const DIR := "res://assets/sfx/director/"
 const FIGURE_TEX := "res://assets/textury/npc/host1.png"
 const NIGHTMARE_FX := preload("res://scripts/night/nightmare_fx.gd")
 const FOOTPRINTS := "res://assets/textury/mess/dirt_footprints.png"
-const STEPS_SFX := "res://assets/sfx/grassfootsteps.mp3"
+const STEP_SOUNDS := preload("res://scripts/audio/step_sounds.gd")
+## Theirs is a little longer than yours: they are never quite in step.
+const STEP_BEHIND := 1.98
 
 var main: Node
 var director
@@ -285,23 +287,18 @@ func _end_figure() -> void:
 ## and when you turn round there is nobody.
 func _start_steps() -> void:
 	var p = main.get("_player")
-	if p == null or not ResourceLoader.exists(STEPS_SFX):
+	if p == null:
 		return
 	_stop_steps()
 	var s := AudioStreamPlayer3D.new()
-	var st := (load(STEPS_SFX) as AudioStream).duplicate()
-	if st is AudioStreamMP3:
-		(st as AudioStreamMP3).loop = true
-	s.stream = st
 	s.unit_size = 4.0
-	s.volume_db = -6.0
-	s.pitch_scale = 0.92
+	s.volume_db = -1.0
+	s.pitch_scale = 0.88
 	main.get("_world_3d").add_child(s)
-	_steps = {"node": s, "until": _t + randf_range(4.0, 7.0)}
-	s.play()
+	_steps = {"node": s, "until": _t + randf_range(4.0, 7.0), "set": STEP_SOUNDS.new(), "went": 0.0}
 
 
-func _update_steps(_delta: float) -> void:
+func _update_steps(delta: float) -> void:
 	if _steps.is_empty():
 		return
 	var p = main.get("_player") as Node3D
@@ -315,8 +312,14 @@ func _update_steps(_delta: float) -> void:
 	fwd = fwd.normalized()
 	s.global_position = p.global_position - fwd * 5.5 + Vector3(0, 0.2, 0)
 	var vel: Vector3 = p.get("velocity") if p.get("velocity") != null else Vector3.ZERO
-	var moving := Vector2(vel.x, vel.z).length() > 0.8
-	s.stream_paused = not moving
+	var speed := Vector2(vel.x, vel.z).length()
+	if speed > 0.8:
+		_steps["went"] = float(_steps["went"]) + speed * delta
+		if float(_steps["went"]) >= STEP_BEHIND:
+			_steps["went"] = 0.0
+			var set: STEP_SOUNDS = _steps["set"]
+			s.stream = set.take(set.surface_at(main, s.get_world_3d(), s.global_position))
+			s.play()
 	if _t > float(_steps["until"]):
 		_stop_steps()
 

@@ -51,7 +51,10 @@ const SNAP_DIST := 6.0
 ## (player_controller.gd: 1.2 m tall, its middle 0.95 up) stands with its bottom this far
 ## above it: drawn at the origin they stood knee-deep in the ground (playtest 18. 10.).
 const FEET_Y := 0.35
-const FOOTSTEPS := "res://assets/sfx/grassfootsteps.mp3"
+const INSTANCE = preload("res://scripts/instance/instance.gd")
+const STEP_SOUNDS := preload("res://scripts/audio/step_sounds.gd")
+## A step of theirs, m, as their own machine counts it (player_controller stride_walk, stride_run).
+const STRIDE := Vector2(1.75, 1.9)
 
 var model := 1
 var color := 0
@@ -64,6 +67,9 @@ var _beam: SpotLight3D
 var _halo: SpotLight3D
 var _lens: Sprite3D
 var _steps: AudioStreamPlayer3D
+var _step_set: STEP_SOUNDS
+## Where their last step fell.
+var _step_from := Vector3.INF
 var _buf: Array = []          # [{at: seconds, s: state}]
 var _time := 0.0
 var _speed := 0.0
@@ -148,13 +154,9 @@ func setup(p_model: int, p_color: int, p_manual := false) -> void:
 	if not manual:
 		_steps = AudioStreamPlayer3D.new()
 		_steps.name = "Steps"
-		var st: AudioStream = load(FOOTSTEPS) if ResourceLoader.exists(FOOTSTEPS) else null
-		if st is AudioStreamMP3:
-			(st as AudioStreamMP3).loop = true
-		_steps.stream = st
+		_step_set = STEP_SOUNDS.new()
 		_steps.unit_size = 3.0
 		_steps.max_distance = 26.0
-		_steps.volume_db = -80.0
 		_steps.position = Vector3(0.0, 0.2, 0.0)
 		add_child(_steps)
 	set_look(p_model, p_color)
@@ -670,13 +672,23 @@ func _set_torch(dir: Vector3, hand: Vector3) -> void:
 			_lens.modulate.a = clampf((dir.dot(to_cam) - 0.55) / 0.3, 0.3, 1.0)
 
 
+## Their steps, one at a time as they fall, by what is under them there: the same sounds as
+## your own (scripts/audio/step_sounds.gd). It was a loop of rustling grass on any ground.
 func _update_steps(inside: bool) -> void:
-	if _steps == null or _steps.stream == null:
+	if _steps == null:
 		return
-	var walking := _speed > 0.4 and not inside
-	if walking and not _steps.playing:
-		_steps.play()
-	_steps.volume_db = lerpf(-24.0, -4.0, clampf(_speed / 5.2, 0.0, 1.0)) if walking else -80.0
-	_steps.pitch_scale = lerpf(0.95, 1.08, clampf(_speed / 5.2, 0.0, 1.0))
-	if not walking and _steps.playing and _steps.volume_db <= -79.0:
-		_steps.stop()
+	var here := global_position
+	if inside or _speed < 0.4 or _step_from == Vector3.INF:
+		_step_from = here
+		return
+	var went := Vector2(here.x - _step_from.x, here.z - _step_from.z).length()
+	var run := clampf((_speed - 3.9) / 1.3, 0.0, 1.0)
+	if went < lerpf(STRIDE.x, STRIDE.y, run) * (0.7 if pose in ["crouch", "prone"] else 1.0):
+		return
+	_step_from = here
+	if went > 4.0:
+		return      # through a door
+	_steps.stream = _step_set.take(_step_set.surface_at(INSTANCE.main_of(self), get_world_3d(), here))
+	_steps.volume_db = lerpf(-9.0, -3.0, run) + (-7.0 if pose == "crouch" else (-12.0 if pose == "prone" else 0.0))
+	_steps.pitch_scale = randf_range(0.93, 1.07)
+	_steps.play()

@@ -175,10 +175,11 @@ Player holds R at a building (MaintenanceController) → GameActions.service_bui
 ### Footsteps
 
 ```
-PlayerController movement state
-  + GridManager surface sampling (paths group / building_type == "path")
-  → dual-loop grass/gravel equal-power crossfade
-  → tempo and volume share the camera bobbing stride signal
+scripts/audio/step_sounds.gd: what is under a pair of feet (path, boards, mud, puddle, snow),
+  a take of that surface, never the same twice in a row
+  → player_controller: on the low point of the bob
+  → coop/remote_player: the other wardens', a stride of theirs apart, in 3D
+  → night/director_effects: the ones behind you
 ```
 
 ---

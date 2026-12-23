@@ -101,33 +101,14 @@ var _hurt_t := 0.0
 @export var flashlight_follow: float = 7.5
 @export var flashlight_flicker_strength: float = 0.04
 @export var flashlight_flicker_speed: float = 14.0
-@export var footstep_motion_attack: float = 6.6
-@export var footstep_motion_release: float = 4.3
-@export var footstep_stride_min: float = 0.14
-@export var footstep_stride_max: float = 1.22
-@export var footstep_pitch_idle: float = 0.985
-@export var footstep_pitch_run: float = 1.03
-@export var footstep_pitch_response: float = 0.80
-@export var footstep_pitch_deadzone: float = 0.16
-@export var footstep_pitch_lerp_speed: float = 8.0
-@export var footstep_pitch_return_speed: float = 14.0
-@export var footstep_surface_blend_speed: float = 6.5
-@export var footstep_loop_gain: float = 0.48
 
-## One footstep at a time (ElevenLabs, sfx/steps/<surface>_a..d.mp3), on the step of the
-## head bob, by what is under you: grass, the gravel of a path or the road, the planks of
-## the jetty or a porch, mud when the ground is wet through, a puddle you step in (the
-## rain's, scripts/ambient/ground_life.gd), snow once it lies. A thud when you land.
-const STEP_DIR := "res://assets/sfx/steps/"
+## One footstep at a time, on the step of the head bob, by what is under you; a thud when
+## you land.
+const STEP_SOUNDS := preload("res://scripts/audio/step_sounds.gd")
 ## You as you move (ElevenLabs, sfx/player/): your jacket's sleeves with every other step.
 ## (The keys on your belt rattled with nearly every step: gone, the user 4. 11.)
 const FOLEY_DIR := "res://assets/sfx/player/"
-const STEP_SURFACES := ["grass", "gravel", "wood", "mud", "snow", "puddle"]
-const FOOTSTEP_GRASS_PATH := "res://assets/sfx/grassfootsteps.mp3"
-const FOOTSTEP_GRAVEL_PATH := "res://assets/sfx/gravelfootsteps.mp3"
-const FOOTSTEP_SILENT_DB := -80.0
 const FOOTSTEP_MIN_AUDIBLE_SPEED := 0.14
-const FOOTSTEP_MIN_AUDIBLE_RATIO := 0.06
 const DAMAGE_TIER_SMALL: int = 0
 const DAMAGE_TIER_MEDIUM: int = 1
 const DAMAGE_TIER_LARGE: int = 2
@@ -149,13 +130,6 @@ const STANCE_CAPSULE := [[0.35, 1.45, 1.075], [0.35, 0.8, 0.75], [0.3, 0.6, 0.65
 const STANCE_DROP := [0.0, 0.75, 1.12]
 ## Ctrl pressed again within this (ms): down on your belly.
 const CROUCH_DOUBLE_MS := 320
-const FOOTSTEP_SURFACE_SAMPLE_OFFSETS: Array[Vector2] = [
-	Vector2.ZERO,
-	Vector2(0.24, 0.22),
-	Vector2(-0.24, 0.22),
-	Vector2(0.24, -0.22),
-	Vector2(-0.24, -0.22)
-]
 
 var _pitch: float = 0.0
 var _pitch_target: float = 0.0
@@ -281,10 +255,7 @@ const TORCH_ON := preload("res://assets/sfx/player/torch_on.mp3")
 const TORCH_OFF := preload("res://assets/sfx/player/torch_off.mp3")
 const TORCH_CLICK_DB := -9.0
 var _torch_snd: AudioStreamPlayer
-var _grid_manager: Node
-var _steps: Dictionary = {}          # surface -> [AudioStream]
-var _ground_life: Node               # the puddles (scripts/ambient/ground_life.gd)
-var _lake: Node                      # the camp's lake (scripts/camp_lake.gd)
+var _steps: STEP_SOUNDS
 var _foley: Dictionary = {}
 var _foley_player: AudioStreamPlayer
 var _foley_step := 0
@@ -296,16 +267,8 @@ var _step_players: Array = []
 ## Your own steps louder while something listens for you (nightmare_fx set_hush: the Whistler).
 var step_boost_db := 0.0
 var _step_next := 0
-var _step_last := -1
 var _was_on_floor := true
 var _fall_speed := 0.0
-var _land_stream: AudioStream
-var _footstep_grass_player: AudioStreamPlayer
-var _footstep_gravel_player: AudioStreamPlayer
-var _footstep_motion_ratio: float = 0.0
-var _footstep_surface_mix: float = 0.0
-var _footstep_target_surface_mix: float = 0.0
-var _footstep_pitch_scale: float = 1.0
 var _damage_rng := RandomNumberGenerator.new()
 var _damage_overlay_layer: CanvasLayer
 var _damage_overlay_tint: ColorRect
@@ -354,7 +317,7 @@ func ensure_runtime_setup() -> void:
 	_ensure_body_view()
 	_ensure_damage_overlay()
 	_remove_barrel_overlay_if_present()
-	_ensure_footstep_audio()
+	_load_steps()
 	reset_damage_feedback_state()
 
 
@@ -742,7 +705,6 @@ func set_controls_enabled(enabled: bool) -> void:
 	if not controls_enabled:
 		velocity.x = 0.0
 		velocity.z = 0.0
-		_force_footstep_silence(true)
 
 
 ## Work by a gesture (maintenance_controller, day_events): the mouse is the hand's while
@@ -854,10 +816,6 @@ func _room_for(s: int) -> bool:
 	q.exclude = [get_rid()]
 	q.collision_mask = collision_mask
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
-
-
-func set_grid_manager(grid_manager: Node) -> void:
-	_grid_manager = grid_manager
 
 
 ## Dusk to dawn (main): the cell is spent while the torch is lit. At the night's end it is full
@@ -995,7 +953,6 @@ func play_death_fall() -> float:
 	if _death_fall_active:
 		return DEATH_FALL_DURATION + DEATH_FALL_HOLD_SEC
 	_death_fall_active = true
-	_force_footstep_silence(true)
 	if _death_fall_tween != null and is_instance_valid(_death_fall_tween):
 		_death_fall_tween.kill()
 
@@ -1234,9 +1191,6 @@ func _update_head_motion(delta: float) -> void:
 	_idle_noise_time += delta * (1.8 + (_walk_amp * 2.2))
 	var idle_roll = sin(_idle_noise_time * 1.7) * handheld_idle_strength
 	var idle_pitch = cos(_idle_noise_time * 1.3) * handheld_idle_strength * 0.65
-
-	# The steps are one at a time now (_foot_down); the old loops stay silent.
-	_force_footstep_silence(true)
 
 	_mouse_impact = _mouse_impact.move_toward(Vector2.ZERO, handheld_return * delta)
 	_bob_offset = Vector3(bob_x, bob_y, 0.0)
@@ -1549,74 +1503,10 @@ func _update_flashlight_effect(delta: float) -> void:
 		_flashlight_fill.light_energy = flashlight_fill_energy * (0.95 + ((flicker - 1.0) * 0.3)) if flicker > 0.02 else 0.0
 
 
-func _ensure_footstep_audio() -> void:
-	if _footstep_grass_player == null:
-		_footstep_grass_player = AudioStreamPlayer.new()
-		_footstep_grass_player.name = "FootstepGrassLoop"
-		_footstep_grass_player.volume_db = FOOTSTEP_SILENT_DB
-		add_child(_footstep_grass_player)
-	if _footstep_gravel_player == null:
-		_footstep_gravel_player = AudioStreamPlayer.new()
-		_footstep_gravel_player.name = "FootstepGravelLoop"
-		_footstep_gravel_player.volume_db = FOOTSTEP_SILENT_DB
-		add_child(_footstep_gravel_player)
-
-	_footstep_grass_player.stream = _load_footstep_loop_stream(FOOTSTEP_GRASS_PATH)
-	_footstep_gravel_player.stream = _load_footstep_loop_stream(FOOTSTEP_GRAVEL_PATH)
-	_ensure_footstep_loops_running()
-	_apply_surface_loop_volumes(0.0, _footstep_surface_mix)
-
-
-func _load_footstep_loop_stream(path: String) -> AudioStream:
-	if not ResourceLoader.exists(path):
-		return null
-	var stream = load(path) as AudioStream
-	if stream == null:
-		return null
-	_set_stream_looping(stream, true)
-	return stream
-
-
-func _set_stream_looping(stream: AudioStream, should_loop: bool) -> void:
-	if stream is AudioStreamMP3:
-		(stream as AudioStreamMP3).loop = should_loop
-	elif stream is AudioStreamOggVorbis:
-		(stream as AudioStreamOggVorbis).loop = should_loop
-	elif stream is AudioStreamWAV:
-		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD if should_loop else AudioStreamWAV.LOOP_DISABLED
-
-
-func _ensure_footstep_loops_running() -> void:
-	if _footstep_grass_player == null or _footstep_gravel_player == null:
-		return
-	# Called once from setup before the player is in the tree; the per-frame update
-	# (_update_footstep_loop) starts the loops as soon as it is.
-	if not _footstep_grass_player.is_inside_tree():
-		return
-	var sync_pos := 0.0
-	if _footstep_grass_player.playing:
-		sync_pos = _footstep_grass_player.get_playback_position()
-	elif _footstep_gravel_player.playing:
-		sync_pos = _footstep_gravel_player.get_playback_position()
-
-	if _footstep_grass_player.stream != null and not _footstep_grass_player.playing:
-		_footstep_grass_player.play(sync_pos)
-	if _footstep_gravel_player.stream != null and not _footstep_gravel_player.playing:
-		_footstep_gravel_player.play(sync_pos)
-
-
 func _load_steps() -> void:
-	if not _steps.is_empty():
+	if _steps != null:
 		return
-	for surf in STEP_SURFACES:
-		var set: Array = []
-		for v in ["a", "b", "c", "d"]:
-			var path := "%s%s_%s.mp3" % [STEP_DIR, surf, v]
-			if ResourceLoader.exists(path):
-				set.append(load(path))
-		_steps[surf] = set
-	if ResourceLoader.exists(STEP_DIR + "land.mp3"):
-		_land_stream = load(STEP_DIR + "land.mp3")
+	_steps = STEP_SOUNDS.new()
 	for i in 3:
 		var p := AudioStreamPlayer.new()
 		p.name = "Step%d" % i
@@ -1631,73 +1521,21 @@ func _load_steps() -> void:
 	add_child(_foley_player)
 
 
-## What you are standing on: the boards of a porch or the jetty, else a puddle, the snow,
-## the ground under them.
 func _surface_under() -> String:
-	var ground := _ground_under()
-	if ground == "wood":
-		return ground
-	var main := INSTANCE.main_of(self) if is_inside_tree() else null
-	if main != null and (_ground_life == null or not is_instance_valid(_ground_life)):
-		_ground_life = main.find_child("GroundLife", true, false)
-	var gl := _ground_life
-	if gl != null and gl.has_method("puddle_at") and bool(gl.puddle_at(global_position)):
-		return "puddle"
-	# In the lake's shallows (camp_lake.gd lets you wade a stride in): the water's splash.
-	if main != null and (_lake == null or not is_instance_valid(_lake)):
-		_lake = main.find_child("CampLake", true, false)
-	if _lake != null and _lake.has_method("in_water") and bool(_lake.in_water(global_position)):
-		return "puddle"
-	if main != null and main.get("_day_index") != null and main.get("_time_of_day_hours") != null:
-		if Season.snow_cover(int(main.get("_day_index")), float(main.get("_time_of_day_hours"))) >= 0.2:
-			return "snow"
-	return ground
-
-
-func _ground_under() -> String:
-	if _sample_gravel_surface_mix() > 0.5:
-		return "gravel"
-	var space := get_world_3d().direct_space_state if is_inside_tree() else null
-	if space != null:
-		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.4, global_position + Vector3.DOWN * 0.8)
-		q.exclude = [get_rid()]
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			var n := hit["collider"] as Node
-			while n != null and not (n is Window):
-				var nm := String(n.name).to_lower()
-				if n.has_meta("surface"):
-					return str(n.get_meta("surface"))
-				if n.is_in_group("paths") or n.is_in_group("road_south") or nm.contains("road") or nm.contains("path"):
-					return "gravel"
-				if nm.contains("jetty") or nm.contains("pier") or nm.contains("porch") or nm.contains("deck"):
-					return "wood"
-				# Up on a building (a porch, a step): its boards.
-				if n.has_meta("building_type") and (hit["position"] as Vector3).y > 0.08:
-					return "wood"
-				n = n.get_parent()
-	var main := INSTANCE.main_of(self) if is_inside_tree() else null
-	var sl = main.get("_season_look") if main != null else null
-	if sl != null and float(sl.get("wet")) > 0.45:
-		return "mud"
-	return "grass"
+	_load_steps()
+	if not is_inside_tree():
+		return "grass"
+	return _steps.surface_at(INSTANCE.main_of(self), get_world_3d(), global_position, [get_rid()])
 
 
 func _play_step(motion: float) -> void:
-	_load_steps()
 	last_step_surface = _surface_under()
-	var set: Array = _steps.get(last_step_surface, [])
-	if set.is_empty():
-		set = _steps.get("grass", [])
-	if set.is_empty() or _step_players.is_empty():
+	var step := _steps.take(last_step_surface)
+	if step == null or _step_players.is_empty():
 		return
-	var k := randi() % set.size()
-	if k == _step_last and set.size() > 1:
-		k = (k + 1) % set.size()
-	_step_last = k
 	var p: AudioStreamPlayer = _step_players[_step_next]
 	_step_next = (_step_next + 1) % _step_players.size()
-	p.stream = set[k]
+	p.stream = step
 	var run := clampf(motion, 0.0, 1.0)
 	# Crouched you tread softly, lying down you hardly make a sound (noise_level()).
 	p.volume_db = lerpf(-15.0, -8.0, run) + randf_range(-1.5, 1.0) + [0.0, -7.0, -12.0][stance] + step_boost_db
@@ -1728,10 +1566,10 @@ func _check_landing() -> void:
 		_fall_speed = maxf(_fall_speed, -velocity.y)
 	elif not _was_on_floor and _fall_speed > 2.2:
 		_load_steps()
-		if _land_stream != null and not _step_players.is_empty():
+		if _steps.land() != null and not _step_players.is_empty():
 			var p: AudioStreamPlayer = _step_players[_step_next]
 			_step_next = (_step_next + 1) % _step_players.size()
-			p.stream = _land_stream
+			p.stream = _steps.land()
 			p.volume_db = clampf(-14.0 + _fall_speed * 1.2, -14.0, -4.0)
 			p.pitch_scale = randf_range(0.94, 1.04)
 			p.play()
@@ -1740,122 +1578,3 @@ func _check_landing() -> void:
 	if on:
 		_fall_speed = 0.0
 	_was_on_floor = on
-
-
-func _update_footstep_loop(delta: float, motion_ratio: float, is_grounded: bool) -> void:
-	if _footstep_grass_player == null or _footstep_gravel_player == null:
-		return
-
-	var movement_ratio = clamp(motion_ratio, 0.0, 1.0)
-	if movement_ratio < FOOTSTEP_MIN_AUDIBLE_RATIO:
-		movement_ratio = 0.0
-	if not is_grounded:
-		movement_ratio = move_toward(movement_ratio, 0.0, delta * 8.0)
-	if movement_ratio <= 0.0:
-		_force_footstep_silence(true)
-		return
-
-	_ensure_footstep_loops_running()
-
-	_footstep_target_surface_mix = _sample_gravel_surface_mix()
-	_footstep_surface_mix = move_toward(
-		_footstep_surface_mix,
-		_footstep_target_surface_mix,
-		max(0.01, footstep_surface_blend_speed) * delta
-	)
-
-	var normalized_pitch_ratio = clamp(
-		(movement_ratio - footstep_pitch_deadzone) / max(0.001, 1.0 - footstep_pitch_deadzone),
-		0.0,
-		1.0
-	)
-	var pitch_t = pow(normalized_pitch_ratio, max(0.01, footstep_pitch_response))
-	var target_pitch_scale = 1.0 if normalized_pitch_ratio <= 0.0 else lerp(footstep_pitch_idle, footstep_pitch_run, pitch_t)
-	var pitch_step_speed = footstep_pitch_return_speed if target_pitch_scale < _footstep_pitch_scale else footstep_pitch_lerp_speed
-	_footstep_pitch_scale = move_toward(
-		_footstep_pitch_scale,
-		target_pitch_scale,
-		max(0.01, pitch_step_speed) * delta
-	)
-	_footstep_grass_player.pitch_scale = _footstep_pitch_scale
-	_footstep_gravel_player.pitch_scale = _footstep_pitch_scale
-
-	var loudness = pow(movement_ratio, 0.78)
-	var linear_gain = clamp(footstep_loop_gain * loudness, 0.0, 1.0)
-	_apply_surface_loop_volumes(linear_gain, _footstep_surface_mix)
-
-
-func _apply_surface_loop_volumes(base_gain_linear: float, gravel_mix: float) -> void:
-	if _footstep_grass_player == null or _footstep_gravel_player == null:
-		return
-	var mix = clamp(gravel_mix, 0.0, 1.0)
-	var grass_weight = cos(mix * PI * 0.5)
-	var gravel_weight = sin(mix * PI * 0.5)
-	_set_loop_volume_linear(_footstep_grass_player, base_gain_linear * grass_weight)
-	_set_loop_volume_linear(_footstep_gravel_player, base_gain_linear * gravel_weight)
-
-
-func _set_loop_volume_linear(player: AudioStreamPlayer, linear_gain: float) -> void:
-	if player == null:
-		return
-	if linear_gain <= 0.00005:
-		player.volume_db = FOOTSTEP_SILENT_DB
-		return
-	player.volume_db = clamp(linear_to_db(linear_gain), FOOTSTEP_SILENT_DB, 2.0)
-
-
-func _force_footstep_silence(stop_playback: bool = false) -> void:
-	if _footstep_grass_player != null:
-		_footstep_grass_player.volume_db = FOOTSTEP_SILENT_DB
-		if stop_playback and _footstep_grass_player.playing:
-			_footstep_grass_player.stop()
-	if _footstep_gravel_player != null:
-		_footstep_gravel_player.volume_db = FOOTSTEP_SILENT_DB
-		if stop_playback and _footstep_gravel_player.playing:
-			_footstep_gravel_player.stop()
-
-
-func _sample_gravel_surface_mix() -> float:
-	if _grid_manager == null:
-		return 0.0
-	var gravel_samples = 0
-	var sample_count = FOOTSTEP_SURFACE_SAMPLE_OFFSETS.size()
-	if sample_count <= 0:
-		return 0.0
-	for offset in FOOTSTEP_SURFACE_SAMPLE_OFFSETS:
-		var sample_pos = global_position + Vector3(offset.x, 0.0, offset.y)
-		if _is_gravel_surface_at_world(sample_pos):
-			gravel_samples += 1
-	return float(gravel_samples) / float(sample_count)
-
-
-func _is_gravel_surface_at_world(world_pos: Vector3) -> bool:
-	if _grid_manager == null:
-		return false
-	if not _grid_manager.has_method("world_to_grid"):
-		return false
-	if not _grid_manager.has_method("is_in_bounds"):
-		return false
-	if not _grid_manager.has_method("get_tile"):
-		return false
-
-	var coord = _grid_manager.world_to_grid(world_pos)
-	if not _grid_manager.is_in_bounds(coord):
-		return false
-	var tile = _grid_manager.get_tile(coord)
-	return _tile_is_path_surface(tile)
-
-
-func _tile_is_path_surface(tile) -> bool:
-	if tile == null:
-		return false
-	if not bool(tile.occupied):
-		return false
-	var occupant = tile.occupant
-	if occupant == null:
-		return false
-	if occupant is Node and (occupant as Node).is_in_group("paths"):
-		return true
-	if occupant is Object and occupant.has_meta("building_type"):
-		return str(occupant.get_meta("building_type", "")) == "path"
-	return false

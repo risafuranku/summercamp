@@ -1505,8 +1505,6 @@ func _spawn_player() -> void:
 		_player.queue_free()
 		_player = null
 	_player = PLAYER_SCRIPT.new()
-	if grid_manager != null and _player.has_method("set_grid_manager"):
-		_player.set_grid_manager(grid_manager)
 	if _player.has_method("ensure_runtime_setup"):
 		_player.ensure_runtime_setup()
 	if grid_manager != null and grid_manager.has_method("is_in_bounds") and grid_manager.has_method("grid_to_world"):
