@@ -4,8 +4,7 @@
 
 - [ ] Oblečení správců: ke každé části (hlava, top, kalhoty, boty) 4 další varianty (Richard 22. 12.). Nejdřív dva vzorky, Kšiltovka a Vesta: `python tools/artgen/warden_new.py all head_cap top_vest`; ImageGen v Codexu ale potřebuje placený účet (23. 12. je přihlášený tarif free). Po schválení zbylých 14 (`warden_new.py all`).
 - [ ] Vlastní tělo z první osoby (`scripts/ui/body_view.gd`) v oblečení, které má správce na sobě; póza s pytlem zepředu je větší než ostatní.
-- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: zaměstnanci.
-- [ ] Celá smyčka: noční nepřátelé, minihra v kukuřici a v kanálech.
+- [ ] Celá smyčka na „next level AAA“ (Richard 22. 12.), po jedné: noční nepřátelé, minihra v kukuřici a v kanálech.
 - [ ] Celá smyčka: autobus a vesnice.
 - [ ] Celá smyčka: grafika, audio, ambience, hudba a rádio.
 - [ ] Textury místo těch z Redneck Rampage (asi 60, skoro všechny přes `scripts/texture_style.gd`, cesta `scripts/path_tiles.gd`). Dva vzorky (cesta, prkna chatky) čekají na Richarda, pak dávka.
@@ -13,6 +12,7 @@
 - [ ] Vzhled večera převést na zbytek hry (pokoje, vesnice, Liblice), až se Richardovi bude líbit.
 - [ ] Nápad: ruka s pilou na rozřezání větve (teď řeže holá rukavice), vzorek obrázku ke schválení.
 - [ ] Start na Intel UHD. Na volném PC zopakovat otevření kempu v Godotu 4.8 s Forward+ po rozložení kamer. Před úpravou dvakrát ztráta D3D12 (0x887a0005) a pád při startu přes Vulkan.
+- [ ] Webkamera kempu: jednou v co-op testu bez okna „Parameter "t" is null“ (`scripts/os98/camp_webcam.gd:105`).
 - [ ] Kamera, animace a optimalizace: projít před co-op playtestem.
 - [ ] Výkon plného kempu před co-opem znovu změřit na volném PC, včetně otoček, delší hry a hudby (dřív 0,25 ms).
 - [ ] Noc vyvážit hraním: poškození od nepřátel, jejich četnost, baterie; jak často se potkají dva druhy nepřátel; četnost divných detailů.
@@ -49,6 +49,7 @@
 
 ## DONE
 
+- [x] Zaměstnanci: chodí ze všech stran, zametají a opravují vlastníma rukama, do chatek a na záchody jdou dveřmi, které se otevřou; v jejich místnosti jde zapnout televize, otevřít skříňky a lednička a vidí to všichni; kniha lidí a knihy podniků vyplní obrazovku (911a7de7).
 - [x] Jednota, kuželna a hospodské hry: zboží jde na regál po kusech z krabice, nůž u lahůdek ukrajuje a je vidět na váhu, taška a drobné letí k hostovi, pivo v bufetu teče do sklenice pod hubicí, kuželka v jámě visí v ruce, ve sklepě ruka drží kliku a páku; soupeř u karet si sedne naproti, šipky doletí a zachvějí se, automat má páku v ruce. Hlava se u stanice neotočí, když sahám ke kraji (f9ae59ed).
 - [x] Správce se skládá z hlavy, topu, kalhot a bot, které jdou libovolně míchat, a v co-opu ho ostatní vidí stejně; na stránce správce živá postava a šipky u každé části (cdbdc02d).
 - [x] Bistro: řízky a klobásy se obracejí obloukem, koš se noří a odkapává, guláš se točí za vařečkou, dřez s vodou a pěnou, škrabka se třese s bramborami uvnitř, páka krouhače jde dolů s rukou, obalování se noří do misek, jídlo dopadá na talíř, druhý hráč vidí totéž (dcc3f73c).
