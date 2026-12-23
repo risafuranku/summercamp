@@ -36,7 +36,6 @@ const BELLY := ["res://assets/textury/pipes/rac/rac_3.png", "res://assets/textur
 const FACE := [N + "rac_face_1.png", N + "rac_face_2.png", N + "rac_face.png"]
 const EAT := ["res://assets/textury/pipes/rac/rac_attack.png", "res://assets/textury/pipes/rac/rac_spell.png"]
 const TEX_CLIMB := N + "rac_climb.png"
-const TEX_LUNGE := "res://assets/textury/pipes/rac/rac_attack.png"
 const TEX_GUT_TIP := "res://assets/textury/pipes/rac/rac_arm.png"
 
 var host
@@ -241,7 +240,8 @@ func _frame(paths: Array, i: int, fallback: String = TEX_FALLBACK) -> Texture2D:
 
 
 ## Puts a picture centred at `c` (fraction of the screen), `h` of the screen's height tall.
-func _show_big(tex: Texture2D, c: Vector2, h: float, stretch_y: float = 1.0) -> void:
+## `rooted`: one that is cut off at the chest, so it never comes up past the bottom edge.
+func _show_big(tex: Texture2D, c: Vector2, h: float, stretch_y: float = 1.0, rooted := false) -> void:
 	if tex == null:
 		return
 	var vp := get_viewport_rect().size
@@ -252,6 +252,8 @@ func _show_big(tex: Texture2D, c: Vector2, h: float, stretch_y: float = 1.0) -> 
 	_big.size = Vector2(ww, hh * stretch_y)
 	_big.pivot_offset = _big.size * 0.5
 	_big.position = (vp * c - _big.size * 0.5).floor()
+	if rooted:
+		_big.position.y = maxf(_big.position.y, floorf(vp.y - _big.size.y * 0.98))
 
 
 func _shake(amount: float) -> void:
@@ -387,8 +389,10 @@ func _ankle_seq(stepped: bool) -> void:
 		host._camera.rotation.x = lerpf(0.0, -0.55, minf(1.0, _st * 3.0))
 		# Your hands clawing at the floor as it goes away from you.
 		host._crawl_hand.visible = true
+		# (The arm is drawn as far as the sleeve: it stays rooted under the bottom edge.)
 		var claw := fmod(_st * 3.0, 1.0)
-		host._crawl_hand.position = Vector2(vp.x * 0.3, vp.y * (0.25 + 0.7 * claw)).floor()
+		var arm: Vector2 = host._crawl_hand.size
+		host._crawl_hand.position = Vector2(vp.x * lerpf(0.2, 0.08, claw), vp.y - arm.y * lerpf(0.78, 0.12, claw * claw)).floor()
 		host._torch_hand.position.y = vp.y * (0.45 + 0.3 * fmod(_st * 3.0 + 0.5, 1.0))
 		if stepped:
 			_shake(0.04)
@@ -439,7 +443,7 @@ func _face_seq(stepped: bool) -> void:
 		var open := clampf((_st - 1.7) / 0.9, 0.0, 1.0)
 		var lunge := clampf((_st - 2.6) / 0.25, 0.0, 1.0)
 		var jaw := 0 if open < 0.3 else (1 if open < 0.75 else 2)
-		_show_big(_frame(FACE, jaw, TEX_PEEK), Vector2(0.5, 0.5), lerpf(0.72, 2.6, lunge), lerpf(1.0, 1.25, open))
+		_show_big(_frame(FACE, jaw, TEX_PEEK), Vector2(0.5, 0.5), lerpf(0.72, 2.6, lunge), lerpf(1.0, 1.25, open), true)
 		if _at(2.85, "bite"):
 			_bite(3.0)
 			_snd("rac_eat.mp3", 2.0)
@@ -519,10 +523,8 @@ func _hand_seq(stepped: bool) -> void:
 		_big.scale.x = 1.0
 		# It looks up from the glove. Then it is on you.
 		var k3 := clampf((_st - 2.9) / 0.25, 0.0, 1.0)
-		var tex3: Texture2D = _frame(FACE, 0, TEX_PEEK)
-		if k3 > 0.0 and ResourceLoader.exists(TEX_LUNGE):
-			tex3 = load(TEX_LUNGE)
-		_show_big(tex3, Vector2(0.45, lerpf(0.62, 0.5, k3)), lerpf(0.4, 2.4, k3 * k3))
+		var up := clampf((_st - 2.6) / 0.2, 0.0, 1.0)
+		_show_big(_frame(FACE, 2 if k3 > 0.0 else 0, TEX_PEEK), Vector2(0.47, lerpf(1.2, 0.78, up) if k3 <= 0.0 else lerpf(0.78, 0.5, k3)), lerpf(0.58, 2.4, k3 * k3), 1.0, true)
 		if _at(2.6, "look"):
 			_snd("rac_giggle.mp3", 0.0)
 		if _at(3.15, "bite"):

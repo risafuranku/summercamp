@@ -1548,9 +1548,21 @@ func _draw_map() -> void:
 	var r := Rect2((vp - Vector2(w, h)) * 0.5, Vector2(w, h))
 	_paper.position = r.position
 	_paper.size = r.size
-	var margin := Vector2(w * 0.12, h * 0.14)
+	var font := RETRO_UI.FONT_TEXT
+	var fs := 8 * _scale
+	# The controls as the last worker scribbled them at the head (no HUD bar down here), his
+	# note at the foot, wrapped to the paper (the Czech ran off its edge, 22. 11.); the pipes
+	# are drawn in what they leave, the ladder's name under its corner.
+	var line_w := w * 0.86
+	var head := tr("junctions: A/D look in a side pipe, W crawl in (or point + click). S look behind. F torch. E clamp, ladder.")
+	var note := tr("it cant see. it hears you crawl + the clamp. stand still, keep the light on it. water runs from the leak. - P.")
+	var pad := h * 0.05
+	var head_h := font.get_multiline_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, line_w, fs).y
+	var note_h := font.get_multiline_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, line_w, fs).y
+	var top := pad + head_h + 16.0 * s
+	var margin := Vector2(w * 0.12, top)
 	# Drawn to scale: long pipes long on the paper too.
-	var span := Vector2(w - margin.x * 2.0, h - margin.y * 2.0)
+	var span := Vector2(w - margin.x * 2.0, h - top - pad - note_h - 20.0 * s)
 	var xs: Array[float] = _col_x if not _col_x.is_empty() else [0.0, 1.0]
 	var zs: Array[float] = _row_z if not _row_z.is_empty() else [0.0, 1.0]
 	var ink := Color(0.12, 0.10, 0.18, 0.92)
@@ -1564,15 +1576,13 @@ func _draw_map() -> void:
 		var mid := (a + b) * 0.5 + Vector2(pen_rng.randf_range(-1.5, 1.5), pen_rng.randf_range(-1.5, 1.5)) * s
 		_ink.draw_line(a, mid, ink, 2.0 * s)
 		_ink.draw_line(mid, b, ink, 2.0 * s)
-	var font := RETRO_UI.FONT_TEXT
-	var fs := 8 * _scale
 	for c in _links.keys():
 		var p: Vector2 = to_px.call(c)
 		_ink.draw_rect(Rect2(p - Vector2(s, s) * 1.5, Vector2(s, s) * 3.0), ink)
 		_ink.draw_string(font, p + Vector2(3.0, -3.0) * s, _label(c), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, 0.7))
 	# entry
 	var ep: Vector2 = to_px.call(_entry)
-	_ink.draw_string(RETRO_UI.FONT_LABEL, ep + Vector2(-14.0, 14.0) * s, tr("LADDER"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	_ink.draw_string(RETRO_UI.FONT_LABEL, ep + Vector2(-14.0, 12.0) * s, tr("LADDER"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	# leak (none marked when nothing is broken: you came down just to see)
 	var red := Color(0.72, 0.08, 0.06, 0.95)
 	for l in ([] if explore else _leaks):
@@ -1585,14 +1595,14 @@ func _draw_map() -> void:
 	for lm in _landmarks:
 		if not bool(lm["on_map"]):
 			continue
-		var mp: Vector2 = (to_px.call(lm["a"]) + to_px.call(lm["b"])) * 0.5
-		_ink.draw_string(font, mp + Vector2(-2.0, 10.0) * s, str(LANDMARK_MAP_GLYPH[lm["kind"]]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.25, 0.22, 0.2, 0.9))
-	# The controls, as the last worker scribbled them in the margin (no HUD bar down here),
-	# and his note at the foot: both kept on the paper, wrapped to its width (the Czech
-	# ran off its edge, 22. 11.).
-	var line_w := w - margin.x * 1.2
-	_ink.draw_multiline_string(font, r.position + Vector2(margin.x * 0.6, margin.y * 0.3), tr("junctions: A/D look in a side pipe, W crawl in (or point + click). S look behind. F torch. E clamp, ladder."), HORIZONTAL_ALIGNMENT_LEFT, line_w, fs, 2, Color(0.2, 0.18, 0.3, 0.75))
-	_ink.draw_multiline_string(font, r.position + Vector2(margin.x * 0.6, h - margin.y * 0.5), tr("it cant see. it hears you crawl + the clamp. stand still, keep the light on it. water runs from the leak. - P."), HORIZONTAL_ALIGNMENT_LEFT, line_w, fs, 2, Color(0.2, 0.18, 0.3, 0.8))
+		var la: Vector2 = to_px.call(lm["a"])
+		var lb: Vector2 = to_px.call(lm["b"])
+		# Under a pipe across, left of one down: clear of the line and the letters.
+		var beside := Vector2(-2.0, 10.0) if absf(lb.x - la.x) > absf(lb.y - la.y) else Vector2(-14.0, 3.0)
+		_ink.draw_string(font, (la + lb) * 0.5 + beside * s, str(LANDMARK_MAP_GLYPH[lm["kind"]]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.25, 0.22, 0.2, 0.9))
+	var up := font.get_ascent(fs)
+	_ink.draw_multiline_string(font, r.position + Vector2(w * 0.07, pad + up), head, HORIZONTAL_ALIGNMENT_LEFT, line_w, fs, -1, Color(0.2, 0.18, 0.3, 0.75))
+	_ink.draw_multiline_string(font, r.position + Vector2(w * 0.07, h - pad - note_h + up), note, HORIZONTAL_ALIGNMENT_LEFT, line_w, fs, -1, Color(0.2, 0.18, 0.3, 0.8))
 
 
 # ── play ──────────────────────────────────────────────────────────────────────
